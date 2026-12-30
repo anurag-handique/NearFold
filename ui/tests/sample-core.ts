@@ -446,7 +446,9 @@ export class SampleCore implements Core {
         key,
         from: this.settings[key] ?? "",
         to,
-        weaker: to === "off" && ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"].includes(key),
+        weaker:
+          to === (key === "notify.showNames" ? "on" : "off") &&
+          ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs", "notify.showNames"].includes(key),
       }));
     return { id: 1, changes, rules: this.importFile.rules ?? [] };
   };

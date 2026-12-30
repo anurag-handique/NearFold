@@ -3,6 +3,7 @@
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::Index;
 use crate::log::{Event, Log};
+use crate::notices::Notify;
 use crate::opening::Launcher;
 use crate::platform;
 use crate::policy::SystemFolders;
@@ -19,6 +20,7 @@ use std::sync::{Arc, Mutex, RwLock};
 pub struct Engine {
     data: PathBuf,
     system: SystemFolders,
+    notify: Option<Notify>,
     log: Arc<Log>,
     /// Held for as long as the app runs.
     _only_copy: File,
@@ -31,6 +33,11 @@ impl Engine {
     /// Opens or creates the index in `data`. A damaged index is not an error here: every use of it
     /// reports the problem, and `reset_index` can replace it.
     pub fn open(data: &Path, system: SystemFolders) -> Result<Self> {
+        Self::open_with(data, system, None)
+    }
+
+    /// The same, and tells `notify` what is worth a notification.
+    pub fn open_with(data: &Path, system: SystemFolders, notify: Option<Notify>) -> Result<Self> {
         let logs = data.join("logs");
         platform::create_private_folder(&logs)?;
         // One true path, so that the index's own folder is recognised during a scan.
@@ -43,15 +50,26 @@ impl Engine {
             TryLockError::Error(error) => error.into(),
         })?;
         let log = Arc::new(Log::new(data.join("logs").join("nearfold.log")));
-        let index = open_index(&data, &system, &log);
+        let index = open_index(&data, &system, notify.as_ref(), &log);
         Ok(Self {
             data,
             system,
+            notify,
             log,
             _only_copy: only_copy,
             index: RwLock::new(index),
             import: Mutex::new((0, None)),
         })
+    }
+
+    /// Stops the running job at a safe point and keeps the queue for the next start. The app calls this when
+    /// it ends, because its process then goes away without dropping anything.
+    pub fn close(&self) {
+        *self
+            .index
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            Err(Error::new(ErrorCode::Unavailable, "Nearfold is closing."));
     }
 
     /// Runs `action` with the index, or explains why there is none.
@@ -168,7 +186,7 @@ impl Engine {
         if result.is_ok() {
             self.log.write(Event::IndexRebuilt);
         }
-        *index = open_index(&self.data, &self.system, &self.log);
+        *index = open_index(&self.data, &self.system, self.notify.as_ref(), &self.log);
         let result = result?;
         index.as_ref().map_err(Error::clone)?;
         Ok(result)
@@ -198,7 +216,7 @@ impl Engine {
         if removed.is_ok() {
             self.log.write(Event::IndexDeleted);
         }
-        *index = open_index(&self.data, &self.system, &self.log);
+        *index = open_index(&self.data, &self.system, self.notify.as_ref(), &self.log);
         removed.map_err(|_| {
             Error::new(
                 ErrorCode::Unavailable,
@@ -209,8 +227,13 @@ impl Engine {
     }
 }
 
-fn open_index(data: &Path, system: &SystemFolders, log: &Arc<Log>) -> Result<Index> {
-    let index = Index::open(data, system.clone(), Arc::clone(log));
+fn open_index(
+    data: &Path,
+    system: &SystemFolders,
+    notify: Option<&Notify>,
+    log: &Arc<Log>,
+) -> Result<Index> {
+    let index = Index::open(data, system.clone(), notify.cloned(), Arc::clone(log));
     if let Err(error) = &index {
         log.write(Event::Failed { code: error.code });
     }

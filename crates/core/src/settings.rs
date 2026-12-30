@@ -14,6 +14,9 @@ pub const REDACT_LOGS: &str = "privacy.redactLogs";
 pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
 /// How hard background work may push.
 pub const MODE: &str = "performance.mode";
+pub const NOTIFY_DONE: &str = "notify.scanDone";
+pub const NOTIFY_PROBLEMS: &str = "notify.problems";
+pub const NOTIFY_NAMES: &str = "notify.showNames";
 pub const REMEMBER_WINDOW: &str = "general.rememberWindow";
 /// Holds the name of a screen, which only the interface knows.
 const LAST_SCREEN: &str = "general.lastScreen";
@@ -22,13 +25,14 @@ const WELCOME_DONE: &str = "general.welcomeDone";
 const WINDOW_PLACE: &str = "window.place";
 
 const ON: &[&str] = &["on", "off"];
+const OFF: &[&str] = &["off", "on"];
 const SETTINGS: &[(&str, &[&str])] = &[
     ("general.startScreen", &["overview", "files", "last"]),
     (REMEMBER_WINDOW, ON),
     ("general.doubleClick", &["open", "reveal"]),
     ("general.showExtensions", ON),
     ("general.formats", &["system", "fixed"]),
-    (WELCOME_DONE, &["off", "on"]),
+    (WELCOME_DONE, OFF),
     (LAST_SCREEN, &["overview"]),
     ("appearance.theme", &["system", "light", "dark"]),
     ("appearance.accent", &["blue", "pine", "clay", "graphite"]),
@@ -44,6 +48,9 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (SKIP_HIDDEN, ON),
     (REDACT_LOGS, ON),
     (MODE, &["balanced", "eco", "performance"]),
+    (NOTIFY_DONE, OFF),
+    (NOTIFY_PROBLEMS, ON),
+    (NOTIFY_NAMES, OFF),
 ];
 
 /// Something the person chooses, unlike what the app only remembers for itself.
@@ -59,7 +66,8 @@ pub fn is_valid(key: &str, value: &str) -> bool {
 
 /// Whether this value hides or protects less than the usual one.
 pub fn is_weaker(key: &str, value: &str) -> bool {
-    [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS].contains(&key) && value == "off"
+    let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
+    guards.contains(&key) && value == "off" || key == NOTIFY_NAMES && value == "on"
 }
 
 /// Puts every choice back to its default. What the app remembers for itself stays.
@@ -109,9 +117,16 @@ pub fn mode(connection: &Connection) -> Result<Mode> {
     Ok(Mode::parse(&read(connection, MODE)?.unwrap_or_default()))
 }
 
-/// For the on or off settings named above, which are all on by default.
+/// For the on or off settings named above.
 pub fn is_on(connection: &Connection, key: &str) -> Result<bool> {
-    Ok(read(connection, key)?.as_deref() != Some("off"))
+    let usual = SETTINGS
+        .iter()
+        .any(|(known, choices)| *known == key && choices[0] == "on");
+    Ok(match read(connection, key)?.as_deref() {
+        Some("on") => true,
+        Some("off") => false,
+        _ => usual,
+    })
 }
 
 pub fn set(connection: &Connection, key: &str, value: &str) -> Result<()> {

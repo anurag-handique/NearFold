@@ -493,6 +493,19 @@ test("settings are exported, imported after a look, and reset", async () => {
   expect(core.roots).toHaveLength(1);
 });
 
+test("notifications are chosen in Settings, and names in them are off at first", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Notifications"));
+  screen.getByRole("switch", { name: "A long scan has finished", checked: false });
+  screen.getByRole("switch", { name: "Something needs attention", checked: true });
+  screen.getByRole("switch", { name: "Show folder names in notifications", checked: false });
+  await user.click(screen.getByRole("switch", { name: "A long scan has finished" }));
+  await waitFor(() => expect(core.settings["notify.scanDone"]).toBe("on"));
+  await expectAccessible();
+});
+
 test("settings the core does not support are not shown", async () => {
   const settings = { "scan.skipSystem": "on", "scan.skipHidden": "on", "privacy.redactLogs": "on" };
   const user = await open(new SampleCore({ folders: [DOCUMENTS], settings }));

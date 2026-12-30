@@ -95,10 +95,13 @@ but a check for copies can still read files on two drives together.
 |---|---|---|---|---|
 | A long scan has finished | On, off | Off | 2 | `notify.scanDone` |
 | Something needs attention | On, off | On | 2 | `notify.problems` |
+| Show folder names in notifications | On, off | Off | 2 | `notify.showNames` |
 | Reminders from documents | On, off | Off | 6 | `notify.reminders` |
 
-Notifications never show file names unless the person allows it, because they can appear on a locked
-screen.
+Notifications name a folder only when the person allows it, because they can appear on a locked screen.
+They never hold a file name. There is at most one for each run of the queue, and none while Nearfold's
+window is in front. "Long" means the jobs took a minute or more together. "Needs attention" means items that
+could not be read and are more than at the last scan of that folder, a job that failed, or a damaged index.
 
 ## Privacy and data
 

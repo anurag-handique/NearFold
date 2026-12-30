@@ -32,6 +32,7 @@ read your files directly anyway. The Privacy Center must say this plainly and of
 | Cloud placeholder download | Skip content reads on recall-on-access files, also when finding copies, and refuse to open a cloud-only file. Showing it in its folder is allowed |
 | Hostile documents and archives (Phase 2) | Worker process, size, depth, time and memory limits, no extraction to disk |
 | Crafted file with settings | Read only after the person picks it, at most 256 KiB, every key and value checked against the known list, and refused as a whole if one is wrong. It cannot add a folder or remove a skip rule. Changes that protect less are shown apart and need their own yes |
+| Names on a locked screen | Notifications hold counts only. A folder's name appears only if the person switches that on; file names never. On Linux the text goes to the desktop through `notify-send`, without a shell |
 | Prompt injection (Phase 3) | Document text is data; model may only propose allow-listed tools; writes need your confirmation |
 | Damaged database | WAL, integrity check at start, and damage found later stops every command. On confirmation a new index is made beside the old one and then takes its place. Folders, rules and settings are checked again before they are kept. Originals are never touched |
 | Reading a file to compare it | Read-only and with a fixed amount of memory. The same checks as for opening. A file that changed since the scan, or while it was read, is not called a copy |

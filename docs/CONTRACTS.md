@@ -50,6 +50,11 @@ as it works. Balanced: four threads below normal priority. Performance: four to 
 priority. A change reaches a running job at once, except for the number of threads. On Linux, where an app
 may lower its priority but not raise it again, a faster mode reaches full speed with the next job.
 
+When the queue runs empty, the core decides whether that is worth a notification and hands it to the app,
+which shows it unless its window is in front (`crates/core/src/notices.rs`). No command sends one, and the
+interface cannot. Windows shows it from an icon near the clock that goes away with it; choosing it brings
+the window to the front. On Linux it goes through `notify-send`, if the desktop has it.
+
 A check for copies is listed with the scans and has `kind: "copies"`. A check that was stopped goes on
 from where it was, because the results are stored as they come. If skip rules were lost in a rebuild, the
 interface must not start a scan by itself: it could read what the person had left out.

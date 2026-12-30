@@ -112,6 +112,9 @@ export const SETTINGS = {
       ["performance", "Performance"],
     ],
   },
+  "notify.scanDone": { title: "A long scan has finished", fallback: "off", choices: ON_OFF },
+  "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
+  "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },

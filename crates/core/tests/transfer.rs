@@ -79,7 +79,7 @@ fn an_import_protects_no_less_unless_that_is_allowed() {
     fs::write(
         &file,
         r#"{"format":"nearfold-settings","version":1,"settings":
-            {"scan.skipHidden":"off","privacy.redactLogs":"off","appearance.theme":"dark"}}"#,
+            {"scan.skipHidden":"off","privacy.redactLogs":"off","notify.showNames":"on","appearance.theme":"dark"}}"#,
     )
     .unwrap();
     let value = |key: &str| {
@@ -90,11 +90,12 @@ fn an_import_protects_no_less_unless_that_is_allowed() {
     };
     let preview = setup.engine.read_import(&file).unwrap();
     let weaker = preview.changes.iter().filter(|change| change.weaker);
-    assert_eq!(weaker.count(), 2);
+    assert_eq!(weaker.count(), 3);
     setup.engine.apply_import(preview.id, false).unwrap();
     assert_eq!(value("appearance.theme"), "dark");
     assert_eq!(value("scan.skipHidden"), "on");
     assert_eq!(value("privacy.redactLogs"), "on");
+    assert_eq!(value("notify.showNames"), "off");
     let preview = setup.engine.read_import(&file).unwrap();
     setup.engine.apply_import(preview.id, true).unwrap();
     assert_eq!(value("scan.skipHidden"), "off");

@@ -225,3 +225,25 @@ pub fn set_priority(mode: Mode) {
     // SAFETY: takes numbers only, and 0 means the calling thread. A refusal changes nothing.
     unsafe { setpriority(PRIO_PROCESS, 0, nice) };
 }
+
+/// Asks the desktop to show a notice, with the small program that most desktops include. Without it no
+/// notice appears. The desktop does not say when it is chosen.
+pub fn show_notice(title: String, text: String, _on_click: Box<dyn FnOnce() + Send>) {
+    // The text may hold simple markup, so names are written in a way that cannot be taken for it.
+    let text = text
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let started = Command::new("notify-send")
+        .arg(format!("--app-name={}", crate::PRODUCT_NAME))
+        .args(["--", &title, &text])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    if let Ok(mut child) = started {
+        let _ = std::thread::Builder::new()
+            .name("notice".into())
+            .spawn(move || child.wait());
+    }
+}

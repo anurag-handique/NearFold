@@ -1,4 +1,4 @@
-import { FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { Bell, FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
@@ -55,6 +55,13 @@ const SECTIONS: readonly Section[] = [
   },
   { id: "folders", label: "Folders and scans", icon: FolderSync, body: FoldersAndScans },
   { id: "performance", label: "Performance", icon: Gauge, keys: ["performance.mode"], body: Performance },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: Bell,
+    keys: ["notify.scanDone", "notify.problems", "notify.showNames"],
+    body: Notifications,
+  },
   { id: "privacy", label: "Privacy and data", icon: Shield, body: PrivacyAndData },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard, body: Shortcuts },
 ];
@@ -367,6 +374,31 @@ function Performance() {
         with the next job.
       </p>
     </fieldset>
+  );
+}
+
+function Notifications() {
+  return (
+    <>
+      <section className="group">
+        <h2>Tell me when</h2>
+        <Panel>
+          <SettingLine setting="notify.scanDone" detail="Or a check for copies. Long means a minute or more." control="switch" />
+          <SettingLine
+            setting="notify.problems"
+            detail="Items that could not be read, unfinished jobs, a damaged index"
+            control="switch"
+          />
+        </Panel>
+        <p className="small muted">Only while Nearfold is open and you are using another window.</p>
+      </section>
+      <section className="group">
+        <h2>Privacy</h2>
+        <Panel>
+          <SettingLine setting="notify.showNames" detail="They can appear on a locked screen" control="switch" />
+        </Panel>
+      </section>
+    </>
   );
 }
 

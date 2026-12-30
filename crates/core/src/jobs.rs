@@ -8,6 +8,7 @@ use crate::copies::{self, Compare};
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
+use crate::notices::{self, Ended, Notify};
 use crate::platform;
 use crate::policy::{Policy, SystemFolders};
 use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
@@ -17,6 +18,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
+use std::time::Instant;
 
 /// The job that has its turn.
 pub struct Active {
@@ -47,6 +49,7 @@ pub struct Shared {
     /// Damage found while the index was in use.
     pub damaged: Arc<AtomicBool>,
     pub pace: Arc<Pace>,
+    pub notify: Option<Notify>,
     pub log: Arc<Log>,
 }
 
@@ -69,6 +72,7 @@ impl Queue {
         data: PathBuf,
         system: SystemFolders,
         pace: Pace,
+        notify: Option<Notify>,
         log: Arc<Log>,
     ) -> Result<Self> {
         // A job that still says it runs did not end in an orderly way. It is not started again by itself,
@@ -87,6 +91,7 @@ impl Queue {
             waiting: Arc::default(),
             damaged: Arc::default(),
             pace: Arc::new(pace),
+            notify,
             log,
         });
         let worker = Arc::clone(&shared);
@@ -214,6 +219,7 @@ impl Drop for Queue {
 
 impl Shared {
     fn work(&self, connection: &Connection) {
+        let mut ended = Vec::new();
         let mut active = lock(&self.active);
         while !self.closing.load(Ordering::Acquire) {
             if let Some((job, task)) = active
@@ -221,7 +227,9 @@ impl Shared {
                 .and_then(|active| Some((active.job, active.task.take()?)))
             {
                 drop(active);
+                let started = Instant::now();
                 self.run(connection, job, task);
+                ended.extend(Ended::load(connection, job, started.elapsed()));
                 active = lock(&self.active);
                 // Another job may have taken its place already.
                 if active.as_ref().is_some_and(|active| active.job == job) {
@@ -243,6 +251,14 @@ impl Shared {
                         self.log.write(Event::Failed { code: error.code });
                     }
                 }
+            }
+            if active.is_none() && !ended.is_empty() {
+                let damaged = self.damaged.load(Ordering::Acquire);
+                let notice = notices::make(connection, &ended, damaged);
+                if let (Some(notify), Some(notice)) = (&self.notify, notice) {
+                    notify(notice);
+                }
+                ended.clear();
             }
             active = self
                 .changed

@@ -16,6 +16,7 @@ use windows_sys::Win32::Foundation::{
     ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER,
     ERROR_NO_ASSOCIATION, ERROR_NO_MORE_FILES, ERROR_NOT_SUPPORTED,
 };
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
@@ -28,12 +29,23 @@ use windows_sys::Win32::Storage::FileSystem::{
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
 };
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
     ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR, ASSOCSTR_COMMAND, ASSOCSTR_EXECUTABLE, AssocIsDangerous,
     AssocQueryStringW, ILFree, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
     SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows_sys::Win32::UI::Shell::{
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_NONE, NIIF_RESPECT_QUIET_TIME,
+    NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT,
+    NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_MESSAGE,
+    IDI_APPLICATION, LoadIconW, MSG, PostQuitMessage, RegisterClassW, SW_SHOWNORMAL, SetTimer,
+    WM_APP, WM_TIMER, WNDCLASSW,
+};
+use windows_sys::core::PCWSTR;
 
 /// Set in the tag of links that stand for another place: symbolic links, junctions, mount points.
 /// Cloud placeholders and compressed files are reparse points too, but without this bit.
@@ -624,6 +636,137 @@ pub fn set_priority(mode: Mode) {
     // SAFETY: the handle stands for this thread and needs no closing. A refusal only leaves the thread
     // at its old priority.
     unsafe { SetThreadPriority(GetCurrentThread(), priority) };
+}
+
+thread_local! {
+    /// Whether the notice of this thread was chosen.
+    static CHOSEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Shows a notice from an icon near the clock, which goes away with it. This works without an installer;
+/// Windows shows the program's own name and icon with the notice.
+pub fn show_notice(title: String, text: String, on_click: Box<dyn FnOnce() + Send>) {
+    let _ = std::thread::Builder::new()
+        .name("notice".into())
+        .spawn(move || {
+            // SAFETY: everything the call needs lives in this thread until it returns.
+            if unsafe { notice_until_gone(&title, &text) } {
+                on_click();
+            }
+        });
+}
+
+/// Messages from the icon carry this number.
+const NOTICE: u32 = WM_APP + 1;
+
+unsafe extern "system" fn notice_window(
+    window: HWND,
+    message: u32,
+    wide: WPARAM,
+    long: LPARAM,
+) -> LRESULT {
+    let event = (long as u32) & 0xFFFF;
+    let over = match message {
+        WM_TIMER => true,
+        NOTICE if matches!(event, NIN_BALLOONUSERCLICK | NIN_SELECT) => {
+            CHOSEN.set(true);
+            true
+        }
+        NOTICE => matches!(event, NIN_BALLOONTIMEOUT | NIN_BALLOONHIDE),
+        // SAFETY: passes on what Windows gave.
+        _ => return unsafe { DefWindowProcW(window, message, wide, long) },
+    };
+    if over {
+        // SAFETY: only ends this thread's own message loop.
+        unsafe { PostQuitMessage(0) };
+    }
+    0
+}
+
+/// Returns whether the person chose the notice.
+///
+/// # Safety
+/// Must run on a thread without other windows.
+unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
+    /// If Windows never says that the notice is gone, such as while the PC is locked.
+    const LONGEST_MS: u32 = 60_000;
+    // The icon that the build puts in the program.
+    const OWN_ICON: PCWSTR = 32512 as PCWSTR;
+    fn put(into: &mut [u16], text: &str) {
+        let last = into.len() - 1;
+        let mut at = 0;
+        for letter in text.chars() {
+            let mut units = [0; 2];
+            let units = letter.encode_utf16(&mut units);
+            if at + units.len() > last {
+                break;
+            }
+            into[at..at + units.len()].copy_from_slice(units);
+            at += units.len();
+        }
+    }
+    // SAFETY: the class name and the structures outlive every call that reads them, the window belongs to
+    // this thread, and the icon is removed before the window goes.
+    unsafe {
+        let class: Vec<u16> = "Nearfold.Notice\0".encode_utf16().collect();
+        let program = GetModuleHandleW(null());
+        let mut kind: WNDCLASSW = zeroed();
+        kind.lpfnWndProc = Some(notice_window);
+        kind.hInstance = program;
+        kind.lpszClassName = class.as_ptr();
+        // Fails when an earlier notice registered it, which is fine.
+        RegisterClassW(&kind);
+        let window = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            class.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            HWND_MESSAGE,
+            null_mut(),
+            program,
+            null(),
+        );
+        if window.is_null() {
+            return false;
+        }
+        let mut icon: NOTIFYICONDATAW = zeroed();
+        icon.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+        icon.hWnd = window;
+        icon.uID = 1;
+        icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+        icon.uCallbackMessage = NOTICE;
+        icon.hIcon = LoadIconW(program, OWN_ICON);
+        if icon.hIcon.is_null() {
+            icon.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+        }
+        put(&mut icon.szTip, crate::PRODUCT_NAME);
+        let mut chosen = false;
+        if Shell_NotifyIconW(NIM_ADD, &icon) != 0 {
+            icon.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION, &icon);
+            icon.uFlags = NIF_INFO;
+            icon.dwInfoFlags = NIIF_NONE | NIIF_RESPECT_QUIET_TIME;
+            put(&mut icon.szInfoTitle, title);
+            put(&mut icon.szInfo, text);
+            CHOSEN.set(false);
+            if Shell_NotifyIconW(NIM_MODIFY, &icon) != 0
+                && SetTimer(window, 1, LONGEST_MS, None) != 0
+            {
+                let mut message: MSG = zeroed();
+                while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+                    DispatchMessageW(&message);
+                }
+                chosen = CHOSEN.get();
+            }
+            Shell_NotifyIconW(NIM_DELETE, &icon);
+        }
+        DestroyWindow(window);
+        chosen
+    }
 }
 
 #[cfg(test)]

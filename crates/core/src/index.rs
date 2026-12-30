@@ -5,6 +5,7 @@ use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
+use crate::notices::Notify;
 use crate::opening;
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
@@ -37,7 +38,12 @@ pub struct Index {
 
 impl Index {
     /// `data` is Nearfold's own folder and must exist.
-    pub(crate) fn open(data: &Path, system: SystemFolders, log: Arc<Log>) -> Result<Self> {
+    pub(crate) fn open(
+        data: &Path,
+        system: SystemFolders,
+        notify: Option<Notify>,
+        log: Arc<Log>,
+    ) -> Result<Self> {
         let path = data.join("index.db");
         let main = db::open(&path)?;
         let new: bool = main.query_row(
@@ -62,6 +68,7 @@ impl Index {
             data.to_path_buf(),
             system,
             pace,
+            notify,
             Arc::clone(&log),
         )?;
         Ok(Self {

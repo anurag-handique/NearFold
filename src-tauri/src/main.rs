@@ -5,7 +5,8 @@ mod commands;
 mod window;
 
 use nearfold_core::{Engine, SystemFolders};
-use tauri::{Manager, Url, WebviewWindowBuilder};
+use std::sync::Arc;
+use tauri::{Manager, RunEvent, Url, WebviewWindowBuilder};
 
 fn main() {
     tauri::Builder::default()
@@ -47,9 +48,11 @@ fn main() {
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
             let data = app.path().app_local_data_dir()?;
-            app.manage(commands::App(Engine::open(
+            let handle = app.handle().clone();
+            app.manage(commands::App(Engine::open_with(
                 &data,
                 SystemFolders::of_this_computer(),
+                Some(Arc::new(move |notice| window::notify(&handle, notice))),
             )));
 
             let place = window::saved_place(app.handle());
@@ -71,8 +74,17 @@ fn main() {
             window.show()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("Nearfold could not start");
+        .build(tauri::generate_context!())
+        .expect("Nearfold could not start")
+        .run(|app, event| {
+            // The process ends without dropping anything, so the queue is told here.
+            if let RunEvent::Exit = event
+                && let Some(app) = app.try_state::<commands::App>()
+                && let Ok(engine) = app.engine()
+            {
+                engine.close();
+            }
+        });
 }
 
 /// The window may only show the app's own bundled pages, or the local dev server while developing.

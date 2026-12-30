@@ -3,8 +3,9 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, JobKind, JobState, Root, ScanJob};
+use nearfold_core::{Engine, JobKind, JobState, Notice, Root, ScanJob, SystemFolders};
 use std::fs;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A first folder with many files, and three small ones.
@@ -201,4 +202,58 @@ fn a_rest_in_eco_ends_at_once_when_the_job_is_cancelled() {
     engine.with(|index| index.cancel_scan(job.id)).unwrap();
     wait(engine, job.id);
     assert!(asked.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn a_problem_is_told_once_for_the_whole_queue_without_names() {
+    let temp = tempfile::tempdir().unwrap();
+    let told: Arc<Mutex<Vec<Notice>>> = Arc::default();
+    let into = Arc::clone(&told);
+    let engine = Engine::open_with(
+        &temp.path().join("data"),
+        SystemFolders::default(),
+        Some(Arc::new(move |notice| into.lock().unwrap().push(notice))),
+    )
+    .unwrap();
+    let mut jobs = Vec::new();
+    for name in ["Secret one", "Secret two", "Secret three"] {
+        let folder = temp.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        jobs.push(engine.with(|index| index.add_root(&folder)).unwrap());
+    }
+    for root in &jobs {
+        wait(&engine, scan(&engine, root).id);
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(told.lock().unwrap().is_empty(), "quick scans are quiet");
+
+    let first = engine.with(|index| index.start_scan(jobs[0].id)).unwrap();
+    engine.with(|index| index.pause_scan(first.id)).unwrap();
+    for name in ["Secret two", "Secret three"] {
+        fs::remove_dir(temp.path().join(name)).unwrap();
+    }
+    let last = jobs[1..]
+        .iter()
+        .map(|root| scan(&engine, root).id)
+        .last()
+        .unwrap();
+    engine.with(|index| index.resume_scan(first.id)).unwrap();
+    assert_eq!(wait(&engine, last).state, JobState::Failed);
+    std::thread::sleep(Duration::from_millis(200));
+    let told = told.lock().unwrap();
+    assert_eq!(told.last().unwrap().title, "2 jobs could not finish");
+    assert!(
+        told.iter()
+            .all(|notice| !format!("{notice:?}").contains("Secret"))
+    );
+}
+
+#[test]
+fn closing_keeps_the_queue_and_refuses_everything_after_it() {
+    let (mut setup, roots) = folders();
+    let running = scan(&setup.engine, &roots[0]);
+    setup.engine.close();
+    assert!(setup.engine.with(|index| index.list_roots()).is_err());
+    restart(&mut setup);
+    assert_eq!(wait(&setup.engine, running.id).state, JobState::Completed);
 }

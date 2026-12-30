@@ -221,14 +221,15 @@ fn hidden_files_are_skipped_until_asked_for() {
 fn settings_start_safe_and_unknown_ones_are_refused() {
     let setup = Setup::new();
     let settings = setup.engine.with(|index| index.get_settings()).unwrap();
-    // Protections and scanning rules are on, and nothing is off except the note about Welcome.
+    // Protections and scanning rules are on, and only the note about Welcome and two kinds of notification are off.
     for (key, value) in &settings {
-        assert_eq!(value == "off", *key == "general.welcomeDone", "{key}");
+        let off = ["general.welcomeDone", "notify.scanDone", "notify.showNames"];
+        assert_eq!(value == "off", off.contains(key), "{key}");
     }
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), 21);
+    assert_eq!(settings.len(), 24);
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))
