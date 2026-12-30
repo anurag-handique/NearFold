@@ -20,7 +20,7 @@ use crate::types::{
     ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob,
     SearchQuery, TextPage, TextSummary, WindowPlace,
 };
-use rusqlite::{Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -461,7 +461,10 @@ impl Index {
         action: impl FnOnce(&Connection) -> Result<()>,
     ) -> Result<BTreeMap<&'static str, String>> {
         let (redact, mode) = self.change(|connection| {
-            let transaction = connection.unchecked_transaction()?;
+            // It reads before it writes. Taking the turn to write at once makes it wait for a running job,
+            // instead of failing when that job writes in between.
+            let transaction =
+                Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             let contents = |connection| settings::is_on(connection, settings::CONTENTS);
             let before = contents(&transaction)?;
             action(&transaction)?;
