@@ -2,7 +2,7 @@ import { Folder, Lock, Pause, Plus, Search, Shield, ShieldCheck, SlidersHorizont
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanJob } from "../../bridge/types";
-import { useApp, useAppState } from "../../app/context";
+import { useApp, useAppState, useKeys } from "../../app/context";
 import { openJobs } from "../../app/store";
 import { Button, Line, Panel, Progress } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
@@ -77,17 +77,18 @@ function Welcome({ onNext }: { onNext(): void }) {
   );
 }
 
-const STEPS = [
+const steps = (search: string) => [
   ["Choose folders", `${PRODUCT_NAME} reads only the folders you add`],
   ["Let it scan", "It builds a private index on this PC. You can keep working."],
-  ["Search", "Press Ctrl+K and type a few letters"],
-] as const;
+  ["Search", `Press ${search} and type a few letters`],
+];
 
 function GetStarted({ onBack, onNext }: { onBack(): void; onNext(): void }) {
+  const { show } = useKeys();
   return (
     <StepPage title="Get started" intro="Three short steps. You can change everything later in Settings.">
       <ol className="panel steps">
-        {STEPS.map(([title, detail], index) => (
+        {steps(show("search")).map(([title, detail], index) => (
           <li key={title} className="line">
             <span className="step-number" aria-hidden>
               {index + 1}
@@ -185,6 +186,7 @@ const ENDED: Partial<Record<ScanJob["state"], string>> = {
 
 function FirstScan({ onDone }: { onDone(): void }) {
   const { jobs, notice } = useAppState();
+  const { show } = useKeys();
   const job = openJobs(jobs)[0];
   const checked = jobs.reduce((total, each) => total + each.filesSeen, 0);
   const working = job !== undefined;
@@ -198,9 +200,9 @@ function FirstScan({ onDone }: { onDone(): void }) {
       {working && <Progress label="Scanning your folders" paused={job?.state === "paused"} />}
       <p className="small muted step-count">{formatCount(checked, "file")} checked</p>
       <Panel>
-        <Line icon={Search} title="Search from anywhere in the app" detail="Press Ctrl+K" />
+        <Line icon={Search} title="Search from anywhere in the app" detail={`Press ${show("search")}`} />
         <Line icon={Shield} title="Your files are only read" detail="Nothing is moved or changed" />
-        <Line icon={Pause} title="Pause when you need to" detail="Press Ctrl+Shift+P, and again to carry on" />
+        <Line icon={Pause} title="Pause when you need to" detail={`Press ${show("pause")}, and again to carry on`} />
       </Panel>
       <div className="step-footer">
         <Button look="main" onClick={onDone}>
