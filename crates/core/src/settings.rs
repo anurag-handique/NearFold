@@ -17,6 +17,7 @@ pub const MODE: &str = "performance.mode";
 pub const REMEMBER_WINDOW: &str = "general.rememberWindow";
 /// Holds the name of a screen, which only the interface knows.
 const LAST_SCREEN: &str = "general.lastScreen";
+const WELCOME_DONE: &str = "general.welcomeDone";
 /// Not a setting: never listed, and `set` refuses it.
 const WINDOW_PLACE: &str = "window.place";
 
@@ -27,7 +28,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("general.doubleClick", &["open", "reveal"]),
     ("general.showExtensions", ON),
     ("general.formats", &["system", "fixed"]),
-    ("general.welcomeDone", &["off", "on"]),
+    (WELCOME_DONE, &["off", "on"]),
     (LAST_SCREEN, &["overview"]),
     ("appearance.theme", &["system", "light", "dark"]),
     ("appearance.accent", &["blue", "pine", "clay", "graphite"]),
@@ -44,6 +45,30 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (REDACT_LOGS, ON),
     (MODE, &["balanced", "eco", "performance"]),
 ];
+
+/// Something the person chooses, unlike what the app only remembers for itself.
+pub fn is_choice(key: &str) -> bool {
+    key != LAST_SCREEN && key != WELCOME_DONE && SETTINGS.iter().any(|(known, _)| *known == key)
+}
+
+pub fn is_valid(key: &str, value: &str) -> bool {
+    SETTINGS
+        .iter()
+        .any(|(known, choices)| *known == key && allows(known, choices, value))
+}
+
+/// Whether this value hides or protects less than the usual one.
+pub fn is_weaker(key: &str, value: &str) -> bool {
+    [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS].contains(&key) && value == "off"
+}
+
+/// Puts every choice back to its default. What the app remembers for itself stays.
+pub fn reset(connection: &Connection) -> Result<()> {
+    for (key, _) in SETTINGS.iter().filter(|(key, _)| is_choice(key)) {
+        connection.execute("DELETE FROM app_settings WHERE key = ?1", [key])?;
+    }
+    Ok(())
+}
 
 fn allows(key: &str, choices: &[&str], value: &str) -> bool {
     if key == LAST_SCREEN {
@@ -105,10 +130,7 @@ pub fn set(connection: &Connection, key: &str, value: &str) -> Result<()> {
 
 /// Puts back a setting read from a damaged index. Anything that is not a valid choice is dropped.
 pub fn restore(connection: &Connection, key: &str, value: &str) -> Result<()> {
-    let valid = SETTINGS
-        .iter()
-        .any(|(known, choices)| *known == key && allows(known, choices, value));
-    if valid {
+    if is_valid(key, value) {
         write(connection, key, value)?;
     }
     Ok(())

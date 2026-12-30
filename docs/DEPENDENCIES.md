@@ -15,6 +15,7 @@ in `Cargo.lock` and `package-lock.json`.
 | rusqlite, `bundled` and `functions` (stage 1a) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 | Yes |
 | crossbeam-channel (stage 1a) | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue | Yes |
 | serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
+| serde_json (stage 2, in the core) | 1.0.157 | MIT OR Apache-2.0 | Reads and writes the file with exported settings; reads the app config in tests | Yes |
 | windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b); sets the priority of background threads (stage 2) | Yes, on Windows |
 | @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
 | lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
@@ -29,7 +30,6 @@ in `Cargo.lock` and `package-lock.json`.
 | axe-core (stage 1b) | 4.14.1 | MPL-2.0 | Accessibility checks in tests, used unchanged | No |
 | oxlint (added) | 1.100.0 | MIT | Interface lint | No |
 | @types/react, @types/react-dom (added) | 19.3.4, 19.3.0 | MIT | Types for React | No |
-| serde_json (added) | 1.0.157 | MIT OR Apache-2.0 | Reads the app config in tests | No, as our own dependency |
 | tempfile (added) | 3.27.0 | MIT OR Apache-2.0 | Temporary folders in tests | No |
 | cargo-deny (tool, installed separately) | 0.22.3 | MIT OR Apache-2.0 | Rust licence and advisory check | No |
 

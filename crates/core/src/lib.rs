@@ -3,7 +3,8 @@
 //! This crate must not depend on Tauri or on the interface, so it can be tested alone.
 //! It reads names, sizes and dates. Contents are read only to find exact copies, when the person asks for
 //! that, and the first few KiB to recognise the type of a file they select. It never changes a file: the only
-//! files it writes are its own index and log, in the data folder it is given. When the person asks to
+//! files it writes are its own index and log, in the data folder it is given, and a file with settings where
+//! the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod content;
@@ -22,6 +23,7 @@ mod scanner;
 mod search;
 mod settings;
 mod storage;
+mod transfer;
 mod types;
 
 pub use engine::Engine;

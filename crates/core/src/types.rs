@@ -1,5 +1,6 @@
 //! The shapes sent to the interface. Kept in step with docs/CONTRACTS.md and ui/src/bridge.
 
+use crate::policy::ExclusionKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -267,6 +268,34 @@ pub struct RebuildResult {
     pub folders_kept: bool,
     pub rules_kept: bool,
     pub settings_kept: bool,
+}
+
+/// A rule that applies in every folder, as it is kept in a file with settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SkipRule {
+    pub kind: ExclusionKind,
+    pub pattern: String,
+}
+
+/// What a file with settings would change. Nothing has changed yet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    pub id: i64,
+    pub changes: Vec<SettingChange>,
+    /// Skip rules that would be added. None is ever removed.
+    pub rules: Vec<SkipRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingChange {
+    pub key: &'static str,
+    pub from: String,
+    pub to: String,
+    /// It would hide or protect less than now, so the person is asked about it.
+    pub weaker: bool,
 }
 
 /// Where the window was, in physical pixels. The size is that of a window that is not maximized.

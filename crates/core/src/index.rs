@@ -8,13 +8,15 @@ use crate::log::{Event, Log};
 use crate::opening;
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
-use crate::scanner::{Mode, Pace, Wish, lock};
+use crate::scanner::{Pace, Wish, lock};
 use crate::search;
 use crate::settings;
 use crate::storage;
+use crate::transfer::{self, Import};
 use crate::types::{
-    CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow, JobKind, JobState,
-    Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob, SearchQuery, WindowPlace,
+    CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow, ImportPreview,
+    JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob, SearchQuery,
+    WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::collections::BTreeMap;
@@ -376,17 +378,47 @@ impl Index {
 
     /// Refuses unknown keys and values. Scan settings apply to the next scan.
     pub fn set_setting(&self, key: &str, value: &str) -> Result<BTreeMap<&'static str, String>> {
-        self.change(|connection| {
+        self.change_settings(|connection| settings::set(connection, key, value))
+    }
+
+    /// Puts every setting back to its default. Folders, skip rules and the index stay.
+    pub fn reset_settings(&self) -> Result<BTreeMap<&'static str, String>> {
+        self.change_settings(settings::reset)
+    }
+
+    pub(crate) fn export_settings(&self, with_rules: bool) -> Result<String> {
+        transfer::export(&lock(&self.reader), with_rules)
+    }
+
+    pub(crate) fn preview_import(&self, import: &Import, id: i64) -> Result<ImportPreview> {
+        transfer::preview(&lock(&self.reader), import, id)
+    }
+
+    pub(crate) fn apply_import(
+        &self,
+        import: &Import,
+        allow_weaker: bool,
+    ) -> Result<BTreeMap<&'static str, String>> {
+        self.change_settings(|connection| transfer::apply(connection, import, allow_weaker))
+    }
+
+    /// All of `action` happens or none of it, and then what already runs is told.
+    fn change_settings(
+        &self,
+        action: impl FnOnce(&Connection) -> Result<()>,
+    ) -> Result<BTreeMap<&'static str, String>> {
+        let (redact, mode) = self.change(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            settings::set(&transaction, key, value)?;
-            Ok(transaction.commit()?)
+            action(&transaction)?;
+            let now = (
+                settings::is_on(&transaction, settings::REDACT_LOGS)?,
+                settings::mode(&transaction)?,
+            );
+            transaction.commit()?;
+            Ok(now)
         })?;
-        if key == settings::REDACT_LOGS {
-            self.log.set_redact(value == "on");
-        }
-        if key == settings::MODE {
-            self.queue.shared.pace.set(Mode::parse(value));
-        }
+        self.log.set_redact(redact);
+        self.queue.shared.pace.set(mode);
         self.get_settings()
     }
 

@@ -30,6 +30,10 @@
     "allow-list-duplicate-groups",
     "allow-list-copies",
     "allow-get-unexpected-type",
-    "allow-rebuild-index"
+    "allow-rebuild-index",
+    "allow-export-settings",
+    "allow-choose-import",
+    "allow-apply-import",
+    "allow-reset-settings"
   ]
 }

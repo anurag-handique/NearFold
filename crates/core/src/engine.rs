@@ -7,11 +7,14 @@ use crate::opening::Launcher;
 use crate::platform;
 use crate::policy::SystemFolders;
 use crate::rebuild;
-use crate::types::{RebuildResult, StorageSummary};
+use crate::scanner::lock;
+use crate::transfer::{self, Import};
+use crate::types::{ImportPreview, RebuildResult, StorageSummary};
+use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 pub struct Engine {
     data: PathBuf,
@@ -20,6 +23,8 @@ pub struct Engine {
     /// Held for as long as the app runs.
     _only_copy: File,
     index: RwLock<Result<Index>>,
+    /// The number and contents of the last file with settings that was read, until it is used.
+    import: Mutex<(i64, Option<Import>)>,
 }
 
 impl Engine {
@@ -45,6 +50,7 @@ impl Engine {
             log,
             _only_copy: only_copy,
             index: RwLock::new(index),
+            import: Mutex::new((0, None)),
         })
     }
 
@@ -97,6 +103,39 @@ impl Engine {
         };
         self.with(|index| index.store_type(&peek, id, found))?;
         Ok(peek.surprise(Some(found)))
+    }
+
+    /// Saves the settings in a file. The path comes from the system's dialog, never from the interface.
+    pub fn export_settings(&self, path: &Path, with_rules: bool) -> Result<()> {
+        let text = self.with(|index| index.export_settings(with_rules))?;
+        transfer::save(path, &text, &self.data)
+    }
+
+    /// Reads a file with settings and says what it would change. Changes nothing.
+    pub fn read_import(&self, path: &Path) -> Result<ImportPreview> {
+        let import = transfer::read(path)?;
+        let mut last = lock(&self.import);
+        let id = last.0 + 1;
+        let preview = self.with(|index| index.preview_import(&import, id))?;
+        *last = (id, Some(import));
+        Ok(preview)
+    }
+
+    /// Takes over what `read_import` showed. Changes that protect less need `allow_weaker`.
+    pub fn apply_import(
+        &self,
+        id: i64,
+        allow_weaker: bool,
+    ) -> Result<BTreeMap<&'static str, String>> {
+        let mut last = lock(&self.import);
+        let import = last
+            .1
+            .as_ref()
+            .filter(|_| last.0 == id)
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "Choose the file again."))?;
+        let settings = self.with(|index| index.apply_import(import, allow_weaker))?;
+        last.1 = None;
+        Ok(settings)
     }
 
     pub fn storage_summary(&self) -> Result<StorageSummary> {

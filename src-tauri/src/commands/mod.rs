@@ -3,12 +3,13 @@
 
 use nearfold_core::{
     CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
-    FileDetails, FileRow, Page, PrivacyStatus, RebuildResult, Result, Root, ScanError, ScanJob,
-    SearchQuery, StorageSummary, SystemLauncher,
+    FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result, Root,
+    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher,
 };
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use tauri::{State, WebviewWindow, command};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// The index, or the reason the app has none, such as a second copy already being open.
 pub struct App(pub Result<Engine>);
@@ -34,13 +35,17 @@ pub fn add_root(app: State<'_, App>, window: WebviewWindow) -> Result<Option<Roo
     let Some(picked) = picked else {
         return Ok(None);
     };
-    let path = picked.into_path().map_err(|_| {
+    let path = on_this_pc(picked)?;
+    engine.with(|index| index.add_root(&path)).map(Some)
+}
+
+fn on_this_pc(picked: FilePath) -> Result<PathBuf> {
+    picked.into_path().map_err(|_| {
         Error::new(
             nearfold_core::ErrorCode::InvalidInput,
-            "That place is not a folder on this PC.",
+            "That place is not on this PC.",
         )
-    })?;
-    engine.with(|index| index.add_root(&path)).map(Some)
+    })
 }
 
 #[command(async)]
@@ -141,6 +146,62 @@ pub fn get_settings(app: State<'_, App>) -> Result<Settings> {
 #[command(async)]
 pub fn set_setting(app: State<'_, App>, key: String, value: String) -> Result<Settings> {
     app.engine()?.with(|index| index.set_setting(&key, &value))
+}
+
+/// The system's dialog asks before a file is replaced. Returns false when the person cancelled.
+#[command(async)]
+pub fn export_settings(
+    app: State<'_, App>,
+    window: WebviewWindow,
+    with_rules: bool,
+) -> Result<bool> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Save settings")
+        .set_file_name(format!("{} settings.json", nearfold_core::PRODUCT_NAME))
+        .add_filter("Settings", &["json"])
+        .blocking_save_file();
+    let Some(picked) = picked else {
+        return Ok(false);
+    };
+    engine.export_settings(&on_this_pc(picked)?, with_rules)?;
+    Ok(true)
+}
+
+/// Lets the person choose a file with settings and says what it would change. Changes nothing.
+#[command(async)]
+pub fn choose_import(app: State<'_, App>, window: WebviewWindow) -> Result<Option<ImportPreview>> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose a file with settings")
+        .add_filter("Settings", &["json"])
+        .blocking_pick_file();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    engine.read_import(&on_this_pc(picked)?).map(Some)
+}
+
+#[command(async)]
+pub fn apply_import(app: State<'_, App>, import_id: i64, allow_weaker: bool) -> Result<Settings> {
+    app.engine()?.apply_import(import_id, allow_weaker)
+}
+
+#[command(async)]
+pub fn reset_settings(app: State<'_, App>, confirm: bool) -> Result<Settings> {
+    if !confirm {
+        return Err(Error::new(
+            nearfold_core::ErrorCode::InvalidInput,
+            "Resetting the settings must be confirmed.",
+        ));
+    }
+    app.engine()?.with(|index| index.reset_settings())
 }
 
 #[command(async)]

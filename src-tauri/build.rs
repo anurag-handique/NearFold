@@ -28,6 +28,10 @@ fn main() {
         "list_copies",
         "get_unexpected_type",
         "rebuild_index",
+        "export_settings",
+        "choose_import",
+        "apply_import",
+        "reset_settings",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
