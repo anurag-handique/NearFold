@@ -18,6 +18,8 @@ export type State = {
   notice: Notice | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
+  /** Whether this version can move files. */
+  organise: boolean;
 };
 
 const EMPTY: State = {
@@ -30,6 +32,7 @@ const EMPTY: State = {
   olderJobs: null,
   notice: null,
   revision: 0,
+  organise: false,
 };
 
 const POLL_MS = 500;
@@ -100,10 +103,11 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs] = await Promise.all([
+      const [settings, roots, jobs, loose] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
+        this.core.listLooseFolders(),
       ]);
       this.#set({
         phase: "ready",
@@ -112,6 +116,7 @@ export class Store {
         jobs: jobs.items,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
+        organise: loose !== null,
       });
       this.#watch();
       this.#afterRebuild();
@@ -193,6 +198,17 @@ export class Store {
       this.#putJobs([await this.core.findDuplicates()]);
       this.#watch();
     });
+  }
+
+  /** Shows the progress of a job that was started elsewhere. */
+  follow(job: ScanJob): void {
+    this.#putJobs([job]);
+    this.#watch();
+  }
+
+  /** Moves files back to where they were. */
+  undoChange(changeId: number): Promise<boolean> {
+    return this.attempt(async () => this.follow(await this.core.undoChange(changeId)));
   }
 
   async pauseOrResume(): Promise<void> {

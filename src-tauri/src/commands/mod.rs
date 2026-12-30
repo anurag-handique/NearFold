@@ -2,9 +2,9 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
-    FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result, Root,
-    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher,
+    Change, ChangeItem, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
+    FileDetails, FileRow, ImportPreview, LooseFolder, Page, Plan, PrivacyStatus, RebuildResult, Result, Root,
+    ScanError, ScanJob, SearchQuery, SortBy, StorageSummary, SystemLauncher,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -256,4 +256,55 @@ pub fn list_copies(
 #[command(async)]
 pub fn get_unexpected_type(app: State<'_, App>, file_id: i64) -> Result<Option<String>> {
     app.engine()?.unexpected_type(file_id)
+}
+
+// Moving files. Every one of these is refused unless the app was built with it.
+
+fn organiser(app: &App) -> Result<&Engine> {
+    if cfg!(feature = "organise") {
+        return app.engine();
+    }
+    Err(Error::new(
+        nearfold_core::ErrorCode::NotAllowed,
+        "This version of Nearfold does not move files.",
+    ))
+}
+
+/// Folders that can be organised. `None` when this version cannot move files.
+#[command(async)]
+pub fn list_loose_folders(app: State<'_, App>) -> Result<Option<Vec<LooseFolder>>> {
+    if !cfg!(feature = "organise") {
+        return Ok(None);
+    }
+    app.engine()?.loose_folders().map(Some)
+}
+
+#[command(async)]
+pub fn plan_moves(app: State<'_, App>, folder_id: i64, by: SortBy) -> Result<Plan> {
+    organiser(&app)?.plan_moves(folder_id, by)
+}
+
+/// Moves only the files whose numbers are given, which the person saw and approved.
+#[command(async)]
+pub fn approve_moves(app: State<'_, App>, plan_id: i64, numbers: Vec<i64>) -> Result<ScanJob> {
+    organiser(&app)?.approve_moves(plan_id, &numbers)
+}
+
+#[command(async)]
+pub fn undo_change(app: State<'_, App>, change_id: i64) -> Result<ScanJob> {
+    organiser(&app)?.undo_change(change_id)
+}
+
+#[command(async)]
+pub fn list_changes(app: State<'_, App>) -> Result<Vec<Change>> {
+    organiser(&app)?.list_changes()
+}
+
+#[command(async)]
+pub fn list_change_items(
+    app: State<'_, App>,
+    change_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<ChangeItem>> {
+    organiser(&app)?.list_change_items(change_id, cursor.as_deref())
 }

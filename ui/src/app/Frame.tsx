@@ -2,6 +2,7 @@ import {
   Activity,
   CircleCheck,
   Files,
+  FolderTree,
   HardDrive,
   LayoutDashboard,
   Lock,
@@ -16,6 +17,7 @@ import { useEffect, type Ref } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
+import { JOB_NAMES } from "../features/scan-text";
 import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
 import { openJobs } from "./store";
 
@@ -23,6 +25,7 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
   ["storage", "Storage", HardDrive],
+  ["organise", "Organise", FolderTree],
   ["activity", "Activity", Activity],
   ["privacy", "Privacy", Shield],
   ["settings", "Settings", Settings],
@@ -30,10 +33,11 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
 
 export function Rail({ screen }: { screen: Screen }) {
   const { go } = useApp();
+  const { organise } = useAppState();
   const iconsOnly = useSetting("appearance.sidebar").value === "icons";
   return (
     <nav className="rail" aria-label="Screens">
-      {SCREENS.map(([id, name, Icon]) => (
+      {SCREENS.filter(([id]) => id !== "organise" || organise).map(([id, name, Icon]) => (
         <button
           key={id}
           type="button"
@@ -98,13 +102,9 @@ export function StatusBar() {
       <span>{formatCount(files, "file")} indexed</span>
       {job ? (
         <span className="status-busy">
-          {job.kind === "copies"
-            ? job.state === "paused"
-              ? "Finding copies paused"
-              : "Finding copies"
-            : job.state === "paused"
-              ? "Scan paused"
-              : `Scanning ${folder ? lastPart(folder.displayPath) : ""}`}
+          {job.state === "paused"
+            ? JOB_NAMES[job.kind].paused
+            : `${JOB_NAMES[job.kind].doing} ${folder ? lastPart(folder.displayPath) : ""}`.trim()}
         </span>
       ) : (
         last > 0 && <span>Last scan {formatWhen(last, formats)}</span>

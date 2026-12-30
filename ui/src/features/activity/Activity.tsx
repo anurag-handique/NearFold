@@ -7,6 +7,7 @@ import { isActive, isOpen, openJobs } from "../../app/store";
 import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
 import { capitalise, formatCount, formatNumber, formatWhen } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
+import { Changes } from "../organise/Changes";
 import { skipReason } from "../scan-text";
 
 const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: string }> = {
@@ -22,6 +23,7 @@ const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: 
 /** What a job did, as a sentence without its end. */
 function told(job: ScanJob, path: string): string {
   if (job.kind === "scan") return `${STATES[job.state].verb} ${path}`;
+  if (job.kind === "moves") return `${job.state === "queued" ? "Move files in" : "Moving files in"} ${path}`;
   return {
     queued: "Find exact copies",
     running: "Finding exact copies",
@@ -37,8 +39,9 @@ const CONTINUES = "Checking again goes on from there.";
 
 export function Activity() {
   const { store } = useApp();
-  const { roots, jobs: every, olderJobs } = useAppState();
-  const jobs = every.filter((job) => !isOpen(job));
+  const { roots, jobs: every, olderJobs, organise } = useAppState();
+  // Finished moves are listed with their files and a way back.
+  const jobs = every.filter((job) => !isOpen(job) && job.kind !== "moves");
   const open = openJobs(every);
   const formats = useFormats();
   const [chosen, setChosen] = useState<number | null>(null);
@@ -51,6 +54,7 @@ export function Activity() {
     <div className="page">
       <h1>Activity</h1>
       {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
+      {organise && <Changes />}
       {open.length > 0 && selected && <h2>Finished</h2>}
       {!selected ? (
         open.length === 0 && <Panel>

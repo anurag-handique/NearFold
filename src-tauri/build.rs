@@ -32,6 +32,12 @@ fn main() {
         "choose_import",
         "apply_import",
         "reset_settings",
+        "list_loose_folders",
+        "plan_moves",
+        "approve_moves",
+        "undo_change",
+        "list_changes",
+        "list_change_items",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

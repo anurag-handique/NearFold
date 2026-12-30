@@ -34,6 +34,12 @@
     "allow-export-settings",
     "allow-choose-import",
     "allow-apply-import",
-    "allow-reset-settings"
+    "allow-reset-settings",
+    "allow-list-loose-folders",
+    "allow-plan-moves",
+    "allow-approve-moves",
+    "allow-undo-change",
+    "allow-list-changes",
+    "allow-list-change-items"
   ]
 }

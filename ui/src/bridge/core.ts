@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
+  Change,
+  ChangeItem,
   CopyRow,
   DuplicateGroup,
   DuplicateSummary,
@@ -9,6 +11,8 @@ import type {
   FileDetails,
   FileRow,
   ImportPreview,
+  LooseFolder,
+  MovePlan,
   Page,
   PrivacyStatus,
   RebuildResult,
@@ -17,6 +21,7 @@ import type {
   ScanJob,
   SearchQuery,
   Settings,
+  SortBy,
   StorageSummary,
 } from "./types";
 
@@ -56,6 +61,15 @@ export type Core = {
   listCopies(fileId: number, cursor?: string): Promise<Page<CopyRow>>;
   /** The usual extension of what the contents are, when the name says something else. */
   getUnexpectedType(fileId: number): Promise<string | null>;
+  /** Null when this version cannot move files; the interface then shows nothing about it. */
+  listLooseFolders(): Promise<LooseFolder[] | null>;
+  /** Changes nothing. */
+  planMoves(folderId: number, by: SortBy): Promise<MovePlan>;
+  /** Moves the files with these numbers and no others. */
+  approveMoves(planId: number, numbers: number[]): Promise<ScanJob>;
+  undoChange(changeId: number): Promise<ScanJob>;
+  listChanges(): Promise<Change[]>;
+  listChangeItems(changeId: number, cursor?: string): Promise<Page<ChangeItem>>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -91,6 +105,12 @@ export const tauriCore: Core = {
   listDuplicateGroups: (cursor) => invoke("list_duplicate_groups", { cursor }),
   listCopies: (fileId, cursor) => invoke("list_copies", { fileId, cursor }),
   getUnexpectedType: (fileId) => invoke("get_unexpected_type", { fileId }),
+  listLooseFolders: () => invoke("list_loose_folders"),
+  planMoves: (folderId, by) => invoke("plan_moves", { folderId, by }),
+  approveMoves: (planId, numbers) => invoke("approve_moves", { planId, numbers }),
+  undoChange: (changeId) => invoke("undo_change", { changeId }),
+  listChanges: () => invoke("list_changes"),
+  listChangeItems: (changeId, cursor) => invoke("list_change_items", { changeId, cursor }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

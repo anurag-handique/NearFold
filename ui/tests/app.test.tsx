@@ -602,3 +602,47 @@ test("the theme follows Windows, now and when it changes", async () => {
     window.matchMedia = real;
   }
 });
+
+const box = (name: string) => screen.getByRole("checkbox", { name: `Move ${name}` });
+
+test("nothing moves before it is approved, taken names are left out, and moves can be undone", async () => {
+  const core = new SampleCore({ folders: [DOWNLOADS], settings: quiet });
+  core.organise = true;
+  const loose = core.files.filter((file) => file.displayFolder === DOWNLOADS);
+  const taken = loose[0]?.name ?? "";
+  core.taken.add(taken);
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Organise" }));
+  await user.click(await screen.findByRole("button", { name: "Show the plan" }));
+  await screen.findByRole("heading", { name: "Organise Downloads" });
+  screen.getByText("Nothing has moved yet. Check each change, then approve.");
+  await expectAccessible();
+  expect(core.changes).toEqual([]);
+  expect(box(taken)).toHaveProperty("checked", false);
+  screen.getByText(/Nearfold never overwrites/);
+  const possible = loose.filter((file) => !file.cloudOnly && file.name !== taken);
+  // One is taken out by hand.
+  const left = possible[0]?.name ?? "";
+  await user.click(box(left));
+  await user.click(button(new RegExp(`^Move ${possible.length - 1} file`)));
+  await screen.findByRole("heading", { name: new RegExp(`^${possible.length - 1} files? moved$`) });
+  expect(core.changes[0]?.moved).toBe(possible.length - 1);
+  const { items } = await core.listChangeItems(core.changes[0]?.id ?? 0);
+  expect(items.map((item) => item.from)).not.toContain(left);
+  expect(items.map((item) => item.from)).not.toContain(taken);
+
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await user.click(await screen.findByRole("button", { name: `Files of ${DOWNLOADS}` }));
+  await expectAccessible();
+  await user.click(button(`Undo in ${DOWNLOADS}`));
+  await screen.findByText(/files? moved back$/);
+  expect(screen.queryByRole("button", { name: `Undo in ${DOWNLOADS}` })).toBeNull();
+});
+
+test("without the organiser nothing about it is shown", async () => {
+  const user = await open(new SampleCore({ folders: [DOWNLOADS], settings: { ...quiet, "general.lastScreen": "organise", "general.startScreen": "last" } }));
+  expect(rail().queryByRole("button", { name: "Organise" })).toBeNull();
+  screen.getByRole("heading", { name: "Overview" });
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  expect(screen.queryByText("Moved files")).toBeNull();
+});

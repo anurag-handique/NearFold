@@ -712,6 +712,79 @@ mark {
   padding: 0.25rem var(--space-2);
 }
 
+/* Organise */
+
+.organise-choice,
+.organise-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.organise-choice {
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+.organise-choice .select {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.organise-note {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.organise-end {
+  padding-block: var(--space-2) var(--space-4);
+}
+
+.organise-end p {
+  flex: 1;
+}
+
+.plan th:first-child {
+  width: 2.25rem;
+}
+
+.plan th:nth-child(2) {
+  width: 32%;
+}
+
+.plan th:nth-child(3) {
+  width: auto;
+}
+
+.plan th:last-child {
+  width: 27%;
+}
+
+.plan input {
+  display: block;
+  accent-color: var(--accent);
+}
+
+.warning {
+  color: var(--warning);
+}
+
+.band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+}
+
+.band .icon {
+  color: var(--warning);
+}
+
+.change-items {
+  padding: 0 var(--space-3) var(--space-2);
+}
+
 /* Privacy */
 
 .columns {

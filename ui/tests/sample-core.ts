@@ -1,11 +1,15 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AppError,
+  Change,
+  ChangeItem,
   DuplicateGroup,
   ErrorCode,
   Exclusion,
   FileDetails,
   ImportPreview,
+  MovePlan,
+  SortBy,
   Root,
   ScanError,
   ScanJob,
@@ -378,6 +382,94 @@ export class SampleCore implements Core {
     })),
     nextCursor: null,
   });
+  /** Whether this version can move files. */
+  organise = false;
+  changes: Change[] = [];
+  /** Names that are taken in the folder they would go to. */
+  taken = new Set<string>();
+  #plan: MovePlan | null = null;
+  #moved = new Map<number, ChangeItem[]>();
+  listLooseFolders = async () =>
+    this.organise
+      ? this.roots.map((root) => ({
+          id: root.id,
+          displayPath: root.displayPath,
+          files: this.files.filter((file) => file.displayFolder === root.displayPath).length,
+        }))
+      : null;
+  planMoves = async (folderId: number, by: SortBy): Promise<MovePlan> => {
+    const folder = this.#root(folderId);
+    const items = this.files
+      .filter((file) => file.displayFolder === folder.displayPath)
+      .map((file, number) => {
+        const renamed = this.taken.has(file.name);
+        return {
+          number,
+          name: file.name,
+          newFolder: by === "month" ? "2025-02" : file.extension === "jpg" ? "Pictures" : "Documents",
+          newName: renamed ? file.name.replace(/(\.\w+)$/, " (2)$1") : file.name,
+          renamed,
+          problem: file.cloudOnly ? "cloud_only" : null,
+        };
+      });
+    this.#ids += 1;
+    this.#plan = { id: this.#ids, folder: folder.displayPath, by, items, more: false };
+    return this.#plan;
+  };
+  approveMoves = async (planId: number, numbers: number[]) => {
+    const plan = this.#plan;
+    if (plan?.id !== planId) throw fail("NOT_FOUND", "Make the plan again.");
+    const items = plan.items
+      .filter((item) => numbers.includes(item.number))
+      .map((item) => ({
+        id: item.number + 1,
+        from: item.name,
+        to: `${item.newFolder}/${item.newName}`,
+        state: "moved" as const,
+        reason: null,
+      }));
+    this.#ids += 1;
+    this.#moved.set(this.#ids, items);
+    this.changes.unshift({
+      id: this.#ids,
+      by: plan.by,
+      folder: plan.folder,
+      createdMs: this.#now,
+      state: "ended",
+      moved: items.length,
+      kept: 0,
+      returned: 0,
+    });
+    return this.#didMove(plan.folder, items.length);
+  };
+  undoChange = async (changeId: number) => {
+    const change = this.changes.find((each) => each.id === changeId);
+    if (!change) throw fail("NOT_FOUND", "There is nothing to undo.");
+    const files = change.moved;
+    Object.assign(change, { returned: files, moved: 0 });
+    this.#moved.set(changeId, (this.#moved.get(changeId) ?? []).map((item) => ({ ...item, state: "returned" })));
+    return this.#didMove(change.folder, files);
+  };
+  listChanges = async () => this.changes.map((change) => ({ ...change }));
+  listChangeItems = async (changeId: number) => ({ items: this.#moved.get(changeId) ?? [], nextCursor: null });
+  #didMove(folder: string, files: number): ScanJob {
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      kind: "moves",
+      rootId: this.roots.find((root) => root.displayPath === folder)?.id ?? 0,
+      state: "completed",
+      filesSeen: files,
+      filesTotal: null,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: this.#now,
+      currentFolder: null,
+    };
+    this.jobs.unshift(job);
+    return { ...job };
+  }
   getUnexpectedType = async (fileId: number) => this.unexpected.get(this.#file(fileId).name) ?? null;
   getStorageSummary = async () => {
     const by = (key: (file: FileDetails) => string) =>
