@@ -61,16 +61,6 @@ export function Status({ tone, children }: { tone: "good" | "warning" | "busy" |
   );
 }
 
-export function Keys({ keys }: { keys: string }) {
-  return (
-    <span className="keys">
-      {keys.split("+").map((key) => (
-        <kbd key={key}>{key}</kbd>
-      ))}
-    </span>
-  );
-}
-
 type ProgressProps = { label: string; paused: boolean; share?: number | undefined };
 
 /** The total is not known during a scan. Without a share this shows only that work goes on. */

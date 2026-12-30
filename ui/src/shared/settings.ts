@@ -117,6 +117,7 @@ export const SETTINGS = {
   "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
+  "shortcuts.keys": { title: "Shortcuts", fallback: "none", choices: [["none", "The usual keys"]] },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },
   "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
@@ -136,5 +137,6 @@ export function isSupported(settings: Settings, key: SettingKey): boolean {
 export function settingText(key: string, value: string): [title: string, value: string] {
   const setting = Object.entries(SETTINGS).find(([known]) => known === key)?.[1];
   const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
+  if (key === "shortcuts.keys" && !label) return ["Shortcuts", value.replaceAll(" ", ", ").replaceAll(":", " ")];
   return [setting?.title ?? key, label ?? value];
 }

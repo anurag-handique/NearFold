@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
 import { useNarrow } from "../../app/appearance";
-import { useApp, useAppState, useSetting } from "../../app/context";
+import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
 import type { FileRow, Sort } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
@@ -74,6 +74,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
   const pane = useSetting("appearance.detailsPane");
   const narrow = useNarrow();
   const actions = useFileActions();
+  const { show } = useKeys();
   const query = useMemo(() => toQuery(search, sort), [search, sort]);
   const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchFiles);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -153,7 +154,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
               {
                 label: "Show in folder",
                 icon: FolderOpen,
-                keys: "Ctrl+Enter",
+                keys: show("reveal"),
                 onSelect: () => void actions.reveal(menu.file),
               },
               { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(menu.file) },

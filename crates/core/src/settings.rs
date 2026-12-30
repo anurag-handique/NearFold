@@ -6,7 +6,7 @@ use crate::error::{Error, Result};
 use crate::scanner::Mode;
 use crate::types::WindowPlace;
 use rusqlite::{Connection, OptionalExtension};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const SKIP_SYSTEM: &str = "scan.skipSystem";
 pub const SKIP_HIDDEN: &str = "scan.skipHidden";
@@ -22,6 +22,8 @@ pub const NOTIFY_NAMES: &str = "notify.showNames";
 pub const REMEMBER_WINDOW: &str = "general.rememberWindow";
 /// Holds the name of a screen, which only the interface knows.
 const LAST_SCREEN: &str = "general.lastScreen";
+/// Shortcuts that were changed, such as "search:ctrl+j details:ctrl+shift+d".
+const SHORTCUTS: &str = "shortcuts.keys";
 const WELCOME_DONE: &str = "general.welcomeDone";
 /// Not a setting: never listed, and `set` refuses it.
 const WINDOW_PLACE: &str = "window.place";
@@ -54,6 +56,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (NOTIFY_DONE, OFF),
     (NOTIFY_PROBLEMS, ON),
     (NOTIFY_NAMES, OFF),
+    (SHORTCUTS, &["none"]),
 ];
 
 /// Something the person chooses, unlike what the app only remembers for itself.
@@ -87,7 +90,31 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         return (1..=24).contains(&value.len())
             && value.bytes().all(|letter| letter.is_ascii_lowercase());
     }
-    choices.contains(&value)
+    choices.contains(&value) || key == SHORTCUTS && are_shortcuts(value)
+}
+
+/// Only the interface knows the actions. Here, no action and no keys may come twice, and Ctrl is needed,
+/// so that no shortcut gets in the way of typing.
+fn are_shortcuts(value: &str) -> bool {
+    let (mut actions, mut taken) = (BTreeSet::new(), BTreeSet::new());
+    value.len() <= 1000
+        && value.split(' ').all(|part| {
+            let Some((action, keys)) = part.split_once(':') else {
+                return false;
+            };
+            let key = keys.strip_prefix("ctrl+").map(|key| {
+                key.strip_prefix("shift+")
+                    .filter(|key| !key.is_empty())
+                    .unwrap_or(key)
+            });
+            (1..=24).contains(&action.len())
+                && action.bytes().all(|letter| letter.is_ascii_lowercase())
+                && key.is_some_and(|key| {
+                    key == "enter" || key.chars().count() == 1 && !key.contains(char::is_control)
+                })
+                && actions.insert(action)
+                && taken.insert(keys)
+        })
 }
 
 fn read(connection: &Connection, key: &str) -> Result<Option<String>> {
@@ -190,4 +217,36 @@ pub fn set_window_place(connection: &Connection, place: &WindowPlace) -> Result<
     } = place;
     let text = format!("{x} {y} {width} {height} {}", u8::from(*maximized));
     write(connection, WINDOW_PLACE, &text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_well_formed_shortcuts_without_a_clash_are_kept() {
+        for good in [
+            "none",
+            "search:ctrl+j",
+            "search:ctrl+: pause:ctrl++ reveal:ctrl+shift+enter",
+        ] {
+            assert!(is_valid(SHORTCUTS, good), "{good}");
+        }
+        for bad in [
+            "",
+            "search",
+            "search:j",
+            "search:ctrl+",
+            "search:ctrl+shift+",
+            "search:alt+j",
+            "search:ctrl+tab",
+            "search:ctrl+j  pause:ctrl+p",
+            "search:ctrl+j search:ctrl+l",
+            "search:ctrl+j pause:ctrl+j",
+            "Search:ctrl+j",
+        ] {
+            assert!(!is_valid(SHORTCUTS, bad), "{bad}");
+        }
+        assert!(is_choice(SHORTCUTS) && !is_weaker(SHORTCUTS, "search:ctrl+j"));
+    }
 }

@@ -17,6 +17,7 @@ import {
   AppContextValue,
   useApp,
   useAppState,
+  useKeys,
   useSetting,
   useStoreState,
   type AppContext,
@@ -26,7 +27,7 @@ import {
   type StorageView,
 } from "./context";
 import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
-import { SCREEN_KEYS } from "./shortcuts";
+import { SHORTCUTS, screenFor } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
@@ -213,36 +214,37 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
   const pane = useSetting("appearance.detailsPane");
   const names = useSetting("appearance.sidebar");
   const narrow = useNarrow();
+  const { keys } = useKeys();
 
-  // Arriving on the Files screen with Ctrl+K, or straight after the first scan, puts the cursor in the box.
+  // Arriving on the Files screen with the shortcut, or straight after the first scan, puts the cursor in the box.
   const goToSearch = () => {
     searchBox.current?.focus();
     searchBox.current?.select();
   };
 
-  useShortcuts((keys) => {
+  useShortcuts((pressedKeys) => {
     if (dialogOpen) return undefined;
-    switch (keys) {
-      case "ctrl+k":
+    if (pressedKeys === "escape") {
+      if (overlay) return () => onOverlay(false);
+      if (screen === "files" && search.text) return () => onSearch({ text: "" });
+      return undefined;
+    }
+    const id = SHORTCUTS.find((each) => keys[each.id] === pressedKeys)?.id;
+    switch (id) {
+      case "search":
         return goToSearch;
-      case "ctrl+shift+k":
+      case "actions":
         return () => showDialog({ name: "actions" });
-      case "ctrl+i":
+      case "details":
         if (screen !== "files") return undefined;
         return () => (narrow ? onOverlay(!overlay) : pane.set(pane.value === "on" ? "off" : "on"));
-      case "ctrl+b":
+      case "names":
         return () => names.set(names.value === "names" ? "icons" : "names");
-      case "ctrl+shift+p":
+      case "pause":
         return () => void store.pauseOrResume();
-      case "ctrl+,":
-        return () => go("settings");
-      case "escape":
-        if (overlay) return () => onOverlay(false);
-        if (screen === "files" && search.text) return () => onSearch({ text: "" });
-        return undefined;
       default: {
-        const next = SCREEN_KEYS[keys.replace("ctrl+", "")];
-        return keys.startsWith("ctrl+") && next ? () => go(next) : undefined;
+        const next = id && screenFor(id);
+        return next && (() => go(next));
       }
     }
   });

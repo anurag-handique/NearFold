@@ -18,7 +18,7 @@ import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
 import { JOB_NAMES } from "../features/scan-text";
-import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
+import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
 import { openJobs } from "./store";
 
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
@@ -61,6 +61,7 @@ type SearchBoxProps = {
 };
 
 export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
+  const { show } = useKeys();
   return (
     <search className="search-box">
       <Search className="icon" aria-hidden />
@@ -83,7 +84,7 @@ export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
       {text ? (
         <Button look="icon" icon={X} aria-label="Clear the search" onClick={() => onText("")} />
       ) : (
-        <kbd aria-hidden>Ctrl+K</kbd>
+        <kbd aria-hidden>{show("search")}</kbd>
       )}
     </search>
   );

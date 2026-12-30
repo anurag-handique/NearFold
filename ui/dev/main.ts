@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?import for a file with settings to import, or ?texts for
-// documents whose text can be searched.
+// documents whose text can be searched, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -22,6 +22,35 @@ if (options.has("texts")) {
   );
   core.write("notes.md", "Ask Harbour Print about the late payment before Friday.");
   core.write("Site-plan-A1.pdf", "Payment stages follow the site plan: foundations, walls, roof.");
+}
+if (options.has("library")) {
+  // Tags, collections, a saved search and similar documents.
+  const [first, second, third] = core.files.map(({ id }) => id);
+  const receipts = await core.addGroup("tag", "receipts");
+  const tax = await core.addGroup("collection", "Tax 2025");
+  await core.addGroup("collection", "Office move");
+  await core.setFileGroups(first ?? 0, [receipts, tax], ["urgent"]);
+  for (const id of [second, third]) await core.setFileGroups(id ?? 0, [tax], []);
+  await core.saveSearch("Invoices this week", {
+    text: "invoice",
+    inside: false,
+    type: "pdf",
+    minSize: null,
+    maxSize: null,
+    period: "week",
+    modifiedAfterMs: null,
+    modifiedBeforeMs: null,
+    rootId: null,
+    sort: null,
+    descending: false,
+  });
+  core.write("notes.md", "1. Goal", "The work ends in February.", "No paid services.");
+  core.write("Invoice-template.docx", "1. Goal", "The work ends in March.", "No paid services.", "Risks: low-memory PCs.");
+  core.similar = [
+    ["notes.md", "Invoice-template.docx", 85],
+    ["Site-plan-A1.pdf", "Internet-invoice-Jul.pdf", 100],
+  ];
+  for (const file of core.files.slice(3, 9)) file.modifiedMs = new Date(2021, 3, 9).getTime();
 }
 if (options.has("import")) {
   core.importFile = {

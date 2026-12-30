@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 import page from "../index.html?raw";
 import { App } from "../src/app/App";
+import { keyNames, readKeys, writeKeys } from "../src/app/shortcuts";
 import { Store } from "../src/app/store";
 import { PRODUCT_NAME } from "../src/shared/product";
 import { SampleCore, allSettings, fail } from "./sample-core";
@@ -819,4 +820,51 @@ test("similar documents are called likely, with the reason, and compared side by
   expect(core.asked).toEqual(["open notes.md", "open Invoice-template.docx"]);
   await user.click(button("Back to similar documents"));
   await screen.findByRole("region", { name: "Likely related to notes.md" });
+});
+
+test("shortcuts can be changed, and keys that clash are refused with a clear message", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  const sections = within(screen.getByRole("navigation", { name: "Settings sections" }));
+  await user.click(sections.getByRole("button", { name: "Shortcuts" }));
+  expect(button("Reset all")).toHaveProperty("disabled", true);
+  await user.type(screen.getByRole("textbox", { name: "Find a shortcut" }), "folder");
+  await user.click(button("Change shortcut: Show in folder"));
+  const box = screen.getByRole("textbox", { name: "New keys" });
+  await user.click(box);
+  await user.keyboard("{Control>}k{/Control}");
+  expect(screen.getByRole("alert").textContent).toBe("Ctrl+K is already used by “Go to search”. Choose another.");
+  expect(button("Save")).toHaveProperty("disabled", true);
+  await expectAccessible();
+  await user.keyboard("{Control>}c{/Control}");
+  expect(screen.getByRole("alert").textContent).toContain("editing text");
+  await user.keyboard("j");
+  expect(screen.getByRole("alert").textContent).toContain("Hold Ctrl");
+  await user.keyboard("{Control>}{Shift>}J{/Shift}{/Control}");
+  expect(screen.getByRole("alert").textContent).toBe("");
+  await user.click(button("Save"));
+  expect(core.settings["shortcuts.keys"]).toBe("reveal:ctrl+shift+j");
+
+  await user.keyboard("{Control>}k{/Control}setup-tool.exe");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  await user.keyboard("{ArrowDown}{Control>}{Enter}{/Control}");
+  expect(core.asked).toEqual([]);
+  await user.keyboard("{Control>}{Shift>}J{/Shift}{/Control}");
+  expect(core.asked).toEqual(["reveal setup-tool.exe"]);
+
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Reset all"));
+  await waitFor(() => expect(core.settings["shortcuts.keys"]).toBe("none"));
+});
+
+test("shortcuts that were swapped are read, and broken ones fall back to the usual keys", () => {
+  expect(readKeys("search:ctrl+i details:ctrl+k")).toMatchObject({ search: "ctrl+i", details: "ctrl+k" });
+  const usual = readKeys("none");
+  for (const bad of ["search:ctrl+i", "search:ctrl+c", "open:ctrl+j", "unknown:ctrl+j", ":", "search:"]) {
+    expect(readKeys(bad)).toEqual(usual);
+  }
+  expect(writeKeys({ ...usual, names: "ctrl++" })).toBe("names:ctrl++");
+  expect(keyNames("ctrl++")).toEqual(["Ctrl", "+"]);
+  expect(keyNames("ctrl+shift+enter")).toEqual(["Ctrl", "Shift", "Enter"]);
 });

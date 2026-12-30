@@ -3,7 +3,8 @@
 import { FileSearch as FileSearchIcon, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { useNarrow } from "../../app/appearance";
-import { useApp, useAppState, useSetting } from "../../app/context";
+import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
+import { pressed } from "../../app/shortcuts";
 import type { ContentHit } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
@@ -28,6 +29,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
   const on = useSetting("search.contents").value === "on";
   const narrow = useNarrow();
   const actions = useFileActions();
+  const { keys } = useKeys();
   const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
   const { rows, text, more, error, outdated, loadMore, retry } = useResults(query, store.core.searchContents);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -44,7 +46,8 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
     const move: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 };
     const next = move[event.key];
     if (next !== undefined && !event.ctrlKey) goTo(rows[next]);
-    else if (event.key === "Enter") void (event.ctrlKey ? actions.reveal : actions.open)(selected.file);
+    else if (pressed(event) === keys.reveal) void actions.reveal(selected.file);
+    else if (event.key === "Enter" && !event.ctrlKey) void actions.open(selected.file);
     else return;
     event.preventDefault();
   }

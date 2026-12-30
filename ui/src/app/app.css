@@ -786,6 +786,10 @@ mark {
   padding: 0 var(--space-4);
 }
 
+.panel-text.buttons {
+  padding-block: var(--space-3);
+}
+
 .bars {
   display: grid;
   margin: 0;
@@ -1307,4 +1311,19 @@ mark {
 
 .actions > p {
   padding: 0.5rem 0.625rem;
+}
+
+.grouping + .small,
+.dialog .key-box {
+  margin-top: var(--space-3);
+}
+
+.key-box {
+  width: 100%;
+  height: 3rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
 }

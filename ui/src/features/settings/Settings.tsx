@@ -2,12 +2,12 @@ import { Bell, FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shiel
 import type { ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
-import { SHORTCUTS } from "../../app/shortcuts";
-import { Button, Keys, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
+import { Button, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
 import { formatCount, formatNumber } from "../../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
+import { Shortcuts } from "./Shortcuts";
 
 type Section = {
   id: SettingsSection;
@@ -471,22 +471,6 @@ function PrivacyAndData() {
           </Button>
         </Line>
       </Panel>
-    </section>
-  );
-}
-
-function Shortcuts() {
-  return (
-    <section className="group">
-      <h2>Shortcuts</h2>
-      <Panel>
-        {SHORTCUTS.map(([action, keys]) => (
-          <Line key={action} title={action}>
-            <Keys keys={keys} />
-          </Line>
-        ))}
-      </Panel>
-      <p className="small muted">Shortcuts work only while Nearfold is in front.</p>
     </section>
   );
 }

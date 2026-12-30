@@ -124,8 +124,13 @@ The Privacy screen shows the facts. This section holds the controls, and each li
 
 ## Shortcuts
 
-The list appears in stage 1b. Changing a shortcut arrives in stage 4 (APP-12), with a warning if two
-actions share the same keys. Shortcuts work only while Nearfold is in front.
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Shortcuts | Other keys for each action, with "Reset all" | The usual keys | 4 | `shortcuts.keys` |
+
+Every shortcut is listed. Enter and Esc cannot be changed. New keys need Ctrl, and keys that another action
+or text editing uses are refused with the reason. The value names only what was changed, such as
+`search:ctrl+j`. Shortcuts work only while Nearfold is in front.
 
 ## Assistant (stage 3)
 
