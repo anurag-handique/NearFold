@@ -24,6 +24,8 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
 | `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
 | `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `list_similar` | `cursor` | `Page<SimilarGroup>` | From the text in the index; needs "Search inside documents". Took 2.1 s for 50,000 documents on the test PC, without holding the index |
+| `compare_files` | `fileId`, `otherId` | `Comparison` | Text only. `NOT_FOUND` when the text of one is not in the index. At most 2,000 rows |
 | `list_empty_folders` | `cursor` | `Page<EmptyFolder>` | Looks at the disk, for about 2 seconds at most, so a page can be short and still have a next one. A folder counts only when nothing at all is in it |
 | `reveal_folder` | `folderId` | nothing | Checked on the disk like a file |
 | `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
@@ -137,6 +139,23 @@ type FileGroup = {
   id: number; kind: "tag" | "collection"; name: string;
   files: number;               // 0 inside FileDetails, where they are not counted
 };
+type SimilarFile = {
+  file: FileRow; percent: number;   // an estimate in steps of 5, at most 95 unless `sameText`
+  sameText: boolean; sameName: boolean;
+};
+type SimilarGroup = { file: FileRow; others: SimilarFile[]; more: number };  // `file` is the oldest
+
+type CompareSide = { passageId: number; place: Place; text: TextPart[] };    // words that differ are hits
+type CompareRow = {
+  change: number | null;       // null: the same on both sides
+  left: CompareSide | null; right: CompareSide | null;
+  skipped: number;             // without sides: equal parts left out here
+};
+type Comparison = {
+  left: FileRow; right: FileRow; changes: number; rows: CompareRow[];
+  cut: boolean; partial: boolean;
+};
+
 type EmptyFolder = { id: number; displayPath: string };
 type GroupFile = { file: FileRow; addedMs: number };
 

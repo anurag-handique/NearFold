@@ -106,6 +106,38 @@ export type FileGroup = {
   files: number;
 };
 
+export type SimilarFile = {
+  file: FileRow;
+  /** Wording in common with the first file: an estimate, unless the text is the same. */
+  percent: number;
+  sameText: boolean;
+  /** The names differ only in numbers and words such as "final". */
+  sameName: boolean;
+};
+
+/** A document and later ones that are likely to be related to it. */
+export type SimilarGroup = { file: FileRow; others: SimilarFile[]; more: number };
+
+export type CompareSide = { passageId: number; place: Place; text: TextPart[] };
+
+export type CompareRow = {
+  /** The number of the change this belongs to. Null: the same on both sides. */
+  change: number | null;
+  left: CompareSide | null;
+  right: CompareSide | null;
+  /** Without sides: how many equal pieces are left out here. */
+  skipped: number;
+};
+
+export type Comparison = {
+  left: FileRow;
+  right: FileRow;
+  changes: number;
+  rows: CompareRow[];
+  cut: boolean;
+  partial: boolean;
+};
+
 export type EmptyFolder = { id: number; displayPath: string };
 
 export type GroupFile = { file: FileRow; addedMs: number };

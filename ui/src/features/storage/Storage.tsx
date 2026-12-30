@@ -10,15 +10,18 @@ import { Filters } from "../files/Filters";
 import { NEW_SEARCH, NO_FILTERS, hasFilters, toQuery, type FileSearch } from "../files/query";
 import { useAddFolder } from "../use-add-folder";
 import { useAnswer } from "../use-answer";
+import { Compare, type Pair } from "./Compare";
 import { Bars } from "./Bars";
 import { Duplicates } from "./Duplicates";
 import { OldAndEmpty } from "./OldAndEmpty";
+import { Similar } from "./Similar";
 import { byFolder, byType } from "./uses";
 
 const VIEWS = [
   ["types", "By type"],
   ["largest", "Largest files"],
   ["duplicates", "Duplicates"],
+  ["similar", "Similar"],
   ["old", "Old and empty"],
 ] as const;
 
@@ -27,6 +30,10 @@ type StorageProps = { view: StorageView; onView(view: StorageView): void };
 export function Storage({ view, onView }: StorageProps) {
   const { roots } = useAppState();
   const addFolder = useAddFolder();
+  const [pair, setPair] = useState<Pair | null>(null);
+  if (view === "similar" && pair) {
+    return <Compare key={`${pair.left} ${pair.right}`} pair={pair} onClose={() => setPair(null)} />;
+  }
   return (
     <div className="page">
       <div className="spread">
@@ -46,6 +53,7 @@ export function Storage({ view, onView }: StorageProps) {
           {view === "types" && <Types />}
           {view === "largest" && <Largest />}
           {view === "duplicates" && <Duplicates />}
+          {view === "similar" && <Similar onCompare={setPair} />}
           {view === "old" && <OldAndEmpty />}
         </>
       )}

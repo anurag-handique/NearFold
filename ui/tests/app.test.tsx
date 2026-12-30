@@ -787,3 +787,36 @@ test("old files and empty folders are shown as facts, never as safe to delete", 
   expect(screen.queryByRole("button", { name: /delete|clean|remove/i })).toBeNull();
   await expectAccessible();
 });
+
+test("similar documents are called likely, with the reason, and compared side by side", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: allSettings({ "scan.onOpen": "off", "search.contents": "off" }) });
+  core.write("notes.md", "Goal", "The work ends in February.");
+  core.write("Invoice-template.docx", "Goal", "The work ends in March.", "Risks: low-memory PCs.");
+  core.similar = [["notes.md", "Invoice-template.docx", 85]];
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(screen.getByRole("radio", { name: "Similar" }));
+  // Nothing is compared before documents may be read.
+  screen.getByText("Find similar documents");
+  expect(screen.queryByRole("table")).toBeNull();
+  await user.click(button("Read my documents"));
+  await screen.findByRole("region", { name: "Likely related to notes.md" });
+  screen.getByText("About 85% of the wording in common");
+  await expectAccessible();
+
+  await user.click(button("Compare notes.md with Invoice-template.docx"));
+  await screen.findByText(/^2 changes found/);
+  screen.getByText("12 parts the same");
+  await expectAccessible();
+  await user.click(button("Next change"));
+  expect(document.activeElement?.textContent).toContain("The work ends in March.");
+  await user.click(button("Next change"));
+  expect(document.activeElement?.textContent).toContain("Not in this file");
+  expect(button("Next change")).toHaveProperty("disabled", true);
+  // Each difference leads to both originals.
+  await user.click(button("Page 2: open notes.md"));
+  await user.click(button("Page 2: open Invoice-template.docx"));
+  expect(core.asked).toEqual(["open notes.md", "open Invoice-template.docx"]);
+  await user.click(button("Back to similar documents"));
+  await screen.findByRole("region", { name: "Likely related to notes.md" });
+});

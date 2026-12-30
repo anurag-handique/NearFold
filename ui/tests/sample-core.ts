@@ -3,6 +3,7 @@ import type {
   AppError,
   ArchivePage,
   ArchiveRow,
+  Comparison,
   ContentHit,
   DuplicateGroup,
   ErrorCode,
@@ -592,6 +593,41 @@ export class SampleCore implements Core {
   };
   revealFile = async (id: number) => {
     this.asked.push(`reveal ${this.#file(id).name}`);
+  };
+  /** Pairs of similar files by name, with the wording they have in common. */
+  similar: [string, string, number][] = [];
+  #named = (name: string) => {
+    const file = this.files.find((each) => each.name === name);
+    if (!file) throw fail("NOT_FOUND", name);
+    return file;
+  };
+  listSimilar = async () => ({
+    items: this.similar.map(([first, other, percent]) => ({
+      file: this.#named(first),
+      others: [{ file: this.#named(other), percent, sameText: percent === 100, sameName: false }],
+      more: 0,
+    })),
+    nextCursor: null,
+  });
+  /** Page by page: the first page is the same, and every other one is a change. */
+  compareFiles = async (fileId: number, otherId: number): Promise<Comparison> => {
+    const [left, right] = [this.#passages(fileId), this.#passages(otherId)];
+    const side = (passage: (typeof left)[number] | undefined, hit: boolean) =>
+      passage ? { passageId: passage.id, place: passage.place, text: [{ text: passage.text, hit }] } : null;
+    const rows = Array.from({ length: Math.max(left.length, right.length) }, (_, at) => ({
+      change: at === 0 ? null : at,
+      left: side(left[at], at > 0),
+      right: side(right[at], at > 0),
+      skipped: 0,
+    }));
+    return {
+      left: this.#file(fileId),
+      right: this.#file(otherId),
+      changes: rows.length - 1,
+      rows: [{ change: null, left: null, right: null, skipped: 12 }, ...rows],
+      cut: false,
+      partial: false,
+    };
   };
   emptyFolders = ["Temp\\export", "New folder"].map((path, id) => ({ id, displayPath: `D:\\Documents\\${path}` }));
   /** One at a time, so that tests see the next page. */

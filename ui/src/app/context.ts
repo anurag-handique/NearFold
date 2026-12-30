@@ -6,7 +6,7 @@ import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "activity" | "privacy" | "collections" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
-export type StorageView = "types" | "largest" | "duplicates" | "old";
+export type StorageView = "types" | "largest" | "duplicates" | "similar" | "old";
 export type DialogName =
   | { name: "actions" }
   | { name: "manage"; rootId: number }

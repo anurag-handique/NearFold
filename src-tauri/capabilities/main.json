@@ -20,6 +20,8 @@
     "allow-get-file",
     "allow-open-file",
     "allow-reveal-file",
+    "allow-list-similar",
+    "allow-compare-files",
     "allow-list-empty-folders",
     "allow-reveal-folder",
     "allow-get-settings",

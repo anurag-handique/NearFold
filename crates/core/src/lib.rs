@@ -9,6 +9,7 @@
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
+mod compare;
 mod content;
 mod copies;
 mod db;
@@ -28,6 +29,7 @@ mod saved;
 mod scanner;
 mod search;
 mod settings;
+mod similar;
 mod storage;
 mod texts;
 mod transfer;

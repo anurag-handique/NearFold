@@ -951,6 +951,67 @@ mark {
   text-align: start;
 }
 
+/* Similar documents */
+
+.list-similar th:nth-child(2),
+.list-similar th:nth-child(5) {
+  width: 6rem;
+}
+
+.list-similar th:nth-child(3) {
+  width: 7.5rem;
+}
+
+.list-similar th:nth-child(4) {
+  width: 36%;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.compare th,
+.compare td {
+  padding: var(--space-2) var(--space-4);
+  overflow-wrap: anywhere;
+  text-align: start;
+  vertical-align: top;
+}
+
+.compare th {
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.compare th > span {
+  display: block;
+}
+
+.compare th + th,
+.compare td + td {
+  border-inline-start: 1px solid var(--border);
+}
+
+.compare .compare-gap {
+  background: var(--surface-hover);
+  text-align: center;
+}
+
+.compare-removed {
+  background: var(--danger-soft);
+}
+
+.compare-added {
+  background: var(--success-soft);
+}
+
+.compare-place {
+  display: block;
+  font-size: var(--size-caption);
+}
+
 /* Settings */
 
 .settings {

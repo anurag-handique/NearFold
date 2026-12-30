@@ -11,6 +11,7 @@ use crate::jobs::Background;
 use crate::platform;
 use crate::search::{self, Binds};
 use crate::settings;
+use crate::similar;
 use crate::types::{
     ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
     SearchQuery, TextPage, TextPart, TextSummary,
@@ -97,6 +98,9 @@ fn unread() -> String {
 }
 
 pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) -> Result<bool> {
+    if similar::any_without(connection)? {
+        return Ok(true);
+    }
     let mut select = connection.prepare(&unread())?;
     let mut rows = select.query([reader.version()])?;
     while let Some(row) = rows.next()? {
@@ -116,6 +120,9 @@ pub fn run(job: &Background, reader: &dyn DocumentReader) {
 /// as it was read, so a job that was stopped goes on where it was.
 fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
     let connection = db::connect(&job.index)?;
+    if !similar::add_missing(&connection, || job.control.may_continue())? {
+        return Ok(false);
+    }
     let files: Vec<(i64, String)> = connection
         .prepare(&unread())?
         .query_map([reader.version()], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -217,6 +224,7 @@ fn store(
     found: Found,
     passages: &[Passage],
 ) -> Result<bool> {
+    let print = similar::print(passages.iter().map(|passage| passage.text.as_str()));
     let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
     // The person may have switched it off while this document was being read.
     if !settings::is_on(&transaction, settings::CONTENTS)? {
@@ -251,6 +259,7 @@ fn store(
                 text,
             ))?;
         }
+        similar::store(&transaction, file, &print)?;
     }
     transaction.commit()?;
     Ok(true)
@@ -394,7 +403,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<Conte
     })
 }
 
-fn read_place(row: &Row<'_>, at: usize) -> rusqlite::Result<Place> {
+pub fn read_place(row: &Row<'_>, at: usize) -> rusqlite::Result<Place> {
     Ok(Place {
         kind: PlaceKind::parse(row.get_ref(at)?.as_str().unwrap_or_default()),
         number: row.get(at + 1)?,

@@ -8,6 +8,7 @@ import type {
   DuplicateSummary,
   Exclusion,
   ExclusionKind,
+  Comparison,
   EmptyFolder,
   FileDetails,
   FileGroup,
@@ -25,6 +26,7 @@ import type {
   ScanJob,
   SearchQuery,
   Settings,
+  SimilarGroup,
   StorageSummary,
   TextPage,
   TextSummary,
@@ -62,6 +64,8 @@ export type Core = {
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
   revealFile(fileId: number): Promise<void>;
+  listSimilar(cursor?: string): Promise<Page<SimilarGroup>>;
+  compareFiles(fileId: number, otherId: number): Promise<Comparison>;
   /** Looks at the disk, so a page can be short and still have a next one. */
   listEmptyFolders(cursor?: string): Promise<Page<EmptyFolder>>;
   revealFolder(folderId: number): Promise<void>;
@@ -124,6 +128,8 @@ export const tauriCore: Core = {
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),
   revealFile: (fileId) => invoke("reveal_file", { fileId }),
+  listSimilar: (cursor) => invoke("list_similar", { cursor }),
+  compareFiles: (fileId, otherId) => invoke("compare_files", { fileId, otherId }),
   listEmptyFolders: (cursor) => invoke("list_empty_folders", { cursor }),
   revealFolder: (folderId) => invoke("reveal_folder", { folderId }),
   getSettings: () => invoke("get_settings"),

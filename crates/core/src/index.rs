@@ -1,5 +1,6 @@
 //! One open index: folders, scans, search and settings.
 
+use crate::compare;
 use crate::copies::{self, Peek};
 use crate::db;
 use crate::empty;
@@ -15,14 +16,15 @@ use crate::saved;
 use crate::scanner::{Pace, Wish, lock};
 use crate::search;
 use crate::settings;
+use crate::similar;
 use crate::storage;
 use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
-    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileGroup,
-    FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root,
-    RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, TextPage, TextSummary,
-    WindowPlace,
+    Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails,
+    FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, Page,
+    PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery,
+    SimilarGroup, TextPage, TextSummary, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -486,6 +488,31 @@ impl Index {
 
     pub(crate) fn place_of(&self, id: i64) -> Result<opening::Place> {
         opening::Place::load(&lock(&self.reader), id)
+    }
+
+    pub(crate) fn similar_documents(&self) -> Result<Vec<similar::Known>> {
+        similar::load(&lock(&self.reader))
+    }
+
+    pub(crate) fn similar_page(
+        &self,
+        groups: Vec<similar::Group>,
+        cursor: Option<&str>,
+    ) -> Result<Page<SimilarGroup>> {
+        similar::page(&lock(&self.reader), groups, cursor)
+    }
+
+    pub(crate) fn document(&self, file: i64) -> Result<compare::Document> {
+        compare::load(&lock(&self.reader), file)
+    }
+
+    pub(crate) fn comparison(
+        &self,
+        files: [i64; 2],
+        documents: &[compare::Document; 2],
+        changes: compare::Changes,
+    ) -> Result<Comparison> {
+        compare::answer(&lock(&self.reader), files, documents, changes)
     }
 
     pub(crate) fn empty_candidates(&self, start: usize) -> Result<Vec<empty::Candidate>> {

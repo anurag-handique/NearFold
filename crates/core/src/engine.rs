@@ -1,6 +1,7 @@
 //! Owns the data folder: opens the index, keeps a second copy of the app out, and resets.
 
 use crate::archive::{self, Listing};
+use crate::compare;
 use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::Index;
@@ -11,9 +12,13 @@ use crate::platform;
 use crate::policy::SystemFolders;
 use crate::rebuild;
 use crate::scanner::lock;
+use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
-use crate::types::{ArchivePage, EmptyFolder, ImportPreview, Page, RebuildResult, StorageSummary};
+use crate::types::{
+    ArchivePage, Comparison, EmptyFolder, ImportPreview, Page, RebuildResult, SimilarGroup,
+    StorageSummary,
+};
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -124,6 +129,24 @@ impl Engine {
     /// Selects a file in the system's file manager. Works for every type.
     pub fn reveal_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
         self.with(|index| index.place_of(id))?.reveal(launcher)
+    }
+
+    /// Documents that are likely to be related, by the wording they have in common.
+    pub fn list_similar(&self, cursor: Option<&str>) -> Result<Page<SimilarGroup>> {
+        let documents = self.with(|index| index.similar_documents())?;
+        // The index is free while they are compared.
+        let groups = similar::group(&documents);
+        self.with(|index| index.similar_page(groups, cursor))
+    }
+
+    /// The differences between the text of two documents, as it is in the index.
+    pub fn compare_files(&self, left: i64, right: i64) -> Result<Comparison> {
+        let documents = [
+            self.with(|index| index.document(left))?,
+            self.with(|index| index.document(right))?,
+        ];
+        let changes = compare::compare(&documents[0], &documents[1]);
+        self.with(|index| index.comparison([left, right], &documents, changes))
     }
 
     /// Folders that are empty on the disk now, of those the last scan found nothing in.

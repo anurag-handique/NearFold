@@ -117,9 +117,9 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **APP-12 Shortcut list and custom shortcuts** (could, UI). Clashing keys are refused with a clear message. Needs APP-11.
 - [x] **SRC-06 Saved searches** (could, UI). A saved search returns current results. Needs SRC-02.
 - [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03.
-- [ ] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05.
+- [x] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05. Compares the text of documents; pictures are not compared.
 - [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03.
-- [ ] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
+- [x] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
 - [x] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
 - [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02.
 - [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01.

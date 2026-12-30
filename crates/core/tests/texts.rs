@@ -496,3 +496,144 @@ fn a_document_is_shown_in_parts_as_plain_text() {
     assert_eq!(start.items[0].place.number, Some(1));
     assert!(!start.has_earlier && start.has_later);
 }
+
+/// Sentences that are the same each time, with some of them replaced.
+fn letter(replaced: std::ops::Range<usize>, by: &str) -> String {
+    (0..60)
+        .map(|at| {
+            if replaced.contains(&at) {
+                format!("{by} number {at} is new here and says something else.\n")
+            } else {
+                format!(
+                    "Clause {at} binds tenant {} and owner {}.\n",
+                    at * 7,
+                    at * 11
+                )
+            }
+        })
+        .collect()
+}
+
+/// "first <- other: percentage", with what was found about the text and the name.
+fn alike(setup: &Setup) -> Vec<String> {
+    let page = setup.engine.list_similar(None).unwrap();
+    let mut lines: Vec<String> = page
+        .items
+        .iter()
+        .flat_map(|group| {
+            group.others.iter().map(|other| {
+                format!(
+                    "{} <- {}: {}{}{}",
+                    group.file.name,
+                    other.file.name,
+                    other.percent,
+                    if other.same_text { " same text" } else { "" },
+                    if other.same_name { " same name" } else { "" }
+                )
+            })
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
+/// Gives a file a date, so that the order of the documents is known.
+fn date(setup: &Setup, name: &str, day: u64) {
+    let file = File::options()
+        .write(true)
+        .open(setup.files.join(name))
+        .unwrap();
+    file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(86_400 * (10_000 + day)))
+        .unwrap();
+}
+
+#[test]
+fn similar_documents_are_found_with_the_reason_and_compared() {
+    let (setup, reader) = setup();
+    setup.write("lease-v1.doc", &letter(0..0, ""));
+    setup.write("lease-v2.doc", &letter(5..8, "Paragraph"));
+    setup.write("contract.txt", &letter(0..0, "").replace('\n', "  \n"));
+    setup.write("exact copy.doc", &letter(0..0, ""));
+    setup.write("unrelated.doc", &letter(0..60, "Chapter"));
+    setup.write("short.txt", "Too short to compare.");
+    setup.write("short 2.txt", "Too short to compare.");
+    for (day, name) in [
+        "lease-v1.doc",
+        "lease-v2.doc",
+        "contract.txt",
+        "exact copy.doc",
+        "unrelated.doc",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        date(&setup, name, day as u64);
+    }
+    update(&setup).unwrap();
+    let found = alike(&setup);
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert_eq!(found[0], "lease-v1.doc <- contract.txt: 100 same text");
+    assert_eq!(found[1], "lease-v1.doc <- exact copy.doc: 100 same text");
+    let version = &found[2];
+    assert!(
+        version.starts_with("lease-v1.doc <- lease-v2.doc: ") && version.ends_with(" same name")
+    );
+    let percent: i64 = version
+        .split(' ')
+        .find_map(|word| word.parse().ok())
+        .unwrap();
+    assert!((80..=95).contains(&percent), "{version}");
+
+    // Once copies were looked for, an exact copy is left to that list.
+    let copies = setup.engine.with(|index| index.find_duplicates()).unwrap();
+    wait(&setup.engine, copies.id);
+    assert_eq!(alike(&setup).len(), 2);
+
+    let id = |name: &str| {
+        let rows = setup.find(name);
+        rows.iter().find(|row| row.name == name).unwrap().id
+    };
+    let (one, two) = (id("lease-v1.doc"), id("lease-v2.doc"));
+    let comparison = setup.engine.compare_files(one, two).unwrap();
+    assert_eq!((comparison.changes, comparison.cut), (1, false));
+    assert_eq!(comparison.right.name, "lease-v2.doc");
+    let changed: Vec<_> = comparison
+        .rows
+        .iter()
+        .filter(|row| row.change.is_some())
+        .collect();
+    assert_eq!(changed.len(), 3);
+    assert_eq!(
+        plain(&changed[0].right.as_ref().unwrap().text),
+        "Paragraph number 5 is new here and says something else."
+    );
+    assert_eq!(setup.engine.compare_files(one, one).unwrap().changes, 0);
+    let image = setup.engine.compare_files(one, 999_999).unwrap_err();
+    assert_eq!(image.code, ErrorCode::NotFound);
+
+    // An index from before this existed: the prints are made from the stored text, without the files.
+    let read = reader.documents.load(Ordering::Relaxed);
+    let setup = reopen(setup, None);
+    let data = setup.temp.path().join("data").join("index.db");
+    let before = alike(&setup);
+    let raw = rusqlite::Connection::open(data).unwrap();
+    raw.execute("DELETE FROM document_prints", []).unwrap();
+    drop(raw);
+    assert!(alike(&setup).is_empty());
+    let setup = reopen(setup, Some(Arc::clone(&reader)));
+    assert_eq!(update(&setup).unwrap().state, JobState::Completed);
+    assert_eq!(alike(&setup), before);
+    assert_eq!(reader.documents.load(Ordering::Relaxed), read);
+
+    // Switching document text off takes the prints with it.
+    setup
+        .engine
+        .with(|index| index.set_setting("search.contents", "off"))
+        .unwrap();
+    assert!(alike(&setup).is_empty());
+    let left: i64 = rusqlite::Connection::open(setup.temp.path().join("data").join("index.db"))
+        .unwrap()
+        .query_row("SELECT count(*) FROM document_prints", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
+}

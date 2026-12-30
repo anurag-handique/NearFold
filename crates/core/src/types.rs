@@ -239,6 +239,60 @@ pub struct FileGroup {
     pub files: i64,
 }
 
+/// A document and later ones that are likely to be related to it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarGroup {
+    pub file: FileRow,
+    pub others: Vec<SimilarFile>,
+    /// Members that are not in `others`, because there are too many.
+    pub more: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarFile {
+    pub file: FileRow,
+    /// Wording in common with the first file: an estimate, unless the text is the same.
+    pub percent: i64,
+    pub same_text: bool,
+    /// The names differ only in numbers and words such as "final".
+    pub same_name: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Comparison {
+    pub left: FileRow,
+    pub right: FileRow,
+    pub changes: i64,
+    pub rows: Vec<CompareRow>,
+    /// There are more changes than rows were given for.
+    pub cut: bool,
+    /// Some of the text of one of them was not read.
+    pub partial: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareRow {
+    /// The number of the change this belongs to, from 1. `None`: the same on both sides.
+    pub change: Option<i64>,
+    pub left: Option<CompareSide>,
+    pub right: Option<CompareSide>,
+    /// Without sides: how many equal pieces are left out here.
+    pub skipped: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareSide {
+    pub passage_id: i64,
+    pub place: Place,
+    /// Words that differ are marked, when enough of the rest is the same.
+    pub text: Vec<TextPart>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyFolder {

@@ -17,6 +17,8 @@ fn main() {
         "get_file",
         "open_file",
         "reveal_file",
+        "list_similar",
+        "compare_files",
         "list_empty_folders",
         "reveal_folder",
         "get_settings",
