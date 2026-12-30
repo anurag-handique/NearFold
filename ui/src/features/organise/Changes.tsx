@@ -5,7 +5,7 @@ import type { Change, ChangeItem } from "../../bridge/types";
 import { Button, Line, Panel } from "../../shared/controls";
 import { capitalise, formatCount, formatWhen } from "../../shared/format";
 import { useChanges } from "./use-changes";
-import { SORTED, moveReason } from "./words";
+import { SORTED, inStyle, moveReason } from "./words";
 
 /** What Nearfold moved, with a way back. */
 export function Changes() {
@@ -109,8 +109,8 @@ function Items({ change }: { change: Change }) {
         <tbody>
           {items.map((item) => (
             <tr key={item.id}>
-              <td className="path">{item.from.replaceAll("/", "\\")}</td>
-              <td className="path">{item.to.replaceAll("/", "\\")}</td>
+              <td className="path">{inStyle(item.from, change.folder)}</td>
+              <td className="path">{inStyle(item.to, change.folder)}</td>
               <td className="muted">
                 {item.reason && item.state !== "returned"
                   ? `${item.state === "moved" ? "Not moved back" : STATES[item.state]}: ${moveReason(item.reason).toLowerCase()}`

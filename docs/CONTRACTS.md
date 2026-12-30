@@ -36,6 +36,12 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
 | `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
 | `list_copies` | `fileId`, `cursor?` | `Page<CopyRow>` | The files with the same contents as this one, itself included |
+| `list_loose_folders` | none | `LooseFolder[]` or `null` | Folders with two or more files of their own, at most 200. `null` when this version cannot move files; the interface then shows nothing about it, and the next five commands are refused |
+| `plan_moves` | `folderId`, `by` | `MovePlan` | Changes nothing. At most 1,000 files. Only the last plan can be approved |
+| `approve_moves` | `planId`, `numbers` | `ScanJob` | Moves the files with these numbers and no others. Works once for each plan. A scan of the folder follows by itself |
+| `undo_change` | `changeId` | `ScanJob` | Moves files back, unless the old name is taken by now |
+| `list_changes` | none | `Change[]` | The last 50, newest first. Finds out first how far a stopped move got |
+| `list_change_items` | `changeId`, `cursor?` | `Page<ChangeItem>` | Every file of a change, and why one was not moved |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 
 One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
@@ -83,7 +89,7 @@ type Root = {
 };
 
 type ScanJob = {
-  id: number; kind: "scan" | "copies";
+  id: number; kind: "scan" | "copies" | "moves";
   rootId: number;              // 0 for a check for copies
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
@@ -150,6 +156,29 @@ type StorageSummary = {
   byRoot: { rootId: number; bytes: number }[];
 };
 
+type LooseFolder = { id: number; displayPath: string; files: number };
+
+type MovePlan = {
+  id: number; folder: string; by: "type" | "month"; more: boolean;
+  items: {
+    number: number; name: string; newFolder: string; newName: string;
+    renamed: boolean;            // the name is taken there, so the file would get a new one
+    problem: string | null;      // why it cannot be moved
+  }[];
+};
+
+type Change = {
+  id: number; by: "type" | "month"; folder: string; createdMs: number;
+  state: "moving" | "undoing" | "ended";
+  moved: number; kept: number; returned: number;  // where the files are now
+};
+
+type ChangeItem = {
+  id: number; from: string; to: string;  // inside the approved folder
+  state: "waiting" | "moving" | "moved" | "kept" | "returning" | "returned";
+  reason: string | null;
+};
+
 type RebuildResult = {
   folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean;
 };
@@ -173,6 +202,8 @@ type ErrorCode =
 - A check for copies adds `changed` (not the file that was scanned, or changed while it was read) and
   `same_file` (another name of a file already compared). Its `path` is the full path; a scan gives the path
   inside the folder.
+- A file that was not moved has `name_taken`, `changed`, `in_use`, `no_folder`, `disk_full`, `other_drive`,
+  `stopped`, or one of the reasons above.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.

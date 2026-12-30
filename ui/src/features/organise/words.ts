@@ -20,3 +20,8 @@ const REASONS: Record<string, string> = {
 export function moveReason(reason: string): string {
   return REASONS[reason] ?? "Could not be moved";
 }
+
+/** Writes a path from the core with the separator that the folder's own path uses. */
+export function inStyle(path: string, folder: string): string {
+  return folder.includes("/") ? path : path.replaceAll("/", "\\");
+}

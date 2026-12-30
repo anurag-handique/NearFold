@@ -375,6 +375,7 @@ pub fn settle(data: &Path) -> Result<()> {
         // Without its drive the answer has to wait; undoing asks again.
         if let Ok(work) = Work::load(&journal, change) {
             work.settle()?;
+            work.tidy(false)?;
         }
         journal.execute("UPDATE changes SET task = NULL WHERE id = ?1", [change])?;
     }
@@ -538,9 +539,7 @@ fn work(organise: &Organise) -> Result<bool> {
     work.settle()?;
     let undo = task == "undo";
     let done = work.each(&organise.control, undo)?;
-    if undo && done {
-        work.remove_folders()?;
-    }
+    work.tidy(undo && done)?;
     journal.execute(
         "UPDATE items SET state = 'kept', reason = 'stopped' WHERE change_id = ?1 AND state = 'waiting'",
         [change],
@@ -809,8 +808,18 @@ impl<'a> Work<'a> {
         Ok(Ok(held))
     }
 
-    /// Removes the folders that Nearfold made, the deepest first. The system only removes empty ones.
-    fn remove_folders(&self) -> Result<()> {
+    /// Removes the folders that Nearfold made, the deepest first. The system only removes empty ones. While
+    /// moved files are still in their new place this is done only when `always` is set.
+    fn tidy(&self, always: bool) -> Result<()> {
+        let in_use: bool = self.journal.query_row(
+            "SELECT EXISTS (SELECT 1 FROM items
+                 WHERE change_id = ?1 AND state IN ('moved','moving','returning'))",
+            [self.change],
+            |row| row.get(0),
+        )?;
+        if in_use && !always {
+            return Ok(());
+        }
         let folders: Vec<(i64, String)> = self
             .journal
             .prepare("SELECT id, path FROM folders WHERE change_id = ?1 ORDER BY id DESC")?

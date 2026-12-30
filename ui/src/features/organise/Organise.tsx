@@ -9,7 +9,7 @@ import { formatCount, formatNumber } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
 import { useAnswer } from "../use-answer";
 import { useChanges } from "./use-changes";
-import { SORTED, moveReason } from "./words";
+import { SORTED, inStyle, moveReason } from "./words";
 
 const askFolders = (core: Core) => core.listLooseFolders();
 
@@ -183,7 +183,7 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
                 {item.problem === null && (
                   <span className="with-icon">
                     <ArrowRight className="icon" aria-hidden />
-                    {`${item.newFolder}\\${item.newName}`}
+                    {inStyle(`${item.newFolder}/${item.newName}`, plan.folder)}
                   </span>
                 )}
               </td>

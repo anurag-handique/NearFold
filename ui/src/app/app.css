@@ -731,6 +731,10 @@ mark {
   min-width: 0;
 }
 
+.organise-choice select {
+  width: 100%;
+}
+
 .organise-note {
   padding: 0 var(--space-3) var(--space-3);
 }
