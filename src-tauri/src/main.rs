@@ -32,6 +32,8 @@ fn main() {
             commands::get_file,
             commands::open_file,
             commands::reveal_file,
+            commands::list_empty_folders,
+            commands::reveal_folder,
             commands::get_settings,
             commands::set_setting,
             commands::get_privacy_status,
@@ -163,7 +165,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 48);
+        assert_eq!(permissions.len(), 50);
         assert!(capability.get("remote").is_none());
     }
 

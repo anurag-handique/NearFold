@@ -1,6 +1,7 @@
 //! Owns the data folder: opens the index, keeps a second copy of the app out, and resets.
 
 use crate::archive::{self, Listing};
+use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::Index;
 use crate::log::{Event, Log};
@@ -12,7 +13,7 @@ use crate::rebuild;
 use crate::scanner::lock;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
-use crate::types::{ArchivePage, ImportPreview, RebuildResult, StorageSummary};
+use crate::types::{ArchivePage, EmptyFolder, ImportPreview, Page, RebuildResult, StorageSummary};
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -123,6 +124,18 @@ impl Engine {
     /// Selects a file in the system's file manager. Works for every type.
     pub fn reveal_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
         self.with(|index| index.place_of(id))?.reveal(launcher)
+    }
+
+    /// Folders that are empty on the disk now, of those the last scan found nothing in.
+    pub fn list_empty_folders(&self, cursor: Option<&str>) -> Result<Page<EmptyFolder>> {
+        let start = empty::read_cursor(cursor)?;
+        // The index is free while the disk is read.
+        let candidates = self.with(|index| index.empty_candidates(start))?;
+        Ok(empty::check(candidates, start))
+    }
+
+    pub fn reveal_folder(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
+        self.with(|index| index.folder_place(id))?.reveal(launcher)
     }
 
     /// The type a file's contents show, when its name says otherwise. Reads the first few KiB, once for

@@ -12,12 +12,14 @@ import { useAddFolder } from "../use-add-folder";
 import { useAnswer } from "../use-answer";
 import { Bars } from "./Bars";
 import { Duplicates } from "./Duplicates";
+import { OldAndEmpty } from "./OldAndEmpty";
 import { byFolder, byType } from "./uses";
 
 const VIEWS = [
   ["types", "By type"],
   ["largest", "Largest files"],
   ["duplicates", "Duplicates"],
+  ["old", "Old and empty"],
 ] as const;
 
 type StorageProps = { view: StorageView; onView(view: StorageView): void };
@@ -44,6 +46,7 @@ export function Storage({ view, onView }: StorageProps) {
           {view === "types" && <Types />}
           {view === "largest" && <Largest />}
           {view === "duplicates" && <Duplicates />}
+          {view === "old" && <OldAndEmpty />}
         </>
       )}
     </div>

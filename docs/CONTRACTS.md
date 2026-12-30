@@ -24,6 +24,8 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
 | `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
 | `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `list_empty_folders` | `cursor` | `Page<EmptyFolder>` | Looks at the disk, for about 2 seconds at most, so a page can be short and still have a next one. A folder counts only when nothing at all is in it |
+| `reveal_folder` | `folderId` | nothing | Checked on the disk like a file |
 | `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
 | `export_settings` | `withRules` | `true`, or `false` when cancelled | Rust opens the system's save dialog, which asks before a file is replaced. Only a `.json` file outside Nearfold's own folder. Approved folders are never in the file; skip rules that apply everywhere are, only when `withRules` is true |
 | `choose_import` | none | `ImportPreview` or `null` | Rust opens the system's dialog and reads at most 256 KiB. Every part is checked, and one wrong part refuses the whole file. Changes nothing |
@@ -135,6 +137,7 @@ type FileGroup = {
   id: number; kind: "tag" | "collection"; name: string;
   files: number;               // 0 inside FileDetails, where they are not counted
 };
+type EmptyFolder = { id: number; displayPath: string };
 type GroupFile = { file: FileRow; addedMs: number };
 
 type SavedChoices = {          // what was chosen, never what was found

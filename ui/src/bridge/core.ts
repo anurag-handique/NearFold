@@ -8,6 +8,7 @@ import type {
   DuplicateSummary,
   Exclusion,
   ExclusionKind,
+  EmptyFolder,
   FileDetails,
   FileGroup,
   FileRow,
@@ -61,6 +62,9 @@ export type Core = {
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
   revealFile(fileId: number): Promise<void>;
+  /** Looks at the disk, so a page can be short and still have a next one. */
+  listEmptyFolders(cursor?: string): Promise<Page<EmptyFolder>>;
+  revealFolder(folderId: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: string): Promise<Settings>;
   /** Rust opens the system's dialogs, so no path comes here. False or null means cancelled. */
@@ -120,6 +124,8 @@ export const tauriCore: Core = {
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),
   revealFile: (fileId) => invoke("reveal_file", { fileId }),
+  listEmptyFolders: (cursor) => invoke("list_empty_folders", { cursor }),
+  revealFolder: (folderId) => invoke("reveal_folder", { folderId }),
   getSettings: () => invoke("get_settings"),
   setSetting: (key, value) => invoke("set_setting", { key, value }),
   exportSettings: (withRules) => invoke("export_settings", { withRules }),

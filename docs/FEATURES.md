@@ -120,7 +120,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05.
 - [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03.
 - [ ] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
-- [ ] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
+- [x] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
 - [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02.
 - [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01.
 - [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04.

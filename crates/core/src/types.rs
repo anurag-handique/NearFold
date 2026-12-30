@@ -239,6 +239,13 @@ pub struct FileGroup {
     pub files: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmptyFolder {
+    pub id: i64,
+    pub display_path: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupFile {

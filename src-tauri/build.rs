@@ -17,6 +17,8 @@ fn main() {
         "get_file",
         "open_file",
         "reveal_file",
+        "list_empty_folders",
+        "reveal_folder",
         "get_settings",
         "set_setting",
         "get_privacy_status",

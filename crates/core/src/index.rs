@@ -2,6 +2,7 @@
 
 use crate::copies::{self, Peek};
 use crate::db;
+use crate::empty;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
 use crate::groups;
@@ -485,6 +486,14 @@ impl Index {
 
     pub(crate) fn place_of(&self, id: i64) -> Result<opening::Place> {
         opening::Place::load(&lock(&self.reader), id)
+    }
+
+    pub(crate) fn empty_candidates(&self, start: usize) -> Result<Vec<empty::Candidate>> {
+        empty::candidates(&lock(&self.reader), start)
+    }
+
+    pub(crate) fn folder_place(&self, id: i64) -> Result<opening::FolderPlace> {
+        opening::FolderPlace::load(&lock(&self.reader), id)
     }
 
     /// Every setting this version supports.

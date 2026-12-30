@@ -2,10 +2,10 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    ArchivePage, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion,
-    ExclusionKind, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, Page,
-    PrivacyStatus, RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError, ScanJob,
-    SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
+    ArchivePage, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, EmptyFolder, Engine, Error,
+    Exclusion, ExclusionKind, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview,
+    Page, PrivacyStatus, RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError,
+    ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -250,6 +250,19 @@ pub fn open_file(app: State<'_, App>, file_id: i64) -> Result<()> {
 #[command(async)]
 pub fn reveal_file(app: State<'_, App>, file_id: i64) -> Result<()> {
     app.engine()?.reveal_file(file_id, &SystemLauncher)
+}
+
+#[command(async)]
+pub fn list_empty_folders(
+    app: State<'_, App>,
+    cursor: Option<String>,
+) -> Result<Page<EmptyFolder>> {
+    app.engine()?.list_empty_folders(cursor.as_deref())
+}
+
+#[command(async)]
+pub fn reveal_folder(app: State<'_, App>, folder_id: i64) -> Result<()> {
+    app.engine()?.reveal_folder(folder_id, &SystemLauncher)
 }
 
 type Settings = BTreeMap<&'static str, String>;

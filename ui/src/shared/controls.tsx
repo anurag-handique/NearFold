@@ -34,13 +34,13 @@ export function Panel({ title, action, children }: { title?: string; action?: Re
   );
 }
 
-type LineProps = { icon?: LucideIcon; title: ReactNode; detail?: ReactNode; children?: ReactNode };
+type LineProps = { icon?: LucideIcon; /** In place of an icon. */ mark?: ReactNode; title: ReactNode; detail?: ReactNode; children?: ReactNode };
 
 /** One line in a panel: an icon, a title with a smaller line under it, then a status or control. */
-export function Line({ icon: Icon, title, detail, children }: LineProps) {
+export function Line({ icon: Icon, mark, title, detail, children }: LineProps) {
   return (
     <div className="line">
-      {Icon && <Icon className="icon icon-large" aria-hidden />}
+      {Icon ? <Icon className="icon icon-large" aria-hidden /> : mark}
       <div className="line-text">
         <div>{title}</div>
         {detail && <p className="small muted">{detail}</p>}

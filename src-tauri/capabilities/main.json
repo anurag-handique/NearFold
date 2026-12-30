@@ -20,6 +20,8 @@
     "allow-get-file",
     "allow-open-file",
     "allow-reveal-file",
+    "allow-list-empty-folders",
+    "allow-reveal-folder",
     "allow-get-settings",
     "allow-set-setting",
     "allow-get-privacy-status",

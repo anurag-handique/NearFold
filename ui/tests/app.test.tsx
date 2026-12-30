@@ -770,3 +770,20 @@ test("a file is put in collections and given tags, found there, and taken out ag
   expect(core.groups.map(({ name }) => name).toSorted()).toEqual(["Office move", "receipts", "urgent"]);
   expect(core.files).toHaveLength(40);
 });
+
+test("old files and empty folders are shown as facts, never as safe to delete", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  for (const file of core.files.slice(0, 2)) file.modifiedMs = new Date(2020, 1, 1).getTime();
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(screen.getByRole("radio", { name: "Old and empty" }));
+  screen.getByText("Old or unused does not mean safe to delete. Open the folder and decide.");
+  const old = within(await screen.findByRole("region", { name: "Not changed in 3 years" }));
+  await waitFor(() => expect(old.getAllByRole("button")).toHaveLength(2));
+  await user.click(old.getByRole("button", { name: "Show Laptop-Invoice-2025.pdf" }));
+  await user.click(button("Look for more"));
+  await user.click(await screen.findByRole("button", { name: "Show D:\\Documents\\New folder" }));
+  expect(core.asked).toEqual(["reveal Laptop-Invoice-2025.pdf", "reveal D:\\Documents\\New folder"]);
+  expect(screen.queryByRole("button", { name: /delete|clean|remove/i })).toBeNull();
+  await expectAccessible();
+});

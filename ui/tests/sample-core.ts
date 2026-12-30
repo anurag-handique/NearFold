@@ -593,6 +593,18 @@ export class SampleCore implements Core {
   revealFile = async (id: number) => {
     this.asked.push(`reveal ${this.#file(id).name}`);
   };
+  emptyFolders = ["Temp\\export", "New folder"].map((path, id) => ({ id, displayPath: `D:\\Documents\\${path}` }));
+  /** One at a time, so that tests see the next page. */
+  listEmptyFolders = async (cursor?: string) => {
+    const at = Number(cursor ?? 0);
+    return {
+      items: this.emptyFolders.slice(at, at + 1),
+      nextCursor: this.emptyFolders.length > at + 1 ? String(at + 1) : null,
+    };
+  };
+  revealFolder = async (id: number) => {
+    this.asked.push(`reveal ${this.emptyFolders.find((each) => each.id === id)?.displayPath}`);
+  };
   getSettings = async () => ({ ...this.settings });
   setSetting = async (key: string, value: string) => {
     if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");

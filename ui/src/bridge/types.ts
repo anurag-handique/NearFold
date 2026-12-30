@@ -106,6 +106,8 @@ export type FileGroup = {
   files: number;
 };
 
+export type EmptyFolder = { id: number; displayPath: string };
+
 export type GroupFile = { file: FileRow; addedMs: number };
 
 export type FileRow = {
