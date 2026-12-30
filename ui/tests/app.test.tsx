@@ -467,6 +467,8 @@ test("text is found inside documents, shown at its place and can be switched off
   await user.click(rail().getByRole("button", { name: "Files" }));
   // Nothing is stored until the person agrees.
   screen.getByText(/The index is not encrypted/);
+  // It has not looked, so it gives no count.
+  expect(screen.queryByText(/best match first/)).toBeNull();
   await expectAccessible();
   await user.click(button("Read my documents"));
   await waitFor(() => expect(core.jobs[0]?.kind).toBe("texts"));

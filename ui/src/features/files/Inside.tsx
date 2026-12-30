@@ -66,7 +66,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
           <Filters search={search} onChange={onChange} />
           <span className="filters-end">
             <output className="small muted">
-              {rows && text.trim() && `${more ? "First " : ""}${formatCount(rows.length, "place")}, best match first`}
+              {on && rows && text.trim() && `${more ? "First " : ""}${formatCount(rows.length, "place")}, best match first`}
             </output>
             {outdated && (
               <Button small icon={RefreshCw} title="The index has changed since this list was made" onClick={retry}>
