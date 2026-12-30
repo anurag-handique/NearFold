@@ -5,8 +5,7 @@
 
 use crate::Writer;
 use std::io;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
 const MODIFIED: u64 = 1_600_000_000;
 /// 2 January 1980 and 1 January 2099.
@@ -27,7 +26,6 @@ const NAMES: &[&str] = &[
     "it's a 'quoted' name; DROP TABLE files;--.txt",
     "&lt;img src=x onerror=alert(1)&gt;.txt",
     "  leading spaces.txt",
-    ".hidden-style",
     "no extension",
     "many.dots.in.this.name.tar.gz",
     "UPPER.TXT",
@@ -45,6 +43,14 @@ pub fn write(writer: &mut Writer) -> io::Result<()> {
     // 255 characters: the longest single name that Windows and Linux both allow.
     let longest = format!("{}.txt", "n".repeat(251));
     writer.file(&names.join(longest), b"A long name.\n", MODIFIED)?;
+    // An ordinary file on Windows. Linux hides it, so a scan would skip it there.
+    if cfg!(windows) {
+        writer.file(
+            &names.join(".hidden-style"),
+            b"An awkward name.\n",
+            MODIFIED,
+        )?;
+    }
     // Real markup is a legal file name on Linux, but not on Windows.
     if cfg!(unix) {
         let name = names.join("<img src=x onerror=alert(1)>.txt");
@@ -103,11 +109,11 @@ pub fn write(writer: &mut Writer) -> io::Result<()> {
 fn link_to_itself(folder: &Path) -> io::Result<()> {
     // A junction needs no administrator rights, but the standard library cannot create one yet.
     // Every argument is fixed text; the folder is passed as the working directory only.
-    let result = Command::new("cmd")
+    let result = std::process::Command::new("cmd")
         .args(["/D", "/C", "mklink", "/J", "loop", "."])
         .current_dir(folder)
         .output()?;
-    let link: PathBuf = folder.join("loop");
+    let link = folder.join("loop");
     if result.status.success() && link.is_symlink() {
         Ok(())
     } else {

@@ -188,17 +188,24 @@ fn default_and_custom_skip_rules_are_followed() {
     assert_eq!(setup.names("system").len(), 1);
 }
 
-#[cfg(windows)]
 #[test]
 fn hidden_files_are_skipped_until_asked_for() {
     let setup = Setup::new();
-    let path = setup.write("hidden.txt", "x");
-    let result = std::process::Command::new("attrib")
-        .arg("+h")
-        .arg(&path)
-        .status()
-        .unwrap();
-    assert!(result.success());
+    // Linux hides by name, Windows by a mark on the file.
+    let name = if cfg!(windows) {
+        "hidden.txt"
+    } else {
+        ".hidden.txt"
+    };
+    let path = setup.write(name, "x");
+    if cfg!(windows) {
+        let result = std::process::Command::new("attrib")
+            .arg("+h")
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(result.success());
+    }
     let root = setup.add();
     setup.scan(&root);
     assert!(setup.names("").is_empty());
@@ -207,7 +214,7 @@ fn hidden_files_are_skipped_until_asked_for() {
         .with(|index| index.set_setting("scan.skipHidden", "off"))
         .unwrap();
     setup.scan(&root);
-    assert_eq!(setup.names(""), ["hidden.txt"]);
+    assert_eq!(setup.names(""), [name]);
 }
 
 #[test]

@@ -66,7 +66,6 @@ fn typed_symbols_are_only_text() {
     for text in [
         "\"",
         "\"\"\"",
-        "*",
         "plain OR done",
         "name:plain",
         "NEAR(a b)",
@@ -74,6 +73,9 @@ fn typed_symbols_are_only_text() {
     ] {
         assert!(setup.find(text).is_empty(), "{text:?}");
     }
+    // Only Linux allows a star in a name.
+    let starred: &[&str] = if cfg!(windows) { &[] } else { &["a(b)*c.md"] };
+    assert_eq!(setup.names("*"), starred);
     assert_eq!(setup.find("").len(), names.len());
 }
 
