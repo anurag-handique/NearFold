@@ -1,5 +1,6 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
-// Add ?new for the first run, ?files=100000 for a long list, or ?offline for a missing drive.
+// Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive
+// or ?copies for a finished check for copies.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -10,13 +11,14 @@ const core = new SampleCore({
   files,
   speed: Number(options.get("speed") ?? files / 40),
 });
+if (options.has("copies")) core.checkedMs = Date.now();
 if (options.has("offline")) core.disconnect("E:\\Backup");
 for (const [key, value] of options) if (key in core.settings) core.settings[key] = value;
 const failure = options.get("fail");
 if (failure === "damaged") {
   core.listRoots = () =>
     Promise.reject(
-      fail("INDEX_DAMAGED", "The index is damaged. Your files are not affected. Delete the index and scan again."),
+      fail("INDEX_DAMAGED", "The index is damaged. Your files are not affected. Rebuild the index to go on."),
     );
 }
 if (failure === "search") {

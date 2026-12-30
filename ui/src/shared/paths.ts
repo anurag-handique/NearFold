@@ -9,6 +9,12 @@ export function lastPart(path: string): string {
   return parts.at(-1) ?? path;
 }
 
+/** `Documents\Projects`, so that folders with the same name can be told apart. */
+export function lastTwoParts(path: string): string {
+  const [start, end] = splitEnd(path);
+  return start ? lastPart(start) + end : path;
+}
+
 /** Drops what comes before the chosen folder: `D:\Work\Docs\2025` in `D:\Work\Docs` is `Docs\2025`. */
 export function withinRoot(folder: string, roots: readonly string[]): string {
   for (const root of roots) {

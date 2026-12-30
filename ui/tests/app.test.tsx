@@ -83,12 +83,12 @@ test("a refused folder is explained where it was chosen", async () => {
 test("Welcome is not shown again, and only screens that work are listed", async () => {
   await open(new SampleCore({ folders: [DOCUMENTS], settings: quiet }));
   const names = rail().getAllByRole("button").map((each) => each.textContent);
-  expect(names).toEqual(["Overview", "Files", "Activity", "Privacy", "Settings"]);
+  expect(names).toEqual(["Overview", "Files", "Storage", "Activity", "Privacy", "Settings"]);
 });
 
 test("every screen passes the accessibility checks", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet }));
-  for (const name of ["Overview", "Files", "Activity", "Privacy", "Settings"]) {
+  for (const name of ["Overview", "Files", "Storage", "Activity", "Privacy", "Settings"]) {
     await user.click(rail().getByRole("button", { name }));
     if (name === "Files") await screen.findByRole("grid");
     await expectAccessible();
@@ -248,6 +248,111 @@ test("a damaged index is explained, and deleting it leads back to Welcome", asyn
   await screen.findByRole("heading", { name: "Welcome to Nearfold" });
 });
 
+/** An index that is damaged until it is rebuilt. */
+function damagedCore() {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  const list = core.listRoots;
+  const rebuild = core.rebuildIndex;
+  core.listRoots = async () => {
+    throw fail("INDEX_DAMAGED", "The index is damaged. Your files are not affected.");
+  };
+  core.rebuildIndex = async () => {
+    core.listRoots = list;
+    return rebuild();
+  };
+  return core;
+}
+
+test("rebuilding a damaged index keeps the folders and scans them again", async () => {
+  const core = damagedCore();
+  const user = await open(core);
+  await user.click(button("Rebuild index…"));
+  await expectAccessible();
+  await user.click(button("Rebuild index"));
+  await screen.findByRole("heading", { name: "Overview" });
+  await screen.findByText("The index was rebuilt. Your folders are being scanned again.");
+  await waitFor(() => expect(core.jobs.filter((job) => job.state === "completed")).toHaveLength(2), { timeout: 4000 });
+});
+
+test("nothing is scanned after a rebuild that lost skip rules", async () => {
+  const core = damagedCore();
+  core.rebuilt.rulesKept = false;
+  const user = await open(core);
+  await user.click(button("Rebuild index…"));
+  await user.click(button("Rebuild index"));
+  expect((await screen.findByRole("alert")).textContent).toContain("could be read: skip rules.");
+  expect(core.jobs).toHaveLength(0);
+});
+
+test("storage adds up by type, folder and drive, and lists the largest files", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  core.disconnect(DOWNLOADS);
+  const user = await open(core);
+  screen.getByRole("region", { name: "What uses space" });
+  await user.keyboard("{Control>}3{/Control}");
+  await screen.findByText(/in 80 files\. These are file sizes added up/);
+  screen.getByText("C: (512.0 GB)");
+  screen.getByText("Not connected");
+  screen.getByText("Files directly in Documents");
+  await expectAccessible();
+  await user.click(screen.getByRole("radio", { name: "Largest files" }));
+  await user.click((await screen.findAllByRole("button", { name: /^Show .* in folder$/ }))[0] as HTMLElement);
+  const largest = Math.max(...core.files.filter((file) => !file.missing).map((file) => file.size));
+  expect(core.asked).toEqual([`reveal ${core.files.find((file) => file.size === largest)?.name}`]);
+  await expectAccessible();
+});
+
+test("copies are found, paused, listed and shown in their folder, and nothing offers to delete", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet, speed: 30 });
+  const user = await open(core);
+  await user.keyboard("{Control>}3{/Control}");
+  await user.click(screen.getByRole("radio", { name: "Duplicates" }));
+  await user.click(await screen.findByRole("button", { name: "Find copies" }));
+  await screen.findByRole("progressbar", { name: "Finding exact copies" });
+  await user.click(button("Pause"));
+  await screen.findByRole("heading", { name: "Finding copies is paused" });
+  await expectAccessible();
+  await user.click(button("Resume"));
+  await screen.findByText(/^\d+ groups of exact copies\./, undefined, { timeout: 4000 });
+  const first = within(screen.getByRole("table")).getAllByRole("button")[0] as HTMLElement;
+  first.focus();
+  await user.keyboard("{Enter}");
+  expect(first.getAttribute("aria-expanded")).toBe("true");
+  const places = await screen.findAllByRole("button", { name: /^Show .* in folder$/ });
+  expect(places).toHaveLength(2);
+  await user.click(places[1] as HTMLElement);
+  expect(core.asked).toHaveLength(1);
+  await expectAccessible();
+  expect(screen.queryByRole("button", { name: /delete|remove/i })).toBeNull();
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  screen.getByText("Looked for exact copies");
+});
+
+test("the list of copies says when it is out of date, unfinished, empty or unreadable", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.checkedMs = Date.now();
+  const user = await open(core);
+  await user.keyboard("{Control>}3{/Control}");
+  await user.click(screen.getByRole("radio", { name: "Duplicates" }));
+  await screen.findByText("No exact copies found");
+  screen.getByText(/Files were added or changed since/);
+  core.listDuplicateGroups = () => Promise.reject(fail("UNAVAILABLE", "The index is busy. Try again."));
+  await user.click(screen.getByRole("radio", { name: "By type" }));
+  await user.click(screen.getByRole("radio", { name: "Duplicates" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("The index is busy");
+});
+
+test("details tell of copies and of contents that do not fit the name", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  core.checkedMs = Date.now();
+  core.unexpected.set("notes.md", "pdf");
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}notes.md");
+  await screen.findByText("Its contents are of another type: PDF document.");
+  await user.click(await screen.findByRole("button", { name: "Show copies" }));
+  await screen.findByText(/groups of exact copies/);
+});
+
 test("settings apply at once, are stored, and go back if they were not stored", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   const user = await open(core);
@@ -315,7 +420,7 @@ test("a hostile file name is shown as text", async () => {
   expect(document.querySelector("img")).toBeNull();
 });
 
-test("damage found while searching offers to delete the index", async () => {
+test("damage found while searching offers to rebuild the index", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.searchFiles = async () => {
     throw fail("INDEX_DAMAGED", "The index is damaged. Your files are not affected.");
@@ -323,7 +428,7 @@ test("damage found while searching offers to delete the index", async () => {
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Files" }));
   await screen.findByRole("heading", { name: "The index is damaged" });
-  button("Delete index…");
+  button("Rebuild index…");
 });
 
 test("a folder is not removed while it is being scanned", async () => {

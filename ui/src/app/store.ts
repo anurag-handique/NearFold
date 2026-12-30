@@ -1,5 +1,5 @@
 import { toAppError, type Core } from "../bridge/core";
-import type { AppError, Root, ScanJob, Settings } from "../bridge/types";
+import type { AppError, RebuildResult, Root, ScanJob, Settings } from "../bridge/types";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -78,6 +78,7 @@ export class Store {
 
   #loading: Promise<void> | undefined;
   #checked = false;
+  #rebuilt: RebuildResult | undefined;
 
   /** Reads everything the interface needs before it can show a screen. */
   load(): Promise<void> {
@@ -107,6 +108,7 @@ export class Store {
         revision: this.#state.revision + 1,
       });
       this.#watch();
+      this.#afterRebuild();
     } catch (problem) {
       this.#set({ phase: "failed", failure: toAppError(problem) });
     }
@@ -205,6 +207,14 @@ export class Store {
     else await this.#startNext();
   }
 
+  /** Finds exact copies in every folder. Nothing waits for its turn here: a running scan refuses it. */
+  async findCopies(): Promise<void> {
+    await this.attempt(async () => {
+      this.#putJobs([await this.core.findDuplicates()]);
+      this.#watch();
+    });
+  }
+
   async pauseOrResume(): Promise<void> {
     const job = this.activeJob;
     if (!job) return;
@@ -299,5 +309,33 @@ export class Store {
     clearTimeout(this.#timer);
     await this.core.resetIndex();
     this.#set({ ...EMPTY, revision: this.#state.revision + 1 });
+  }
+
+  /** Replaces a damaged index, then opens the new one. */
+  async rebuildIndex(): Promise<void> {
+    clearTimeout(this.#timer);
+    this.#rebuilt = await this.core.rebuildIndex();
+    this.#set({ ...EMPTY, revision: this.#state.revision + 1 });
+  }
+
+  /** Scans again only if every skip rule was kept: otherwise it could read what the person had left out. */
+  #afterRebuild(): void {
+    const result = this.#rebuilt;
+    this.#rebuilt = undefined;
+    if (!result) return;
+    if (result.foldersKept && result.rulesKept && result.settingsKept) {
+      this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
+      void this.scan(this.#state.roots.map((root) => root.id));
+      return;
+    }
+    const lost = [
+      !result.foldersKept && "folders",
+      !result.rulesKept && "skip rules",
+      !result.settingsKept && "settings",
+    ].filter(Boolean);
+    this.notify(
+      "error",
+      `The index was rebuilt, but not all of these could be read: ${lost.join(", ")}. Check them, then scan again.`,
+    );
   }
 }

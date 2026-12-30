@@ -3,19 +3,22 @@ import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import type { State, Store } from "./store";
 
-export type Screen = "overview" | "files" | "activity" | "privacy" | "settings";
+export type Screen = "overview" | "files" | "storage" | "activity" | "privacy" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "folders" | "privacy" | "shortcuts";
+export type StorageView = "types" | "largest" | "duplicates";
 export type DialogName =
   | { name: "actions" }
   | { name: "manage"; rootId: number }
   | { name: "remove"; rootId: number }
   | { name: "skipRules" }
-  | { name: "deleteIndex" };
+  | { name: "deleteIndex" }
+  | { name: "rebuildIndex" };
 
 export type AppContext = {
   store: Store;
   go(screen: Screen): void;
   openSettings(section: SettingsSection): void;
+  openStorage(view: StorageView): void;
   showDialog(dialog: DialogName | null): void;
 };
 

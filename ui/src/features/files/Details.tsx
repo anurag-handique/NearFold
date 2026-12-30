@@ -4,7 +4,7 @@ import { useApp, useFormats } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { FileIcon, fileTypeName } from "../../shared/file-types";
-import { formatDateTime, formatSize } from "../../shared/format";
+import { formatCount, formatDateTime, formatSize } from "../../shared/format";
 import { pathParts } from "../../shared/paths";
 import { useFileActions } from "./use-file-actions";
 
@@ -12,10 +12,12 @@ import { useFileActions } from "./use-file-actions";
 const SETTLE_MS = 80;
 
 export function Details({ file, onClose }: { file: FileRow; onClose: (() => void) | undefined }) {
-  const { store } = useApp();
+  const { store, openStorage } = useApp();
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
+  const [inside, setInside] = useState<string | null>(null);
+  const readable = !file.missing && !file.cloudOnly;
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
@@ -24,12 +26,17 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
         (answer) => current && setDetails(answer),
         () => undefined,
       );
+      if (!readable) return;
+      store.core.getUnexpectedType(file.id).then(
+        (answer) => current && setInside(answer),
+        () => undefined,
+      );
     }, SETTLE_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [store, file.id]);
+  }, [store, file.id, readable]);
 
   const openable = details?.openable ?? true;
   return (
@@ -54,7 +61,14 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}
       <dl>
         <dt>Type</dt>
-        <dd>{fileTypeName(file.extension)}</dd>
+        <dd>
+          {fileTypeName(file.extension)}
+          {inside && (
+            <span className="details-note">
+              {`Its contents are of another type: ${inside === "exe" ? "a program" : fileTypeName(inside)}.`}
+            </span>
+          )}
+        </dd>
         <dt>Size</dt>
         <dd>{formatSize(file.size)}</dd>
         <dt>Modified</dt>
@@ -63,6 +77,17 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
           <>
             <dt>Created</dt>
             <dd>{formatDateTime(details.createdMs, formats)}</dd>
+          </>
+        )}
+        {details && details.copies > 0 && (
+          <>
+            <dt>Copies</dt>
+            <dd>
+              {`${formatCount(details.copies, "exact copy", "exact copies")} `}
+              <Button look="link" onClick={() => openStorage("duplicates")}>
+                Show copies
+              </Button>
+            </dd>
           </>
         )}
         <dt>Folder</dt>

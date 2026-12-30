@@ -549,6 +549,112 @@ mark {
   overflow-wrap: anywhere;
 }
 
+.details-note {
+  display: block;
+  color: var(--warning);
+}
+
+/* Storage */
+
+.panel-text {
+  padding: 0 var(--space-4);
+}
+
+.bars {
+  display: grid;
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 11rem) minmax(2rem, 1fr) 5rem 6rem;
+  gap: var(--space-3);
+  min-height: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 0.5rem;
+}
+
+.bar i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  forced-color-adjust: none;
+}
+
+.list {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+
+.list th {
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--size-caption);
+  font-weight: 400;
+  text-align: start;
+}
+
+.list th.end {
+  text-align: end;
+}
+
+.list td {
+  height: var(--row);
+  padding: 0 var(--space-2);
+}
+
+.list-largest th:nth-child(2) {
+  width: 30%;
+}
+
+.list-largest th:nth-child(n + 3) {
+  width: 6.75rem;
+}
+
+.list-copies th:nth-child(n + 2) {
+  width: 6rem;
+}
+
+.list button.cell-name {
+  width: 100%;
+  min-height: 1.75rem;
+  border-radius: var(--radius);
+  text-align: start;
+}
+
+.list button.cell-name:hover {
+  background: var(--surface-hover);
+}
+
+.places {
+  margin: 0;
+  padding: 0 0 var(--space-2) 1.625rem;
+  list-style: none;
+}
+
+.places li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+}
+
+.places .line-text > span {
+  display: block;
+}
+
 /* Activity */
 
 .jobs {

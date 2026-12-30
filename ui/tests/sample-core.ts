@@ -1,6 +1,7 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AppError,
+  DuplicateGroup,
   ErrorCode,
   Exclusion,
   FileDetails,
@@ -63,6 +64,11 @@ export function allSettings(changes: Record<string, string> = {}): Record<string
   return { ...Object.fromEntries(defaults), ...changes };
 }
 
+const sum = (files: readonly FileDetails[]) => ({
+  files: files.length,
+  bytes: files.reduce((total, file) => total + file.size, 0),
+});
+
 export class SampleCore implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
@@ -83,6 +89,11 @@ export class SampleCore implements Core {
   readonly #now: number;
   #ids = 100;
   #cancelled = 0;
+  /** When copies were last looked for, and what stands for "the index was damaged". */
+  checkedMs: number | null = null;
+  notCompared = false;
+  unexpected = new Map<string, string>();
+  rebuilt = { rulesKept: true };
 
   constructor({ folders = [], files = 40, settings, speed = 40, scanned = true, now = Date.now() }: SampleOptions = {}) {
     this.settings = { ...(settings ?? allSettings()) };
@@ -106,9 +117,11 @@ export class SampleCore implements Core {
     this.#ids += 1;
     const job: ScanJob = {
       id: this.#ids,
+      kind: "scan",
       rootId: root.id,
       state: "running",
       filesSeen: 0,
+      filesTotal: null,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -121,6 +134,13 @@ export class SampleCore implements Core {
   }
 
   #finish(job: ScanJob): void {
+    if (job.kind === "copies") {
+      this.checkedMs = this.#now;
+      this.notCompared = false;
+      Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
+      return;
+    }
+    this.notCompared = true;
     const root = this.#root(job.rootId);
     this.#read(job, this.#filesPerRoot);
     const isFirst = this.roots[0] === root;
@@ -159,6 +179,7 @@ export class SampleCore implements Core {
         missing: root.status === "unavailable",
         cloudOnly: false,
         openable: extension !== "exe",
+        copies: 0,
       });
       root.files += 1;
     }
@@ -237,12 +258,13 @@ export class SampleCore implements Core {
     const stopped = this.jobs.find((each) => each.id === this.#cancelled && each.finishedMs === null);
     if (stopped) {
       Object.assign(stopped, { state: "cancelled", finishedMs: this.#now, currentFolder: null });
-      this.#root(stopped.rootId).status = "ready";
+      if (stopped.kind === "scan") this.#root(stopped.rootId).status = "ready";
     }
     const job = this.jobs.find((each) => each.state === "running");
     if (job) {
       const next = job.filesSeen + this.#speed;
-      if (next >= this.#filesPerRoot) this.#finish(job);
+      if (next >= (job.filesTotal ?? this.#filesPerRoot)) this.#finish(job);
+      else if (job.kind === "copies") job.filesSeen = next;
       else this.#read(job, next);
     }
     const start = Number(cursor ?? 0);
@@ -279,7 +301,113 @@ export class SampleCore implements Core {
     if (!file) throw fail("NOT_FOUND", "That file is no longer in the index.");
     return file;
   }
-  getFile = async (id: number) => this.#file(id);
+  getFile = async (id: number) => {
+    const file = this.#file(id);
+    return { ...file, copies: this.checkedMs === null ? 0 : this.#same(file).length - 1 };
+  };
+  /** Here, files with the same name and size count as copies. */
+  #same(file: FileDetails): FileDetails[] {
+    return this.files.filter((each) => each.name === file.name && each.size === file.size && !each.missing);
+  }
+  #groups(): DuplicateGroup[] {
+    if (this.checkedMs === null) return [];
+    return this.files
+      .filter((file) => file.size > 0 && this.#same(file)[0] === file && this.#same(file).length > 1)
+      .map((file) => ({
+        fileId: file.id,
+        name: file.name,
+        extension: file.extension,
+        size: file.size,
+        copies: this.#same(file).length,
+        extraBytes: file.size * (this.#same(file).length - 1),
+      }))
+      .toSorted((a, b) => b.extraBytes - a.extraBytes);
+  }
+  findDuplicates = async () => {
+    if (this.jobs.some((job) => job.finishedMs === null)) {
+      throw fail("ALREADY_RUNNING", "Nearfold is already scanning or finding copies.");
+    }
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      kind: "copies",
+      rootId: 0,
+      state: "running",
+      filesSeen: 0,
+      filesTotal: this.files.length,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: null,
+      currentFolder: null,
+    };
+    this.jobs.unshift(job);
+    return { ...job };
+  };
+  getDuplicateSummary = async () => {
+    const groups = this.#groups();
+    return {
+      checkedMs: this.checkedMs,
+      outdated: this.notCompared,
+      groups: groups.length,
+      extraBytes: groups.reduce((total, group) => total + group.extraBytes, 0),
+      notConnected: this.roots.filter((root) => root.status === "unavailable").length,
+    };
+  };
+  listDuplicateGroups = async (cursor?: string) => {
+    const start = Number(cursor ?? 0);
+    const groups = this.#groups();
+    const nextCursor = groups.length > start + PAGE ? String(start + PAGE) : null;
+    return { items: groups.slice(start, start + PAGE), nextCursor };
+  };
+  listCopies = async (fileId: number) => ({
+    items: this.#same(this.#file(fileId)).map(({ id, name, displayFolder, modifiedMs }) => ({
+      id,
+      name,
+      displayFolder,
+      modifiedMs,
+      sameFile: false,
+    })),
+    nextCursor: null,
+  });
+  getUnexpectedType = async (fileId: number) => this.unexpected.get(this.#file(fileId).name) ?? null;
+  getStorageSummary = async () => {
+    const by = (key: (file: FileDetails) => string) =>
+      [...new Set(this.files.map(key))]
+        .map((name) => ({ name, ...sum(this.files.filter((file) => key(file) === name)) }))
+        .toSorted((a, b) => b.bytes - a.bytes);
+    const top = ({ displayFolder }: FileDetails) => {
+      const root = this.roots.find((each) => displayFolder.startsWith(each.displayPath))?.displayPath ?? "";
+      const inside = displayFolder.slice(root.length + 1).split("\\")[0];
+      return inside ? `${root}\\${inside}` : root;
+    };
+    return {
+      ...sum(this.files),
+      cloudBytes: 0,
+      byExtension: by((file) => file.extension).map(({ name, ...use }) => ({ extension: name, ...use })),
+      byFolder: by(top).map(({ name, ...use }) => ({
+        displayPath: name,
+        loose: this.roots.some((root) => root.displayPath === name),
+        ...use,
+      })),
+      byDrive: by((file) => file.displayFolder.slice(0, 2)).map((use) => ({
+        ...use,
+        capacity: 512 * 1024 ** 3,
+        connected: this.files.some((file) => file.displayFolder.startsWith(use.name) && !file.missing),
+      })),
+      byRoot: this.roots.map((root) => ({
+        rootId: root.id,
+        bytes: sum(this.files.filter((file) => file.displayFolder.startsWith(root.displayPath))).bytes,
+      })),
+    };
+  };
+  rebuildIndex = async () => {
+    this.files = [];
+    this.jobs = [];
+    this.checkedMs = null;
+    for (const root of this.roots) Object.assign(root, { status: "ready", lastScanMs: null, files: 0 });
+    return { folders: this.roots.length, foldersKept: true, settingsKept: true, ...this.rebuilt };
+  };
   openFile = async (id: number) => {
     const file = this.#file(id);
     if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Nearfold.");

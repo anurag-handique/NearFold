@@ -520,14 +520,16 @@ fn to_ms(ns: i64) -> i64 {
 }
 
 fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
+    let copies = row.get::<_, String>("kind")? == "copies";
     Ok(ScanJob {
         id: row.get("id")?,
-        kind: match row.get::<_, String>("kind")?.as_str() {
-            "copies" => JobKind::Copies,
-            _ => JobKind::Scan,
+        kind: if copies {
+            JobKind::Copies
+        } else {
+            JobKind::Scan
         },
         files_total: None,
-        root_id: row.get("root_id")?,
+        root_id: if copies { 0 } else { row.get("root_id")? },
         state: match row.get::<_, String>("state")?.as_str() {
             "running" => JobState::Running,
             "paused" => JobState::Paused,

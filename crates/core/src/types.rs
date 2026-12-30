@@ -45,7 +45,7 @@ pub enum JobState {
 pub enum JobKind {
     /// Lists the files of one folder.
     Scan,
-    /// Finds exact copies in every folder. Its `root_id` means nothing.
+    /// Finds exact copies in every folder. Its `root_id` is 0.
     Copies,
 }
 

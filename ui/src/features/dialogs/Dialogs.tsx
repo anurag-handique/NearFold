@@ -29,6 +29,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       );
     case "deleteIndex":
       return <DeleteIndex onClose={close} />;
+    case "rebuildIndex":
+      return <RebuildIndex onClose={close} />;
   }
 }
 
@@ -66,10 +68,17 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
   );
 }
 
-type ConfirmProps = { title: string; text: string; action: string; run(): Promise<unknown>; onClose(): void };
+type ConfirmProps = {
+  title: string;
+  text: string;
+  action: string;
+  look?: "danger" | "main";
+  run(): Promise<unknown>;
+  onClose(): void;
+};
 
 /** The button says what will happen, and the text says what stays safe. */
-function Confirm({ title, text, action, run, onClose }: ConfirmProps) {
+function Confirm({ title, text, action, look = "danger", run, onClose }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const confirm = async () => {
@@ -93,7 +102,7 @@ function Confirm({ title, text, action, run, onClose }: ConfirmProps) {
         <Button disabled={busy} onClick={onClose}>
           Cancel
         </Button>
-        <Button look="danger" disabled={busy} onClick={() => void confirm()}>
+        <Button look={look} disabled={busy} onClick={() => void confirm()}>
           {action}
         </Button>
       </div>
@@ -109,6 +118,20 @@ function RemoveFolder({ root, onClose }: { root: Root; onClose(): void }) {
       text="Nearfold forgets this folder and its index. No file on your drive is changed."
       action="Remove folder"
       run={() => store.removeFolder(root.id)}
+      onClose={onClose}
+    />
+  );
+}
+
+function RebuildIndex({ onClose }: { onClose(): void }) {
+  const { store } = useApp();
+  return (
+    <Confirm
+      title="Rebuild the index?"
+      text="Your files are not affected. Nearfold keeps the folders, skip rules and settings that can still be read, then scans your folders again."
+      action="Rebuild index"
+      look="main"
+      run={() => store.rebuildIndex()}
       onClose={onClose}
     />
   );

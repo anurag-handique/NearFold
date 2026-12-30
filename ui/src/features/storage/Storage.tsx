@@ -1,0 +1,173 @@
+import { HardDrive, TriangleAlert } from "lucide-react";
+import { useApp, useAppState, useFormats, type StorageView } from "../../app/context";
+import type { Core } from "../../bridge/core";
+import type { FileRow, Page } from "../../bridge/types";
+import { Button, Message, Panel, Segments } from "../../shared/controls";
+import { FileIcon } from "../../shared/file-types";
+import { formatCount, formatDate, formatSize } from "../../shared/format";
+import { useAddFolder } from "../use-add-folder";
+import { useAnswer } from "../use-answer";
+import { Bars } from "./Bars";
+import { Duplicates } from "./Duplicates";
+import { byFolder, byType } from "./uses";
+
+const VIEWS = [
+  ["types", "By type"],
+  ["largest", "Largest files"],
+  ["duplicates", "Duplicates"],
+] as const;
+
+type StorageProps = { view: StorageView; onView(view: StorageView): void };
+
+export function Storage({ view, onView }: StorageProps) {
+  const { roots } = useAppState();
+  const addFolder = useAddFolder();
+  return (
+    <div className="page">
+      <div className="spread">
+        <h1>Storage</h1>
+        <Segments label="Storage view" value={view} choices={VIEWS} onChange={(next) => onView(next as StorageView)} />
+      </div>
+      {roots.length === 0 ? (
+        <Panel>
+          <Message icon={HardDrive} title="No folders added" text="Add a folder to see what uses space.">
+            <Button look="main" onClick={addFolder}>
+              Add folder
+            </Button>
+          </Message>
+        </Panel>
+      ) : (
+        <>
+          {view === "types" && <Types />}
+          {view === "largest" && <Largest />}
+          {view === "duplicates" && <Duplicates />}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Unreadable({ problem, onRetry }: { problem: string; onRetry(): void }) {
+  return (
+    <Panel>
+      <Message icon={TriangleAlert} tone="warning" title="This could not be read" text={problem}>
+        <Button onClick={onRetry}>Try again</Button>
+      </Message>
+    </Panel>
+  );
+}
+
+const askStorage = (core: Core) => core.getStorageSummary();
+
+function Types() {
+  const { answer, problem, retry } = useAnswer(askStorage);
+  if (problem) return <Unreadable problem={problem} onRetry={retry} />;
+  if (!answer) return <p className="muted">Adding up sizes…</p>;
+  if (answer.files === 0) {
+    return (
+      <Panel>
+        <Message icon={HardDrive} title="Nothing to add up yet" text="Scan your folders to see what uses space." />
+      </Panel>
+    );
+  }
+  const drives = answer.byDrive.map(({ name, capacity, connected, files, bytes }) => ({
+    key: name,
+    label: capacity === null ? name : `${name} (${formatSize(capacity)})`,
+    note: connected ? undefined : "Not connected",
+    files,
+    bytes,
+  }));
+  return (
+    <>
+      <p className="muted">
+        {`${formatSize(answer.bytes)} in ${formatCount(answer.files, "file")}. These are file sizes added up; the space they take on the drive can differ.`}
+        {answer.cloudBytes > 0 && ` ${formatSize(answer.cloudBytes)} of it is only in the cloud.`}
+      </p>
+      <Panel title="By type">
+        <Bars uses={byType(answer)} />
+      </Panel>
+      <div className="columns">
+        <Panel title="By folder">
+          <Bars uses={byFolder(answer)} />
+        </Panel>
+        <Panel title="By drive">
+          <Bars uses={drives} />
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+const LARGEST = 100;
+const askLargest = (core: Core): Promise<Page<FileRow>> =>
+  core.searchFiles({ text: "", sort: "size", descending: true, limit: LARGEST });
+
+function Largest() {
+  const { store } = useApp();
+  const formats = useFormats();
+  const { answer, problem, retry } = useAnswer(askLargest);
+  if (problem) return <Unreadable problem={problem} onRetry={retry} />;
+  if (!answer) return <p className="muted">Looking for the largest files…</p>;
+  if (answer.items.length === 0) {
+    return (
+      <Panel>
+        <Message icon={HardDrive} title="No files yet" text="Scan your folders to see the largest files." />
+      </Panel>
+    );
+  }
+  return (
+    <>
+      <p className="muted">
+        {answer.nextCursor ? `The ${LARGEST} largest files. ` : ""}
+        Nearfold does not say that a large file is safe to delete.
+      </p>
+      <table className="list list-largest">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Folder</th>
+            <th scope="col" className="end">
+              Size
+            </th>
+            <th scope="col" className="end">
+              Modified
+            </th>
+            <th scope="col">
+              <span className="hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {answer.items.map((file) => (
+            <tr key={file.id}>
+              <td>
+                <span className="cell-name" title={file.name}>
+                  <FileIcon extension={file.extension} />
+                  <span className="cut">{file.name}</span>
+                </span>
+              </td>
+              <td className="muted cut" title={file.displayFolder}>
+                {file.displayFolder}
+              </td>
+              <td className="end">{formatSize(file.size)}</td>
+              <td className="end">{formatDate(file.modifiedMs, formats)}</td>
+              <td className="end">
+                {file.missing ? (
+                  <span className="small muted">Not connected</span>
+                ) : (
+                  <Button
+                    look="link"
+                    aria-label={`Show ${file.name} in folder`}
+                    onClick={() => void store.attempt(() => store.core.revealFile(file.id))}
+                  >
+                    Show in folder
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}

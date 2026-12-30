@@ -2,6 +2,7 @@ import {
   Activity,
   CircleCheck,
   Files,
+  HardDrive,
   LayoutDashboard,
   Lock,
   Search,
@@ -18,10 +19,10 @@ import { lastPart } from "../shared/paths";
 import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
 import { isActive } from "./store";
 
-/** Only screens that work. Storage joins them in stage 1c. */
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
+  ["storage", "Storage", HardDrive],
   ["activity", "Activity", Activity],
   ["privacy", "Privacy", Shield],
   ["settings", "Settings", Settings],
@@ -97,7 +98,13 @@ export function StatusBar() {
       <span>{formatCount(files, "file")} indexed</span>
       {job ? (
         <span className="status-busy">
-          {job.state === "paused" ? "Scan paused" : `Scanning ${folder ? lastPart(folder.displayPath) : ""}`}
+          {job.kind === "copies"
+            ? job.state === "paused"
+              ? "Finding copies paused"
+              : "Finding copies"
+            : job.state === "paused"
+              ? "Scan paused"
+              : `Scanning ${folder ? lastPart(folder.displayPath) : ""}`}
         </span>
       ) : (
         last > 0 && <span>Last scan {formatWhen(last, formats)}</span>

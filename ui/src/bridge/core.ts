@@ -1,17 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
+  CopyRow,
+  DuplicateGroup,
+  DuplicateSummary,
   Exclusion,
   ExclusionKind,
   FileDetails,
   FileRow,
   Page,
   PrivacyStatus,
+  RebuildResult,
   Root,
   ScanError,
   ScanJob,
   SearchQuery,
   Settings,
+  StorageSummary,
 } from "./types";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
@@ -36,6 +41,15 @@ export type Core = {
   setSetting(key: string, value: string): Promise<Settings>;
   getPrivacyStatus(): Promise<PrivacyStatus>;
   resetIndex(): Promise<void>;
+  /** Works only while the index is damaged. */
+  rebuildIndex(): Promise<RebuildResult>;
+  getStorageSummary(): Promise<StorageSummary>;
+  findDuplicates(): Promise<ScanJob>;
+  getDuplicateSummary(): Promise<DuplicateSummary>;
+  listDuplicateGroups(cursor?: string): Promise<Page<DuplicateGroup>>;
+  listCopies(fileId: number, cursor?: string): Promise<Page<CopyRow>>;
+  /** The usual extension of what the contents are, when the name says something else. */
+  getUnexpectedType(fileId: number): Promise<string | null>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -60,6 +74,13 @@ export const tauriCore: Core = {
   setSetting: (key, value) => invoke("set_setting", { key, value }),
   getPrivacyStatus: () => invoke("get_privacy_status"),
   resetIndex: () => invoke("reset_index", { confirm: true }),
+  rebuildIndex: () => invoke("rebuild_index", { confirm: true }),
+  getStorageSummary: () => invoke("get_storage_summary"),
+  findDuplicates: () => invoke("find_duplicates"),
+  getDuplicateSummary: () => invoke("get_duplicate_summary"),
+  listDuplicateGroups: (cursor) => invoke("list_duplicate_groups", { cursor }),
+  listCopies: (fileId, cursor) => invoke("list_copies", { fileId, cursor }),
+  getUnexpectedType: (fileId) => invoke("get_unexpected_type", { fileId }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

@@ -8,6 +8,7 @@ import { Onboarding } from "../features/onboarding/Onboarding";
 import { Overview } from "../features/overview/Overview";
 import { Privacy } from "../features/privacy/Privacy";
 import { Settings } from "../features/settings/Settings";
+import { Storage } from "../features/storage/Storage";
 import { Button, Message } from "../shared/controls";
 import { settingValue } from "../shared/settings";
 import { useAppearance, useNarrow } from "./appearance";
@@ -21,13 +22,14 @@ import {
   type DialogName,
   type Screen,
   type SettingsSection,
+  type StorageView,
 } from "./context";
 import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
 import { SCREEN_KEYS } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
-const SCREENS: readonly string[] = ["overview", "files", "activity", "privacy", "settings"];
+const SCREENS: readonly string[] = ["overview", "files", "storage", "activity", "privacy", "settings"];
 
 function firstScreen({ settings }: State): Screen {
   const start = settingValue(settings, "general.startScreen");
@@ -53,7 +55,10 @@ export function App({ store }: { store: Store }) {
 const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
-  const app = useMemo(() => ({ store, go: nowhere, openSettings: nowhere, showDialog: nowhere }), [store]);
+  const app = useMemo(
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, showDialog: nowhere }),
+    [store],
+  );
   return (
     <AppContextValue value={app}>
       <Appearance />
@@ -67,7 +72,10 @@ function Loading({ store }: { store: Store }) {
 function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
-  const app = useMemo(() => ({ store, go: nowhere, openSettings: nowhere, showDialog }), [store]);
+  const app = useMemo(
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, showDialog }),
+    [store],
+  );
   const damaged = failure?.code === "INDEX_DAMAGED";
   return (
     <AppContextValue value={app}>
@@ -81,9 +89,12 @@ function Failed({ store }: { store: Store }) {
         >
           <Button onClick={store.reload}>Try again</Button>
           {damaged && (
-            <Button look="danger" onClick={() => showDialog({ name: "deleteIndex" })}>
-              Delete index…
-            </Button>
+            <>
+              <Button onClick={() => showDialog({ name: "deleteIndex" })}>Delete index…</Button>
+              <Button look="main" onClick={() => showDialog({ name: "rebuildIndex" })}>
+                Rebuild index…
+              </Button>
+            </>
           )}
         </Message>
       </main>
@@ -101,6 +112,7 @@ function Ready({ store }: { store: Store }) {
   const [welcome, setWelcome] = useState(isNew);
   const [screen, setScreen] = useState(() => firstScreen(store.getState()));
   const [section, setSection] = useState<SettingsSection>("general");
+  const [storageView, setStorageView] = useState<StorageView>("types");
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const [search, setSearch] = useState(NEW_SEARCH);
   const [overlay, setOverlay] = useState(false);
@@ -115,6 +127,10 @@ function Ready({ store }: { store: Store }) {
       openSettings: (next) => {
         setSection(next);
         go("settings");
+      },
+      openStorage: (next) => {
+        setStorageView(next);
+        go("storage");
       },
       showDialog,
     };
@@ -145,6 +161,7 @@ function Ready({ store }: { store: Store }) {
           dialogOpen={dialog !== null}
         >
           {screen === "settings" && <Settings section={section} onSection={setSection} />}
+          {screen === "storage" && <Storage view={storageView} onView={setStorageView} />}
         </Frame>
       )}
       <Dialogs dialog={dialog} />
@@ -184,7 +201,7 @@ type FrameProps = {
   overlay: boolean;
   onOverlay(open: boolean): void;
   dialogOpen: boolean;
-  /** The Settings screen, when it is open. */
+  /** The Settings or Storage screen, when it is open. */
   children: ReactNode;
 };
 

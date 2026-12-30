@@ -12,9 +12,13 @@ export type Root = {
 
 export type ScanJob = {
   id: number;
+  /** "copies" compares the files of every folder, and its `rootId` is 0. */
+  kind: "scan" | "copies";
   rootId: number;
   state: "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number;
+  /** How many files there are to compare. Null for a scan, and until it is known. */
+  filesTotal: number | null;
   bytesSeen: number;
   /** Everything skipped, links included. */
   errors: number;
@@ -66,6 +70,55 @@ export type FileDetails = FileRow & {
   createdMs: number | null;
   /** False for programs and scripts, which can only be shown in their folder. */
   openable: boolean;
+  /** Other files known to have the same contents. */
+  copies: number;
+};
+
+export type DuplicateSummary = {
+  checkedMs: number | null;
+  /** Files were added or changed since the last check. */
+  outdated: boolean;
+  groups: number;
+  extraBytes: number;
+  /** Folders that are not connected, whose files are left out. */
+  notConnected: number;
+};
+
+export type DuplicateGroup = {
+  /** One of the files, which stands for the group. */
+  fileId: number;
+  name: string;
+  extension: string;
+  size: number;
+  copies: number;
+  extraBytes: number;
+};
+
+export type CopyRow = {
+  id: number;
+  name: string;
+  displayFolder: string;
+  modifiedMs: number | null;
+  /** Another name of a file listed before it. */
+  sameFile: boolean;
+};
+
+/** File sizes added up, not space on the disk. */
+export type StorageSummary = {
+  files: number;
+  bytes: number;
+  cloudBytes: number;
+  byExtension: { extension: string; files: number; bytes: number }[];
+  byFolder: { displayPath: string; loose: boolean; files: number; bytes: number }[];
+  byDrive: { name: string; capacity: number | null; connected: boolean; files: number; bytes: number }[];
+  byRoot: { rootId: number; bytes: number }[];
+};
+
+export type RebuildResult = {
+  folders: number;
+  foldersKept: boolean;
+  rulesKept: boolean;
+  settingsKept: boolean;
 };
 
 export type PrivacyStatus = {
