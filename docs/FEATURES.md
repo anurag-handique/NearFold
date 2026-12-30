@@ -41,14 +41,15 @@ imitated by moving the folder away; no real drive was unplugged.
 - [ ] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07.
 - [x] **IDX-09 Scan progress and error list on screen** (MVP, must, UI). Skipped files are listed with plain reasons. Needs IDX-06, IDX-08, APP-06.
 - [x] **SRC-03 Results screen with details pane** (MVP, must, UI). Scrolls smoothly at 100,000 results. Needs SRC-02, APP-06.
-- [ ] **SRC-04 Open a file, or show it in its folder** (MVP, must, SAFE). Programs and scripts can only be shown, never opened. Needs SRC-03.
+- [x] **SRC-04 Open a file, or show it in its folder** (MVP, must, SAFE). Programs and scripts can only be shown, never opened. Needs SRC-03.
 - [x] **PRV-01 Privacy Center screen** (MVP, must, UI). Shows locations, exclusions, storage paths and network status. Needs PRV-02, APP-06.
 - [x] **PRV-03 Command validation and minimal permissions** (MVP, must, SAFE). The interface has no file, shell or network access. Needs APP-01.
 
 Ticks here were shown in the real window on Windows 11, with generated files. APP-05 was walked through by
-a script; no new user has tried it yet. Still open: APP-08, until every action is tried by keyboard; APP-09, until a
-permission-denied folder is seen on screen; APP-10, until contrast is measured in the window; SRC-04, until
-a text file is seen to open (a picture did).
+a script; no new user has tried it yet. SRC-04: Windows once showed "Pick an app" for a text file instead of
+Notepad. The same file opened correctly later and the cause was not found, so watch for it. Still open:
+APP-08, until deleting the index by keyboard is seen in the window and a screen reader is tried; APP-09, until
+a permission-denied folder is seen on screen; APP-10, until contrast is measured in the window.
 
 ## Stage 1c: Duplicates and storage
 
