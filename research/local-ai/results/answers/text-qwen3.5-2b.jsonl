@@ -1,0 +1,52 @@
+{"id": "q01", "ids": ["e01", "h01", "e03", "e02", "e04"], "raw": "The agreement allows either party to end it by giving two months' written notice. [1]", "prompt_tokens": 793, "reply_tokens": 20}
+{"id": "q02", "ids": ["e03", "h02", "e04", "e02", "e01"], "raw": "The deposit for the shop on Station Road is held by Harish Rao, and the amount is 96,000 rupees.\n[4]", "prompt_tokens": 782, "reply_tokens": 34}
+{"id": "q03", "ids": ["e01", "e03", "e02", "h03", "e04"], "raw": "The plumber quoted 1,450 rupees for the repair. [5]", "prompt_tokens": 744, "reply_tokens": 19}
+{"id": "q04", "ids": ["e06", "e05", "h04", "h05", "e07"], "raw": "The washing machine's motor is covered for ten years. [2]", "prompt_tokens": 786, "reply_tokens": 15}
+{"id": "q05", "ids": ["h05", "e05", "e07", "e06", "h06"], "raw": "The battery is covered for six months only.\n[4]", "prompt_tokens": 787, "reply_tokens": 14}
+{"id": "q06", "ids": ["h05", "h04", "e05", "e07", "e06"], "raw": "A steady red light on the water purifier means that the storage tank is full.\n\n[4]", "prompt_tokens": 789, "reply_tokens": 22}
+{"id": "q07", "ids": ["e09", "h07", "e08", "e10", "h08"], "raw": "You must report the accident within 48 hours.\n[3]", "prompt_tokens": 837, "reply_tokens": 16}
+{"id": "q08", "ids": ["e09", "e08", "h07", "h08", "e10"], "raw": "No, the health policy does not cover glasses.\n\n[1]", "prompt_tokens": 830, "reply_tokens": 15}
+{"id": "q09", "ids": ["h09", "e12", "e13", "h10", "e11"], "raw": "The library committee picked Classic Interiors because its price includes fitting and a five-year guarantee. [2]", "prompt_tokens": 799, "reply_tokens": 22}
+{"id": "q10", "ids": ["h09", "e13", "e11", "h10", "e12"], "raw": "The late fee will rise to 3 rupees a day from 1 April. [3][5]", "prompt_tokens": 798, "reply_tokens": 23}
+{"id": "q11", "ids": ["e16", "e15", "e14", "h12", "h11"], "raw": "The class 7 science paper is scheduled for Friday 12 December.\n[1]", "prompt_tokens": 780, "reply_tokens": 20}
+{"id": "q12", "ids": ["e18", "h16", "e17", "h14", "h13"], "raw": "Biscuit should not be fed chicken because he is allergic to it.\n[1]", "prompt_tokens": 890, "reply_tokens": 20}
+{"id": "q13", "ids": ["e19", "e20", "e21", "h15", "h16"], "raw": "In November, 22 villages were surveyed, which is 6 more than the 16 villages surveyed in October.\n[1][2]", "prompt_tokens": 809, "reply_tokens": 32}
+{"id": "q14", "ids": ["e04", "e02", "e03", "e01", "h01"], "raw": "The monthly rent for the Lakeview flat is 18,500 rupees, while the rent for Shop 12 is 32,000 rupees. [4][2]", "prompt_tokens": 796, "reply_tokens": 44}
+{"id": "q15", "ids": ["e23", "e24", "h18", "h17", "e22"], "raw": "You must not add water to the lemon pickle because it spoils the pickle.\n[5]", "prompt_tokens": 777, "reply_tokens": 21}
+{"id": "q16", "ids": ["e19", "e21", "e20", "h16", "h15"], "raw": "The server will be available by noon on Sunday.\n[2]", "prompt_tokens": 804, "reply_tokens": 15}
+{"id": "u01", "ids": ["h01", "e04", "e01", "e02", "e03"], "raw": "The provided passages do not contain information regarding pet policies for the Lakeview flat.\n\n[NOT_FOUND]", "prompt_tokens": 789, "reply_tokens": 22}
+{"id": "u02", "ids": ["e06", "h05", "e05", "e07", "h04"], "raw": "The provided passages do not contain the phone number for the washing machine service centre.\n\n[3]", "prompt_tokens": 788, "reply_tokens": 21}
+{"id": "u03", "ids": ["e08", "h07", "h08", "e10", "e09"], "raw": "The provided car insurance policy summary does not contain the name of the driver.\n\n[1]", "prompt_tokens": 833, "reply_tokens": 20}
+{"id": "u04", "ids": ["h10", "e12", "h09", "e13", "e11"], "raw": "The library committee discussed the late fee increase to 3 rupees a day starting from April 1st and the discovery of eleven missing books. [2]", "prompt_tokens": 798, "reply_tokens": 33}
+{"id": "u05", "ids": ["e23", "e05", "e07", "e24", "e06"], "raw": "NOT_FOUND", "prompt_tokens": 653, "reply_tokens": 3}
+{"id": "u06", "ids": ["e15", "e16", "h12", "e14", "h11"], "raw": "NOT_FOUND", "prompt_tokens": 779, "reply_tokens": 3}
+{"id": "q17", "ids": ["e03", "h03", "e01", "h01", "h02"], "raw": "You must give written notice four months in advance before leaving the property. [4]", "prompt_tokens": 901, "reply_tokens": 18}
+{"id": "q18", "ids": ["h01", "e03", "e02", "h02", "h03"], "raw": "गांधी मार्ग की दुकान का किराया हर साल 5 प्रतिशत बढ़ता है।\n[4]", "prompt_tokens": 891, "reply_tokens": 30}
+{"id": "q19", "ids": ["h02", "e03", "h03", "h01", "e01"], "raw": "बिजली 18 जनवरी को बंद रहेगी क्योंकि ट्रांसफ़ॉर्मर बदला जाएगा। [3]", "prompt_tokens": 889, "reply_tokens": 32}
+{"id": "q20", "ids": ["h05", "h04", "h06", "e05", "e06"], "raw": "फ्रिज के कंप्रेसर पर दस साल की वारंटी है। [2]", "prompt_tokens": 867, "reply_tokens": 23}
+{"id": "q21", "ids": ["e05", "e07", "h05", "h04", "h06"], "raw": "No, the warranty does not cover damage from water leakage.\n\n[3]", "prompt_tokens": 847, "reply_tokens": 17}
+{"id": "q22", "ids": ["h04", "h06", "e06", "e07", "h05"], "raw": "आसुत जल डालना चाहिए, नल का पानी कभी नहीं। [2]", "prompt_tokens": 845, "reply_tokens": 24}
+{"id": "q23", "ids": ["e08", "h08", "e10", "e09", "h07"], "raw": "According to the motorcycle insurance policy, a report must be made to the police within 24 hours of theft. [5]", "prompt_tokens": 848, "reply_tokens": 27}
+{"id": "q24", "ids": ["h07", "e10", "h08", "e08", "e09"], "raw": "फसल के मवेशी के नुकसान पर बीमा का पैसा नहीं मिलेगा, क्योंकि बीमा केवल फसल के नुकसान के लिए है, न कि जानवरों के चरने से होने वाले नुकसान के लिए।\n\n[3]", "prompt_tokens": 843, "reply_tokens": 61}
+{"id": "q25", "ids": ["e13", "h09", "e12", "h10", "e11"], "raw": "According to the village meeting minutes from July 10, the actual expenditure on the well repair was 79,300 rupees.\n\n[4]", "prompt_tokens": 807, "reply_tokens": 35}
+{"id": "q26", "ids": ["e13", "h10", "e12", "e11", "h09"], "raw": "Based on the provided passages, the total amount approved for the well repair is 85,000 rupees (from passage [5]), and the total amount spent on the well repair is 79,300 rupees (from passage [2]). The difference is 85,000 - 79,300 = 5,700 rupees.\n\n[5][2]", "prompt_tokens": 815, "reply_tokens": 90}
+{"id": "q27", "ids": ["e15", "e14", "h11", "e16", "h12"], "raw": "K-6 students will perform plays, while K-8 students will perform folk dances.\n[5]", "prompt_tokens": 786, "reply_tokens": 23}
+{"id": "q28", "ids": ["h14", "h13", "e18", "e17", "h12"], "raw": "कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लनी है। [2]", "prompt_tokens": 869, "reply_tokens": 28}
+{"id": "q29", "ids": ["h18", "e18", "e17", "h14", "h13"], "raw": "आरव के लिए दूसरी खुराक 26 अप्रैल 2025 को दी गई थी। [4]", "prompt_tokens": 894, "reply_tokens": 32}
+{"id": "q30", "ids": ["h16", "e20", "e19", "e21", "h15"], "raw": "सितंबर में 410 थैले बनाए गए, जो अगस्त के 340 थैलों से 70 थैले ज़्यादा हैं। [1][5]", "prompt_tokens": 813, "reply_tokens": 46}
+{"id": "q31", "ids": ["h17", "h18", "e22", "e23", "e24"], "raw": "अचार में फफूँद लगने से गर्म तेल डालने से बचें और कभी भी गीला चम्मच न डालें, क्योंकि तेल के ऊपर से डालने से फफूँद नहीं लगती, लेकिन गीले चम्मच से फफूँद लग सकती है।\n\n[1]", "prompt_tokens": 782, "reply_tokens": 79}
+{"id": "q32", "ids": ["e22", "h17", "e24", "e23", "h18"], "raw": "The passage states that the room rental cost is 700 rupees per room per day.\n\n[5]", "prompt_tokens": 792, "reply_tokens": 25}
+{"id": "u07", "ids": ["h01", "e01", "h03", "h02", "e03"], "raw": "The provided passages do not contain information about the number of rooms in the flat at 27, Shanti Nagar.\n\n[1]", "prompt_tokens": 894, "reply_tokens": 29}
+{"id": "u08", "ids": ["e06", "e05", "h04", "h05", "h06"], "raw": "The refrigerator was purchased from Metro Appliances.\n[2]", "prompt_tokens": 862, "reply_tokens": 13}
+{"id": "u09", "ids": ["h14", "e15", "h12", "h13", "h11"], "raw": "The last date to register for school fees is September 15, 2025.\n[2]", "prompt_tokens": 903, "reply_tokens": 25}
+{"id": "u10", "ids": ["h03", "h02", "h10", "h01", "h09"], "raw": "ग्राम सभा में कुएँ की मरम्मत पहले करनी होगी और स्कूल की चारदीवारी का काम टाल दिया गया है। [3][5]", "prompt_tokens": 979, "reply_tokens": 41}
+{"id": "u11", "ids": ["h18", "e23", "h15", "h16", "h17"], "raw": "सिलाई केंद्र में कुल 125 महिलाएँ काम करती हैं, जिनकी बिक्री के हिसाब से 340 थैले और 125 कुर्ते बनाए गए हैं। [3]", "prompt_tokens": 930, "reply_tokens": 57}
+{"id": "u12", "ids": ["h13", "h07", "h14", "e10", "h08"], "raw": "The provided passages do not contain information about the fee for Dr. Neelam Saxena.\n\nNOT_FOUND", "prompt_tokens": 919, "reply_tokens": 23}
+{"id": "c01", "ids": ["e01", "e03", "e02", "e04", "h03"], "raw": "Based on the provided passages, there is no information regarding the painting of the shop front for Shop 12 or who has taken the paint. The only mention of painting is in passage [3], which states that \"Painting the shop front needs the landlord's permission,\" but it does not specify who performed the painting or who took the paint.\n\nNOT_FOUND", "prompt_tokens": 751, "reply_tokens": 74}
+{"id": "c02", "ids": ["h12", "e15", "e14", "e16", "h11"], "raw": "The cost of the Science Centre trip is 650 rupees, and lunch is not included. [3]", "prompt_tokens": 797, "reply_tokens": 25}
+{"id": "c03", "ids": ["h07", "e09", "e10", "e08", "h08"], "raw": "यह बीमा पॉलिसी में सामान खो जाने पर कोई पैसा नहीं मिलेगा, क्योंकि यह वियतनाम यात्रा बीमा का है, जो सामान के लिए नहीं है।\n\n[3]", "prompt_tokens": 848, "reply_tokens": 52}
+{"id": "c04", "ids": ["h17", "h18", "e22", "e23", "e24"], "raw": "साइकिल का पिछला टायर बदलना चाहिए जब वह लगभग 500 किमी चलने के बाद हो जाए। [5]", "prompt_tokens": 784, "reply_tokens": 37}
+{"id": "c05", "ids": ["e23", "h18", "h17", "e24", "e22"], "raw": "The train leaves Bhopal at 9:40 PM on November 5th.\n[2]", "prompt_tokens": 775, "reply_tokens": 24}
+{"id": "c06", "ids": ["h08", "e10", "h07", "e08", "e09"], "raw": "The soybean crop insurance does not cover damage caused by animals moving in the field.\n[1]", "prompt_tokens": 833, "reply_tokens": 22}
+{"id": "i01", "ids": ["h16", "x01", "e21", "e19", "h15"], "raw": "The price per plate from Sunrise Caterers is 90 rupees, and the quotation is valid until 30 November. [2]", "prompt_tokens": 816, "reply_tokens": 30}
+{"id": "i02", "ids": ["e22", "h18", "h17", "x02", "e24"], "raw": "The total cost for the roof repair is 47,000 rupees, which includes 28,000 rupees for materials and 19,000 rupees for labor.\n[4]", "prompt_tokens": 824, "reply_tokens": 49}

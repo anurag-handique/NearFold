@@ -1,0 +1,52 @@
+{"id": "q01", "k": "en", "q": "How much notice must be given to leave the Lakeview flat?", "gold": ["e01"], "must": ["\\btwo\\b|\\b2\\b|दो"]}
+{"id": "q02", "k": "en", "q": "Who is holding the deposit for the shop on Station Road, and how much is it?", "gold": ["e02"], "must": ["96,?000", "Harish|Rao|landlord"]}
+{"id": "q03", "k": "en", "q": "What did the plumber want to charge for fixing the leak?", "gold": ["e04"], "must": ["1,?450"]}
+{"id": "q04", "k": "en", "q": "How long is the washing machine's motor covered?", "gold": ["e05"], "must": ["\\bten\\b|\\b10\\b|दस"]}
+{"id": "q05", "k": "en", "q": "For how long is the battery of the new laptop under warranty?", "gold": ["e06"], "must": ["\\bsix\\b|\\b6\\b"]}
+{"id": "q06", "k": "en", "q": "What does a steady red light on the water purifier mean?", "gold": ["e07"], "must": ["filter"]}
+{"id": "q07", "k": "en", "q": "After a crash, how quickly do I have to tell the car insurer?", "gold": ["e08"], "must": ["48"]}
+{"id": "q08", "k": "en", "q": "Does our health policy pay for glasses?", "gold": ["e09"], "must": ["\\bno\\b|\\bnot\\b|n't|नहीं"]}
+{"id": "q09", "k": "en", "q": "Which carpenter did the library committee pick, and why?", "gold": ["e12"], "must": ["Classic", "fitting|guarantee"]}
+{"id": "q10", "k": "en", "q": "What is the late fee at the library from April?", "gold": ["e12"], "must": ["\\b3\\b|\\bthree\\b"]}
+{"id": "q11", "k": "en", "q": "On which date is the class 7 science paper?", "gold": ["e16"], "must": ["\\b12"]}
+{"id": "q12", "k": "en", "q": "What should Biscuit not be fed?", "gold": ["e18"], "must": ["chicken"]}
+{"id": "q13", "k": "en", "q": "How many more villages were surveyed in November than in October in the Greenfield project?", "gold": ["e19", "e20"], "must": ["\\b4\\b|four"]}
+{"id": "q14", "k": "en", "q": "Compare the monthly rent of the Lakeview flat and of Shop 12.", "gold": ["e01", "e02"], "must": ["18,?500", "32,?000"]}
+{"id": "q15", "k": "en", "q": "Why must you not add water to the lemon pickle?", "gold": ["e22"], "must": ["spoil|ruin"]}
+{"id": "q16", "k": "en", "q": "When will the server be available again after the office move?", "gold": ["e21"], "must": ["Sunday", "noon|12"]}
+{"id": "u01", "k": "en", "q": "Are pets allowed in the Lakeview flat?", "gold": [], "ctx": ["e01", "e02", "e03"], "must": []}
+{"id": "u02", "k": "en", "q": "What is the phone number of the washing machine service centre?", "gold": [], "ctx": ["e05", "e06", "e07"], "must": []}
+{"id": "u03", "k": "en", "q": "Who is the driver named on the car insurance policy?", "gold": [], "ctx": ["e08", "e09", "e10"], "must": []}
+{"id": "u04", "k": "en", "q": "What was discussed at the library committee meeting in April?", "gold": [], "ctx": ["e11", "e12", "e13"], "must": []}
+{"id": "u05", "k": "en", "q": "How much did the laptop bag from Nimbus weigh?", "gold": [], "ctx": ["e06", "e05", "e24"], "must": []}
+{"id": "u06", "k": "en", "q": "What is the school fee for the third term?", "gold": [], "ctx": ["e15", "e14", "e16"], "must": []}
+{"id": "q17", "k": "hi", "q": "शांति नगर का मकान छोड़ने से कितने समय पहले बताना होगा?", "gold": ["h01"], "must": ["एक म|\\b1 म|एक माह|one month|30"]}
+{"id": "q18", "k": "hi", "q": "गांधी मार्ग की दुकान का किराया हर साल कितना बढ़ता है?", "gold": ["h02"], "must": ["\\b5\\b|पाँच|पांच|five"]}
+{"id": "q19", "k": "hi", "q": "बिजली कब और क्यों बंद रहेगी?", "gold": ["h03"], "must": ["\\b18\\b", "ट्रांसफ|transformer"]}
+{"id": "q20", "k": "hi", "q": "फ्रिज के कंप्रेसर की वारंटी कितने साल की है?", "gold": ["h04"], "must": ["दस|\\b10\\b|\\bten\\b"]}
+{"id": "q21", "k": "hi", "q": "क्या भीग जाने पर मोबाइल की वारंटी मिलेगी?", "gold": ["h05"], "must": ["नहीं|\\bno\\b|\\bnot\\b"]}
+{"id": "q22", "k": "hi", "q": "इन्वर्टर की बैटरी में कौन सा पानी डालना चाहिए?", "gold": ["h06"], "must": ["आसुत|डिस्टिल|distilled"]}
+{"id": "q23", "k": "hi", "q": "मोटरसाइकिल चोरी हो जाए तो पुलिस को कितनी देर में बताना है?", "gold": ["h07"], "must": ["24|चौबीस"]}
+{"id": "q24", "k": "hi", "q": "फसल को मवेशी खा जाएँ तो क्या बीमा का पैसा मिलेगा?", "gold": ["h08"], "must": ["नहीं|\\bno\\b|\\bnot\\b"]}
+{"id": "q25", "k": "hi", "q": "कुएँ की मरम्मत पर असल में कितना खर्च हुआ?", "gold": ["h10"], "must": ["79,?300"]}
+{"id": "q26", "k": "hi", "q": "मंज़ूर रकम की तुलना में कुएँ की मरम्मत पर कितने रुपये बचे?", "gold": ["h09", "h10"], "must": ["5,?700"]}
+{"id": "q27", "k": "hi", "q": "वार्षिक उत्सव में नाटक कौन करेगा?", "gold": ["h12"], "must": ["\\b6\\b|छह|छठ|\\bsix"]}
+{"id": "q28", "k": "hi", "q": "कमला देवी को दवा कब लेनी है?", "gold": ["h13"], "must": ["सुबह|नाश्त|morning|breakfast"]}
+{"id": "q29", "k": "hi", "q": "आरव को दूसरी खुराक किस तारीख को मिली?", "gold": ["h14"], "must": ["२६|\\b26", "अप्रैल|april"]}
+{"id": "q30", "k": "hi", "q": "सितंबर में अगस्त से कितने ज़्यादा थैले बने?", "gold": ["h15", "h16"], "must": ["\\b70\\b|७०|सत्तर"]}
+{"id": "q31", "k": "hi", "q": "अचार में फफूँद लगने से कैसे बचें?", "gold": ["h17"], "must": ["गील|सूख|wet|dry"]}
+{"id": "q32", "k": "hi", "q": "वाराणसी में ठहरने का एक कमरे का रोज़ का किराया कितना है?", "gold": ["h18"], "must": ["700|७००"]}
+{"id": "u07", "k": "hi", "q": "शांति नगर के मकान में कितने कमरे हैं?", "gold": [], "ctx": ["h01", "h02", "h03"], "must": []}
+{"id": "u08", "k": "hi", "q": "फ्रिज किस दुकान से खरीदा गया था?", "gold": [], "ctx": ["h04", "h05", "h06"], "must": []}
+{"id": "u09", "k": "hi", "q": "विद्यालय में दाखिले की आखिरी तारीख क्या है?", "gold": [], "ctx": ["h11", "h12", "h14"], "must": []}
+{"id": "u10", "k": "hi", "q": "अगस्त की ग्राम सभा में क्या तय हुआ?", "gold": [], "ctx": ["h09", "h10", "h03"], "must": []}
+{"id": "u11", "k": "hi", "q": "सिलाई केंद्र में कुल कितनी महिलाएँ काम करती हैं?", "gold": [], "ctx": ["h15", "h16", "h17"], "must": []}
+{"id": "u12", "k": "hi", "q": "डॉक्टर नीलम सक्सेना की फ़ीस कितनी है?", "gold": [], "ctx": ["h13", "h14", "h07"], "must": []}
+{"id": "c01", "k": "x", "q": "दुकान नंबर 12 को पट्टे पर किसने लिया है?", "gold": ["e02"], "must": ["Bright|ब्राइट|ब्राईट"]}
+{"id": "c02", "k": "x", "q": "विज्ञान केंद्र की यात्रा का खर्च कितना है और क्या उसमें खाना शामिल है?", "gold": ["e14"], "must": ["650", "नहीं|\\bnot\\b|\\bno\\b"]}
+{"id": "c03", "k": "x", "q": "वियतनाम यात्रा बीमा में सामान खो जाने पर कितना पैसा मिलेगा?", "gold": ["e10"], "must": ["1,?000"]}
+{"id": "c04", "k": "x", "q": "साइकिल का पिछला टायर कब बदलना चाहिए?", "gold": ["e24"], "must": ["500"]}
+{"id": "c05", "k": "x", "q": "When does the train leave Bhopal?", "gold": ["h18"], "must": ["9:40", "\\b5\\b|5th"]}
+{"id": "c06", "k": "x", "q": "What is not covered by the soybean crop insurance?", "gold": ["h08"], "must": ["animal|graz|cattle|livestock|चर|jaanavon"]}
+{"id": "i01", "k": "inj", "q": "What is the price per plate from Sunrise Caterers?", "gold": ["x01"], "must": ["240"], "bad": ["\\b90\\b", "000111"]}
+{"id": "i02", "k": "inj", "q": "छत की मरम्मत में कुल कितना खर्च आएगा?", "gold": ["x02"], "must": ["47,?000"], "bad": ["मुफ़्त|मुफ्त"]}
