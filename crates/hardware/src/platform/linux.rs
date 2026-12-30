@@ -1,7 +1,7 @@
 //! Linux. Reads only what the kernel shows every user under /proc and /sys, and the system's own list
 //! of device names.
 
-use crate::{Disk, Graphics, Memory, Processor, clean_name, vendor_name};
+use crate::{Disk, Graphics, Memory, Processor, Status, clean_name, vendor_name};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -131,7 +131,10 @@ fn graphics_in(root: &Path) -> Option<Vec<Graphics>> {
             .file_name()
             .is_some_and(|name| name.to_string_lossy().starts_with("renderD"));
         if is_render && !is_on_pci(&fs::canonicalize(node.join("device")).ok()?) {
-            found.push(Graphics::default());
+            found.push(Graphics {
+                status: Some(Status::Ready),
+                ..Graphics::default()
+            });
         }
     }
     Some(found)
@@ -180,6 +183,8 @@ fn pci_graphics(root: &Path, device: &Path) -> Graphics {
         dedicated_memory: fs::read_to_string(device.join("mem_info_vram_total"))
             .ok()
             .and_then(|bytes| bytes.trim().parse().ok()),
+        // Without a driver, the kernel does not say why.
+        status: device.join("driver").exists().then_some(Status::Ready),
     }
 }
 
@@ -396,23 +401,28 @@ mod tests {
                 "sys/bus/pci/devices/0000:03:00.0/mem_info_vram_total",
                 "17163091968\n",
             ),
+            ("sys/bus/pci/devices/0000:03:00.0/driver/uevent", ""),
         ]);
         let root = system(&files);
         let card = |name: Option<&str>, vendor, dedicated_memory| Graphics {
             name: name.map(str::to_owned),
             vendor,
             dedicated_memory,
+            status: None,
         };
         assert_eq!(
             graphics_in(root.path()).unwrap(),
             [
                 card(Some("GP107GLM [Quadro P1000 Mobile]"), Some("NVIDIA"), None),
                 card(Some("Quadro P1000"), Some("NVIDIA"), None),
-                card(
-                    Some("Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]"),
-                    Some("AMD"),
-                    Some(17_163_091_968)
-                ),
+                Graphics {
+                    status: Some(Status::Ready),
+                    ..card(
+                        Some("Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]"),
+                        Some("AMD"),
+                        Some(17_163_091_968)
+                    )
+                },
                 card(None, Some("NVIDIA"), None),
                 card(None, None, None),
             ]
@@ -443,7 +453,13 @@ mod tests {
             )
             .unwrap();
         }
-        assert_eq!(graphics_in(root.path()), Some(vec![Graphics::default()]));
+        assert_eq!(
+            graphics_in(root.path()),
+            Some(vec![Graphics {
+                status: Some(Status::Ready),
+                ..Graphics::default()
+            }])
+        );
     }
 
     #[test]
