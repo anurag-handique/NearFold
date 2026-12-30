@@ -1,6 +1,7 @@
 # Nearfold: technical plan
 
-Status, 30 December 2026: stages 0 and 1a are built and tested on Windows; the rest is a proposal.
+Status, 30 December 2026: stages 0 and 1a are built and tested on Windows. Stage 1b is
+built and mostly tested in the real window. The rest is a proposal.
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.

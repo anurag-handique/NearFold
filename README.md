@@ -4,8 +4,8 @@ A local-first desktop app that will find files in folders you choose. Free and o
 Windows first and Linux later.
 
 **Status: early build.** On Windows you can choose folders, scan them, and find files by name or folder
-with filters for type, size, date and folder. It cannot open files or search inside them yet. The plan
-is in [docs/PLAN.md](docs/PLAN.md).
+with filters for type, size, date and folder, open them with their usual app or show them in their
+folder. Programs and scripts are never opened. It cannot search inside files yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,
 sizes and dates, not contents, and is not encrypted. "Delete index" in the app removes it.

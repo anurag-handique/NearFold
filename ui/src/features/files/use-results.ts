@@ -14,6 +14,8 @@ export type Results = {
   text: string;
   more: boolean;
   error: AppError | null;
+  /** The index changed behind a long list, which stays as it was until the person asks for a new one. */
+  outdated: boolean;
   /** The first answer is taking a while, so placeholder rows are worth showing. */
   slow: boolean;
   loadMore(): void;
@@ -30,6 +32,8 @@ export function useResults(query: SearchQuery): Results {
   const [error, setError] = useState<AppError | null>(null);
   const [slow, setSlow] = useState(false);
   const [tries, setTries] = useState(0);
+  const [outdated, setOutdated] = useState(false);
+  const triesShown = useRef(0);
   /** Every search gets a number; only the newest may change what is shown. */
   const newest = useRef(0);
   const loading = useRef(false);
@@ -44,7 +48,11 @@ export function useResults(query: SearchQuery): Results {
   useEffect(() => {
     // The index grew behind a list that has been scrolled. Reloading would lose the person's place.
     const before = shown.current;
-    if (before?.key === key && before.rows.length > NEXT_PAGE && tries === 0) return;
+    if (before?.key === key && before.rows.length > NEXT_PAGE && tries === triesShown.current) {
+      setOutdated(true);
+      return;
+    }
+    triesShown.current = tries;
     newest.current += 1;
     loading.current = false;
     const mine = newest.current;
@@ -60,6 +68,7 @@ export function useResults(query: SearchQuery): Results {
               if (!current()) return;
               show({ key, text: asked.text, rows: page.items, next: page.nextCursor });
               setError(null);
+              setOutdated(false);
             },
             (problem: unknown) => current() && setError(store.explain(problem)),
           )
@@ -107,6 +116,7 @@ export function useResults(query: SearchQuery): Results {
     text: answer?.text ?? "",
     more: Boolean(answer?.next),
     error,
+    outdated,
     slow: slow && answer === null,
     loadMore,
     retry: useCallback(() => setTries((count) => count + 1), []),

@@ -1,6 +1,6 @@
 # Contract between the interface and the core
 
-Commands marked "Built" exist since stage 1a; the others are still a proposal. The Rust types in
+Commands marked "Built" exist since stage 1a or 1b; the others are still a proposal. The Rust types in
 `crates/core/src/types.rs` are the source. `ui/src/bridge/types.ts` is written by hand to match, so
 change both together: a generator would be a dependency for about ten small types. IDs are integers and times are Unix milliseconds in this
 contract. The database stores nanoseconds, which are too large to be exact in JavaScript.

@@ -41,15 +41,22 @@ fn main() {
                 SystemFolders::of_this_computer(),
             )));
 
-            let config = &app.config().app.windows[0];
-            let window = WebviewWindowBuilder::from_config(app.handle(), config)?
+            let place = window::saved_place(app.handle());
+            let mut config = app.config().app.windows[0].clone();
+            if let Some(place) = place {
+                let scale = window::scale_at(app.handle(), place);
+                config = window::at_place(&config, place, scale);
+            }
+            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?
                 .title(nearfold_core::PRODUCT_NAME)
                 .on_navigation(|url| is_app_page(url, tauri::is_dev()))
                 // Hidden until it is in place, so that it does not jump.
                 .visible(false)
                 .build()?;
-            window::restore(&window, app.handle());
-            window::remember(&window, app.handle());
+            if let Some(place) = place {
+                window::restore(&window, place);
+            }
+            window::remember(&window, app.handle(), place);
             window.show()?;
             Ok(())
         })

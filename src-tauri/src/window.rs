@@ -3,6 +3,7 @@
 use crate::commands::App;
 use nearfold_core::WindowPlace;
 use std::sync::Mutex;
+use tauri::utils::config::WindowConfig;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, WebviewWindow, WindowEvent,
 };
@@ -34,22 +35,46 @@ fn fit(place: WindowPlace, screens: &[Screen]) -> Option<WindowPlace> {
     })
 }
 
-/// Call while the window is still hidden.
-pub fn restore(window: &WebviewWindow, app: &AppHandle) {
+/// The saved place, if the person wants it back and it is still on a screen.
+pub fn saved_place(app: &AppHandle) -> Option<WindowPlace> {
     let saved = app
         .state::<App>()
         .engine()
         .and_then(|engine| engine.with(|index| index.window_place()));
-    let screens: Vec<Screen> = window
+    let screens: Vec<Screen> = app
         .available_monitors()
         .unwrap_or_default()
         .iter()
         .map(|monitor| *monitor.work_area())
         .collect();
-    let Some(place) = saved.ok().flatten().and_then(|place| fit(place, &screens)) else {
-        return;
-    };
-    // The place first: on a screen with another scale, moving there changes the size.
+    saved.ok().flatten().and_then(|place| fit(place, &screens))
+}
+
+/// The window's settings with the place filled in. The window has to be made there: moves asked for
+/// later are carried out later, and a window maximized in between forgets its normal size.
+pub fn at_place(config: &WindowConfig, place: WindowPlace, scale: f64) -> WindowConfig {
+    WindowConfig {
+        center: false,
+        x: Some(f64::from(place.x) / scale),
+        y: Some(f64::from(place.y) / scale),
+        width: f64::from(place.width) / scale,
+        height: f64::from(place.height) / scale,
+        ..config.clone()
+    }
+}
+
+/// How much the screen that holds the place enlarges things.
+pub fn scale_at(app: &AppHandle, place: WindowPlace) -> f64 {
+    app.monitor_from_point(f64::from(place.x), f64::from(place.y))
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .map_or(1.0, |monitor| monitor.scale_factor())
+}
+
+/// Call while the window is still hidden.
+pub fn restore(window: &WebviewWindow, place: WindowPlace) {
+    // Corrects what rounding or screens with different scales changed. The place first: on a screen with another scale, moving there changes the size.
     let _ = window.set_position(PhysicalPosition::new(place.x, place.y));
     let _ = window.set_size(PhysicalSize::new(place.width, place.height));
     if place.maximized {
@@ -57,20 +82,66 @@ pub fn restore(window: &WebviewWindow, app: &AppHandle) {
     }
 }
 
+/// The last two places of the window. Windows can report the size of a maximized window a moment
+/// before it says that the window is maximized, so the newest place alone is not to be trusted.
+#[derive(Default)]
+struct Trail {
+    last: Option<WindowPlace>,
+    before: Option<WindowPlace>,
+}
+
+impl Trail {
+    fn add(&mut self, place: WindowPlace) {
+        if self.last != Some(place) {
+            self.before = self.last.replace(place);
+        }
+    }
+
+    /// `current` is where the window is now, whatever its state.
+    fn normal(&self, current: Option<WindowPlace>, maximized: bool) -> Option<WindowPlace> {
+        if maximized && self.last == current {
+            self.before
+        } else {
+            self.last
+        }
+    }
+}
+
 /// Follows the window and stores its place when it closes.
-pub fn remember(window: &WebviewWindow, app: &AppHandle) {
+pub fn remember(window: &WebviewWindow, app: &AppHandle, restored: Option<WindowPlace>) {
     let (app, handle) = (app.clone(), window.clone());
-    let last = Mutex::new(read(window));
+    let first = restored
+        .or_else(|| place_now(window))
+        .map(|place| WindowPlace {
+            maximized: false,
+            ..place
+        });
+    let trail = Mutex::new(Trail {
+        last: first,
+        before: None,
+    });
     window.on_window_event(move |event| match event {
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-            if let Some(place) = read(&handle) {
-                *last.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(place);
+            // Only the place between maximized and minimized is worth keeping.
+            let normal = matches!(
+                (handle.is_maximized(), handle.is_minimized()),
+                (Ok(false), Ok(false))
+            );
+            if let Some(place) = place_now(&handle).filter(|_| normal) {
+                trail
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .add(place);
             }
         }
         WindowEvent::CloseRequested { .. } => {
-            let place = *last.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let maximized = handle.is_maximized().unwrap_or(false);
+            let place = trail
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .normal(place_now(&handle), maximized);
             if let (Some(mut place), Ok(engine)) = (place, app.state::<App>().engine()) {
-                place.maximized = handle.is_maximized().unwrap_or(false);
+                place.maximized = maximized;
                 // Losing the place is no reason to keep the app open.
                 let _ = engine.with(|index| index.set_window_place(&place));
             }
@@ -79,11 +150,7 @@ pub fn remember(window: &WebviewWindow, app: &AppHandle) {
     });
 }
 
-/// `None` while maximized or minimized: only the place in between is worth keeping.
-fn read(window: &WebviewWindow) -> Option<WindowPlace> {
-    if window.is_maximized().ok()? || window.is_minimized().ok()? {
-        return None;
-    }
+fn place_now(window: &WebviewWindow) -> Option<WindowPlace> {
     let (position, size) = (window.outer_position().ok()?, window.inner_size().ok()?);
     (size.width > 0 && size.height > 0).then_some(WindowPlace {
         x: position.x,
@@ -135,6 +202,36 @@ mod tests {
         }
         assert_eq!(fit(place(i32::MIN, i32::MAX, u32::MAX, 1), &one), None);
         assert_eq!(fit(place(0, 0, 0, 0), &one), None);
+    }
+
+    #[test]
+    fn a_window_is_made_at_its_place() {
+        let config = WindowConfig {
+            center: true,
+            min_width: Some(960.0),
+            ..WindowConfig::default()
+        };
+        let made = at_place(&config, place(140, 90, 1182, 653), 1.25);
+        assert!(!made.center);
+        assert_eq!((made.x, made.y), (Some(112.0), Some(72.0)));
+        let back = PhysicalSize::<u32>::from_logical::<_, f64>((made.width, made.height), 1.25);
+        assert_eq!((back.width, back.height), (1182, 653));
+        assert_eq!(made.min_width, Some(960.0));
+    }
+
+    #[test]
+    fn a_maximized_window_remembers_its_normal_size() {
+        let (normal, full) = (place(140, 90, 1200, 700), place(-9, -9, 1920, 1010));
+        let mut trail = Trail::default();
+        trail.add(normal);
+        assert_eq!(trail.normal(Some(normal), false), Some(normal));
+        // The size arrives first, twice, while the window still says that it is not maximized.
+        trail.add(full);
+        trail.add(full);
+        assert_eq!(trail.normal(Some(full), true), Some(normal));
+        // Told in the right order, there is nothing to undo.
+        trail.add(normal);
+        assert_eq!(trail.normal(Some(full), true), Some(normal));
     }
 
     #[test]

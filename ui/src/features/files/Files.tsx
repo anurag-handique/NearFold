@@ -4,6 +4,7 @@ import {
   FileSearch as FileSearchIcon,
   FolderOpen,
   Info,
+  RefreshCw,
   TriangleAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
@@ -39,7 +40,7 @@ export function Files({ search, onChange, overlay, onOverlay, tableRef }: FilesP
   const actions = useFileActions();
   const addFolder = useAddFolder();
   const query = useMemo(() => toQuery(search, sort), [search, sort]);
-  const { rows, text, more, error, slow, loadMore, retry } = useResults(query);
+  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ file: FileRow; at: { left: number; top: number } } | null>(null);
 
@@ -72,6 +73,11 @@ export function Files({ search, onChange, overlay, onOverlay, tableRef }: FilesP
             <output className="small muted">
               {rows && (more ? `First ${formatCount(rows.length, "file")}` : formatCount(rows.length, "file"))}
             </output>
+            {outdated && (
+              <Button small icon={RefreshCw} title="The index has changed since this list was made" onClick={retry}>
+                Update list
+              </Button>
+            )}
             <SortMenu search={search} onChange={onChange} />
           </span>
         </div>
