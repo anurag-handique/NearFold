@@ -96,6 +96,18 @@ export type SavedSearch = {
   folderGone: boolean;
 };
 
+export type GroupKind = "tag" | "collection";
+
+export type FileGroup = {
+  id: number;
+  kind: GroupKind;
+  name: string;
+  /** Files in it that are still there. */
+  files: number;
+};
+
+export type GroupFile = { file: FileRow; addedMs: number };
+
 export type FileRow = {
   id: number;
   name: string;
@@ -118,6 +130,8 @@ export type FileDetails = FileRow & {
   text: { problem: string | null; partial: boolean } | null;
   /** What is inside it can be listed. */
   archive: boolean;
+  /** Its tags and collections. Their files are not counted here. */
+  groups: FileGroup[];
 };
 
 /** A file or folder inside an archive. The names come from the archive. */
@@ -218,7 +232,8 @@ export type RebuildResult = {
   foldersKept: boolean;
   rulesKept: boolean;
   settingsKept: boolean;
-  searchesKept: boolean;
+  /** Saved searches, tags and collections. */
+  libraryKept: boolean;
 };
 
 export type PrivacyStatus = {

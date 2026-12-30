@@ -6,6 +6,7 @@ export const SCREEN_KEYS: Readonly<Record<string, Screen>> = {
   "3": "storage",
   "4": "activity",
   "5": "privacy",
+  "6": "collections",
 };
 
 export const SHORTCUTS: readonly (readonly [action: string, keys: string])[] = [
@@ -22,5 +23,6 @@ export const SHORTCUTS: readonly (readonly [action: string, keys: string])[] = [
   ["Go to Storage", "Ctrl+3"],
   ["Go to Activity", "Ctrl+4"],
   ["Go to Privacy", "Ctrl+5"],
+  ["Go to Collections", "Ctrl+6"],
   ["Open Settings", "Ctrl+,"],
 ];

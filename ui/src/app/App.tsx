@@ -1,6 +1,7 @@
 import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity } from "../features/activity/Activity";
+import { Collections } from "../features/collections/Collections";
 import { Dialogs } from "../features/dialogs/Dialogs";
 import { Files } from "../features/files/Files";
 import { NEW_SEARCH, type FileSearch } from "../features/files/query";
@@ -29,7 +30,7 @@ import { SCREEN_KEYS } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
-const SCREENS: readonly string[] = ["overview", "files", "storage", "activity", "privacy", "settings"];
+const SCREENS: readonly string[] = ["overview", "files", "storage", "activity", "privacy", "collections", "settings"];
 
 function firstScreen({ settings }: State): Screen {
   const start = settingValue(settings, "general.startScreen");
@@ -267,6 +268,7 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
         )}
         {screen === "activity" && <Activity />}
         {screen === "privacy" && <Privacy />}
+        {screen === "collections" && <Collections />}
         {children}
       </main>
       <StatusBar />

@@ -218,6 +218,33 @@ pub struct FileDetails {
     pub text: Option<DocumentText>,
     /// What is inside it can be listed.
     pub archive: bool,
+    /// Its tags and collections. `files` is not counted here.
+    pub groups: Vec<FileGroup>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GroupKind {
+    Tag,
+    Collection,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileGroup {
+    pub id: i64,
+    pub kind: GroupKind,
+    pub name: String,
+    /// Files in it that are still there.
+    pub files: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupFile {
+    pub file: FileRow,
+    /// When it was put in the group.
+    pub added_ms: i64,
 }
 
 /// One item of an archive, as the archive describes it. The name comes from the archive: never use it as
@@ -491,7 +518,8 @@ pub struct RebuildResult {
     pub folders_kept: bool,
     pub rules_kept: bool,
     pub settings_kept: bool,
-    pub searches_kept: bool,
+    /// Saved searches, tags and collections.
+    pub library_kept: bool,
 }
 
 /// A rule that applies in every folder, as it is kept in a file with settings.

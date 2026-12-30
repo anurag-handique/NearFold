@@ -12,6 +12,7 @@ File contents, file names and paths, the index, later extracted text and prompts
 | First 8 KiB of contents, for the real file type | The file selected in Files, and files read for copies | Not stored; only the type is | No |
 | Text of documents, while "Search inside documents" is on | Documents in approved folders, by type. Files that usually hold passwords or keys are left out by name | The text itself, in the same database, up to 8 MiB for each document | No |
 | Settings and scan errors | App | Same database | No |
+| Saved searches, tags and collections: their names, and for each file in one its place, size and dates | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags are there again if it comes back. At once when its folder leaves Nearfold | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
 
 A hash does not show what a file says, but someone with the index and a copy of a file can tell that you

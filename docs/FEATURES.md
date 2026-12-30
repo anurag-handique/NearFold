@@ -134,8 +134,8 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **ORG-03 Run approved moves and renames** (must, SAFE). Rechecks each file first; never overwrites. Needs ORG-01.
 - [ ] **ORG-04 Operation log and undo** (must, SAFE). Undo restores the corpus, including after a forced stop. Needs ORG-03.
 - [ ] **ORG-05 Suggested folder structure in plain language** (should, AI). Output passes the same planner and checks. Needs ORG-01, AI-07.
-- [ ] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
-- [ ] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
+- [x] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
+- [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
 - [ ] **KNW-03 Bookmarks and notes on files** (could, UI). Notes are searchable and stay local. Needs KNW-01.
 - [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05.
 - [ ] **DEV-01 Group code by project and find configuration** (could, DOCS). Projects are found on the code corpus. Needs DOC-06.

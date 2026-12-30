@@ -7,12 +7,12 @@ import type { Core } from "../bridge/core";
 const CHANGES_WHILE_BUSY = 2;
 
 /**
- * Asks the core again whenever the files in the index may have changed. The older answer stays until the
+ * Asks the core again whenever the files in the index, tags or collections may have changed. The older answer stays until the
  * new one is there. `ask` must not change from one render to the next.
  */
 export function useAnswer<T>(ask: (core: Core) => Promise<T>) {
   const { store } = useApp();
-  const { revision, jobs } = useAppState();
+  const { revision, library, jobs } = useAppState();
   const change = jobs.some(isOpen) ? `busy ${Math.floor(revision / CHANGES_WHILE_BUSY)}` : revision;
   const [answer, setAnswer] = useState<T | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export function useAnswer<T>(ask: (core: Core) => Promise<T>) {
     return () => {
       current = false;
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- both run it again on purpose
-  }, [store, ask, change, tries]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- these run it again on purpose
+  }, [store, ask, change, library, tries]);
   return { answer, problem, retry: () => setTries(tries + 1) };
 }

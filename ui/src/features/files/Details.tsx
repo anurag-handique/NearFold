@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Bookmark, Tag, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { useApp, useAppState, useFormats } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
@@ -23,8 +23,8 @@ type DetailsProps = {
 };
 
 export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
-  const { store, openStorage } = useApp();
-  const { texts } = useAppState();
+  const { store, openStorage, showDialog } = useApp();
+  const { texts, library } = useAppState();
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
@@ -48,7 +48,8 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       current = false;
       clearTimeout(timer);
     };
-  }, [store, file.id, readable]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another tag shows at once
+  }, [store, file.id, readable, library]);
 
   const openable = details?.openable ?? true;
   const read = texts ? details?.text : null;
@@ -100,6 +101,22 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
               {`${formatCount(details.copies, "exact copy", "exact copies")} `}
               <Button look="link" onClick={() => openStorage("duplicates")}>
                 Show copies
+              </Button>
+            </dd>
+          </>
+        )}
+        {details && (
+          <>
+            <dt>Groups</dt>
+            <dd>
+              {details.groups.map((group) => (
+                <span key={group.id} className="group-name">
+                  {group.kind === "tag" ? <Tag className="icon" aria-label="Tag" /> : <Bookmark className="icon" aria-label="Collection" />}
+                  {group.name}
+                </span>
+              ))}
+              <Button look="link" onClick={() => showDialog({ name: "grouping", file })}>
+                {details.groups.length > 0 ? "Change" : "Add tags or collections"}
               </Button>
             </dd>
           </>

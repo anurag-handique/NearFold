@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bookmark,
   CircleCheck,
   Files,
   HardDrive,
@@ -26,6 +27,7 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["storage", "Storage", HardDrive],
   ["activity", "Activity", Activity],
   ["privacy", "Privacy", Shield],
+  ["collections", "Collections", Bookmark],
   ["settings", "Settings", Settings],
 ];
 

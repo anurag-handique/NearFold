@@ -1,10 +1,10 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
-import type { ImportPreview } from "../bridge/types";
+import type { FileRow, ImportPreview } from "../bridge/types";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import type { State, Store } from "./store";
 
-export type Screen = "overview" | "files" | "storage" | "activity" | "privacy" | "settings";
+export type Screen = "overview" | "files" | "storage" | "activity" | "privacy" | "collections" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
 export type StorageView = "types" | "largest" | "duplicates";
 export type DialogName =
@@ -12,6 +12,7 @@ export type DialogName =
   | { name: "manage"; rootId: number }
   | { name: "remove"; rootId: number }
   | { name: "skipRules" }
+  | { name: "grouping"; file: FileRow }
   | { name: "exportSettings" }
   | { name: "importSettings"; preview: ImportPreview }
   | { name: "resetSettings" }

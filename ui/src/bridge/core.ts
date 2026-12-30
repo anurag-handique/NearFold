@@ -9,7 +9,10 @@ import type {
   Exclusion,
   ExclusionKind,
   FileDetails,
+  FileGroup,
   FileRow,
+  GroupFile,
+  GroupKind,
   ImportPreview,
   Page,
   PrivacyStatus,
@@ -46,6 +49,15 @@ export type Core = {
   saveSearch(name: string, search: SavedChoices): Promise<number>;
   renameSavedSearch(searchId: number, name: string): Promise<void>;
   deleteSavedSearch(searchId: number): Promise<void>;
+  listGroups(): Promise<FileGroup[]>;
+  listGroupFiles(groupId: number, cursor?: string): Promise<Page<GroupFile>>;
+  addGroup(kind: GroupKind, name: string): Promise<number>;
+  renameGroup(groupId: number, name: string): Promise<void>;
+  /** Deletes the tag or collection, never a file. */
+  deleteGroup(groupId: number): Promise<void>;
+  /** Puts a file in exactly these groups, and in tags with these names, which are made if needed. */
+  setFileGroups(fileId: number, groupIds: number[], newTags: string[]): Promise<void>;
+  takeOutOfGroup(groupId: number, fileId: number): Promise<void>;
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
   revealFile(fileId: number): Promise<void>;
@@ -98,6 +110,13 @@ export const tauriCore: Core = {
   saveSearch: (name, search) => invoke("save_search", { name, search }),
   renameSavedSearch: (searchId, name) => invoke("rename_saved_search", { searchId, name }),
   deleteSavedSearch: (searchId) => invoke("delete_saved_search", { searchId }),
+  listGroups: () => invoke("list_groups"),
+  listGroupFiles: (groupId, cursor) => invoke("list_group_files", { groupId, cursor }),
+  addGroup: (kind, name) => invoke("add_group", { kind, name }),
+  renameGroup: (groupId, name) => invoke("rename_group", { groupId, name }),
+  deleteGroup: (groupId) => invoke("delete_group", { groupId }),
+  setFileGroups: (fileId, groupIds, newTags) => invoke("set_file_groups", { fileId, groupIds, newTags }),
+  takeOutOfGroup: (groupId, fileId) => invoke("take_out_of_group", { groupId, fileId }),
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),
   revealFile: (fileId) => invoke("reveal_file", { fileId }),

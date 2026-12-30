@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Info,
   RefreshCw,
+  Tag,
   TriangleAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
@@ -67,7 +68,7 @@ export function Files(props: FilesProps) {
 export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void };
 
 function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
-  const { store } = useApp();
+  const { store, showDialog } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
   const pane = useSetting("appearance.detailsPane");
@@ -156,6 +157,11 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
                 onSelect: () => void actions.reveal(menu.file),
               },
               { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(menu.file) },
+              {
+                label: "Tags and collections…",
+                icon: Tag,
+                onSelect: () => showDialog({ name: "grouping", file: menu.file }),
+              },
               { label: "Details", icon: Info, onSelect: showDetails },
             ],
           ]}

@@ -2,6 +2,7 @@
 
 use crate::copies;
 use crate::error::{Error, Result};
+use crate::groups;
 use crate::opening;
 use crate::platform;
 use crate::settings;
@@ -207,6 +208,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
             copies: 0,
             text: None,
             archive: false,
+            groups: Vec::new(),
             file,
         })
     });
@@ -215,6 +217,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
     };
     details.copies = copies::count_others(connection, file)?;
     details.text = texts::state_of(connection, file)?;
+    details.groups = groups::of_file(connection, file)?;
     Ok(Some(details))
 }
 

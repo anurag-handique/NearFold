@@ -3,9 +3,9 @@
 
 use nearfold_core::{
     ArchivePage, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion,
-    ExclusionKind, FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result,
-    Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, StorageSummary,
-    SystemLauncher, TextPage, TextSummary,
+    ExclusionKind, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, Page,
+    PrivacyStatus, RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError, ScanJob,
+    SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -131,6 +131,54 @@ pub fn rename_saved_search(app: State<'_, App>, search_id: i64, name: String) ->
 pub fn delete_saved_search(app: State<'_, App>, search_id: i64) -> Result<()> {
     app.engine()?
         .with(|index| index.delete_saved_search(search_id))
+}
+
+#[command(async)]
+pub fn list_groups(app: State<'_, App>) -> Result<Vec<FileGroup>> {
+    app.engine()?.with(|index| index.list_groups())
+}
+
+#[command(async)]
+pub fn list_group_files(
+    app: State<'_, App>,
+    group_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<GroupFile>> {
+    app.engine()?
+        .with(|index| index.list_group_files(group_id, cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn add_group(app: State<'_, App>, kind: GroupKind, name: String) -> Result<i64> {
+    app.engine()?.with(|index| index.add_group(kind, &name))
+}
+
+#[command(async)]
+pub fn rename_group(app: State<'_, App>, group_id: i64, name: String) -> Result<()> {
+    app.engine()?
+        .with(|index| index.rename_group(group_id, &name))
+}
+
+#[command(async)]
+pub fn delete_group(app: State<'_, App>, group_id: i64) -> Result<()> {
+    app.engine()?.with(|index| index.delete_group(group_id))
+}
+
+#[command(async)]
+pub fn set_file_groups(
+    app: State<'_, App>,
+    file_id: i64,
+    group_ids: Vec<i64>,
+    new_tags: Vec<String>,
+) -> Result<()> {
+    app.engine()?
+        .with(|index| index.set_file_groups(file_id, &group_ids, &new_tags))
+}
+
+#[command(async)]
+pub fn take_out_of_group(app: State<'_, App>, group_id: i64, file_id: i64) -> Result<()> {
+    app.engine()?
+        .with(|index| index.take_out_of_group(group_id, file_id))
 }
 
 #[command(async)]

@@ -14,6 +14,7 @@ mod copies;
 mod db;
 mod engine;
 mod error;
+mod groups;
 mod index;
 mod jobs;
 mod log;

@@ -42,6 +42,13 @@ fn main() {
         "save_search",
         "rename_saved_search",
         "delete_saved_search",
+        "list_groups",
+        "list_group_files",
+        "add_group",
+        "rename_group",
+        "delete_group",
+        "set_file_groups",
+        "take_out_of_group",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

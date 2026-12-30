@@ -44,6 +44,13 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `save_search` | `name`, `SavedChoices` | number | The new ID. `INVALID_INPUT` when the name is taken or empty |
 | `rename_saved_search` | `searchId`, `name` | nothing | |
 | `delete_saved_search` | `searchId` | nothing | Only the entry in the list; no file is touched |
+| `list_groups` | none | `FileGroup[]` | Tags and collections, by name |
+| `list_group_files` | `groupId`, `cursor` | `Page<GroupFile>` | By name; 100 a page |
+| `add_group` | `kind`, `name` | number | The new ID. `INVALID_INPUT` when the name is taken or empty |
+| `rename_group` | `groupId`, `name` | nothing | |
+| `delete_group` | `groupId` | nothing | Only the group; no file is touched |
+| `set_file_groups` | `fileId`, `groupIds`, `newTags` | nothing | All or nothing. The file is then in exactly these groups. Tags in `newTags` are made if needed |
+| `take_out_of_group` | `groupId`, `fileId` | nothing | |
 | `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
 | `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
@@ -124,6 +131,12 @@ type SearchQuery = {
   cursor?: string; limit?: number;
 };
 
+type FileGroup = {
+  id: number; kind: "tag" | "collection"; name: string;
+  files: number;               // 0 inside FileDetails, where they are not counted
+};
+type GroupFile = { file: FileRow; addedMs: number };
+
 type SavedChoices = {          // what was chosen, never what was found
   text: string; inside: boolean; type: string | null;
   minSize: number | null; maxSize: number | null;
@@ -147,6 +160,7 @@ type FileDetails = FileRow & {
   copies: number;
   text: { problem: string | null; partial: boolean } | null;  // null when its text was not read
   archive: boolean;            // `list_archive` can list it
+  groups: FileGroup[];         // its tags and collections
 };
 
 type ArchiveRow = {
@@ -204,7 +218,7 @@ type StorageSummary = {
 };
 
 type RebuildResult = {
-  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean; searchesKept: boolean;
+  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean; libraryKept: boolean;
 };
 
 type Exclusion = {

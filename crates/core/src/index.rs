@@ -4,6 +4,7 @@ use crate::copies::{self, Peek};
 use crate::db;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
+use crate::groups;
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
 use crate::opening;
@@ -17,9 +18,10 @@ use crate::storage;
 use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
-    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow,
-    ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, SavedChoices,
-    SavedSearch, ScanError, ScanJob, SearchQuery, TextPage, TextSummary, WindowPlace,
+    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileGroup,
+    FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root,
+    RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, TextPage, TextSummary,
+    WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -183,7 +185,8 @@ impl Index {
             ));
         }
         self.change(|connection| {
-            let transaction = connection.unchecked_transaction()?;
+            let transaction =
+                Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             // Jobs about every folder are only kept under this one, so they move to another.
             transaction.execute(
                 "UPDATE scan_jobs SET root_id = other.id
@@ -191,6 +194,7 @@ impl Index {
                  WHERE root_id = ?1 AND kind <> 'scan' AND other.id IS NOT NULL",
                 [id],
             )?;
+            groups::forget_root(&transaction, id)?;
             if transaction.execute("DELETE FROM scan_roots WHERE id = ?1", [id])? == 0 {
                 return Err(Error::new(
                     ErrorCode::NotFound,
@@ -399,6 +403,35 @@ impl Index {
 
     pub fn delete_saved_search(&self, id: i64) -> Result<()> {
         self.change(|connection| saved::delete(connection, id))
+    }
+
+    pub fn list_groups(&self) -> Result<Vec<FileGroup>> {
+        groups::list(&lock(&self.reader))
+    }
+
+    pub fn list_group_files(&self, group: i64, cursor: Option<&str>) -> Result<Page<GroupFile>> {
+        groups::files(&lock(&self.reader), group, cursor)
+    }
+
+    pub fn add_group(&self, kind: GroupKind, name: &str) -> Result<i64> {
+        self.change(|connection| groups::add(connection, kind, name))
+    }
+
+    pub fn rename_group(&self, id: i64, name: &str) -> Result<()> {
+        self.change(|connection| groups::rename(connection, id, name))
+    }
+
+    pub fn delete_group(&self, id: i64) -> Result<()> {
+        self.change(|connection| groups::delete(connection, id))
+    }
+
+    /// Puts a file in exactly these groups and in tags with these names, which are made if needed.
+    pub fn set_file_groups(&self, file: i64, groups: &[i64], new_tags: &[String]) -> Result<()> {
+        self.change(|connection| groups::set(connection, file, groups, new_tags))
+    }
+
+    pub fn take_out_of_group(&self, group: i64, file: i64) -> Result<()> {
+        self.change(|connection| groups::take_out(connection, group, file))
     }
 
     /// Finds text inside documents, one result for each place.

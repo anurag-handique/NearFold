@@ -1,14 +1,15 @@
 import { ArrowLeft, Bookmark, BookmarkPlus, ChevronDown, List, Pencil, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { Root, SavedSearch, Sort } from "../../bridge/types";
 import { Button, Line, Message, Panel } from "../../shared/controls";
-import { Dialog } from "../../shared/Dialog";
 import { FILE_TYPES } from "../../shared/file-types";
 import { formatCount } from "../../shared/format";
 import { MenuButton } from "../../shared/Menu";
 import { lastPart } from "../../shared/paths";
+import { Confirm } from "../dialogs/Confirm";
+import { NameDialog } from "../dialogs/NameDialog";
 import { useAnswer } from "../use-answer";
 import { fromSaved, hasFilters, toQuery, toSaved, type FileSearch } from "./query";
 
@@ -52,7 +53,7 @@ export function SavedMenu({ search, onRun, onManage }: MenuProps) {
           [{ label: "All saved searches", icon: List, onSelect: onManage }],
         ]}
       />
-      {naming && <NameDialog search={search} onClose={() => setNaming(false)} onDone={retry} />}
+      {naming && <SaveDialog search={search} onClose={() => setNaming(false)} onDone={retry} />}
     </>
   );
 }
@@ -99,29 +100,28 @@ export function Saved({ search, onRun, onClose }: SavedProps) {
           ))
         )}
       </Panel>
-      {dialog === "new" && <NameDialog search={search} onClose={close} onDone={retry} />}
+      {dialog === "new" && <SaveDialog search={search} onClose={close} onDone={retry} />}
       {dialog !== null && dialog !== "new" && "rename" in dialog && (
-        <NameDialog saved={dialog.rename} onClose={close} onDone={retry} />
+        <NameDialog
+          title="Rename saved search"
+          action="Rename"
+          name={dialog.rename.name}
+          save={(name) => store.core.renameSavedSearch(dialog.rename.id, name)}
+          onDone={retry}
+          onClose={close}
+        />
       )}
       {dialog !== null && dialog !== "new" && "remove" in dialog && (
-        <Dialog title="Delete this saved search?" onClose={close}>
-          <p>{`“${dialog.remove.name}” is taken off this list. No file is touched.`}</p>
-          <div className="dialog-footer">
-            <Button onClick={close}>Cancel</Button>
-            <Button
-              look="danger"
-              onClick={() =>
-                void store.attempt(async () => {
-                  await store.core.deleteSavedSearch(dialog.remove.id);
-                  close();
-                  retry();
-                })
-              }
-            >
-              Delete
-            </Button>
-          </div>
-        </Dialog>
+        <Confirm
+          title="Delete this saved search?"
+          text={`“${dialog.remove.name}” is taken off this list. No file is touched.`}
+          action="Delete"
+          run={async () => {
+            await store.core.deleteSavedSearch(dialog.remove.id);
+            retry();
+          }}
+          onClose={close}
+        />
       )}
     </div>
   );
@@ -175,48 +175,21 @@ function Count({ search }: { search: FileSearch }) {
   return answer === null ? null : `, ${formatCount(answer, "file")}`;
 }
 
-type NameProps = { onClose(): void; onDone(): void } & ({ search: FileSearch } | { saved: SavedSearch });
-
-/** Asks for a name, for a new saved search or another name for one. */
-function NameDialog({ onClose, onDone, ...what }: NameProps) {
+/** Asks for the name of a search that is saved now. */
+function SaveDialog({ search, onDone, onClose }: { search: FileSearch; onDone(): void; onClose(): void }) {
   const { store } = useApp();
   const { roots } = useAppState();
-  const saved = "saved" in what ? what.saved : null;
-  const [name, setName] = useState(saved?.name ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const task = "saved" in what
-      ? store.core.renameSavedSearch(what.saved.id, name)
-      : store.core.saveSearch(name, toSaved(what.search)).then(() => store.notify("info", "Search saved."));
-    task.then(
-      () => {
-        onClose();
-        onDone();
-      },
-      (error: unknown) => setProblem(store.explain(error).message),
-    );
-  };
   return (
-    <Dialog title={saved ? "Rename saved search" : "Save this search"} onClose={onClose}>
-      <form onSubmit={onSubmit}>
-        {"search" in what && <p className="muted">{describe(what.search, roots)}</p>}
-        <div className="fields">
-          <label>
-            Name
-            <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
-          </label>
-        </div>
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-        <div className="dialog-footer">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={name.trim() === ""}>
-            {saved ? "Rename" : "Save"}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+    <NameDialog
+      title="Save this search"
+      text={describe(search, roots)}
+      action="Save"
+      save={async (name) => {
+        await store.core.saveSearch(name, toSaved(search));
+        store.notify("info", "Search saved.");
+      }}
+      onDone={onDone}
+      onClose={onClose}
+    />
   );
 }

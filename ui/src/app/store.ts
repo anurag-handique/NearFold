@@ -20,6 +20,8 @@ export type State = {
   texts: TextSummary | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
+  /** Goes up when tags or collections were changed here. */
+  library: number;
 };
 
 const EMPTY: State = {
@@ -33,6 +35,7 @@ const EMPTY: State = {
   notice: null,
   texts: null,
   revision: 0,
+  library: 0,
 };
 
 const POLL_MS = 500;
@@ -314,6 +317,10 @@ export class Store {
     this.notify("info", "All settings are back to how they were at first.");
   }
 
+  // Tags and collections
+
+  libraryChanged = (): void => this.#set({ library: this.#state.library + 1 });
+
   // Index
 
   async resetIndex(): Promise<void> {
@@ -335,8 +342,8 @@ export class Store {
     this.#rebuilt = undefined;
     if (!result) return;
     if (result.foldersKept && result.rulesKept && result.settingsKept) {
-      if (result.searchesKept) this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
-      else this.notify("error", "The index was rebuilt, but some saved searches could not be read. Your folders are being scanned again.");
+      if (result.libraryKept) this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
+      else this.notify("error", "The index was rebuilt, but some saved searches, tags or collections could not be read. Your folders are being scanned again.");
       void this.scan(this.#state.roots.map((root) => root.id));
       return;
     }

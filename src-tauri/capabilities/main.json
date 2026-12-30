@@ -44,6 +44,13 @@
     "allow-list-saved-searches",
     "allow-save-search",
     "allow-rename-saved-search",
-    "allow-delete-saved-search"
+    "allow-delete-saved-search",
+    "allow-list-groups",
+    "allow-list-group-files",
+    "allow-add-group",
+    "allow-rename-group",
+    "allow-delete-group",
+    "allow-set-file-groups",
+    "allow-take-out-of-group"
   ]
 }

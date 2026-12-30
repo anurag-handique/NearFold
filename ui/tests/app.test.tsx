@@ -83,12 +83,12 @@ test("a refused folder is explained where it was chosen", async () => {
 test("Welcome is not shown again, and only screens that work are listed", async () => {
   await open(new SampleCore({ folders: [DOCUMENTS], settings: quiet }));
   const names = rail().getAllByRole("button").map((each) => each.textContent);
-  expect(names).toEqual(["Overview", "Files", "Storage", "Activity", "Privacy", "Settings"]);
+  expect(names).toEqual(["Overview", "Files", "Storage", "Activity", "Privacy", "Collections", "Settings"]);
 });
 
 test("every screen passes the accessibility checks", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet }));
-  for (const name of ["Overview", "Files", "Storage", "Activity", "Privacy", "Settings"]) {
+  for (const name of ["Overview", "Files", "Storage", "Activity", "Privacy", "Collections", "Settings"]) {
     await user.click(rail().getByRole("button", { name }));
     if (name === "Files") await screen.findByRole("grid");
     await expectAccessible();
@@ -722,4 +722,51 @@ test("the theme follows Windows, now and when it changes", async () => {
   } finally {
     window.matchMedia = real;
   }
+});
+
+test("a file is put in collections and given tags, found there, and taken out again", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>}6{/Control}");
+  await screen.findByText("No collections or tags yet");
+  for (const name of ["Office move", "Tax 2025"]) {
+    await user.click(button("New collection"));
+    await user.type(screen.getByRole("textbox", { name: "Name" }), `${name}{Enter}`);
+    await screen.findByRole("button", { name: new RegExp(`^${name} ?0 files`) });
+  }
+  await user.click(button("New collection"));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "tax 2025{Enter}");
+  expect((await screen.findByRole("alert")).textContent).toContain("already");
+  await user.click(button("Cancel"));
+
+  await user.keyboard("{Control>}k{/Control}Invoice-tracker.xlsx");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  await user.click(await screen.findByRole("button", { name: "Add tags or collections" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Tags and collections" }));
+  await user.click(await dialog.findByRole("checkbox", { name: "Tax 2025" }));
+  await user.click(dialog.getByRole("checkbox", { name: "Office move" }));
+  await user.type(dialog.getByRole("combobox", { name: "New tag" }), "urgent{Enter}");
+  dialog.getByRole("button", { name: "Take off urgent" });
+  // A tag that is typed but not added yet is saved too.
+  await user.type(dialog.getByRole("combobox", { name: "New tag" }), "receipts");
+  await expectAccessible();
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  const details = within(screen.getByRole("complementary", { name: "Details" }));
+  await details.findByText("receipts");
+  details.getByText("Tax 2025");
+
+  await user.click(rail().getByRole("button", { name: "Collections" }));
+  await screen.findByRole("button", { name: /^Tag: urgent ?1 file$/ });
+  await user.click(button(/^Tax 2025 ?1 file$/));
+  await screen.findByRole("cell", { name: "Invoice-tracker.xlsx" });
+  await expectAccessible();
+  await user.click(button("Show Invoice-tracker.xlsx in folder"));
+  expect(core.asked).toEqual(["reveal Invoice-tracker.xlsx"]);
+  await user.click(button("Take Invoice-tracker.xlsx out of this collection"));
+  await screen.findByText("No files here");
+  await user.click(button("Delete collection"));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete collection" }));
+  await screen.findByRole("button", { name: /^Office move ?1 file$/ });
+  expect(core.groups.map(({ name }) => name).toSorted()).toEqual(["Office move", "receipts", "urgent"]);
+  expect(core.files).toHaveLength(40);
 });

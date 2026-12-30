@@ -1,6 +1,7 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- a list driven from a text box has no HTML element of its own */
 import {
   Activity,
+  Bookmark,
   CircleSlash,
   Copy,
   Files,
@@ -68,6 +69,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
     { label: "Go to Storage", icon: HardDrive, keys: "Ctrl+3", run: () => go("storage") },
     { label: "Go to Activity", icon: Activity, keys: "Ctrl+4", run: () => go("activity") },
     { label: "Go to Privacy", icon: Shield, keys: "Ctrl+5", run: () => go("privacy") },
+    { label: "Go to Collections", icon: Bookmark, keys: "Ctrl+6", run: () => go("collections") },
     { label: "Open Settings", icon: Settings, keys: "Ctrl+,", run: () => go("settings") },
   ];
   const words = text.toLowerCase().split(/\s+/);

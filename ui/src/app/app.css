@@ -669,6 +669,117 @@ mark {
   width: 11rem;
 }
 
+/* Collections */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.375rem var(--space-4);
+  color: var(--text);
+  text-align: start;
+}
+
+.card:hover {
+  border-color: var(--control-border);
+}
+
+.card > .icon {
+  color: var(--text-muted);
+}
+
+.card .line-text > span {
+  display: block;
+}
+
+.list-group th:nth-child(2) {
+  width: 40%;
+}
+
+.list-group th:nth-child(3) {
+  width: 7rem;
+}
+
+.list-group th:nth-child(4) {
+  width: 5rem;
+}
+
+.list-group td > .cut {
+  display: block;
+}
+
+.group-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.grouping {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.chips,
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checks {
+  gap: var(--space-2) var(--space-4);
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.checks input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding-inline-start: 0.625rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent);
+}
+
+.chips input {
+  width: 9rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
 /* Storage */
 
 .panel-text {

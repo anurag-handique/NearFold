@@ -8,6 +8,8 @@ import type {
   ErrorCode,
   Exclusion,
   FileDetails,
+  FileGroup,
+  GroupKind,
   ImportPreview,
   Root,
   SavedChoices,
@@ -285,6 +287,7 @@ export class SampleCore implements Core {
         copies: 0,
         text: null,
         archive: extension === "zip",
+        groups: [],
       });
       root.files += 1;
     }
@@ -428,6 +431,46 @@ export class SampleCore implements Core {
       throw fail("INVALID_INPUT", "A saved search has this name already.");
     }
   }
+  /** Files are in groups by ID, with the group's own list as the only record. */
+  groups: (Omit<FileGroup, "files"> & { members: number[] })[] = [];
+  listGroups = async () =>
+    this.groups
+      .map(({ members, ...group }) => ({ ...group, files: members.length }))
+      .toSorted((a, b) => (`${a.kind} ${a.name}` < `${b.kind} ${b.name}` ? -1 : 1));
+  listGroupFiles = async (groupId: number) => ({
+    items: (this.groups.find(({ id }) => id === groupId)?.members ?? []).map((id) => ({
+      file: this.#file(id),
+      addedMs: this.#now,
+    })),
+    nextCursor: null,
+  });
+  addGroup = async (kind: GroupKind, name: string) => {
+    if (this.groups.some((each) => each.kind === kind && each.name.toLowerCase() === name.toLowerCase())) {
+      throw fail("INVALID_INPUT", `There is a ${kind} with this name already.`);
+    }
+    this.#ids += 1;
+    this.groups.push({ id: this.#ids, kind, name, members: [] });
+    return this.#ids;
+  };
+  renameGroup = async (groupId: number, name: string) => {
+    const group = this.groups.find(({ id }) => id === groupId);
+    if (group) group.name = name;
+  };
+  deleteGroup = async (groupId: number) => {
+    this.groups = this.groups.filter(({ id }) => id !== groupId);
+  };
+  setFileGroups = async (fileId: number, groupIds: number[], newTags: string[]) => {
+    const wanted = [...groupIds];
+    for (const name of newTags) wanted.push(await this.addGroup("tag", name));
+    for (const group of this.groups) {
+      const others = group.members.filter((id) => id !== fileId);
+      group.members = wanted.includes(group.id) ? [...others, fileId] : others;
+    }
+  };
+  takeOutOfGroup = async (groupId: number, fileId: number) => {
+    const group = this.groups.find(({ id }) => id === groupId);
+    if (group) group.members = group.members.filter((id) => id !== fileId);
+  };
   #file(id: number): FileDetails {
     const file = this.files.find((each) => each.id === id);
     if (!file) throw fail("NOT_FOUND", "That file is no longer in the index.");
@@ -435,7 +478,10 @@ export class SampleCore implements Core {
   }
   getFile = async (id: number) => {
     const file = this.#file(id);
-    return { ...file, copies: this.checkedMs === null ? 0 : this.#same(file).length - 1 };
+    const groups = (await this.listGroups()).filter(({ id: group }) =>
+      this.groups.some((each) => each.id === group && each.members.includes(id)),
+    );
+    return { ...file, groups, copies: this.checkedMs === null ? 0 : this.#same(file).length - 1 };
   };
   /** Here, files with the same name and size count as copies. */
   #same(file: FileDetails): FileDetails[] {
@@ -537,7 +583,7 @@ export class SampleCore implements Core {
     this.jobs = [];
     this.checkedMs = null;
     for (const root of this.roots) Object.assign(root, { status: "ready", lastScanMs: null, files: 0 });
-    return { folders: this.roots.length, foldersKept: true, settingsKept: true, searchesKept: true, ...this.rebuilt };
+    return { folders: this.roots.length, foldersKept: true, settingsKept: true, libraryKept: true, ...this.rebuilt };
   };
   openFile = async (id: number) => {
     const file = this.#file(id);

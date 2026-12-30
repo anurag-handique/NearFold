@@ -67,6 +67,11 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
         .engine
         .with(|index| index.save_search("Reports", &choices))
         .unwrap();
+    let tagged = setup.find("")[0].clone();
+    setup
+        .engine
+        .with(|index| index.set_file_groups(tagged.id, &[], &["Keep".into()]))
+        .unwrap();
     let (rules, settings) = index(&setup);
     let files = snapshot(&setup.files);
     let Setup {
@@ -87,7 +92,7 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     let result = engine.rebuild_index(true).unwrap();
     assert_eq!(result.folders, 1);
     assert!(result.folders_kept && result.rules_kept && result.settings_kept);
-    assert!(result.searches_kept);
+    assert!(result.library_kept);
     let setup = Setup {
         engine,
         temp,
@@ -113,6 +118,14 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     assert_eq!(setup.scan(&root).state, JobState::Completed);
     assert_eq!(indexed(&setup.engine), on_disk(&setup.files));
     assert_eq!(snapshot(&setup.files), files);
+    // The scan has found the tagged file again.
+    let tag = setup.engine.with(|index| index.list_groups()).unwrap()[0].id;
+    let page = setup.engine.with(|index| index.list_group_files(tag, None));
+    let found = page.unwrap().items.remove(0).file;
+    assert_eq!(
+        (found.name, found.display_folder),
+        (tagged.name, tagged.display_folder)
+    );
 }
 
 #[test]

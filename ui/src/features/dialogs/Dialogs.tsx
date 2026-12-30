@@ -1,11 +1,12 @@
 import { useApp, useAppState, type DialogName } from "../../app/context";
-import { useState, type ReactNode } from "react";
-import { toAppError } from "../../bridge/core";
+import { useState } from "react";
 import type { ImportPreview, Root } from "../../bridge/types";
 import { Button, Line, Panel, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { formatCount } from "../../shared/format";
 import { settingText } from "../../shared/settings";
+import { Grouping } from "../collections/Grouping";
+import { Confirm } from "./Confirm";
 import { QuickActions } from "./QuickActions";
 import { SkipRules } from "./SkipRules";
 
@@ -29,6 +30,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
           <DoneFooter onClose={close} />
         </Dialog>
       );
+    case "grouping":
+      return <Grouping file={dialog.file} onClose={close} />;
     case "exportSettings":
       return <ExportSettings onClose={close} />;
     case "importSettings":
@@ -76,51 +79,6 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
   );
 }
 
-type ConfirmProps = {
-  title: string;
-  text: string;
-  action: string;
-  look?: "danger" | "main";
-  wide?: boolean;
-  run(): Promise<unknown>;
-  onClose(): void;
-  children?: ReactNode;
-};
-
-/** The button says what will happen, and the text says what stays safe. */
-function Confirm({ title, text, action, look = "danger", wide = false, run, onClose, children }: ConfirmProps) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const confirm = async () => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await run();
-      onClose();
-    } catch (error) {
-      setProblem(toAppError(error).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog wide={wide} title={title} onClose={onClose}>
-      <p className="muted">{text}</p>
-      {children}
-      <p className="problem" role="alert">
-        {problem}
-      </p>
-      <div className="dialog-footer">
-        <Button disabled={busy} onClick={onClose}>
-          Cancel
-        </Button>
-        <Button look={look} disabled={busy} onClick={() => void confirm()}>
-          {action}
-        </Button>
-      </div>
-    </Dialog>
-  );
-}
-
 function RemoveFolder({ root, onClose }: { root: Root; onClose(): void }) {
   const { store } = useApp();
   return (
@@ -139,7 +97,7 @@ function RebuildIndex({ onClose }: { onClose(): void }) {
   return (
     <Confirm
       title="Rebuild the index?"
-      text="Your files are not affected. Nearfold keeps the folders, skip rules and settings that can still be read, then scans your folders again."
+      text="Your files are not affected. Nearfold keeps the folders, skip rules, settings, saved searches, tags and collections that can still be read, then scans your folders again."
       action="Rebuild index"
       look="main"
       run={() => store.rebuildIndex()}
@@ -153,7 +111,7 @@ function DeleteIndex({ onClose }: { onClose(): void }) {
   return (
     <Confirm
       title="Delete the index?"
-      text="Your files stay where they are. The folder list, skip rules and settings are deleted too. You will need to add folders and scan again before you can search."
+      text="Your files stay where they are. The folder list, skip rules, settings, saved searches, tags and collections are deleted too. You will need to add folders and scan again before you can search."
       action="Delete index"
       run={() => store.resetIndex()}
       onClose={onClose}
