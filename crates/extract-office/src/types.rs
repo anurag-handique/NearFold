@@ -44,7 +44,7 @@ pub enum Reason {
     PasswordProtected,
     /// The content does not match the type its name suggests.
     WrongType,
-    /// A real format, but one that is not supported, such as the Office formats before 2007.
+    /// A real format, but one that is not supported, such as the Office formats before 1997.
     Unsupported,
     /// Named like a text file, but it does not hold text.
     NotText,
@@ -133,6 +133,8 @@ pub enum NoteKind {
     Footnote,
     Endnote,
     Comment,
+    /// Text in a box, in files from before 2007. Newer files give it with the paragraph around it.
+    TextBox,
 }
 
 impl fmt::Display for Place {
@@ -157,6 +159,7 @@ impl fmt::Display for Place {
             Self::Heading { first, last, .. } => lines(f, *first, *last),
             Self::Section { paragraph, .. } => write!(f, "Paragraph {paragraph}"),
             Self::Row { row } => write!(f, "Row {row}"),
+            Self::Note(NoteKind::TextBox) => f.write_str("Text box"),
             Self::Note(kind) => write!(f, "{kind:?}"),
             Self::SheetRow { sheet, row } => write!(f, "Sheet \"{sheet}\", row {row}"),
             Self::Slide { number, notes, .. } => {

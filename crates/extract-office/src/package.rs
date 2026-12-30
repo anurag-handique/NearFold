@@ -5,7 +5,7 @@ use crate::guard::{Guard, Result, Source, Stop, Unpacked};
 use crate::types::{Limits, Reason};
 use crate::xml::{Node, Xml};
 use std::collections::HashMap;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{Read, Seek};
 use zip::ZipArchive;
 use zip::result::ZipError;
 
@@ -33,12 +33,14 @@ pub struct Relation {
 pub type Relations = HashMap<String, Relation>;
 
 impl<'a, R: Read + Seek> Package<'a, R> {
-    pub fn open(input: R, limits: &Limits, guard: &'a Guard<'a>) -> Result<Self> {
-        let mut source = Source::new(input, guard)?;
+    pub fn open(mut source: Source<'a, R>, limits: &Limits, guard: &'a Guard<'a>) -> Result<Self> {
         if source.size() > limits.office_file_bytes {
             return Err(Reason::TooLarge.into());
         }
-        check_signature(&mut source, guard)?;
+        let mut start = [0; 2];
+        if source.read_exact(&mut start).is_err() || &start != b"PK" {
+            return Err(guard.explain(Reason::WrongType));
+        }
         guard.directory_left.set(Some(DIRECTORY_BYTES));
         let zip = ZipArchive::new(source).map_err(|_| guard.explain(Reason::Damaged))?;
         guard.directory_left.set(None);
@@ -182,45 +184,4 @@ fn resolve(folder: &str, target: &str) -> String {
         }
     }
     parts.join("/")
-}
-
-/// Password-protected files and the formats before 2007 share another container.
-fn check_signature<R: Read + Seek>(source: &mut Source<'_, R>, guard: &Guard<'_>) -> Result<()> {
-    let unreadable = |_| guard.explain(Reason::Unreadable);
-    let mut start = Vec::new();
-    source
-        .by_ref()
-        .take(8)
-        .read_to_end(&mut start)
-        .map_err(unreadable)?;
-    if start.starts_with(b"PK") {
-        return source
-            .seek(SeekFrom::Start(0))
-            .map(drop)
-            .map_err(unreadable);
-    }
-    if start != b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" {
-        return Err(Reason::WrongType.into());
-    }
-    let wanted: Vec<u8> = "EncryptedPackage"
-        .encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .collect();
-    let mut window = Vec::new();
-    loop {
-        // Keep the end of the last block, in case the name lies across two.
-        let kept = window.len().min(wanted.len());
-        window.drain(..window.len() - kept);
-        let read = source
-            .by_ref()
-            .take(64 << 10)
-            .read_to_end(&mut window)
-            .map_err(unreadable)?;
-        if window.windows(wanted.len()).any(|part| part == wanted) {
-            return Err(Reason::PasswordProtected.into());
-        }
-        if read == 0 {
-            return Err(Reason::Unsupported.into());
-        }
-    }
 }

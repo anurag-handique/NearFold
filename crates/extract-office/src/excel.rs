@@ -1,7 +1,7 @@
 //! Excel files, one piece per row. Shows stored values: formulas are never calculated, only the result
 //! that was saved with them is read.
 
-use crate::guard::Result;
+use crate::guard::{Result, Source};
 use crate::out::{Out, PIECE_MAX, short};
 use crate::package::{MAX_RECORDS, Package};
 use crate::types::{Limits, Place, Reason};
@@ -12,8 +12,12 @@ use std::io::{Read, Seek};
 /// Repeated texts are stored once and must be held in memory while the sheets are read.
 const MAX_SHARED: usize = 256 << 20;
 
-pub fn read(input: impl Read + Seek, limits: &Limits, out: &mut Out<'_>) -> Result<()> {
-    let mut package = Package::open(input, limits, out.guard)?;
+pub fn read<R: Read + Seek>(
+    source: Source<'_, R>,
+    limits: &Limits,
+    out: &mut Out<'_>,
+) -> Result<()> {
+    let mut package = Package::open(source, limits, out.guard)?;
     let main = package.main_part("workbook")?;
     let relations = package.relations(&main)?;
     let (sheets, dates_from_1904) = sheets(package.small_xml(&main)?.ok_or(Reason::Damaged)?)?;
@@ -86,20 +90,33 @@ fn sheets(mut xml: Xml<'_>) -> Result<(Vec<(String, String)>, bool)> {
 }
 
 #[derive(Default)]
-struct Book {
-    shared: Shared,
-    formats: Vec<Format>,
-    dates_from_1904: bool,
+pub struct Book {
+    pub shared: Shared,
+    pub formats: Vec<Format>,
+    pub dates_from_1904: bool,
 }
 
 /// All shared texts in one block, which takes far less memory than millions of small ones.
 #[derive(Default)]
-struct Shared {
+pub struct Shared {
     text: String,
     ends: Vec<u32>,
 }
 
 impl Shared {
+    pub fn push(&mut self, text: &str) -> Result<()> {
+        self.text.push_str(text);
+        self.end()
+    }
+
+    fn end(&mut self) -> Result<()> {
+        self.ends.push(self.text.len() as u32);
+        if self.text.len() + self.ends.len() * 4 > MAX_SHARED {
+            return Err(Reason::TooLarge.into());
+        }
+        Ok(())
+    }
+
     fn get(&self, index: usize) -> Option<&str> {
         let end = *self.ends.get(index)? as usize;
         let start = match index {
@@ -130,12 +147,7 @@ fn shared_texts(mut xml: Xml<'_>) -> Result<Shared> {
             Node::Text(_) => {}
             Node::Close(name) => match name.as_str() {
                 "t" => in_text = false,
-                "si" => {
-                    shared.ends.push(shared.text.len() as u32);
-                    if shared.ends.len() * 4 > MAX_SHARED {
-                        return Err(Reason::TooLarge.into());
-                    }
-                }
+                "si" => shared.end()?,
                 _ => {}
             },
             Node::End => return Ok(shared),
@@ -144,7 +156,7 @@ fn shared_texts(mut xml: Xml<'_>) -> Result<Shared> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Format {
+pub enum Format {
     Plain,
     Date,
     Time,
@@ -169,15 +181,7 @@ fn cell_formats(mut xml: Xml<'_>) -> Result<Vec<Format>> {
                     let id = tag.get("numFmtId").unwrap_or_default();
                     formats.push(match custom.get(&id) {
                         Some(&format) => format,
-                        None => match id.parse().unwrap_or(0) {
-                            14..=17 => Format::Date,
-                            18..=21 | 45..=47 => Format::Time,
-                            22 => Format::DateTime,
-                            // The same built-in dates in East Asian versions.
-                            27..=31 | 36 | 50..=58 => Format::Date,
-                            32..=35 => Format::Time,
-                            _ => Format::Plain,
-                        },
+                        None => built_in_format(id.parse().unwrap_or(0)),
                     });
                 }
                 _ => {}
@@ -192,9 +196,22 @@ fn cell_formats(mut xml: Xml<'_>) -> Result<Vec<Format>> {
     }
 }
 
+/// Formats that every program knows by number.
+pub fn built_in_format(id: u32) -> Format {
+    match id {
+        14..=17 => Format::Date,
+        18..=21 | 45..=47 => Format::Time,
+        22 => Format::DateTime,
+        // The same built-in dates in East Asian versions.
+        27..=31 | 36 | 50..=58 => Format::Date,
+        32..=35 => Format::Time,
+        _ => Format::Plain,
+    }
+}
+
 /// Reads a format such as `dd/mm/yyyy hh:mm`. Text in quotes, colours in brackets and characters
 /// after a backslash are not part of the pattern.
-fn format_of(code: &str) -> Format {
+pub fn format_of(code: &str) -> Format {
     let (mut day, mut hour, mut month) = (false, false, false);
     let mut characters = code.chars();
     while let Some(character) = characters.next() {
@@ -254,20 +271,7 @@ fn rows(mut xml: Xml<'_>, book: &Book, sheet: String, out: &mut Out<'_>) -> Resu
                         .and_then(|s| book.formats.get(s).copied())
                         .unwrap_or(Format::Plain);
                     let value = cell(&mut xml)?;
-                    let before = line.len();
-                    if before > 0 {
-                        line.push('\t');
-                    }
-                    let start = line.len();
-                    show(&value, &kind, format, book, &mut line);
-                    if line.len() == start {
-                        line.truncate(before);
-                    }
-                    // Every cell can point at the same long text, so a row may not grow without end.
-                    if line.len() > 4 * PIECE_MAX {
-                        out.part(&place, &line)?;
-                        line.clear();
-                    }
+                    add_cell(&value, &kind, format, book, &place, &mut line, out)?;
                 }
                 _ => {}
             },
@@ -276,6 +280,33 @@ fn rows(mut xml: Xml<'_>, book: &Book, sheet: String, out: &mut Out<'_>) -> Resu
             _ => {}
         }
     }
+}
+
+/// Adds one cell to the row that is being put together.
+pub fn add_cell(
+    value: &str,
+    kind: &str,
+    format: Format,
+    book: &Book,
+    place: &Place,
+    line: &mut String,
+    out: &mut Out<'_>,
+) -> Result<()> {
+    let before = line.len();
+    if before > 0 {
+        line.push('\t');
+    }
+    let start = line.len();
+    show(value, kind, format, book, line);
+    if line.len() == start {
+        line.truncate(before);
+    }
+    // Every cell can point at the same long text, so a row may not grow without end.
+    if line.len() > 4 * PIECE_MAX {
+        out.part(place, line)?;
+        line.clear();
+    }
+    Ok(())
 }
 
 /// The stored value of a cell, or its own text. Reads to the end of the cell.

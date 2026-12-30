@@ -177,9 +177,11 @@ impl Kind {
             "txt" | "text" | "log" | "srt" | "vtt" | "rst" | "adoc" | "org" | "tex" => Self::Text,
             "md" | "markdown" | "mdown" | "mkd" | "mdx" => Self::Markdown,
             "csv" | "tsv" => Self::Csv,
-            "docx" | "docm" | "dotx" | "dotm" => Self::Word,
-            "xlsx" | "xlsm" | "xltx" | "xltm" => Self::Excel,
-            "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" => Self::PowerPoint,
+            "doc" | "dot" | "docx" | "docm" | "dotx" | "dotm" => Self::Word,
+            "xls" | "xlt" | "xlsx" | "xlsm" | "xltx" | "xltm" => Self::Excel,
+            "ppt" | "pot" | "pps" | "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" => {
+                Self::PowerPoint
+            }
             _ if CODE.contains(&extension) => Self::Code,
             _ => return None,
         })

@@ -73,6 +73,88 @@ fn powerpoint_files_from_real_programs() {
 }
 
 #[test]
+fn files_from_before_2007() {
+    let mut word = parts(&fixture("libreoffice.doc"), Kind::Word);
+    // The same header and footer again, for another type of page.
+    assert_eq!(word.split_off(5), word[3..5]);
+    let expected = pairs(&[
+        ("Paragraph 1", "Words before any heading."),
+        (
+            "Section \"Payment terms\"",
+            "Payment terms\nThe invoice is due within thirty days.",
+        ),
+        (
+            "Section \"नवीनीकरण\"",
+            "नवीनीकरण\nयह अनुबंध हर साल नवीनीकृत होता है।\nItem\tPrice\nDesk & chair\t1200",
+        ),
+        ("Header", "Confidential draft"),
+        ("Footer", "Printed in Guwahati"),
+    ]);
+    assert_eq!(word, expected);
+
+    let new = parts(&fixture("libreoffice.xlsx"), Kind::Excel);
+    assert_eq!(parts(&fixture("libreoffice.xls"), Kind::Excel), new);
+
+    let expected = pairs(&[
+        ("Slide 1", "योजना\nOwner\nDarjeeling office"),
+        ("Slide 2", "Kickoff\nProject Brahmaputra"),
+        (
+            "Slide 3",
+            "Next steps\nPlan the renewal discussion\nBook a room",
+        ),
+        ("Slide 3, notes", "Mention the budget"),
+    ]);
+    assert_eq!(
+        parts(&fixture("libreoffice.ppt"), Kind::PowerPoint),
+        expected
+    );
+}
+
+/// People rename files. The content decides which reader is used within Word, Excel or PowerPoint.
+#[test]
+fn an_old_file_with_a_new_name_is_still_read() {
+    assert_eq!(Kind::from_name("a.doc"), Kind::from_name("a.docx"));
+    let bytes = fixture("libreoffice.doc");
+    assert_eq!(read(&bytes, Kind::Excel).unwrap_err(), Reason::WrongType);
+}
+
+#[test]
+fn old_files_with_a_password_or_from_word_95_are_named_as_such() {
+    let whole = fixture("libreoffice.doc");
+    let utf16 =
+        |text: &str| -> Vec<u8> { text.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+    let find = |wanted: &[u8]| {
+        whole
+            .windows(wanted.len())
+            .position(|w| w == wanted)
+            .unwrap()
+    };
+    let main = find(&[0xec, 0xa5]);
+
+    let mut locked = whole.clone();
+    locked[main + 11] |= 1;
+    assert_eq!(
+        read(&locked, Kind::Word).unwrap_err(),
+        Reason::PasswordProtected
+    );
+
+    let mut older = whole.clone();
+    older[main + 2..main + 4].copy_from_slice(&[0x65, 0]);
+    assert_eq!(read(&older, Kind::Word).unwrap_err(), Reason::Unsupported);
+
+    // New files with a password are kept in the old container.
+    let mut wrapped = whole.clone();
+    let entry = find(&utf16("WordDocument"));
+    let name = utf16("EncryptedPackage");
+    wrapped[entry..entry + name.len()].copy_from_slice(&name);
+    wrapped[entry + 64] = name.len() as u8 + 2;
+    assert_eq!(
+        read(&wrapped, Kind::Word).unwrap_err(),
+        Reason::PasswordProtected
+    );
+}
+
+#[test]
 fn word_leaves_out_what_the_reader_would_not_see() {
     let body = r#"
         <w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr>
@@ -211,16 +293,12 @@ fn links_to_other_places_are_not_followed() {
 
 #[test]
 fn the_wrong_kind_of_file_is_named_as_such() {
-    let old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 old binary format";
-    let mut locked = old.to_vec();
-    locked.extend(vec![0; 65_520]);
-    locked.extend("EncryptedPackage".encode_utf16().flat_map(u16::to_le_bytes));
+    let old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 and nothing more";
     for (bytes, reason) in [
         (b"This is plain text.".to_vec(), Reason::WrongType),
         (excel("", &[]), Reason::WrongType),
         (zip(&[("a.txt", b"a")]), Reason::WrongType),
-        (old.to_vec(), Reason::Unsupported),
-        (locked, Reason::PasswordProtected),
+        (old.to_vec(), Reason::Damaged),
         (b"PK\x03\x04\x14\0\0\0".to_vec(), Reason::Damaged),
         (Vec::new(), Reason::WrongType),
     ] {

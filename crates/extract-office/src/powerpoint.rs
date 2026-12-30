@@ -1,6 +1,6 @@
 //! PowerPoint files: each slide in the order of the show, then its speaker notes.
 
-use crate::guard::Result;
+use crate::guard::{Result, Source};
 use crate::out::{Out, PIECE_MAX, short};
 use crate::package::{MAX_RECORDS, Package};
 use crate::types::{Limits, Place, Reason};
@@ -8,8 +8,12 @@ use crate::xml::{Node, Xml};
 use std::collections::HashSet;
 use std::io::{Read, Seek};
 
-pub fn read(input: impl Read + Seek, limits: &Limits, out: &mut Out<'_>) -> Result<()> {
-    let mut package = Package::open(input, limits, out.guard)?;
+pub fn read<R: Read + Seek>(
+    source: Source<'_, R>,
+    limits: &Limits,
+    out: &mut Out<'_>,
+) -> Result<()> {
+    let mut package = Package::open(source, limits, out.guard)?;
     let main = package.main_part("presentation")?;
     let relations = package.relations(&main)?;
     let slides = slide_ids(package.small_xml(&main)?.ok_or(Reason::Damaged)?)?;

@@ -1,6 +1,6 @@
 //! Word files: the main text under its headings, then headers, footers, notes and comments.
 
-use crate::guard::Result;
+use crate::guard::{Result, Source};
 use crate::out::{Out, PIECE, PIECE_MAX, short};
 use crate::package::{MAX_RECORDS, Package};
 use crate::types::{Limits, NoteKind, Place, Reason};
@@ -8,8 +8,12 @@ use crate::xml::{Node, Xml};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
 
-pub fn read(input: impl Read + Seek, limits: &Limits, out: &mut Out<'_>) -> Result<()> {
-    let mut package = Package::open(input, limits, out.guard)?;
+pub fn read<R: Read + Seek>(
+    source: Source<'_, R>,
+    limits: &Limits,
+    out: &mut Out<'_>,
+) -> Result<()> {
+    let mut package = Package::open(source, limits, out.guard)?;
     let main = package.main_part("document")?;
     let relations = package.relations(&main)?;
     let styles = relations.values().find(|r| r.kind == "styles");
@@ -136,7 +140,8 @@ struct Paragraph {
     number: u64,
 }
 
-struct Story<'o, 'a> {
+/// Puts paragraphs together under their headings. Used for both generations of the format.
+pub struct Story<'o, 'a> {
     out: &'o mut Out<'a>,
     place: Place,
     /// Finished paragraphs of the current section.
@@ -145,15 +150,71 @@ struct Story<'o, 'a> {
     first: u64,
 }
 
-impl Story<'_, '_> {
-    fn add(&mut self, text: &str, number: u64) {
+impl<'o, 'a> Story<'o, 'a> {
+    pub fn new(out: &'o mut Out<'a>, place: Place) -> Self {
+        Self {
+            out,
+            place,
+            pending: String::new(),
+            first: 1,
+        }
+    }
+
+    pub fn add(&mut self, text: &str, number: u64) {
         if self.pending.is_empty() {
             self.first = number;
         }
         self.pending.push_str(text);
     }
 
-    fn flush(&mut self) -> Result<()> {
+    /// Ends a paragraph that is not inside a table.
+    pub fn paragraph(&mut self, text: &str, number: u64, is_heading: bool) -> Result<()> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(());
+        }
+        if is_heading {
+            self.flush()?;
+            if let Place::Section { heading, .. } = &mut self.place {
+                *heading = Some(short(text));
+            }
+        }
+        self.add(text, number);
+        self.pending.push('\n');
+        self.flush_if_long()
+    }
+
+    /// Ends a paragraph inside a table. The cells of one row stay on one line.
+    pub fn cell_paragraph(&mut self, text: &str, number: u64) -> Result<()> {
+        let text = text.trim();
+        if !text.is_empty() {
+            self.add(text, number);
+            self.pending.push(' ');
+        }
+        // A row is cut only when it is far too long for one piece.
+        if self.pending.len() > 4 * PIECE_MAX {
+            self.flush()?;
+        }
+        Ok(())
+    }
+
+    pub fn end_cell(&mut self) {
+        if !self.pending.is_empty() {
+            self.pending
+                .truncate(self.pending.trim_end_matches(' ').len());
+            self.pending.push('\t');
+        }
+    }
+
+    pub fn end_row(&mut self) -> Result<()> {
+        self.pending.truncate(self.pending.trim_end().len());
+        if !self.pending.is_empty() {
+            self.pending.push('\n');
+        }
+        self.flush_if_long()
+    }
+
+    pub fn flush(&mut self) -> Result<()> {
         if let Place::Section { paragraph, .. } = &mut self.place {
             *paragraph = self.first;
         }
@@ -177,12 +238,7 @@ fn story(
     headings: Option<&HashSet<String>>,
     place: Place,
 ) -> Result<()> {
-    let mut story = Story {
-        out,
-        place,
-        pending: String::new(),
-        first: 1,
-    };
+    let mut story = Story::new(out, place);
     let mut open: Vec<Paragraph> = Vec::new();
     let mut number = 0;
     let mut in_text = false;
@@ -238,37 +294,16 @@ fn story(
                     let Some(paragraph) = open.pop() else {
                         continue;
                     };
-                    let text = paragraph.text.trim();
-                    if text.is_empty() {
-                        continue;
-                    }
-                    if paragraph.heading && rows == 0 {
-                        story.flush()?;
-                        if let Place::Section { heading, .. } = &mut story.place {
-                            *heading = Some(short(text));
-                        }
-                    }
-                    story.add(text, paragraph.number);
-                    // Cells of one table row stay on one line.
-                    story.pending.push(if rows > 0 { ' ' } else { '\n' });
-                    // A row is cut only when it is far too long for one piece.
-                    if rows == 0 || story.pending.len() > 4 * PIECE_MAX {
-                        story.flush_if_long()?;
+                    if rows == 0 {
+                        story.paragraph(&paragraph.text, paragraph.number, paragraph.heading)?;
+                    } else {
+                        story.cell_paragraph(&paragraph.text, paragraph.number)?;
                     }
                 }
-                "tc" if !story.pending.is_empty() => {
-                    story
-                        .pending
-                        .truncate(story.pending.trim_end_matches(' ').len());
-                    story.pending.push('\t');
-                }
+                "tc" => story.end_cell(),
                 "tr" => {
                     rows = rows.saturating_sub(1);
-                    story.pending.truncate(story.pending.trim_end().len());
-                    if !story.pending.is_empty() {
-                        story.pending.push('\n');
-                    }
-                    story.flush_if_long()?;
+                    story.end_row()?;
                 }
                 _ => {}
             },

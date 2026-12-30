@@ -77,8 +77,11 @@ with tempfile.TemporaryDirectory() as folder:
         (target / f"python.{kind}").write_bytes(path.read_bytes())
         out = Path(folder) / "out"
         profile = f"-env:UserInstallation=file://{folder}/profile"
-        subprocess.run(
-            ["soffice", profile, "--headless", "--convert-to", kind, "--outdir", out, path],
-            check=True,
-        )
-        (target / f"libreoffice.{kind}").write_bytes((out / name).read_bytes())
+        # The same content again in the format from before 2007.
+        for kind in [kind, kind[:-1]]:
+            subprocess.run(
+                ["soffice", profile, "--headless", "--convert-to", kind, "--outdir", out, path],
+                check=True,
+            )
+            made = out / f"{path.stem}.{kind}"
+            (target / f"libreoffice.{kind}").write_bytes(made.read_bytes())

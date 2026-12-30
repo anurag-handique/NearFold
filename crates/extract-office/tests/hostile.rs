@@ -87,6 +87,31 @@ fn repeated_shared_text_stops_at_the_limit() {
     assert!(parts.iter().map(|(_, text)| text.len()).sum::<usize>() <= 1 << 20);
 }
 
+/// Every sector of an old file names the next one, so a chain can be made to run in a circle.
+#[test]
+fn circles_in_old_files_end() {
+    let folder = format!("{}/tests/fixtures", env!("CARGO_MANIFEST_DIR"));
+    for (name, kind) in [
+        ("libreoffice.doc", Kind::Word),
+        ("libreoffice.xls", Kind::Excel),
+        ("libreoffice.ppt", Kind::PowerPoint),
+    ] {
+        let whole = std::fs::read(format!("{folder}/{name}")).unwrap();
+        let table = u32::from_le_bytes(whole[76..80].try_into().unwrap()) as usize;
+        let table = (table + 1) * 512;
+        for target in [0_u32, 1, 5, 0xffff_fffe] {
+            let mut bytes = whole.clone();
+            for entry in bytes[table..table + 512].as_chunks_mut::<4>().0 {
+                entry.copy_from_slice(&target.to_le_bytes());
+            }
+            assert_ne!(read(&bytes, kind).err(), Some(Reason::Internal));
+            // The list of table sectors itself.
+            bytes[68..72].copy_from_slice(&target.to_le_bytes());
+            assert_ne!(read(&bytes, kind).err(), Some(Reason::Internal));
+        }
+    }
+}
+
 #[test]
 fn two_items_with_one_name_are_refused() {
     let text = "<w:document/>".as_bytes();
@@ -221,11 +246,13 @@ fn damaged_files_never_crash() {
         if let Some(kind) = Kind::from_name(name).filter(|&kind| kind != Kind::Code) {
             let packed = std::fs::read(&path).unwrap();
             // Damage inside packed data is mostly caught while unpacking, so also damage the XML.
-            samples.push((stored(&packed), kind));
+            if packed.starts_with(b"PK") {
+                samples.push((stored(&packed), kind));
+            }
             samples.push((packed, kind));
         }
     }
-    assert_eq!(samples.len(), 14);
+    assert_eq!(samples.len(), 17);
     for (sample, kind) in &samples {
         for _ in 0..rounds {
             let mut bytes = sample.clone();

@@ -11,6 +11,7 @@ mod archive;
 mod excel;
 mod guard;
 mod kind;
+mod legacy;
 mod out;
 mod package;
 mod powerpoint;
@@ -19,7 +20,7 @@ mod types;
 mod word;
 mod xml;
 
-use guard::{Guard, Stop};
+use guard::{Guard, Source, Stop};
 use out::Out;
 use std::io::{Read, Seek};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -42,14 +43,7 @@ pub fn extract(
     contain(|| {
         let guard = Guard::new(limits, cancelled);
         let mut out = Out::new(&guard, limits, sink);
-        let result = match kind {
-            Kind::Text | Kind::Code => text::lines(input, limits, &mut out),
-            Kind::Markdown => text::markdown(input, limits, &mut out),
-            Kind::Csv => text::csv(input, limits, &mut out),
-            Kind::Word => word::read(input, limits, &mut out),
-            Kind::Excel => excel::read(input, limits, &mut out),
-            Kind::PowerPoint => powerpoint::read(input, limits, &mut out),
-        };
+        let result = read(input, kind, limits, &mut out);
         match result {
             Ok(()) => Ok(out.summary),
             Err(Stop::Full) => {
@@ -59,6 +53,31 @@ pub fn extract(
             Err(Stop::Because(reason)) => Err(reason),
         }
     })
+}
+
+fn read(
+    input: impl Read + Seek,
+    kind: Kind,
+    limits: &Limits,
+    out: &mut Out<'_>,
+) -> guard::Result<()> {
+    match kind {
+        Kind::Text | Kind::Code => return text::lines(input, limits, out),
+        Kind::Markdown => return text::markdown(input, limits, out),
+        Kind::Csv => return text::csv(input, limits, out),
+        Kind::Word | Kind::Excel | Kind::PowerPoint => {}
+    }
+    // The content says which generation of the format it is; names are often wrong about that.
+    let mut source = Source::new(input, out.guard)?;
+    let old = legacy::is_ole(&mut source, out.guard)?;
+    match (kind, old) {
+        (Kind::Excel, true) => legacy::excel(source, limits, out),
+        (Kind::Excel, false) => excel::read(source, limits, out),
+        (Kind::PowerPoint, true) => legacy::powerpoint(source, limits, out),
+        (Kind::PowerPoint, false) => powerpoint::read(source, limits, out),
+        (_, true) => legacy::word(source, limits, out),
+        (_, false) => word::read(source, limits, out),
+    }
 }
 
 /// Lists what a ZIP file says it contains. Nothing inside it is unpacked or opened.
