@@ -2,8 +2,10 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    Engine, Error, FileRow, Page, PrivacyStatus, Result, Root, ScanError, ScanJob, SearchQuery,
+    Engine, Error, Exclusion, ExclusionKind, FileDetails, FileRow, Page, PrivacyStatus, Result,
+    Root, ScanError, ScanJob, SearchQuery, SystemLauncher,
 };
+use std::collections::BTreeMap;
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;
 
@@ -11,7 +13,7 @@ use tauri_plugin_dialog::DialogExt;
 pub struct App(pub Result<Engine>);
 
 impl App {
-    fn engine(&self) -> Result<&Engine> {
+    pub fn engine(&self) -> Result<&Engine> {
         self.0.as_ref().map_err(Error::clone)
     }
 }
@@ -89,6 +91,55 @@ pub fn list_scan_errors(
 #[command(async)]
 pub fn search_files(app: State<'_, App>, query: SearchQuery) -> Result<Page<FileRow>> {
     app.engine()?.with(|index| index.search_files(&query))
+}
+
+#[command(async)]
+pub fn list_exclusions(app: State<'_, App>) -> Result<Vec<Exclusion>> {
+    app.engine()?.with(|index| index.list_exclusions())
+}
+
+#[command(async)]
+pub fn add_exclusion(
+    app: State<'_, App>,
+    root_id: Option<i64>,
+    kind: ExclusionKind,
+    pattern: String,
+) -> Result<Exclusion> {
+    app.engine()?
+        .with(|index| index.add_exclusion(root_id, kind, &pattern))
+}
+
+#[command(async)]
+pub fn remove_exclusion(app: State<'_, App>, exclusion_id: i64) -> Result<()> {
+    app.engine()?
+        .with(|index| index.remove_exclusion(exclusion_id))
+}
+
+#[command(async)]
+pub fn get_file(app: State<'_, App>, file_id: i64) -> Result<FileDetails> {
+    app.engine()?.with(|index| index.get_file(file_id))
+}
+
+#[command(async)]
+pub fn open_file(app: State<'_, App>, file_id: i64) -> Result<()> {
+    app.engine()?.open_file(file_id, &SystemLauncher)
+}
+
+#[command(async)]
+pub fn reveal_file(app: State<'_, App>, file_id: i64) -> Result<()> {
+    app.engine()?.reveal_file(file_id, &SystemLauncher)
+}
+
+type Settings = BTreeMap<&'static str, String>;
+
+#[command(async)]
+pub fn get_settings(app: State<'_, App>) -> Result<Settings> {
+    app.engine()?.with(|index| index.get_settings())
+}
+
+#[command(async)]
+pub fn set_setting(app: State<'_, App>, key: String, value: String) -> Result<Settings> {
+    app.engine()?.with(|index| index.set_setting(&key, &value))
 }
 
 #[command(async)]

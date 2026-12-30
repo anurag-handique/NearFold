@@ -1,0 +1,113 @@
+import { TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toAppError } from "../../bridge/core";
+import type { PrivacyStatus } from "../../bridge/types";
+import { useApp, useAppState, useSetting } from "../../app/context";
+import { Button, Line, Message, Panel, Status } from "../../shared/controls";
+import { formatSize } from "../../shared/format";
+import { PRODUCT_NAME } from "../../shared/product";
+
+export function Privacy() {
+  const { store, openSettings, showDialog } = useApp();
+  const { roots, revision } = useAppState();
+  const skipSystem = useSetting("scan.skipSystem").value === "on";
+  const [status, setStatus] = useState<PrivacyStatus | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    store.core.getPrivacyStatus().then(
+      (answer) => {
+        if (!current) return;
+        setStatus(answer);
+        setProblem(null);
+      },
+      (error: unknown) => current && setProblem(toAppError(error).message),
+    );
+    return () => {
+      current = false;
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the facts change with the index, and `tries` retries
+  }, [store, revision, tries]);
+
+  const editFolders = (
+    <Button look="link" onClick={() => openSettings("folders")}>
+      Edit
+    </Button>
+  );
+  const usual = skipSystem ? "Skipped" : "Not skipped";
+
+  return (
+    <div className="page">
+      <div>
+        <h1>Privacy</h1>
+        <p className="muted">What {PRODUCT_NAME} reads, what it keeps, and what can use the network.</p>
+      </div>
+      {problem && (
+        <Panel>
+          <Message icon={TriangleAlert} tone="warning" title="The privacy facts could not be read" text={problem}>
+            <Button onClick={() => setTries(tries + 1)}>Try again</Button>
+          </Message>
+        </Panel>
+      )}
+      <div className="columns">
+        {status && (
+          <>
+            <Panel title="Network">
+              <Line
+                title={`${PRODUCT_NAME} features that use the network`}
+                detail="No account, tracking or update check in this version"
+              >
+                <strong>{status.networkFeatures.join(", ") || "None"}</strong>
+              </Line>
+              <Line
+                title="Windows web component (WebView2)"
+                detail={`Made by Microsoft. It has its own updates and may connect. ${PRODUCT_NAME} does not control that.`}
+              />
+            </Panel>
+            <Panel title="Stored on this PC">
+              <Line
+                title="Index of names, sizes and dates"
+                detail={<span className="path">{`${status.indexPath}, ${formatSize(status.indexBytes)}`}</span>}
+              />
+              <Line title="Log" detail={<span className="path">{status.logPath}</span>} />
+              <Line
+                title="Encryption"
+                detail={
+                  status.encrypted
+                    ? "The index can’t be read without the key"
+                    : "People with access to your Windows account can read the index"
+                }
+              >
+                <strong>{status.encrypted ? "On" : "Off"}</strong>
+              </Line>
+            </Panel>
+          </>
+        )}
+        <Panel title={`Folders ${PRODUCT_NAME} can read`} action={editFolders}>
+          {roots.length === 0 && <Line title="None" />}
+          {roots.map((root) => (
+            <Line key={root.id} title={<span className="path">{root.displayPath}</span>}>
+              {root.status === "unavailable" && <Status tone="warning">Unavailable</Status>}
+            </Line>
+          ))}
+        </Panel>
+        <Panel title="What is left out" action={editFolders}>
+          <Line title="System and program folders">{usual}</Line>
+          <Line title="Browser data and caches">{usual}</Line>
+          <Line title="Links to other folders">Never followed</Line>
+          <Line title="Files stored only in the cloud" detail="Listed by name">
+            Never downloaded
+          </Line>
+        </Panel>
+      </div>
+      <div className="spread">
+        <p className="muted">Deleting the index does not touch your files. You can scan again at any time.</p>
+        <Button look="danger" onClick={() => showDialog({ name: "deleteIndex" })}>
+          Delete index
+        </Button>
+      </div>
+    </div>
+  );
+}

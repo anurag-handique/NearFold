@@ -126,3 +126,23 @@ pub struct PrivacyStatus {
     /// Parts of Nearfold itself that use the network. WebView2 is not covered by this.
     pub network_features: Vec<String>,
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDetails {
+    #[serde(flatten)]
+    pub file: FileRow,
+    pub created_ms: Option<i64>,
+    /// False for programs, scripts and unclear types, which can only be shown in their folder.
+    pub openable: bool,
+}
+
+/// Where the window was, in physical pixels. The size is that of a window that is not maximized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowPlace {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub maximized: bool,
+}

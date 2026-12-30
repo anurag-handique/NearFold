@@ -3,6 +3,7 @@
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::Index;
 use crate::log::{Event, Log};
+use crate::opening::Launcher;
 use crate::platform;
 use crate::policy::SystemFolders;
 use std::fs::{self, File, TryLockError};
@@ -58,6 +59,17 @@ impl Engine {
             self.log.write(Event::Failed { code: error.code });
         }
         result
+    }
+
+    /// Opens a file with its usual app. Refuses programs, scripts and anything that has changed place.
+    pub fn open_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
+        // The index is free again before the system is asked, because the system may take its time.
+        self.with(|index| index.place_of(id))?.open(launcher)
+    }
+
+    /// Selects a file in the system's file manager. Works for every type.
+    pub fn reveal_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
+        self.with(|index| index.place_of(id))?.reveal(launcher)
     }
 
     /// Deletes the index and starts an empty one. Removes only Nearfold's own index files; the

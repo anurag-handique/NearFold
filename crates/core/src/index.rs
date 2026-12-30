@@ -3,14 +3,15 @@
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
+use crate::opening;
 use crate::platform;
 use crate::policy::{self, ExclusionKind, Policy, SystemFolders};
 use crate::scanner::{self, Control, Scan, Wish, lock};
 use crate::search;
-use crate::settings::{self, Setting};
+use crate::settings;
 use crate::types::{
-    Exclusion, FileRow, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob,
-    SearchQuery,
+    Exclusion, FileDetails, FileRow, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError,
+    ScanJob, SearchQuery, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::collections::BTreeMap;
@@ -61,7 +62,7 @@ impl Index {
             "UPDATE scan_jobs SET state = 'interrupted' WHERE state IN ('running', 'paused');
              UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
         )?;
-        log.set_redact(settings::get(&main, Setting::RedactLogs)?);
+        log.set_redact(settings::is_on(&main, settings::REDACT_LOGS)?);
         let reader = db::connect(&path)?;
         search::prepare(&reader)?;
         log.write(Event::Opened);
@@ -193,6 +194,13 @@ impl Index {
             self.root(root)?;
         }
         self.change(|connection| {
+            let known = policy::list_exclusions(connection)?;
+            if known.iter().any(|rule| {
+                (rule.root_id, rule.kind) == (root, kind)
+                    && platform::compare_key(&rule.pattern) == platform::compare_key(&pattern)
+            }) {
+                return Err(Error::invalid("That is already skipped."));
+            }
             connection.execute(
                 "INSERT INTO exclusions (root_id, kind, pattern) VALUES (?1, ?2, ?3)",
                 (root, kind.as_str(), &pattern),
@@ -353,35 +361,39 @@ impl Index {
         search::search(&lock(&self.reader), query)
     }
 
-    /// Every setting this version supports, as "on" or "off".
-    pub fn get_settings(&self) -> Result<BTreeMap<&'static str, &'static str>> {
-        let connection = lock(&self.reader);
-        Setting::ALL
-            .into_iter()
-            .map(|setting| {
-                let on = settings::get(&connection, setting)?;
-                Ok((setting.key(), if on { "on" } else { "off" }))
-            })
-            .collect()
+    pub fn get_file(&self, id: i64) -> Result<FileDetails> {
+        search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)
     }
 
-    /// Refuses unknown keys and any value but "on" and "off". Scan settings apply to the next scan.
-    pub fn set_setting(
-        &self,
-        key: &str,
-        value: &str,
-    ) -> Result<BTreeMap<&'static str, &'static str>> {
-        let setting = Setting::from_key(key)?;
-        let on = match value {
-            "on" => true,
-            "off" => false,
-            _ => return Err(Error::invalid("That setting can only be on or off.")),
-        };
-        self.change(|connection| settings::set(connection, setting, on))?;
-        if setting == Setting::RedactLogs {
-            self.log.set_redact(on);
+    pub(crate) fn place_of(&self, id: i64) -> Result<opening::Place> {
+        opening::Place::load(&lock(&self.reader), id)
+    }
+
+    /// Every setting this version supports.
+    pub fn get_settings(&self) -> Result<BTreeMap<&'static str, String>> {
+        settings::all(&lock(&self.reader))
+    }
+
+    /// Refuses unknown keys and values. Scan settings apply to the next scan.
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<BTreeMap<&'static str, String>> {
+        self.change(|connection| {
+            let transaction = connection.unchecked_transaction()?;
+            settings::set(&transaction, key, value)?;
+            Ok(transaction.commit()?)
+        })?;
+        if key == settings::REDACT_LOGS {
+            self.log.set_redact(value == "on");
         }
         self.get_settings()
+    }
+
+    /// Where to put the window, unless the person turned that off.
+    pub fn window_place(&self) -> Result<Option<WindowPlace>> {
+        settings::window_place(&lock(&self.reader))
+    }
+
+    pub fn set_window_place(&self, place: &WindowPlace) -> Result<()> {
+        self.change(|connection| settings::set_window_place(connection, place))
     }
 
     pub fn privacy_status(&self) -> PrivacyStatus {

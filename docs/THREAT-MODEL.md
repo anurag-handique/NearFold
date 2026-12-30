@@ -22,10 +22,10 @@ read your files directly anyway. The Privacy Center must say this plainly and of
 |---|---|
 | Script injection through a hostile file name | React escaping, no raw HTML, strict CSP, no remote content |
 | Compromised UI reaching the disk | No fs or shell plugin; commands take database IDs; minimal Tauri capabilities |
-| Running an indexed program | Executable and script types can only be revealed, never opened |
-| Leaving approved folders | Canonicalise roots; never follow symlinks or junctions; re-check before open |
-| File swapped between scan and action | Re-read metadata before any open or later write |
-| Cloud placeholder download | Skip content reads on recall-on-access files |
+| Running an indexed program | Programs, scripts, installers, shortcuts, disk images, documents with macros and names without a type can only be revealed, never opened. A list decides, and Windows is asked too (PATHEXT, its own dangerous types, and types that start an interpreter) |
+| Leaving approved folders | Canonicalise roots; never follow symlinks or junctions. Opening takes an ID, then compares the true path of the folder and the file with the index |
+| File swapped between scan and action | Re-read metadata before any open or later write. On Windows the file's folder is held in place until the system has been asked. The file itself can still be replaced in that moment, and on Linux the folder too |
+| Cloud placeholder download | Skip content reads on recall-on-access files, and refuse to open a cloud-only file. Showing it in its folder is allowed |
 | Hostile documents and archives (Phase 2) | Worker process, size, depth, time and memory limits, no extraction to disk |
 | Prompt injection (Phase 3) | Document text is data; model may only propose allow-listed tools; writes need your confirmation |
 | Damaged database | WAL, integrity check at start, then the person can delete the index and scan again; originals never touched. Automatic rebuild is stage 1c |

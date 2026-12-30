@@ -15,14 +15,18 @@ in `Cargo.lock` and `package-lock.json`.
 | rusqlite, `bundled` and `functions` (stage 1a) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 | Yes |
 | crossbeam-channel (stage 1a) | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue | Yes |
 | serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
-| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files | Yes, on Windows |
+| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b) | Yes, on Windows |
 | @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
 | lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
+| @tanstack/react-virtual (stage 1b) | 3.15.6 | MIT | Draws only the visible rows of long lists | Yes |
 | tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |
 | @tauri-apps/cli | 2.13.1 | Apache-2.0 OR MIT | Build | No |
 | vite, @vitejs/plugin-react | 8.4.6, 6.4.0 | MIT | Build | No |
 | typescript | 7.1.2 | Apache-2.0 | Type checking | No |
 | vitest | 5.1.2 | MIT | Interface tests | No |
+| happy-dom (stage 1b) | 21.0.4 | MIT | Page stand-in for interface tests | No |
+| @testing-library/react, dom, user-event (stage 1b) | 16.3.3, 10.4.2, 14.6.15 | MIT | Interface tests | No |
+| axe-core (stage 1b) | 4.14.1 | MPL-2.0 | Accessibility checks in tests, used unchanged | No |
 | oxlint (added) | 1.100.0 | MIT | Interface lint | No |
 | @types/react, @types/react-dom (added) | 19.3.4, 19.3.0 | MIT | Types for React | No |
 | serde_json (added) | 1.0.157 | MIT OR Apache-2.0 | Reads the app config in tests | No, as our own dependency |
@@ -32,7 +36,8 @@ in `Cargo.lock` and `package-lock.json`.
 oxlint was chosen because typescript-eslint 8.79.0 does not accept TypeScript 7.
 
 Indirect packages: most are MIT or Apache-2.0. The Rust ones also include Unicode-3.0, BSD-3-Clause,
-Zlib and, for Linux, Apache-2.0 WITH LLVM-exception. Two groups use MPL-2.0, which covers those
+Zlib and, for Linux, Apache-2.0 WITH LLVM-exception. Some npm tools use BSD-2-Clause; they are not
+shipped. Besides axe-core, two groups use MPL-2.0, which covers those
 packages' own files and not the whole app:
 
 - `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`, brought in by Tauri.
@@ -64,7 +69,8 @@ Packages here that are not in the table above have not been added yet.
 | lucide-react | 1.97.0 | ISC | Icons |
 | vitest | 5.1.2 | MIT | UI tests |
 
-Planned but not used: `ignore`, because the scanner needs each file's ID and cloud state from the
+Planned but not used: `tauri-plugin-opener`, because opening a file needs our own checks right
+before the call, and Windows does the rest through `windows-sys`; `ignore`, because the scanner needs each file's ID and cloud state from the
 folder listing itself, which `ignore` does not give; `thiserror`, for one small error type; and
 `tracing`, because a log that accepts any text cannot promise to leave out paths and contents.
 

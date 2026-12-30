@@ -1,7 +1,7 @@
 //! Windows: fast folder listing with file IDs, cloud-only attributes and volume identity.
 #![allow(unsafe_code)]
 
-use super::{Entry, Kind, Listed, list_with_std};
+use super::{Entry, Kind, Listed, OnDisk, list_with_std};
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -9,19 +9,29 @@ use std::mem::{offset_of, zeroed};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{
-    ERROR_FILE_NOT_FOUND, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES,
-    ERROR_NOT_SUPPORTED,
+    ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER,
+    ERROR_NO_ASSOCIATION, ERROR_NO_MORE_FILES, ERROR_NOT_SUPPORTED,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_NO_RECALL,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY,
-    FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, GetFileInformationByHandle,
-    GetFileInformationByHandleEx,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo,
+    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
 };
+use windows_sys::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+};
+use windows_sys::Win32::UI::Shell::{
+    ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR, ASSOCSTR_COMMAND, ASSOCSTR_EXECUTABLE, AssocIsDangerous,
+    AssocQueryStringW, ILFree, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+    SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 /// Set in the tag of links that stand for another place: symbolic links, junctions, mount points.
 /// Cloud placeholders and compressed files are reparse points too, but without this bit.
@@ -253,6 +263,269 @@ pub const SYSTEM_FOLDER_NAMES: &[&str] = &[
     "Config.Msi",
 ];
 
+/// A path as it was stored: text, plus the exact UTF-16 when the text is not enough.
+pub fn stored_path(text: &str, raw: Option<&[u8]>) -> PathBuf {
+    let wide: Vec<u16> = match raw {
+        Some(raw) => raw
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
+            .collect(),
+        None => text.encode_utf16().collect(),
+    };
+    // No name can hold '/', and paths with the `\\?\` prefix accept only '\\'.
+    let native: Vec<u16> = wide
+        .into_iter()
+        .map(|unit| {
+            if unit == u16::from(b'/') {
+                u16::from(b'\\')
+            } else {
+                unit
+            }
+        })
+        .collect();
+    OsString::from_wide(&native).into()
+}
+
+/// The one true path of something that is open, with links on the way resolved.
+fn final_path(file: &File) -> io::Result<PathBuf> {
+    let mut buffer = vec![0_u16; 1024];
+    loop {
+        // SAFETY: the handle is open, and the buffer is writable for the length given.
+        let length = unsafe {
+            GetFinalPathNameByHandleW(
+                file.as_raw_handle(),
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+                0,
+            )
+        } as usize;
+        if length == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if length < buffer.len() {
+            return Ok(OsString::from_wide(&buffer[..length]).into());
+        }
+        buffer.resize(length + 1, 0);
+    }
+}
+
+/// Opens a folder so that neither it nor a folder above it can be moved, deleted or swapped until the
+/// result is dropped. Also gives its true path.
+pub fn hold_folder(path: &Path) -> io::Result<(File, PathBuf)> {
+    let folder = OpenOptions::new()
+        .access_mode(FILE_LIST_DIRECTORY)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .custom_flags(
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL,
+        )
+        .open(path)?;
+    if folder.metadata()?.file_type().is_symlink() {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    let real = final_path(&folder)?;
+    Ok((folder, real))
+}
+
+/// Asks for no access to the contents, so this works while another program has the file locked.
+pub fn inspect(path: &Path) -> io::Result<OnDisk> {
+    let file = OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL,
+        )
+        .open(path)?;
+    let metadata = file.metadata()?;
+    Ok(OnDisk {
+        path: final_path(&file)?,
+        kind: if metadata.file_type().is_symlink() {
+            Kind::Link
+        } else if metadata.is_dir() {
+            Kind::Folder
+        } else {
+            Kind::File
+        },
+        attributes: metadata.file_attributes(),
+        executable: false,
+    })
+}
+
+/// Whether ordinary Windows calls, which tidy up names, would reach this exact path. They drop dots
+/// and spaces at the end of a name, so they could reach a different file.
+pub fn is_plain(path: &Path) -> bool {
+    let parts_are_plain = path.components().all(|part| match part {
+        Component::Normal(name) => {
+            let name = name.to_string_lossy();
+            !name.ends_with(['.', ' ']) && !name.contains(':')
+        }
+        Component::Prefix(_) | Component::RootDir => true,
+        _ => false,
+    });
+    parts_are_plain && std::path::absolute(path).is_ok_and(|tidied| tidied == path)
+}
+
+fn wide(text: &OsStr) -> Vec<u16> {
+    text.encode_wide().chain([0]).collect()
+}
+
+/// Programs that run the file they are given. Opening a file with one of them would execute it.
+const INTERPRETERS: &[&str] = &[
+    "cmd",
+    "powershell",
+    "pwsh",
+    "wscript",
+    "cscript",
+    "mshta",
+    "regsvr32",
+    "regedit",
+    "msiexec",
+    "python",
+    "pythonw",
+    "py",
+    "pyw",
+    "node",
+    "deno",
+    "bun",
+    "java",
+    "javaw",
+    "perl",
+    "wperl",
+    "ruby",
+    "rubyw",
+    "php",
+    "php-win",
+    "lua",
+    "bash",
+    "sh",
+    "wsl",
+    "autohotkey",
+    "autohotkeyux",
+    "autohotkey64",
+    "autohotkey32",
+    "autoit3",
+];
+
+/// Whether this PC would run a file of this type rather than show it.
+pub fn would_run(extension: &str) -> bool {
+    let dotted = format!(".{extension}");
+    let in_path_ext = std::env::var("PATHEXT").is_ok_and(|list| {
+        list.split(';')
+            .any(|item| item.trim().eq_ignore_ascii_case(&dotted))
+    });
+    let kind = wide(OsStr::new(&dotted));
+    // SAFETY: `kind` is a zero-terminated string that outlives the call.
+    if in_path_ext || unsafe { AssocIsDangerous(kind.as_ptr()) } != 0 {
+        return true;
+    }
+    // Something like `"%1" %*` starts the file itself.
+    let runs_itself = association(&kind, ASSOCSTR_COMMAND).is_some_and(|command| {
+        let command = command.trim_start_matches(['"', ' ']);
+        command.starts_with('%') && !command.to_lowercase().contains(".exe")
+    });
+    runs_itself
+        || association(&kind, ASSOCSTR_EXECUTABLE).is_some_and(|program| {
+            let program = Path::new(&program).file_stem().unwrap_or_default();
+            INTERPRETERS.contains(&program.to_string_lossy().to_lowercase().as_str())
+        })
+}
+
+/// What Windows would use for this type. `None` when there is nothing, or a Store app.
+fn association(kind: &[u16], question: ASSOCSTR) -> Option<String> {
+    let mut buffer = vec![0_u16; 2048];
+    let mut length = buffer.len() as u32;
+    // SAFETY: `kind` ends with zero, and the buffer is writable for the length given.
+    let result = unsafe {
+        AssocQueryStringW(
+            ASSOCF_INIT_IGNOREUNKNOWN,
+            question,
+            kind.as_ptr(),
+            null(),
+            buffer.as_mut_ptr(),
+            &mut length,
+        )
+    };
+    let end = buffer.iter().position(|unit| *unit == 0)?;
+    (result == 0).then(|| String::from_utf16_lossy(&buffer[..end]))
+}
+
+pub fn has_no_app(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(ERROR_NO_ASSOCIATION as i32)
+}
+
+/// The Windows shell needs a thread that is set up for it.
+fn on_shell_thread(action: impl FnOnce() -> io::Result<()> + Send) -> io::Result<()> {
+    let run = || {
+        // SAFETY: matched by CoUninitialize below, on the same thread, when it succeeds.
+        let started = unsafe {
+            CoInitializeEx(
+                null(),
+                (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+            )
+        };
+        let result = action();
+        if started >= 0 {
+            // SAFETY: see above.
+            unsafe { CoUninitialize() };
+        }
+        result
+    };
+    std::thread::scope(|scope| {
+        let thread = scope.spawn(run);
+        thread
+            .join()
+            .unwrap_or_else(|_| Err(io::Error::other("the shell call failed")))
+    })
+}
+
+/// The same as a double-click in Explorer. The path is passed as it is, not inside a command line, and
+/// Windows still shows its own warning for files from the internet.
+pub fn open_with_usual_app(path: &Path) -> io::Result<()> {
+    let file = wide(path.as_os_str());
+    on_shell_thread(move || {
+        // SAFETY: plain data; zero means "not given" in every field.
+        let mut info: SHELLEXECUTEINFOW = unsafe { zeroed() };
+        info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
+        info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+        info.lpFile = file.as_ptr();
+        // No working folder: with the file's own, the app might load a library planted beside it.
+        info.nShow = SW_SHOWNORMAL;
+        // SAFETY: the structure and the path it points to outlive the call.
+        if unsafe { ShellExecuteExW(&mut info) } != 0 {
+            return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        // The person answered "no" to a question from Windows.
+        if error.raw_os_error() == Some(ERROR_CANCELLED as i32) {
+            return Ok(());
+        }
+        Err(error)
+    })
+}
+
+/// Opens the folder in Explorer with the file selected. The file itself is not touched.
+pub fn show_in_folder(path: &Path) -> io::Result<()> {
+    let file = wide(path.as_os_str());
+    on_shell_thread(move || {
+        let mut item = null_mut();
+        // SAFETY: the path ends with zero, and `item` receives a list that is freed below.
+        let mut result =
+            unsafe { SHParseDisplayName(file.as_ptr(), null_mut(), &mut item, 0, null_mut()) };
+        if result >= 0 {
+            // SAFETY: `item` is a valid list. With no children given, it is selected in its parent.
+            unsafe {
+                result = SHOpenFolderAndSelectItems(item, 0, null(), 0);
+                ILFree(item);
+            }
+        }
+        if result >= 0 {
+            Ok(())
+        } else {
+            Err(io::Error::from_raw_os_error(result))
+        }
+    })
+}
+
 pub fn is_in_use(error: &io::Error) -> bool {
     // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION
     matches!(error.raw_os_error(), Some(32 | 33))
@@ -292,6 +565,46 @@ mod tests {
         assert_eq!(kind(0x400, 0x9000_601A), Kind::File); // OneDrive file
         assert_eq!(kind(0x410, 0x9000_601A), Kind::Folder); // OneDrive folder
         assert_eq!(kind(0x20, 0xA000_0003), Kind::File); // not a reparse point at all
+    }
+
+    #[test]
+    fn this_pc_says_which_types_run() {
+        for extension in ["exe", "bat", "cmd", "com", "vbs", "msi", "reg"] {
+            assert!(would_run(extension), "{extension}");
+        }
+        for extension in ["txt", "pdf", "png", "no-such-type"] {
+            assert!(!would_run(extension), "{extension}");
+        }
+    }
+
+    #[test]
+    fn names_that_windows_would_change_are_not_plain() {
+        for path in [
+            r"C:\Docs\a.txt",
+            r"\\nas\share\a b\c.txt",
+            r"C:\Docs\ a.txt",
+        ] {
+            assert!(is_plain(Path::new(path)), "{path}");
+        }
+        for path in [
+            r"C:\Docs\a.exe.",
+            r"C:\Docs\a.txt ",
+            r"C:\Docs.\a.txt",
+            r"C:\Docs \a.txt",
+            r"C:\Docs\a.txt:b",
+            r"C:\Docs\..\a.txt",
+            r"C:\Docs\NUL",
+        ] {
+            assert!(!is_plain(Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_missing_file_is_an_error_and_starts_nothing() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("nothing.txt");
+        assert!(open_with_usual_app(&path).is_err());
+        assert!(show_in_folder(&path).is_err());
     }
 
     #[test]

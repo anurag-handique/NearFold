@@ -1,0 +1,377 @@
+import { FolderSync, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTheme } from "../../app/appearance";
+import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
+import { SHORTCUTS } from "../../app/shortcuts";
+import { Button, Keys, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
+import { isSupported, type SettingKey } from "../../shared/settings";
+import { folderDetail } from "../scan-text";
+import { useAddFolder } from "../use-add-folder";
+
+type Section = {
+  id: SettingsSection;
+  label: string;
+  icon: LucideIcon;
+  /** The section is listed when the core supports any of these. Without keys it is always listed. */
+  keys?: readonly SettingKey[];
+  body: () => ReactNode;
+};
+
+const SECTIONS: readonly Section[] = [
+  {
+    id: "general",
+    label: "General",
+    icon: Cog,
+    keys: [
+      "general.startScreen",
+      "general.rememberWindow",
+      "general.doubleClick",
+      "general.showExtensions",
+      "general.formats",
+    ],
+    body: General,
+  },
+  {
+    id: "appearance",
+    label: "Appearance",
+    icon: SunMoon,
+    keys: [
+      "appearance.theme",
+      "appearance.accent",
+      "appearance.density",
+      "appearance.textSize",
+      "appearance.detailsPane",
+      "appearance.sidebar",
+      "appearance.reduceMotion",
+    ],
+    body: Appearance,
+  },
+  {
+    id: "search",
+    label: "Search",
+    icon: Search,
+    keys: ["search.sort", "search.includeOffline"],
+    body: SearchSection,
+  },
+  { id: "folders", label: "Folders and scans", icon: FolderSync, body: FoldersAndScans },
+  { id: "privacy", label: "Privacy and data", icon: Shield, body: PrivacyAndData },
+  { id: "shortcuts", label: "Shortcuts", icon: Keyboard, body: Shortcuts },
+];
+
+type SettingsProps = { section: SettingsSection; onSection(section: SettingsSection): void };
+
+export function Settings({ section, onSection }: SettingsProps) {
+  const { settings } = useAppState();
+  const listed = SECTIONS.filter(({ keys }) => !keys || keys.some((key) => isSupported(settings, key)));
+  const open = listed.find(({ id }) => id === section) ?? listed[0];
+  if (!open) return null;
+  return (
+    <div className="page settings">
+      <h1>Settings</h1>
+      <nav aria-label="Settings sections">
+        {listed.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={id === open.id ? "page" : undefined}
+            onClick={() => onSection(id)}
+          >
+            <Icon className="icon" aria-hidden />
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div className="settings-body">
+        <open.body />
+      </div>
+    </div>
+  );
+}
+
+type SettingLineProps = {
+  setting: SettingKey;
+  title: string;
+  detail?: string;
+  control: "switch" | "segments" | "select";
+};
+
+/** Shows nothing while the core does not support the setting. */
+function SettingLine({ setting, title, detail, control }: SettingLineProps) {
+  const { value, supported, choices, set } = useSetting(setting);
+  if (!supported) return null;
+  const props = { label: title, value, choices, onChange: set };
+  return (
+    <Line title={title} detail={detail}>
+      {control === "switch" && <Switch {...props} />}
+      {control === "segments" && <Segments {...props} />}
+      {control === "select" && <Select {...props} />}
+    </Line>
+  );
+}
+
+/** A titled panel that disappears when none of its settings are supported. */
+function Group({ title, lines }: { title: string; lines: readonly SettingLineProps[] }) {
+  const { settings } = useAppState();
+  const shown = lines.filter(({ setting }) => isSupported(settings, setting));
+  if (shown.length === 0) return null;
+  return (
+    <section className="group">
+      <h2>{title}</h2>
+      <Panel>
+        {shown.map((line) => (
+          <SettingLine key={line.setting} {...line} />
+        ))}
+      </Panel>
+    </section>
+  );
+}
+
+function General() {
+  return (
+    <>
+      <Group
+        title="Startup"
+        lines={[
+          { setting: "general.startScreen", title: "Open to", control: "select" },
+          { setting: "general.rememberWindow", title: "Remember window size and position", control: "switch" },
+        ]}
+      />
+      <Group
+        title="Files"
+        lines={[
+          {
+            setting: "general.doubleClick",
+            title: "Double-click a result",
+            detail: "Programs and scripts are always shown in their folder, never opened",
+            control: "segments",
+          },
+          { setting: "general.showExtensions", title: "Show file extensions", control: "switch" },
+          { setting: "general.formats", title: "Dates and sizes", control: "select" },
+        ]}
+      />
+    </>
+  );
+}
+
+function Appearance() {
+  const { settings } = useAppState();
+  return (
+    <>
+      {isSupported(settings, "appearance.theme") && <ThemeChoice />}
+      <section className="group">
+        <h2>Colour and size</h2>
+        <Panel>
+          {isSupported(settings, "appearance.accent") && <AccentChoice />}
+          <SettingLine
+            setting="appearance.density"
+            title="Row spacing"
+            detail="Compact fits more files on screen"
+            control="segments"
+          />
+          <SettingLine setting="appearance.textSize" title="Text size" control="segments" />
+        </Panel>
+      </section>
+      <Group
+        title="Layout"
+        lines={[
+          { setting: "appearance.detailsPane", title: "Details pane", control: "switch" },
+          { setting: "appearance.sidebar", title: "Navigation", control: "segments" },
+          { setting: "appearance.reduceMotion", title: "Reduce motion", control: "select" },
+        ]}
+      />
+    </>
+  );
+}
+
+function ThemeChoice() {
+  const { value, choices, set } = useSetting("appearance.theme");
+  return (
+    <fieldset className="group themes">
+      <legend>Theme</legend>
+      {choices.map(([choice, label]) => (
+        <label key={choice}>
+          <span className="theme-picture" aria-hidden>
+            {(choice === "system" ? ["light", "dark"] : [choice]).map((theme) => (
+              <span key={theme} className={`theme-half theme-${theme}`}>
+                <span className="theme-rail">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="theme-page">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </span>
+            ))}
+          </span>
+          <span className="theme-name">
+            <input
+              type="radio"
+              name="theme"
+              className="radio"
+              checked={choice === value}
+              onChange={() => set(choice)}
+            />
+            {label}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function AccentChoice() {
+  const { value, choices, set } = useSetting("appearance.accent");
+  const theme = useTheme();
+  return (
+    <Line title="Accent colour">
+      <span className="muted" aria-hidden>
+        {choices.find(([choice]) => choice === value)?.[1]}
+      </span>
+      <div className="accents" role="radiogroup" aria-label="Accent colour">
+        {choices.map(([choice, label]) => (
+          // The attributes give each circle the colour it stands for.
+          <input
+            key={choice}
+            type="radio"
+            name="accent"
+            data-accent={choice}
+            data-theme={theme}
+            aria-label={label}
+            title={label}
+            checked={choice === value}
+            onChange={() => set(choice)}
+          />
+        ))}
+      </div>
+    </Line>
+  );
+}
+
+function SearchSection() {
+  return (
+    <Group
+      title="Results"
+      lines={[
+        { setting: "search.sort", title: "Sort results by", control: "select" },
+        { setting: "search.includeOffline", title: "Include files from offline drives", control: "switch" },
+      ]}
+    />
+  );
+}
+
+function FoldersAndScans() {
+  const { showDialog } = useApp();
+  const { roots } = useAppState();
+  const formats = useFormats();
+  const addFolder = useAddFolder();
+  return (
+    <>
+      <section className="group">
+        <div className="spread">
+          <h2>Folders</h2>
+          <Button small icon={Plus} onClick={addFolder}>
+            Add folder
+          </Button>
+        </div>
+        <Panel>
+          {roots.length === 0 && <Line title="No folders added" />}
+          {roots.map((root) => (
+            <Line
+              key={root.id}
+              title={<span className="path">{root.displayPath}</span>}
+              detail={folderDetail(root, formats)}
+            >
+              <Button
+                look="link"
+                aria-label={`Manage ${root.displayPath}`}
+                onClick={() => showDialog({ name: "manage", rootId: root.id })}
+              >
+                Manage
+              </Button>
+            </Line>
+          ))}
+        </Panel>
+      </section>
+      <Group
+        title="When to scan"
+        lines={[
+          {
+            setting: "scan.onOpen",
+            title: "Check for changes when Nearfold opens",
+            control: "switch",
+          },
+        ]}
+      />
+      <section className="group">
+        <h2>What to skip</h2>
+        <Panel>
+          <SettingLine
+            setting="scan.skipSystem"
+            title="System, program and cache folders"
+            detail="Turning this off adds many files that you did not make"
+            control="switch"
+          />
+          <SettingLine setting="scan.skipHidden" title="Hidden files" control="switch" />
+          <Line title="Folder names and file types" detail="Such as node_modules, .git and .tmp">
+            <Button
+              look="link"
+              aria-label="Edit folder names and file types"
+              onClick={() => showDialog({ name: "skipRules" })}
+            >
+              Edit
+            </Button>
+          </Line>
+          <Line
+            title="Links and files stored only in the cloud"
+            detail="Links are never followed. Cloud files are listed but never downloaded."
+          >
+            <span className="muted">Always</span>
+          </Line>
+        </Panel>
+        <p className="small muted">Changes here take effect at the next scan.</p>
+      </section>
+    </>
+  );
+}
+
+function PrivacyAndData() {
+  const { go, showDialog } = useApp();
+  return (
+    <section className="group">
+      <h2>Stored on this PC</h2>
+      <Panel>
+        <SettingLine setting="privacy.redactLogs" title="Hide folder names in logs" control="switch" />
+        <Line title="Where the index is, and what can use the network">
+          <Button look="link" onClick={() => go("privacy")}>
+            Open Privacy
+          </Button>
+        </Line>
+        <Line title="Delete the index" detail="Your files are not touched">
+          <Button small look="danger" onClick={() => showDialog({ name: "deleteIndex" })}>
+            Delete…
+          </Button>
+        </Line>
+      </Panel>
+    </section>
+  );
+}
+
+function Shortcuts() {
+  return (
+    <section className="group">
+      <h2>Shortcuts</h2>
+      <Panel>
+        {SHORTCUTS.map(([action, keys]) => (
+          <Line key={action} title={action}>
+            <Keys keys={keys} />
+          </Line>
+        ))}
+      </Panel>
+      <p className="small muted">Shortcuts work only while Nearfold is in front.</p>
+    </section>
+  );
+}

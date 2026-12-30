@@ -1,5 +1,259 @@
-import { FilesScreen } from "../features/files/FilesScreen";
+import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity } from "../features/activity/Activity";
+import { Dialogs } from "../features/dialogs/Dialogs";
+import { Files } from "../features/files/Files";
+import { NEW_SEARCH, type FileSearch } from "../features/files/query";
+import { Onboarding } from "../features/onboarding/Onboarding";
+import { Overview } from "../features/overview/Overview";
+import { Privacy } from "../features/privacy/Privacy";
+import { Settings } from "../features/settings/Settings";
+import { Button, Message } from "../shared/controls";
+import { settingValue } from "../shared/settings";
+import { useAppearance, useNarrow } from "./appearance";
+import {
+  AppContextValue,
+  useApp,
+  useAppState,
+  useSetting,
+  useStoreState,
+  type AppContext,
+  type DialogName,
+  type Screen,
+  type SettingsSection,
+} from "./context";
+import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
+import { SCREEN_KEYS } from "./shortcuts";
+import { useShortcuts } from "./use-shortcuts";
+import type { State, Store } from "./store";
 
-export function App() {
-  return <FilesScreen />;
+const SCREENS: readonly string[] = ["overview", "files", "activity", "privacy", "settings"];
+
+function firstScreen({ settings }: State): Screen {
+  const start = settingValue(settings, "general.startScreen");
+  const screen = start === "last" ? settingValue(settings, "general.lastScreen") : start;
+  return SCREENS.includes(screen) ? (screen as Screen) : "overview";
+}
+
+export function App({ store }: { store: Store }) {
+  const { phase } = useStoreState(store);
+  useEffect(() => {
+    if (phase === "loading") void store.load();
+  }, [store, phase]);
+  switch (phase) {
+    case "loading":
+      return <Loading store={store} />;
+    case "failed":
+      return <Failed store={store} />;
+    case "ready":
+      return <Ready store={store} />;
+  }
+}
+
+const nowhere = () => undefined;
+
+function Loading({ store }: { store: Store }) {
+  const app = useMemo(() => ({ store, go: nowhere, openSettings: nowhere, showDialog: nowhere }), [store]);
+  return (
+    <AppContextValue value={app}>
+      <Appearance />
+      <main className="alone alone-late">
+        <Message icon={LoaderCircle} title="Opening the index" text="This takes longer after a large scan." />
+      </main>
+    </AppContextValue>
+  );
+}
+
+function Failed({ store }: { store: Store }) {
+  const { failure } = useStoreState(store);
+  const [dialog, showDialog] = useState<DialogName | null>(null);
+  const app = useMemo(() => ({ store, go: nowhere, openSettings: nowhere, showDialog }), [store]);
+  const damaged = failure?.code === "INDEX_DAMAGED";
+  return (
+    <AppContextValue value={app}>
+      <Appearance />
+      <main className="alone">
+        <Message
+          icon={TriangleAlert}
+          tone="danger"
+          title={damaged ? "The index is damaged" : "The index could not be opened"}
+          text={failure?.message ?? ""}
+        >
+          <Button onClick={store.reload}>Try again</Button>
+          {damaged && (
+            <Button look="danger" onClick={() => showDialog({ name: "deleteIndex" })}>
+              Delete index…
+            </Button>
+          )}
+        </Message>
+      </main>
+      <Dialogs dialog={dialog} />
+    </AppContextValue>
+  );
+}
+
+/** Starts afresh each time the index is opened, so a deleted index leads back to Welcome. */
+function Ready({ store }: { store: Store }) {
+  const [isNew] = useState(() => {
+    const { settings, roots } = store.getState();
+    return settingValue(settings, "general.welcomeDone") !== "on" && roots.length === 0;
+  });
+  const [welcome, setWelcome] = useState(isNew);
+  const [screen, setScreen] = useState(() => firstScreen(store.getState()));
+  const [section, setSection] = useState<SettingsSection>("general");
+  const [dialog, showDialog] = useState<DialogName | null>(null);
+  const [search, setSearch] = useState(NEW_SEARCH);
+  const [overlay, setOverlay] = useState(false);
+  const app = useMemo<AppContext>(() => {
+    const go = (next: Screen) => {
+      setScreen(next);
+      void store.setSetting("general.lastScreen", next);
+    };
+    return {
+      store,
+      go,
+      openSettings: (next) => {
+        setSection(next);
+        go("settings");
+      },
+      showDialog,
+    };
+  }, [store]);
+
+  useEffect(() => {
+    // A new person's folders have only just been scanned.
+    if (!isNew) store.checkOnOpen();
+  }, [store, isNew]);
+
+  return (
+    <AppContextValue value={app}>
+      <Appearance />
+      {welcome ? (
+        <FirstRun
+          onDone={(next) => {
+            setWelcome(false);
+            app.go(next);
+          }}
+        />
+      ) : (
+        <Frame
+          screen={screen}
+          search={search}
+          onSearch={(change) => setSearch((before) => ({ ...before, ...change }))}
+          overlay={overlay}
+          onOverlay={setOverlay}
+          dialogOpen={dialog !== null}
+        >
+          {screen === "settings" && <Settings section={section} onSection={setSection} />}
+        </Frame>
+      )}
+      <Dialogs dialog={dialog} />
+    </AppContextValue>
+  );
+}
+
+/** Puts the appearance settings on the page. */
+function Appearance() {
+  useAppearance();
+  return null;
+}
+
+/** The scanning step promises these two shortcuts, so they work before the rest of the app is shown. */
+function FirstRun({ onDone }: { onDone(screen: Screen): void }) {
+  const { store } = useApp();
+  const { jobs, waiting } = useAppState();
+  const started = jobs.length > 0 || waiting.length > 0;
+  useShortcuts((keys) => {
+    if (!started) return undefined;
+    if (keys === "ctrl+k") return () => onDone("files");
+    if (keys === "ctrl+shift+p") return () => void store.pauseOrResume();
+    return undefined;
+  });
+  return (
+    <>
+      <Onboarding onDone={() => onDone("overview")} />
+      <NoticeBar />
+    </>
+  );
+}
+
+type FrameProps = {
+  screen: Screen;
+  search: FileSearch;
+  onSearch(change: Partial<FileSearch>): void;
+  overlay: boolean;
+  onOverlay(open: boolean): void;
+  dialogOpen: boolean;
+  /** The Settings screen, when it is open. */
+  children: ReactNode;
+};
+
+function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
+  const { store, go, showDialog } = useApp();
+  const searchBox = useRef<HTMLInputElement>(null);
+  const table = useRef<HTMLDivElement>(null);
+  const pane = useSetting("appearance.detailsPane");
+  const names = useSetting("appearance.sidebar");
+  const narrow = useNarrow();
+
+  // Arriving on the Files screen with Ctrl+K, or straight after the first scan, puts the cursor in the box.
+  const goToSearch = () => {
+    searchBox.current?.focus();
+    searchBox.current?.select();
+  };
+
+  useShortcuts((keys) => {
+    if (dialogOpen) return undefined;
+    switch (keys) {
+      case "ctrl+k":
+        return goToSearch;
+      case "ctrl+shift+k":
+        return () => showDialog({ name: "actions" });
+      case "ctrl+i":
+        if (screen !== "files") return undefined;
+        return () => (narrow ? onOverlay(!overlay) : pane.set(pane.value === "on" ? "off" : "on"));
+      case "ctrl+b":
+        return () => names.set(names.value === "names" ? "icons" : "names");
+      case "ctrl+shift+p":
+        return () => void store.pauseOrResume();
+      case "ctrl+,":
+        return () => go("settings");
+      case "escape":
+        if (overlay) return () => onOverlay(false);
+        if (screen === "files" && search.text) return () => onSearch({ text: "" });
+        return undefined;
+      default: {
+        const next = SCREEN_KEYS[keys.replace("ctrl+", "")];
+        return keys.startsWith("ctrl+") && next ? () => go(next) : undefined;
+      }
+    }
+  });
+
+  return (
+    <div className="frame" data-names={names.value}>
+      <Rail screen={screen} />
+      <div className="top">
+        <SearchBox
+          ref={searchBox}
+          text={search.text}
+          onText={(text) => {
+            onSearch({ text });
+            if (screen !== "files") go("files");
+          }}
+          onDown={() => table.current?.focus()}
+        />
+      </div>
+      <main className="content">
+        {screen === "overview" && <Overview />}
+        {screen === "files" && (
+          <Files search={search} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
+        )}
+        {screen === "activity" && <Activity />}
+        {screen === "privacy" && <Privacy />}
+        {children}
+      </main>
+      <StatusBar />
+      <NoticeBar />
+    </div>
+  );
 }

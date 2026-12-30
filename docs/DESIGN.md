@@ -131,6 +131,7 @@ once it works. Menu items, tabs and settings for later features follow the same 
 | Ctrl+1 to Ctrl+5 | Overview, Files, Storage, Activity, Privacy |
 | Ctrl+I | Show or hide the details pane |
 | Ctrl+B | Show or hide the navigation names |
+| Ctrl+Shift+K | Quick actions |
 | Ctrl+Shift+P | Pause or resume scanning |
 | Ctrl+, | Settings |
 

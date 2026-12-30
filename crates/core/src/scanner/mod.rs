@@ -7,7 +7,7 @@ use crate::db;
 use crate::error::{Error, Result};
 use crate::log::{Event, Log};
 use crate::platform::{self, Name};
-use crate::policy::Policy;
+use crate::policy::{self, Policy};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -222,22 +222,6 @@ fn record_end(scan: &Scan, state: &str, available: bool) -> Result<()> {
     Ok(())
 }
 
-/// Confirms that the approved folder is still there, on the same drive, and not a link elsewhere.
-fn check_root(scan: &Scan) -> std::result::Result<PathBuf, &'static str> {
-    let canonical = std::fs::canonicalize(&scan.root_path).map_err(|error| match error.kind() {
-        std::io::ErrorKind::PermissionDenied => "permission_denied",
-        _ => "root_unavailable",
-    })?;
-    let same_path = platform::compare_key(&platform::display_path(&canonical))
-        == platform::compare_key(&platform::display_path(&scan.root_path));
-    let volume = platform::volume_id(&canonical).map_err(|_| "root_unavailable")?;
-    if same_path && (scan.volume.is_none() || scan.volume == volume) {
-        Ok(canonical)
-    } else {
-        Err("root_replaced")
-    }
-}
-
 fn scan_root(scan: &Scan) -> Result<Outcome> {
     let mut writer = writer::Writer::new(scan)?;
     let unavailable = |writer: &mut writer::Writer<'_>, reason| {
@@ -246,7 +230,7 @@ fn scan_root(scan: &Scan) -> Result<Outcome> {
         writer.commit()?;
         Ok(Outcome::RootUnavailable)
     };
-    let root = match check_root(scan) {
+    let root = match policy::check_root(&scan.root_path, scan.volume.as_deref()) {
         Ok(root) => root,
         Err(reason) => return unavailable(&mut writer, reason),
     };
@@ -274,7 +258,7 @@ fn scan_root(scan: &Scan) -> Result<Outcome> {
     }
     // A drive removed during the scan makes its folders look empty or gone. Believe the scan only
     // if the root is still the same one now.
-    if let Err(reason) = check_root(scan) {
+    if let Err(reason) = policy::check_root(&scan.root_path, scan.volume.as_deref()) {
         return unavailable(&mut writer, reason);
     }
     writer.finish()?;
