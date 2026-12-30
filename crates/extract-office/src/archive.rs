@@ -34,7 +34,8 @@ pub struct ZipEntry {
     pub nested: bool,
     /// A link rather than a file.
     pub link: bool,
-    /// The name tries to leave the folder it would be extracted to, or cannot be a file name.
+    /// The name tries to leave the folder it would be extracted to, or is not a plain file name
+    /// on Windows: a hidden stream, a device such as `CON.txt`, or a character that is not allowed.
     pub unsafe_name: bool,
 }
 
@@ -125,11 +126,37 @@ fn is_archive(name: &str) -> bool {
         .is_some_and(|(_, extension)| EXTENSIONS.contains(&extension.to_lowercase().as_str()))
 }
 
+/// Judged by the rules of Windows on every system, because a ZIP can be moved from one to the other.
 fn is_unsafe(name: &str) -> bool {
-    let drive = name.as_bytes().get(1) == Some(&b':');
-    name.is_empty()
-        || drive
-        || name.starts_with(['/', '\\'])
-        || name.split(['/', '\\']).any(|part| part == "..")
-        || name.chars().any(char::is_control)
+    // A folder's name ends with a slash.
+    let path = name.strip_suffix(['/', '\\']).unwrap_or(name);
+    path.is_empty() || name.starts_with(['/', '\\']) || path.split(['/', '\\']).any(is_unsafe_part)
+}
+
+fn is_unsafe_part(part: &str) -> bool {
+    // `./a.txt` is common and harmless. Windows drops other dots and spaces at the end, so that two
+    // names become one; that covers `..` too.
+    (part != "." && part.ends_with(['.', ' ']))
+        // A colon starts a drive or a hidden stream.
+        || part.contains([':', '<', '>', '"', '|', '?', '*'])
+        || part.chars().any(char::is_control)
+        || is_device(part)
+}
+
+/// Windows opens a device instead of a file for these names, whatever the extension.
+fn is_device(part: &str) -> bool {
+    let stem = part.split('.').next().unwrap_or(part);
+    let stem = stem.trim_end_matches(' ').to_ascii_uppercase();
+    if let Some(port) = stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+    {
+        let mut port = port.chars();
+        // Windows counts the raised digits as well.
+        return matches!(port.next(), Some('0'..='9' | '¹' | '²' | '³')) && port.next().is_none();
+    }
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    )
 }

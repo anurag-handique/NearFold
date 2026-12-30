@@ -73,6 +73,23 @@ fn dangerous_names_are_marked() {
         "C:/evil.txt",
         "a\\..\\b.txt",
         "bad\nname",
+        "C:evil.txt",
+        "notes.txt:hidden",
+        "folder:hidden/notes.txt",
+        "notes.txt::$DATA",
+        "CON.txt",
+        "a/nul",
+        "aux/notes.txt",
+        "Com1.tar.gz",
+        "LPT\u{b9}.txt",
+        "CON .txt",
+        "conin$",
+        "notes.txt.",
+        "folder /notes.txt",
+        "what?.txt",
+        "..",
+        "../",
+        "NUL/",
     ] {
         // The writer cleans names up, so a harmless one of the same length is replaced afterwards.
         let harmless = "x".repeat(name.len());
@@ -81,8 +98,26 @@ fn dangerous_names_are_marked() {
         let listing = list(&bytes).unwrap();
         assert!(listing.entries[0].unsafe_name, "{name}");
     }
-    let listing = list(&common::zip(&[("notes..txt", b"x"), ("a/b.txt", b"x")])).unwrap();
-    assert!(listing.entries.iter().all(|entry| !entry.unsafe_name));
+    for name in [
+        "notes..txt",
+        "a/b.txt",
+        "a/b/",
+        "./a.txt",
+        ".gitignore",
+        "CONTRACT.txt",
+        "console.txt",
+        "notes.con",
+        "COM.txt",
+        "COM10.txt",
+        "common/lpt.txt",
+        "\u{928}\u{94b}\u{91f}.txt",
+    ] {
+        let harmless = "x".repeat(name.len());
+        let mut bytes = common::zip(&[(&harmless, b"x")]);
+        patch(&mut bytes, 46, name.as_bytes());
+        let listing = list(&bytes).unwrap();
+        assert!(!listing.entries[0].unsafe_name, "{name}");
+    }
 }
 
 #[test]

@@ -22,7 +22,31 @@ fn load(input: impl Read + Seek, limits: &Limits, out: &mut Out<'_>) -> Result<S
     if bytes.len() as u64 > limits.text_file_bytes {
         return Err(Reason::TooLarge.into());
     }
+    if is_other_format(&bytes) {
+        return Err(Reason::WrongType.into());
+    }
     decode(bytes, out)
+}
+
+/// A known format under the name of a text file. A small one can have no zero bytes, and would then be
+/// read as text in some old encoding. Every mark but that of PDF has bytes that text does not start with.
+fn is_other_format(bytes: &[u8]) -> bool {
+    const MARKS: &[&[u8]] = &[
+        b"PK\x03\x04",
+        b"PK\x05\x06",
+        b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
+        b"\x89PNG\r\n\x1a\n",
+        b"\xff\xd8\xff",
+        b"\x1f\x8b\x08",
+        b"7z\xbc\xaf\x27\x1c",
+        b"Rar!\x1a\x07",
+        b"\xfd7zXZ\0",
+        b"\x28\xb5\x2f\xfd",
+    ];
+    let start = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let pdf = start.trim_ascii_start().strip_prefix(b"%PDF-");
+    pdf.is_some_and(|version| version.first().is_some_and(u8::is_ascii_digit))
+        || MARKS.iter().any(|mark| bytes.starts_with(mark))
 }
 
 fn decode(bytes: Vec<u8>, out: &mut Out<'_>) -> Result<String> {
