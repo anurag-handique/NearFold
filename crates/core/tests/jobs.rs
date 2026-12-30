@@ -257,3 +257,37 @@ fn closing_keeps_the_queue_and_refuses_everything_after_it() {
     restart(&mut setup);
     assert_eq!(wait(&setup.engine, running.id).state, JobState::Completed);
 }
+
+/// Does `change` while another connection writes to the index, as a job does.
+fn while_written<T: Send>(setup: &Setup, change: impl FnOnce(&Engine) -> T + Send) -> T {
+    let index = rusqlite::Connection::open(setup.temp.path().join("data/index.db")).unwrap();
+    index
+        .execute_batch("BEGIN IMMEDIATE; UPDATE scan_roots SET status = 'ready';")
+        .unwrap();
+    std::thread::scope(|scope| {
+        let change = scope.spawn(|| change(&setup.engine));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!change.is_finished(), "it did not wait");
+        index.execute_batch("COMMIT").unwrap();
+        change.join().unwrap()
+    })
+}
+
+#[test]
+fn settings_changed_while_the_index_is_written_wait_their_turn() {
+    let setup = Setup::new();
+    let settings = while_written(&setup, |engine| {
+        engine.with(|index| index.set_setting("performance.mode", "eco"))
+    });
+    assert_eq!(settings.unwrap()["performance.mode"], "eco");
+
+    let file = setup.temp.path().join("settings.json");
+    fs::write(
+        &file,
+        r#"{"format":"nearfold-settings","version":1,"settings":{"appearance.theme":"dark"}}"#,
+    )
+    .unwrap();
+    let preview = setup.engine.read_import(&file).unwrap();
+    let settings = while_written(&setup, |engine| engine.apply_import(preview.id, false));
+    assert_eq!(settings.unwrap()["appearance.theme"], "dark");
+}
