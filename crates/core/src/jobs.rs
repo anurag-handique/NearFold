@@ -14,7 +14,7 @@ use crate::platform;
 use crate::policy::{Policy, SystemFolders};
 use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
 use crate::types::JobKind;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -315,7 +315,9 @@ impl Shared {
             let Some((job, paused)) = next else {
                 return Ok(None);
             };
-            let transaction = connection.unchecked_transaction()?;
+            // Reads before it writes, so it takes its turn to write at once.
+            let transaction =
+                Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             match self.claim(&transaction, job, paused) {
                 Ok(active) => {
                     transaction.commit()?;
