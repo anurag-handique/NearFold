@@ -1,0 +1,16 @@
+flowchart LR
+  user([Person])
+  subgraph pc["This computer"]
+    direction LR
+    app["Nearfold"]
+    files[("Your files<br/>approved folders only")]
+    index[("Index<br/>SQLite, app data folder")]
+    models[("AI models<br/>optional, stage 3+")]
+  end
+  net["Internet"]
+  user -->|"searches, asks, approves"| app
+  app -->|"reads"| files
+  app -.->|"moves or renames, only after approval (stage 4)"| files
+  app -->|"reads and writes"| index
+  app -->|"runs locally"| models
+  net -.->|"model download or update check, off by default (stage 3+)"| app

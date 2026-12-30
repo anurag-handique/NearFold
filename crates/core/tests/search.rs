@@ -1,0 +1,263 @@
+mod common;
+
+use common::*;
+use nearfold_core::{ErrorCode, SearchQuery, Sort};
+use std::fs;
+use std::time::{Duration, UNIX_EPOCH};
+
+fn scanned(files: &[&str]) -> Setup {
+    let setup = Setup::new();
+    for name in files {
+        setup.write(name, name);
+    }
+    setup.scan(&setup.add());
+    setup
+}
+
+#[test]
+fn partial_names_are_found_including_one_and_two_letters() {
+    let setup = scanned(&[
+        "Invoice-2025.pdf",
+        "notes.txt",
+        "Résumé.docx",
+        "z.md",
+        "हिन्दी.txt",
+    ]);
+    assert_eq!(setup.names("voice"), ["Invoice-2025.pdf"]);
+    assert_eq!(setup.names("INV"), ["Invoice-2025.pdf"]);
+    assert_eq!(setup.names("20"), ["Invoice-2025.pdf"]);
+    assert_eq!(setup.names("z"), ["z.md"]);
+    assert_eq!(setup.names("resume"), ["Résumé.docx"]);
+    assert_eq!(setup.names("É"), ["Résumé.docx"]);
+    assert_eq!(setup.names("हि"), ["हिन्दी.txt"]);
+    assert_eq!(setup.names("हिन्दी"), ["हिन्दी.txt"]);
+    assert_eq!(setup.names("2025 inv"), ["Invoice-2025.pdf"]);
+    assert_eq!(setup.names("invoice notes"), [""; 0]);
+    assert_eq!(setup.names("   ").len(), 5);
+}
+
+#[test]
+fn folders_in_the_path_are_searched_too() {
+    let setup = scanned(&["Taxes/2024/letter.txt", "Taxes/other.txt", "letter.txt"]);
+    assert_eq!(setup.names("taxes"), ["letter.txt", "other.txt"]);
+    assert_eq!(setup.names("taxes letter"), ["letter.txt"]);
+    assert_eq!(setup.names("24"), ["letter.txt"]);
+    let typed = format!("taxes{}20", std::path::MAIN_SEPARATOR);
+    assert_eq!(setup.names(&typed), ["letter.txt"]);
+}
+
+#[test]
+fn typed_symbols_are_only_text() {
+    let names = [
+        "100%_done.txt",
+        "it's; DROP TABLE files;--.txt",
+        "plain.txt",
+        "a(b)*c.md",
+    ];
+    let names: Vec<&str> = names
+        .into_iter()
+        .filter(|name| !cfg!(windows) || !name.contains('*'))
+        .collect();
+    let setup = scanned(&names);
+    assert_eq!(setup.names("%"), ["100%_done.txt"]);
+    assert_eq!(setup.names("0%_"), ["100%_done.txt"]);
+    assert_eq!(setup.names("_"), ["100%_done.txt"]);
+    assert_eq!(setup.names("'s;"), ["it's; DROP TABLE files;--.txt"]);
+    for text in [
+        "\"",
+        "\"\"\"",
+        "*",
+        "plain OR done",
+        "name:plain",
+        "NEAR(a b)",
+        "pla*",
+    ] {
+        assert!(setup.find(text).is_empty(), "{text:?}");
+    }
+    assert_eq!(setup.find("").len(), names.len());
+}
+
+#[test]
+fn filters_combine_with_each_other_and_with_text() {
+    let setup = Setup::new();
+    let other = setup.temp.path().join("other");
+    fs::create_dir(&other).unwrap();
+    let make = |path: std::path::PathBuf, size: usize, day: u64| {
+        fs::write(&path, vec![b'x'; size]).unwrap();
+        let time = UNIX_EPOCH + Duration::from_secs(day * 86_400);
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+    };
+    make(setup.files.join("report old.pdf"), 100, 10);
+    make(setup.files.join("report new.pdf"), 100, 20);
+    make(setup.files.join("report new.TXT"), 100, 20);
+    make(setup.files.join("report big.pdf"), 9000, 20);
+    make(setup.files.join("letter.pdf"), 100, 20);
+    make(other.join("report new.pdf"), 100, 20);
+    let first = setup.add();
+    let second = setup.engine.with(|index| index.add_root(&other)).unwrap();
+    setup.scan(&first);
+    setup.scan(&second);
+
+    let day = |day: i64| Some(day * 86_400_000);
+    let all = SearchQuery {
+        text: "report".into(),
+        root_id: Some(first.id),
+        extensions: vec!["pdf".into()],
+        max_size: Some(100),
+        modified_after_ms: day(20),
+        modified_before_ms: day(20),
+        ..Default::default()
+    };
+    let count = |query: SearchQuery| find(&setup.engine, &query).len();
+    let found = find(&setup.engine, &all);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].name, "report new.pdf");
+    assert_eq!(found[0].display_folder, display(&setup.files));
+
+    // Taking away any one filter lets exactly one more file in.
+    assert_eq!(
+        count(SearchQuery {
+            text: String::new(),
+            ..all.clone()
+        }),
+        2
+    );
+    assert_eq!(
+        count(SearchQuery {
+            root_id: None,
+            ..all.clone()
+        }),
+        2
+    );
+    assert_eq!(
+        count(SearchQuery {
+            extensions: vec![],
+            ..all.clone()
+        }),
+        2
+    );
+    assert_eq!(
+        count(SearchQuery {
+            max_size: None,
+            ..all.clone()
+        }),
+        2
+    );
+    assert_eq!(
+        count(SearchQuery {
+            modified_after_ms: None,
+            ..all.clone()
+        }),
+        2
+    );
+    assert_eq!(
+        count(SearchQuery {
+            extensions: vec!["PDF".into(), "txt".into()],
+            ..all
+        }),
+        2
+    );
+}
+
+#[test]
+fn sorting_and_pages_cover_everything_once() {
+    let setup = Setup::with_corpus(700);
+    setup.scan(&setup.add());
+    for sort in [Sort::Relevance, Sort::Name, Sort::Size, Sort::Modified] {
+        for descending in [false, true] {
+            let query = SearchQuery {
+                sort,
+                descending,
+                limit: Some(97),
+                ..Default::default()
+            };
+            let rows = find(&setup.engine, &query);
+            let mut ids: Vec<i64> = rows.iter().map(|row| row.id).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            assert_eq!(ids.len(), 700);
+            let mut keys: Vec<i64> = rows
+                .iter()
+                .map(|row| match sort {
+                    Sort::Size => row.size,
+                    Sort::Modified => row.modified_ms.unwrap(),
+                    _ => 0,
+                })
+                .collect();
+            if descending {
+                keys.reverse();
+            }
+            assert!(keys.is_sorted());
+        }
+    }
+}
+
+#[test]
+fn the_best_match_comes_first() {
+    let setup = scanned(&["my plan.txt", "plan/zebra.txt", "planner.txt", "plan.txt"]);
+    let names: Vec<String> = setup.find("plan").into_iter().map(|row| row.name).collect();
+    assert_eq!(
+        names,
+        ["plan.txt", "planner.txt", "my plan.txt", "zebra.txt"]
+    );
+}
+
+#[test]
+fn impossible_searches_are_refused() {
+    let setup = Setup::new();
+    let bad = [
+        SearchQuery {
+            text: "x".repeat(300),
+            ..Default::default()
+        },
+        SearchQuery {
+            text: "a ".repeat(20),
+            ..Default::default()
+        },
+        SearchQuery {
+            min_size: Some(-1),
+            ..Default::default()
+        },
+        SearchQuery {
+            min_size: Some(9),
+            max_size: Some(1),
+            ..Default::default()
+        },
+        SearchQuery {
+            modified_after_ms: Some(9),
+            modified_before_ms: Some(1),
+            ..Default::default()
+        },
+        SearchQuery {
+            extensions: vec!["".into()],
+            ..Default::default()
+        },
+        SearchQuery {
+            extensions: vec!["x".into(); 101],
+            ..Default::default()
+        },
+        SearchQuery {
+            cursor: Some("1; DROP TABLE files".into()),
+            ..Default::default()
+        },
+    ];
+    for query in bad {
+        let error = setup
+            .engine
+            .with(|index| index.search_files(&query))
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::InvalidInput, "{query:?}");
+    }
+    // Extreme but valid numbers must not overflow.
+    let query = SearchQuery {
+        modified_after_ms: Some(i64::MIN),
+        modified_before_ms: Some(i64::MAX),
+        ..Default::default()
+    };
+    assert!(find(&setup.engine, &query).is_empty());
+}

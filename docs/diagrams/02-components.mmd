@@ -1,0 +1,30 @@
+flowchart TB
+  ui["React interface<br/>UI team<br/>no file, shell or network access"]
+  cmd["Tauri command layer<br/>SAFE team<br/>checks every argument"]
+  subgraph core["Core library in Rust"]
+    direction LR
+    policy["Policy<br/>SAFE"]
+    scanner["Scanner and jobs<br/>CORE"]
+    search["Search<br/>CORE"]
+    ops["File operations<br/>SAFE, stage 4"]
+    platform["Windows and Linux adapters<br/>CORE"]
+  end
+  db[("SQLite + FTS5")]
+  ext["Extraction worker<br/>DOCS, stage 2"]
+  ai["AI process<br/>AI, stage 3"]
+  disk[("Your files")]
+  ui -->|"typed commands, IDs not paths"| cmd
+  cmd -->|"progress events"| ui
+  cmd --> policy
+  policy -->|"allowed scan"| scanner
+  policy -->|"allowed query"| search
+  policy -->|"approved plan"| ops
+  scanner -->|"single writer"| db
+  search -->|"read-only"| db
+  scanner --> platform
+  ops --> platform
+  platform --> disk
+  scanner -->|"extraction jobs"| ext
+  ext -->|"text and page numbers"| scanner
+  search -->|"passages"| ai
+  ai -->|"proposed tool calls"| policy

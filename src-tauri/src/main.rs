@@ -1,0 +1,118 @@
+// No console window behind the app in release builds.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+
+use nearfold_core::{Engine, SystemFolders};
+use tauri::{Manager, Url, WebviewWindowBuilder};
+
+fn main() {
+    tauri::Builder::default()
+        // Used from Rust only: the window has no permission to call it.
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::add_root,
+            commands::list_roots,
+            commands::remove_root,
+            commands::start_scan,
+            commands::pause_scan,
+            commands::resume_scan,
+            commands::cancel_scan,
+            commands::list_scan_jobs,
+            commands::list_scan_errors,
+            commands::search_files,
+            commands::get_privacy_status,
+            commands::reset_index,
+        ])
+        .setup(|app| {
+            // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
+            let data = app.path().app_local_data_dir()?;
+            app.manage(commands::App(Engine::open(
+                &data,
+                SystemFolders::of_this_computer(),
+            )));
+
+            let window = &app.config().app.windows[0];
+            WebviewWindowBuilder::from_config(app.handle(), window)?
+                .title(nearfold_core::PRODUCT_NAME)
+                .on_navigation(|url| is_app_page(url, tauri::is_dev()))
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Nearfold could not start");
+}
+
+/// The window may only show the app's own bundled pages, or the local dev server while developing.
+fn is_app_page(url: &Url, dev: bool) -> bool {
+    match (url.scheme(), url.host_str()) {
+        ("tauri", Some("localhost")) => true,
+        ("http", Some("tauri.localhost")) => url.port().is_none(),
+        ("http", Some("localhost")) => dev && url.port() == Some(5173),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    fn config() -> Value {
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap()
+    }
+
+    fn allowed(url: &str, dev: bool) -> bool {
+        is_app_page(&Url::parse(url).unwrap(), dev)
+    }
+
+    #[test]
+    fn product_name_matches_the_config() {
+        assert_eq!(config()["productName"], nearfold_core::PRODUCT_NAME);
+    }
+
+    #[test]
+    fn the_interface_may_call_only_our_own_commands() {
+        let capability: Value =
+            serde_json::from_str(include_str!("../capabilities/main.json")).unwrap();
+        let build = include_str!("../build.rs");
+        let permissions = capability["permissions"].as_array().unwrap();
+        for permission in permissions {
+            // Plugin and system permissions contain a colon, such as "fs:default".
+            let command = permission.as_str().unwrap().strip_prefix("allow-").unwrap();
+            assert!(
+                build.contains(&format!("\"{}\"", command.replace('-', "_"))),
+                "{command}"
+            );
+        }
+        assert_eq!(permissions.len(), 12);
+        assert!(capability.get("remote").is_none());
+    }
+
+    #[test]
+    fn content_security_policy_starts_closed() {
+        let config = config();
+        let csp = &config["app"]["security"]["csp"];
+        assert_eq!(csp["default-src"], "'none'");
+        // Tauri's own channel between the window and Rust. It does not leave the app.
+        assert_eq!(csp["connect-src"], "ipc: http://ipc.localhost");
+        let mut rest = csp.as_object().unwrap().clone();
+        rest.remove("connect-src");
+        let text = Value::Object(rest).to_string();
+        for forbidden in ["unsafe", "http", "*", "data:"] {
+            assert!(!text.contains(forbidden), "policy contains {forbidden}");
+        }
+    }
+
+    #[test]
+    fn only_app_pages_can_be_shown() {
+        assert!(allowed("http://tauri.localhost/", false));
+        assert!(allowed("tauri://localhost/", false));
+        assert!(allowed("http://localhost:5173/", true));
+
+        assert!(!allowed("http://localhost:5173/", false));
+        assert!(!allowed("https://example.com/", true));
+        assert!(!allowed("http://tauri.localhost.example.com/", true));
+        assert!(!allowed("file:///C:/Windows/", true));
+    }
+}

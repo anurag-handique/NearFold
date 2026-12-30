@@ -1,0 +1,103 @@
+# Dependency and licence register
+
+Versions and licences were read from crates.io and npm on 30 December 2026. They are the registry
+declarations for the package itself. `npm run check` checks the declared licence of every package,
+direct or not, against `deny.toml` and `scripts/check-npm-licenses.mjs`. The exact versions in use are
+in `Cargo.lock` and `package-lock.json`.
+
+## In use
+
+| Package | Version | Licence | Purpose | Ships |
+|---|---|---|---|---|
+| tauri | 2.13.1 | Apache-2.0 OR MIT | Desktop shell | Yes |
+| react, react-dom | 19.3.1 | MIT | Interface | Yes |
+| tauri-plugin-dialog (stage 1a) | 2.9.0 | Apache-2.0 OR MIT | System folder picker, called from Rust only | Yes |
+| rusqlite, `bundled` and `functions` (stage 1a) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 | Yes |
+| crossbeam-channel (stage 1a) | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue | Yes |
+| serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
+| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files | Yes, on Windows |
+| @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
+| lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
+| tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |
+| @tauri-apps/cli | 2.13.1 | Apache-2.0 OR MIT | Build | No |
+| vite, @vitejs/plugin-react | 8.4.6, 6.4.0 | MIT | Build | No |
+| typescript | 7.1.2 | Apache-2.0 | Type checking | No |
+| vitest | 5.1.2 | MIT | Interface tests | No |
+| oxlint (added) | 1.100.0 | MIT | Interface lint | No |
+| @types/react, @types/react-dom (added) | 19.3.4, 19.3.0 | MIT | Types for React | No |
+| serde_json (added) | 1.0.157 | MIT OR Apache-2.0 | Reads the app config in tests | No, as our own dependency |
+| tempfile (added) | 3.27.0 | MIT OR Apache-2.0 | Temporary folders in tests | No |
+| cargo-deny (tool, installed separately) | 0.22.3 | MIT OR Apache-2.0 | Rust licence and advisory check | No |
+
+oxlint was chosen because typescript-eslint 8.79.0 does not accept TypeScript 7.
+
+Indirect packages: most are MIT or Apache-2.0. The Rust ones also include Unicode-3.0, BSD-3-Clause,
+Zlib and, for Linux, Apache-2.0 WITH LLVM-exception. Two groups use MPL-2.0, which covers those
+packages' own files and not the whole app:
+
+- `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`, brought in by Tauri.
+  We use them unchanged. Their notices belong in the shipped licence list (REL-04).
+- `lightningcss`, used by Vite while building. It is not shipped.
+
+`tauri-plugin-dialog` brings in Tauri's file-system plugin for its own types. Nearfold never starts
+that plugin and gives the window no permission for either.
+
+"Unmaintained" notices fail the check only for packages we chose ourselves.
+
+## Milestone 1
+
+Packages here that are not in the table above have not been added yet.
+
+| Package | Version | Licence | Purpose |
+|---|---|---|---|
+| tauri, tauri-build | 2.13.1, 2.8.1 | Apache-2.0 OR MIT | Desktop shell |
+| tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT | Native folder picker (needs Rust 1.94) |
+| tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT | Open or reveal, called from Rust only |
+| rusqlite (`bundled`) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 |
+| serde | 1.0.230 | MIT OR Apache-2.0 | Command payloads |
+| crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue |
+| react, react-dom | 19.3.1 | MIT | UI |
+| vite, @vitejs/plugin-react | 8.4.6, 6.4.0 | MIT | Build |
+| typescript | 7.1.2 | Apache-2.0 | Type checking |
+| @tauri-apps/api, cli | 2.13.0, 2.13.1 | Apache-2.0 OR MIT | UI bridge and tooling |
+| @tanstack/react-virtual | 3.15.6 | MIT | Large result lists |
+| lucide-react | 1.97.0 | ISC | Icons |
+| vitest | 5.1.2 | MIT | UI tests |
+
+Planned but not used: `ignore`, because the scanner needs each file's ID and cloud state from the
+folder listing itself, which `ignore` does not give; `thiserror`, for one small error type; and
+`tracing`, because a log that accepts any text cannot promise to leave out paths and contents.
+
+Deliberately left out: Tailwind (plain CSS with tokens is enough), state and component libraries,
+an async database layer, and any telemetry, analytics or web font.
+
+## Later, to be re-checked when adopted
+
+| Package | Version | Licence | Stage |
+|---|---|---|---|
+| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 (with LLVM exception option) | 1c |
+| infer | 0.22.0 | MIT | 1c |
+| pdfium-render | 0.9.8 | MIT OR Apache-2.0 (PDFium binary licensed separately) | 2 |
+| pdf-extract | 0.12.1 | MIT | 2 |
+| calamine | 0.41.0 | MIT | 2 |
+| quick-xml, zip | 0.43.0, 9.10.1 | MIT | 2 |
+| notify | 9.0.1 | CC0-1.0 (no patent grant) | 6 |
+| trash | 5.4.2 | MIT | 4 |
+
+## Read from the projects' own licence files, 30 December 2026
+
+None of these is chosen yet.
+
+| Component | Licence | Note |
+|---|---|---|
+| llama.cpp, whisper.cpp | MIT | Each model has its own licence |
+| Tesseract | Apache-2.0 | Language data not reviewed |
+| SQLCipher | BSD-style | Only if database encryption is chosen |
+| Piper, current repository | GPL-3.0 | The original repository now only points to it. See D-15 in DECISIONS.md |
+| openWakeWord code | Apache-2.0 | |
+| openWakeWord ready-made models | CC BY-NC-SA 4.0 | Non-commercial only, so not suitable for us as they are |
+
+## Not yet verified
+
+The notices inside the PDFium binaries, any other text-to-speech engine, and every model and voice
+licence. Model weights carry their own terms.

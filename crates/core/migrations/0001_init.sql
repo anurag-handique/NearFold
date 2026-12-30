@@ -1,0 +1,102 @@
+-- Nearfold schema v1. docs/schema.sql and crates/core/migrations/0001_init.sql are the same file;
+-- a test compares them. Once released, never edit this: add a forward-only migration instead.
+-- The program sets user_version, WAL mode and foreign keys itself, outside these statements.
+-- All times are Unix epoch nanoseconds (UTC). Paths are stored once per directory.
+
+CREATE TABLE scan_roots (
+    id            INTEGER PRIMARY KEY,
+    path          TEXT    NOT NULL UNIQUE,   -- display form
+    path_raw      BLOB,                      -- only when the OS path is not valid Unicode
+    volume_id     TEXT,                      -- detects a different disk on the same letter
+    status        TEXT    NOT NULL DEFAULT 'ready'
+                  CHECK (status IN ('ready','scanning','paused','unavailable')),
+    added_ns      INTEGER NOT NULL,
+    last_scan_ns  INTEGER
+);
+
+CREATE TABLE exclusions (
+    id       INTEGER PRIMARY KEY,
+    root_id  INTEGER REFERENCES scan_roots(id) ON DELETE CASCADE,  -- NULL = global
+    kind     TEXT NOT NULL CHECK (kind IN ('path','dir_name','extension')),
+    pattern  TEXT NOT NULL
+);
+
+CREATE TABLE directories (
+    id         INTEGER PRIMARY KEY,
+    root_id    INTEGER NOT NULL REFERENCES scan_roots(id) ON DELETE CASCADE,
+    parent_id  INTEGER REFERENCES directories(id) ON DELETE CASCADE,
+    rel_path   TEXT    NOT NULL,             -- '' for the root itself; '/' between names
+    rel_raw    BLOB,
+    seen_scan  INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX directories_path ON directories(root_id, rel_path, ifnull(rel_raw, x''));
+CREATE INDEX directories_parent ON directories(parent_id);
+
+CREATE TABLE files (
+    id            INTEGER PRIMARY KEY,
+    dir_id        INTEGER NOT NULL REFERENCES directories(id) ON DELETE CASCADE,
+    name          TEXT    NOT NULL,
+    name_raw      BLOB,
+    ext           TEXT    NOT NULL DEFAULT '',   -- lower case, no dot
+    size          INTEGER NOT NULL CHECK (size >= 0),
+    modified_ns   INTEGER,
+    created_ns    INTEGER,
+    os_attributes INTEGER NOT NULL DEFAULT 0,
+    file_id       BLOB,                          -- NTFS file ID or inode, when known
+    quick_hash    BLOB,                          -- first and last 64 KiB; a filter, never proof
+    full_hash     BLOB,                          -- BLAKE3 of the whole file; proof of equality
+    added_scan    INTEGER NOT NULL,              -- job that added the row; used to spot moves
+    missing_ns    INTEGER                        -- not found by a full scan; deleted by the next one
+);
+CREATE UNIQUE INDEX files_name      ON files(dir_id, name, ifnull(name_raw, x''));
+CREATE INDEX        files_size      ON files(size) WHERE missing_ns IS NULL;
+CREATE INDEX        files_modified  ON files(modified_ns);
+CREATE INDEX        files_ext       ON files(ext);
+CREATE INDEX        files_full_hash ON files(full_hash) WHERE full_hash IS NOT NULL;
+
+-- Substring search on names. Trigram needs 3+ characters; shorter queries read every name.
+CREATE VIRTUAL TABLE files_fts USING fts5(
+    name, content='files', content_rowid='id', tokenize='trigram remove_diacritics 1'
+);
+CREATE INDEX files_name_nocase ON files(name COLLATE NOCASE);
+
+CREATE TRIGGER files_ai AFTER INSERT ON files BEGIN
+    INSERT INTO files_fts(rowid, name) VALUES (new.id, new.name);
+END;
+CREATE TRIGGER files_ad AFTER DELETE ON files BEGIN
+    INSERT INTO files_fts(files_fts, rowid, name) VALUES ('delete', old.id, old.name);
+END;
+CREATE TRIGGER files_au AFTER UPDATE OF name ON files BEGIN
+    INSERT INTO files_fts(files_fts, rowid, name) VALUES ('delete', old.id, old.name);
+    INSERT INTO files_fts(rowid, name) VALUES (new.id, new.name);
+END;
+
+CREATE TABLE scan_jobs (
+    id           INTEGER PRIMARY KEY,
+    root_id      INTEGER NOT NULL REFERENCES scan_roots(id) ON DELETE CASCADE,
+    state        TEXT    NOT NULL
+                 CHECK (state IN ('running','paused','completed','cancelled','failed','interrupted')),
+    files_seen   INTEGER NOT NULL DEFAULT 0,
+    bytes_seen   INTEGER NOT NULL DEFAULT 0,
+    errors       INTEGER NOT NULL DEFAULT 0,     -- everything skipped, links included
+    started_ns   INTEGER NOT NULL,
+    finished_ns  INTEGER
+);
+
+CREATE TABLE scan_errors (
+    id      INTEGER PRIMARY KEY,
+    job_id  INTEGER NOT NULL REFERENCES scan_jobs(id) ON DELETE CASCADE,
+    path    TEXT    NOT NULL,
+    reason  TEXT    NOT NULL   -- 'permission_denied', 'in_use', 'cloud_only', 'link_skipped', ...
+);
+CREATE INDEX scan_errors_job ON scan_errors(job_id);
+
+CREATE TABLE app_settings (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+);
+
+-- Later migrations (not created until the feature exists):
+--   v2 extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
+--   v3 embeddings, model_registry        v4 operation_history, tags, collections, user_rules
+--   v5+ entities, file_entities, file_relationships

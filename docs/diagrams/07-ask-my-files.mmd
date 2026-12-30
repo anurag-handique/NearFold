@@ -1,0 +1,24 @@
+sequenceDiagram
+  actor P as Person
+  participant UI as Interface
+  participant C as Core and policy
+  participant DB as Index
+  participant M as Local model
+  P->>UI: Question, with folder scope
+  UI->>C: ask(question, scope)
+  C->>DB: Find relevant passages
+  DB-->>C: Passages with file and page
+  alt Not enough evidence
+    C-->>UI: Say so, show closest files
+  else Evidence found
+    C->>M: Question and passages, marked as data
+    M-->>C: Draft answer with passage IDs
+    C->>C: Drop citations that do not exist
+    C-->>UI: Answer with sources
+    P->>UI: Open a source
+  end
+  opt Model proposes an action
+    M-->>C: Tool request
+    C->>C: Check against allowed tools
+    C-->>UI: Preview, wait for approval
+  end

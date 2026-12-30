@@ -1,0 +1,15 @@
+stateDiagram-v2
+  direction LR
+  [*] --> Planned : request
+  Planned --> Previewed : conflicts checked
+  Previewed --> Discarded : person declines
+  Previewed --> Approved : person approves
+  Approved --> Running : each file rechecked
+  Running --> Completed : all moved
+  Running --> Partial : some skipped or failed
+  Running --> Interrupted : forced stop
+  Interrupted --> Partial : log read at restart
+  Completed --> Undone : undo
+  Partial --> Undone : undo
+  Discarded --> [*]
+  Undone --> [*]

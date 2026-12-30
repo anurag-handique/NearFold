@@ -1,0 +1,268 @@
+//! Finds files by name and folder. Everything typed is passed as a bound value, never as SQL.
+
+use crate::error::{Error, Result};
+use crate::platform;
+use crate::types::{FileRow, Page, SearchQuery, Sort};
+use rusqlite::functions::{Context, FunctionFlags};
+use rusqlite::types::Value;
+use rusqlite::{Connection, Row, params_from_iter};
+
+const DEFAULT_LIMIT: u32 = 100;
+const MAX_LIMIT: u32 = 500;
+const MAX_TEXT: usize = 256;
+const MAX_WORDS: usize = 10;
+const MAX_EXTENSIONS: usize = 100;
+/// The name index works on groups of three letters, so shorter words are looked up another way.
+const INDEXED_LETTERS: usize = 3;
+
+/// Adds the SQL functions that searching needs. Call once for each connection that searches.
+pub fn prepare(connection: &Connection) -> Result<()> {
+    let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    // contains_text(text, lower-case word)
+    connection.create_scalar_function("contains_text", 2, flags, |context: &mut Context<'_>| {
+        let text = context.get_raw(0).as_str().unwrap_or_default();
+        let word = context.get_raw(1).as_str().unwrap_or_default();
+        Ok(contains(text, word))
+    })?;
+    // name_rank(name, lower-case search text): 0 is the best match
+    connection.create_scalar_function("name_rank", 2, flags, |context: &mut Context<'_>| {
+        let name = context.get_raw(0).as_str().unwrap_or_default();
+        let text = context.get_raw(1).as_str().unwrap_or_default();
+        // Names in plain letters need no lower-case copy, which counts when thousands match.
+        Ok(if name.is_ascii() && text.is_ascii() {
+            rank_ascii(name, text)
+        } else {
+            rank(&name.to_lowercase(), text)
+        })
+    })?;
+    Ok(())
+}
+
+/// `word` is already lower case.
+fn contains(text: &str, word: &str) -> bool {
+    if text.is_ascii() && word.is_ascii() {
+        let (text, word) = (text.as_bytes(), word.as_bytes());
+        return word.is_empty()
+            || text
+                .windows(word.len())
+                .any(|part| part.eq_ignore_ascii_case(word));
+    }
+    text.to_lowercase().contains(word)
+}
+
+fn rank(name: &str, text: &str) -> i64 {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    if name == text || stem == text {
+        0
+    } else if name.starts_with(text) {
+        1
+    } else if name.contains(text) {
+        2
+    } else {
+        3
+    }
+}
+
+fn rank_ascii(name: &str, text: &str) -> i64 {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    if name.eq_ignore_ascii_case(text) || stem.eq_ignore_ascii_case(text) {
+        0
+    } else if name
+        .get(..text.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(text))
+    {
+        1
+    } else if contains(name, text) {
+        2
+    } else {
+        3
+    }
+}
+
+/// Accents written as separate characters do not count as letters in the name index.
+fn letters(word: &str) -> usize {
+    word.chars()
+        .filter(|letter| !('\u{300}'..='\u{36f}').contains(letter))
+        .count()
+}
+
+fn check(query: &SearchQuery) -> Result<()> {
+    if query.text.chars().count() > MAX_TEXT {
+        return Err(Error::invalid("Search for something shorter."));
+    }
+    if query.extensions.len() > MAX_EXTENSIONS
+        || query.extensions.iter().any(|extension| {
+            extension.is_empty() || extension.len() > 64 || extension.contains('.')
+        })
+    {
+        return Err(Error::invalid("The file type filter is not valid."));
+    }
+    let backwards =
+        |from: Option<i64>, to: Option<i64>| matches!((from, to), (Some(a), Some(b)) if a > b);
+    if query.min_size.is_some_and(|size| size < 0)
+        || query.max_size.is_some_and(|size| size < 0)
+        || backwards(query.min_size, query.max_size)
+    {
+        return Err(Error::invalid("The size filter is not valid."));
+    }
+    if backwards(query.modified_after_ms, query.modified_before_ms) {
+        return Err(Error::invalid("The date filter is not valid."));
+    }
+    Ok(())
+}
+
+pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileRow>> {
+    check(query)?;
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let start: u32 = match &query.cursor {
+        Some(cursor) => cursor
+            .parse()
+            .map_err(|_| Error::invalid("The next page could not be found. Search again."))?,
+        None => 0,
+    };
+
+    let mut values: Vec<Value> = Vec::new();
+    let mut bind = |value: Value| {
+        values.push(value);
+        format!("?{}", values.len())
+    };
+    let mut conditions = vec!["f.missing_ns IS NULL".to_owned()];
+
+    let text = query.text.replace(char::is_control, " ").to_lowercase();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.len() > MAX_WORDS {
+        return Err(Error::invalid("Search for fewer words."));
+    }
+    // Each word may be in the name or in the folder path.
+    for word in &words {
+        let plain = bind(Value::Text((*word).to_owned()));
+        let in_name = if letters(word) >= INDEXED_LETTERS {
+            let quoted = bind(Value::Text(format!("\"{}\"", word.replace('"', "\"\""))));
+            format!("f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {quoted})")
+        } else {
+            format!("contains_text(f.name, {plain})")
+        };
+        // People type the separator their system shows.
+        let folder = bind(Value::Text(word.replace('\\', "/")));
+        conditions.push(format!(
+            "({in_name} OR f.dir_id IN
+                (SELECT id FROM directories WHERE contains_text(rel_path, {folder})))"
+        ));
+    }
+
+    if let Some(root) = query.root_id {
+        conditions.push(format!(
+            "f.dir_id IN (SELECT id FROM directories WHERE root_id = {})",
+            bind(Value::Integer(root))
+        ));
+    }
+    if !query.extensions.is_empty() {
+        let list: Vec<String> = query
+            .extensions
+            .iter()
+            .map(|extension| bind(Value::Text(extension.to_lowercase())))
+            .collect();
+        conditions.push(format!("f.ext IN ({})", list.join(", ")));
+    }
+    let mut compare = |column: &str, operator: &str, value: Option<i64>| {
+        if let Some(value) = value {
+            conditions.push(format!(
+                "{column} {operator} {}",
+                bind(Value::Integer(value))
+            ));
+        }
+    };
+    compare("f.size", ">=", query.min_size);
+    compare("f.size", "<=", query.max_size);
+    let to_ns = |ms: i64| ms.saturating_mul(1_000_000);
+    compare("f.modified_ns", ">=", query.modified_after_ms.map(to_ns));
+    // The whole of the last millisecond counts.
+    let end = query
+        .modified_before_ms
+        .map(|ms| to_ns(ms).saturating_add(999_999));
+    compare("f.modified_ns", "<=", end);
+
+    let direction = if query.descending { "DESC" } else { "ASC" };
+    // Sorted by an indexed column alone, the first page needs no sorting at all.
+    let order = match query.sort {
+        Sort::Relevance if !words.is_empty() => {
+            let whole = bind(Value::Text(words.join(" ")));
+            format!("name_rank(f.name, {whole}) {direction}, f.name COLLATE NOCASE {direction}")
+        }
+        Sort::Relevance | Sort::Name => format!("f.name COLLATE NOCASE {direction}"),
+        Sort::Size => format!("f.size {direction}"),
+        // Files without a date go last either way, which SQLite already does when descending.
+        Sort::Modified if query.descending => "f.modified_ns DESC".to_owned(),
+        Sort::Modified => "f.modified_ns ASC NULLS LAST".to_owned(),
+    };
+    let (take, skip) = (
+        bind(Value::Integer(i64::from(limit) + 1)),
+        bind(Value::Integer(i64::from(start))),
+    );
+    // Finds the IDs first, so that sorting many matches does not carry every column along.
+    let sql = format!(
+        "SELECT f.id FROM files f WHERE {}
+         ORDER BY {order}, f.id {direction} LIMIT {take} OFFSET {skip}",
+        conditions.join(" AND ")
+    );
+    // Both steps see the same moment, even while a scan is writing.
+    let moment = connection.unchecked_transaction()?;
+    let ids = moment
+        .prepare_cached(&sql)?
+        .query_map(params_from_iter(values), |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<i64>>>()?;
+    let mut details = moment.prepare_cached(
+        "SELECT f.id, f.name, r.path, d.rel_path, f.ext, f.size, f.modified_ns, f.os_attributes,
+                r.status = 'unavailable'
+         FROM files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id
+         WHERE f.id = ?1",
+    )?;
+    let mut items = ids
+        .iter()
+        .map(|id| details.query_row([id], read_row))
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let more = items.len() > limit as usize;
+    items.truncate(limit as usize);
+    Ok(Page {
+        items,
+        next_cursor: more.then(|| (start + limit).to_string()),
+    })
+}
+
+fn read_row(row: &Row<'_>) -> rusqlite::Result<FileRow> {
+    let (root, relative): (String, String) = (row.get(2)?, row.get(3)?);
+    Ok(FileRow {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        display_folder: platform::display_folder(&root, &relative),
+        extension: row.get(4)?,
+        size: row.get(5)?,
+        modified_ms: row
+            .get::<_, Option<i64>>(6)?
+            .map(|ns| ns.div_euclid(1_000_000)),
+        cloud_only: platform::is_cloud_only(row.get(7)?),
+        missing: row.get(8)?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_match_whatever_their_case() {
+        assert!(contains("Budget 2025.XLSX", "xls"));
+        assert!(contains("RÉSUMÉ.txt", "é"));
+        assert!(!contains("notes.txt", "z"));
+    }
+
+    #[test]
+    fn better_matches_rank_first() {
+        let ranks =
+            ["plan.txt", "planner.txt", "my plan.txt", "other.txt"].map(|name| rank(name, "plan"));
+        assert_eq!(ranks, [0, 1, 2, 3]);
+        let ascii =
+            ["Plan.txt", "PLANNER.txt", "My Plan.txt", "p"].map(|name| rank_ascii(name, "plan"));
+        assert_eq!(ascii, [0, 1, 2, 3]);
+    }
+}

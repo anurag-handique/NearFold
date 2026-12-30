@@ -1,0 +1,20 @@
+flowchart TD
+  a["Start rescan"] --> b{"Drive present and<br/>same volume?"}
+  b -->|no| c["Mark root unavailable<br/>keep every entry"]
+  b -->|yes| d["Walk folders"]
+  d --> e{"Folder readable?"}
+  e -->|no| f["Record error<br/>keep its old entries"]
+  e -->|yes| g{"File already indexed?"}
+  g -->|no| h{"Known file ID<br/>elsewhere?"}
+  h -->|yes| i["Record as moved<br/>keep tags and hashes"]
+  h -->|no| j["Add file"]
+  g -->|yes| k{"Size and modified<br/>time the same?"}
+  k -->|yes| l["Mark seen<br/>do not open"]
+  k -->|no| m["Update entry<br/>clear hashes and old text"]
+  f --> n
+  i --> n
+  j --> n
+  l --> n
+  m --> n{"Whole walk<br/>completed?"}
+  n -->|yes| o["Files not seen<br/>become missing"]
+  n -->|"no, cancelled"| p["Change nothing else"]

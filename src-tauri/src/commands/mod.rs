@@ -1,0 +1,102 @@
+//! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
+//! core checks each one again. Listed in docs/CONTRACTS.md.
+
+use nearfold_core::{
+    Engine, Error, FileRow, Page, PrivacyStatus, Result, Root, ScanError, ScanJob, SearchQuery,
+};
+use tauri::{State, WebviewWindow, command};
+use tauri_plugin_dialog::DialogExt;
+
+/// The index, or the reason the app has none, such as a second copy already being open.
+pub struct App(pub Result<Engine>);
+
+impl App {
+    fn engine(&self) -> Result<&Engine> {
+        self.0.as_ref().map_err(Error::clone)
+    }
+}
+
+// `async` keeps this work off the window's own thread, so the window never freezes.
+
+/// Opens the system's folder picker here, so the interface never handles a path it could change.
+#[command(async)]
+pub fn add_root(app: State<'_, App>, window: WebviewWindow) -> Result<Option<Root>> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose a folder to search")
+        .blocking_pick_folder();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|_| {
+        Error::new(
+            nearfold_core::ErrorCode::InvalidInput,
+            "That place is not a folder on this PC.",
+        )
+    })?;
+    engine.with(|index| index.add_root(&path)).map(Some)
+}
+
+#[command(async)]
+pub fn list_roots(app: State<'_, App>) -> Result<Vec<Root>> {
+    app.engine()?.with(|index| index.list_roots())
+}
+
+#[command(async)]
+pub fn remove_root(app: State<'_, App>, root_id: i64) -> Result<()> {
+    app.engine()?.with(|index| index.remove_root(root_id))
+}
+
+#[command(async)]
+pub fn start_scan(app: State<'_, App>, root_id: i64) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.start_scan(root_id))
+}
+
+#[command(async)]
+pub fn pause_scan(app: State<'_, App>, job_id: i64) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.pause_scan(job_id))
+}
+
+#[command(async)]
+pub fn resume_scan(app: State<'_, App>, job_id: i64) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.resume_scan(job_id))
+}
+
+#[command(async)]
+pub fn cancel_scan(app: State<'_, App>, job_id: i64) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.cancel_scan(job_id))
+}
+
+#[command(async)]
+pub fn list_scan_jobs(app: State<'_, App>, cursor: Option<String>) -> Result<Page<ScanJob>> {
+    app.engine()?
+        .with(|index| index.list_scan_jobs(cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn list_scan_errors(
+    app: State<'_, App>,
+    job_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<ScanError>> {
+    app.engine()?
+        .with(|index| index.list_scan_errors(job_id, cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn search_files(app: State<'_, App>, query: SearchQuery) -> Result<Page<FileRow>> {
+    app.engine()?.with(|index| index.search_files(&query))
+}
+
+#[command(async)]
+pub fn get_privacy_status(app: State<'_, App>) -> Result<PrivacyStatus> {
+    app.engine()?.with(|index| Ok(index.privacy_status()))
+}
+
+#[command(async)]
+pub fn reset_index(app: State<'_, App>, confirm: bool) -> Result<()> {
+    app.engine()?.reset_index(confirm)
+}

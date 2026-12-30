@@ -1,0 +1,137 @@
+# Decisions
+
+The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-04 are settled; the rest are open.
+When one is settled, record the choice and date here and in the workbook. Licence notes are not legal advice.
+
+## D-01 Product name
+
+- **Options:** Keep FilePilot; Nearfold; Stillfile; Findfold.
+- **Trade-offs:** File Pilot (filepilot.tech) is an existing Windows file manager, so keeping the name risks confusion, poor search results and a possible trademark complaint. Renaming is cheapest before any code, installer or website exists.
+- **Licence, platform and speed:** No effect on licence, platform or speed. Web search, GitHub, npm and crates.io showed no Nearfold app. Web addresses and trademark registers have not been checked, and this is not legal advice.
+- **Recommendation:** Nearfold. Keep the display name in one constant in the code.
+- **Needed by:** Before stage 0.
+- **Decided:** Nearfold, by Anurag on 30 December 2026.
+
+## D-02 App licence
+
+- **Options:** MIT/Apache-2.0 dual; GPL-3.0.
+- **Trade-offs:** Dual lets anyone reuse the code, including in closed products. GPL keeps derivatives open and would allow GPL parts such as current Piper to be linked.
+- **Licence, platform and speed:** Dual matches Tauri and most Rust packages. GPL parts would then have to stay out, or ship as separate optional programs after legal review.
+- **Recommendation:** MIT/Apache-2.0 dual, as the existing plan suggests.
+- **Needed by:** Before the repository is public.
+- **Decided:** MIT/Apache-2.0 dual, 30 December 2026. The texts are `LICENSE-MIT` and `LICENSE-APACHE`.
+
+## D-03 Minimum Windows version
+
+- **Options:** Windows 11 only; Windows 10 and 11.
+- **Trade-offs:** Windows 10 widens the audience but adds a second test target, and Microsoft ended its general support in October 2025.
+- **Licence, platform and speed:** Tauri documents WebView2 as already installed on Windows 10 from version 1803. Not tested by us.
+- **Recommendation:** Windows 11 as the supported target; Windows 10 as best effort until it has been tested.
+- **Needed by:** Before stage 0 ends.
+- **Decided:** As recommended, 30 December 2026.
+
+## D-04 Linux targets and test route
+
+- **Options:** GitHub Actions; WSL; a virtual machine or spare PC. DEB, AppImage, RPM.
+- **Trade-offs:** CI gives repeatable tests but no real desktop. A VM gives a real desktop but is manual. Each package type adds test work.
+- **Licence, platform and speed:** Tauri needs WebKitGTK 4.1 on Linux, which sets the oldest usable distribution.
+- **Recommendation:** CI for tests plus one Ubuntu LTS virtual machine for hands-on checks. DEB and AppImage first, RPM later.
+- **Needed by:** Before stage 0 ends.
+- **Decided:** As recommended, 30 December 2026. Nothing has been run on Linux yet (APP-04).
+
+## D-05 Vector search
+
+- **Options:** FTS5 only; sqlite-vec; a separate vector index.
+- **Trade-offs:** An extension adds a native component and index size. FTS5 alone cannot match by meaning.
+- **Licence, platform and speed:** sqlite-vec 0.1.9 is MIT/Apache-2.0 but still pre-1.0. Speed at our sizes is unmeasured.
+- **Recommendation:** FTS5 only through stage 2. Benchmark sqlite-vec at the start of stage 3.
+- **Needed by:** Start of stage 3.
+
+## D-06 PDF engine
+
+- **Options:** PDFium through pdfium-render; pure Rust (pdf-extract, lopdf).
+- **Trade-offs:** PDFium handles more real files and can render pages, but ships a native binary per platform. Pure Rust is simpler to ship.
+- **Licence, platform and speed:** pdfium-render is MIT/Apache-2.0; the PDFium binary has its own notices to review.
+- **Recommendation:** Benchmark both on the same PDFs. Expect PDFium, inside the worker.
+- **Needed by:** Start of stage 2.
+
+## D-07 OCR engine
+
+- **Options:** Tesseract; ocrs; another ONNX-based engine.
+- **Trade-offs:** Tesseract covers many languages but adds native files and language packs. ocrs is easy to embed but its own notes call it an early preview limited to the Latin alphabet.
+- **Licence, platform and speed:** Tesseract is Apache-2.0. ocrs is MIT/Apache-2.0. Accuracy is unmeasured.
+- **Recommendation:** Tesseract as the first candidate, especially if Hindi or other Indian languages matter. Confirm with a benchmark.
+- **Needed by:** Start of stage 2.
+
+## D-08 Model runtime and format
+
+- **Options:** llama.cpp with GGUF; ONNX Runtime.
+- **Trade-offs:** llama.cpp has wide small-model support on CPU. ONNX suits embeddings but has fewer ready chat models.
+- **Licence, platform and speed:** llama.cpp is MIT. The ort binding was still a release candidate (2.0.0-rc.15). Model weights carry separate licences.
+- **Recommendation:** llama.cpp with GGUF, run as a separate process.
+- **Needed by:** Start of stage 3.
+
+## D-09 How models arrive
+
+- **Options:** User supplies a file; in-app download with consent.
+- **Trade-offs:** User-supplied means no network code. In-app is much easier for ordinary users.
+- **Licence, platform and speed:** In-app download must be off by default, resumable and checksum-verified.
+- **Recommendation:** User-supplied first, then in-app within the same stage.
+- **Needed by:** Stage 3.
+
+## D-10 Archive formats
+
+- **Options:** ZIP only; add 7z, RAR and TAR.
+- **Trade-offs:** Every format adds a parser that reads hostile input.
+- **Licence, platform and speed:** The zip crate is MIT. RAR has licence restrictions to review.
+- **Recommendation:** ZIP only.
+- **Needed by:** Stage 2.
+
+## D-11 Transcription in the first release
+
+- **Options:** Include; leave for later.
+- **Trade-offs:** Including it pulls the voice stack into an earlier stage.
+- **Licence, platform and speed:** whisper.cpp is MIT; its models are extra downloads.
+- **Recommendation:** Leave for stage 6.
+- **Needed by:** Stage 5.
+
+## D-12 Database encryption
+
+- **Options:** None; SQLCipher; rely on disk encryption.
+- **Trade-offs:** Encryption adds key handling and recovery problems, and does not stop malware running as the user.
+- **Licence, platform and speed:** SQLCipher uses a BSD-style licence and changes the SQLite build.
+- **Recommendation:** None in the MVP, stated plainly in the Privacy Center. Revisit with the vault in stage 6.
+- **Needed by:** Before stage 1a.
+
+## D-13 Background monitoring default
+
+- **Options:** On; off.
+- **Trade-offs:** On keeps the index fresh but uses resources without being asked.
+- **Licence, platform and speed:** notify is CC0-1.0, which grants no patent rights.
+- **Recommendation:** Off.
+- **Needed by:** Stage 6.
+
+## D-14 macOS
+
+- **Options:** Later; never.
+- **Trade-offs:** Needs Apple hardware, signing and a third set of adapters.
+- **Licence, platform and speed:** Tauri supports it.
+- **Recommendation:** Later. Keep platform code isolated so it stays possible.
+- **Needed by:** After stage 7.
+
+## D-15 Speech output engine
+
+- **Options:** Piper (current); original Piper, frozen; another engine.
+- **Trade-offs:** Current Piper is GPL-3.0. The original MIT repository only points to its successor.
+- **Licence, platform and speed:** GPL-3.0 conflicts with shipping it inside a MIT/Apache-2.0 app without review. Each voice has its own licence.
+- **Recommendation:** Decide at stage 5. Default to a permissive engine, or an optional separate download after legal review.
+- **Needed by:** Start of stage 5.
+
+## Sources
+
+- [File Pilot, the existing app](https://filepilot.tech/)
+- [Windows 10 support ended on 14 October 2025](https://support.microsoft.com/en-us/windows/deployment/updates-lifecycle/windows-10-support-has-ended-on-october-14-2025)
+- [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+- [Current Piper repository](https://github.com/OHF-Voice/piper1-gpl)
+- [openWakeWord licence section](https://github.com/dscripka/openWakeWord#license)
+- [ocrs](https://github.com/robertknight/ocrs)

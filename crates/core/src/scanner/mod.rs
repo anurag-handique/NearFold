@@ -1,0 +1,282 @@
+//! Scans one approved folder: several threads list folders, one thread writes to the index.
+
+mod walk;
+mod writer;
+
+use crate::db;
+use crate::error::{Error, Result};
+use crate::log::{Event, Log};
+use crate::platform::{self, Name};
+use crate::policy::Policy;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::Instant;
+
+/// Folders are listed in parallel; more threads mostly wait for the same drive.
+const THREADS: usize = 4;
+/// Batches waiting for the writer. When full, listing waits, so memory stays bounded.
+const QUEUE: usize = 64;
+
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wish {
+    Run,
+    Pause,
+    Cancel,
+    /// The app is closing.
+    Interrupt,
+}
+
+/// How the rest of the app talks to a running scan.
+pub struct Control {
+    wish: Mutex<Wish>,
+    changed: Condvar,
+    pub files: AtomicI64,
+    pub bytes: AtomicI64,
+    pub skipped: AtomicI64,
+    pub folder: Mutex<String>,
+    /// Set after the final state is in the index.
+    pub finished: AtomicBool,
+}
+
+impl Control {
+    pub fn new() -> Self {
+        Self {
+            wish: Mutex::new(Wish::Run),
+            changed: Condvar::new(),
+            files: AtomicI64::new(0),
+            bytes: AtomicI64::new(0),
+            skipped: AtomicI64::new(0),
+            folder: Mutex::new(String::new()),
+            finished: AtomicBool::new(false),
+        }
+    }
+
+    pub fn wish(&self) -> Wish {
+        *lock(&self.wish)
+    }
+
+    /// Asking twice is harmless, and a cancelled scan cannot be resumed.
+    pub fn ask(&self, wish: Wish) {
+        let mut current = lock(&self.wish);
+        if matches!(*current, Wish::Run | Wish::Pause) {
+            *current = wish;
+        }
+        self.changed.notify_all();
+    }
+
+    fn stopping(&self) -> bool {
+        matches!(self.wish(), Wish::Cancel | Wish::Interrupt)
+    }
+
+    /// Waits while paused. Returns false when the scan should stop.
+    fn may_continue(&self) -> bool {
+        let mut wish = lock(&self.wish);
+        while *wish == Wish::Pause {
+            wish = self
+                .changed
+                .wait(wish)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        *wish == Wish::Run
+    }
+}
+
+pub struct Scan {
+    pub index: PathBuf,
+    pub job: i64,
+    pub root: i64,
+    /// The approved path, as stored.
+    pub root_path: PathBuf,
+    pub volume: Option<String>,
+    pub policy: Policy,
+    pub control: Arc<Control>,
+    /// Other threads waiting to write; the scan gives way to them between batches.
+    pub waiting: Arc<AtomicUsize>,
+    pub log: Arc<Log>,
+}
+
+#[derive(Debug)]
+struct Item {
+    name: Name,
+    extension: String,
+    size: i64,
+    modified_ns: Option<i64>,
+    created_ns: Option<i64>,
+    attributes: u32,
+    file_id: Option<Vec<u8>>,
+}
+
+/// What the listing threads tell the writer. A folder's messages arrive in this order, and a parent
+/// always begins before its children.
+enum Message {
+    Begin {
+        token: u32,
+        parent: Option<u32>,
+        path: Name,
+    },
+    Files {
+        token: u32,
+        items: Vec<Item>,
+    },
+    End {
+        token: u32,
+    },
+    Skipped {
+        path: Name,
+        reason: &'static str,
+        keep: Keep,
+    },
+}
+
+/// Which existing entries must survive because they could not be checked.
+enum Keep {
+    Nothing,
+    /// The folder at this path, and everything below it.
+    Folder(Name),
+    /// A single file.
+    File {
+        token: u32,
+        name: Name,
+    },
+}
+
+enum Outcome {
+    Completed,
+    Stopped,
+    /// The drive or folder is not there, or is a different one.
+    RootUnavailable,
+}
+
+/// Runs a scan to its end and records the result. Errors end the scan, never the app.
+pub fn run(scan: &Scan) {
+    let started = Instant::now();
+    scan.log.write(Event::ScanStarted {
+        job: scan.job,
+        root: scan.root,
+    });
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scan_root(scan)))
+        .unwrap_or_else(|_| {
+            Err(Error::new(
+                crate::ErrorCode::Internal,
+                "The scan stopped because of a fault in Nearfold.",
+            ))
+        });
+    let state = match (&result, scan.control.wish()) {
+        (Ok(Outcome::Completed), _) => "completed",
+        (Ok(Outcome::Stopped), Wish::Interrupt) => "interrupted",
+        (Ok(Outcome::Stopped), _) => "cancelled",
+        (Ok(Outcome::RootUnavailable) | Err(_), _) => "failed",
+    };
+    if let Err(error) = &result {
+        scan.log.write(Event::Failed { code: error.code });
+    }
+    let available = !matches!(result, Ok(Outcome::RootUnavailable));
+    if let Err(error) = record_end(scan, state, available) {
+        // The next start finds the job unfinished and marks it interrupted.
+        scan.log.write(Event::Failed { code: error.code });
+    }
+    scan.log.write(Event::ScanEnded {
+        job: scan.job,
+        state,
+        files: scan.control.files.load(Ordering::Relaxed),
+        skipped: scan.control.skipped.load(Ordering::Relaxed),
+        ms: started.elapsed().as_millis(),
+    });
+    scan.control.finished.store(true, Ordering::Release);
+}
+
+fn record_end(scan: &Scan, state: &str, available: bool) -> Result<()> {
+    let index = db::connect(&scan.index)?;
+    let connection = index.unchecked_transaction()?;
+    let now = platform::now_ns();
+    let count = |value: &AtomicI64| value.load(Ordering::Relaxed);
+    connection.execute(
+        "UPDATE scan_jobs SET state = ?2, files_seen = ?3, bytes_seen = ?4, errors = ?5,
+             finished_ns = ?6 WHERE id = ?1",
+        (
+            scan.job,
+            state,
+            count(&scan.control.files),
+            count(&scan.control.bytes),
+            count(&scan.control.skipped),
+            now,
+        ),
+    )?;
+    connection.execute(
+        "UPDATE scan_roots SET status = ?2, last_scan_ns = iif(?3, ?4, last_scan_ns) WHERE id = ?1",
+        (
+            scan.root,
+            if available { "ready" } else { "unavailable" },
+            state == "completed",
+            now,
+        ),
+    )?;
+    connection.commit()?;
+    Ok(())
+}
+
+/// Confirms that the approved folder is still there, on the same drive, and not a link elsewhere.
+fn check_root(scan: &Scan) -> std::result::Result<PathBuf, &'static str> {
+    let canonical = std::fs::canonicalize(&scan.root_path).map_err(|error| match error.kind() {
+        std::io::ErrorKind::PermissionDenied => "permission_denied",
+        _ => "root_unavailable",
+    })?;
+    let same_path = platform::compare_key(&platform::display_path(&canonical))
+        == platform::compare_key(&platform::display_path(&scan.root_path));
+    let volume = platform::volume_id(&canonical).map_err(|_| "root_unavailable")?;
+    if same_path && (scan.volume.is_none() || scan.volume == volume) {
+        Ok(canonical)
+    } else {
+        Err("root_replaced")
+    }
+}
+
+fn scan_root(scan: &Scan) -> Result<Outcome> {
+    let mut writer = writer::Writer::new(scan)?;
+    let unavailable = |writer: &mut writer::Writer<'_>, reason| {
+        let path = Name::new(scan.root_path.as_os_str());
+        writer.note_skipped(&path, reason)?;
+        writer.commit()?;
+        Ok(Outcome::RootUnavailable)
+    };
+    let root = match check_root(scan) {
+        Ok(root) => root,
+        Err(reason) => return unavailable(&mut writer, reason),
+    };
+
+    let written = std::thread::scope(|scope| {
+        let (sender, receiver) = crossbeam_channel::bounded(QUEUE);
+        let walk = Arc::new(walk::Walk::new(root));
+        for _ in 0..THREADS {
+            let (walk, sender) = (Arc::clone(&walk), sender.clone());
+            scope.spawn(move || walk.work(&scan.policy, &scan.control, &sender));
+        }
+        drop(sender);
+        // If writing fails, dropping the receiver makes the listing threads stop.
+        let written = writer.receive(&receiver);
+        drop(receiver);
+        if written.is_err() {
+            scan.control.ask(Wish::Interrupt);
+        }
+        written
+    });
+    if written.is_err() || scan.control.stopping() {
+        writer.commit()?;
+        written?;
+        return Ok(Outcome::Stopped);
+    }
+    // A drive removed during the scan makes its folders look empty or gone. Believe the scan only
+    // if the root is still the same one now.
+    if let Err(reason) = check_root(scan) {
+        return unavailable(&mut writer, reason);
+    }
+    writer.finish()?;
+    Ok(Outcome::Completed)
+}

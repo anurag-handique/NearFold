@@ -1,0 +1,146 @@
+# Settings
+
+Every setting, its choices, its default and the stage in which it first appears. A setting is added to
+the app only when it works, so early versions show fewer sections than the design images.
+
+## Rules
+
+- A change applies at once, with no Save button. Only text boxes save when the person leaves them.
+- Defaults are the private, quiet and safe choice. Anything that uses the network starts off.
+- Settings are stored in the local database (`app_settings`) and are never sent anywhere.
+- An unknown key or a value outside the listed choices is refused in Rust, and the default is used.
+- Some protections are not settings, because turning them off would break a promise: previews before
+  changes, no overwriting, not following links, not downloading cloud files, and saying when there is
+  not enough evidence. The screen shows them as "Always".
+- Changing a setting never changes a user's files.
+
+## Modes at a glance
+
+| Mode | Choices | Default |
+|---|---|---|
+| Theme | Match Windows, Light, Dark | Match Windows |
+| Performance | Eco, Balanced, Performance | Balanced |
+| Row spacing | Comfortable, Compact | Comfortable |
+| Navigation | Icons and names, icons only | Icons and names |
+| Answer style (stage 3) | Short, Normal, Detailed | Normal |
+| Suggest file changes (stage 4) | Never, Ask first | Never |
+
+When Windows high contrast is on, it replaces the theme and accent colour.
+
+## General
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Open when Windows starts | On, off | Off | 2 | `general.autostart` |
+| Open to | Overview, Files, last screen | Overview | 1b | `general.startScreen` |
+| Remember window size and position | On, off | On | 1b | `general.rememberWindow` |
+| Double-click a result | Open, show in folder | Open | 1b | `general.doubleClick` |
+| Show file extensions | On, off | On | 1b | `general.showExtensions` |
+| Dates and sizes | Same as Windows, fixed formats | Same as Windows | 1b | `general.formats` |
+| App language | English, others when translated | English | When a second language exists | `general.language` |
+
+## Appearance
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Theme | Match Windows, Light, Dark | Match Windows | 1b | `appearance.theme` |
+| Accent colour | Fold blue, Pine, Clay, Graphite | Fold blue | 1b | `appearance.accent` |
+| Row spacing | Comfortable, Compact | Comfortable | 1b | `appearance.density` |
+| Text size | 100, 115, 130, 150% | 100% | 1b | `appearance.textSize` |
+| Details pane | On, off | On | 1b | `appearance.detailsPane` |
+| Navigation | Icons and names, icons only | Icons and names | 1b | `appearance.sidebar` |
+| Reduce motion | Same as Windows, on | Same as Windows | 1b | `appearance.reduceMotion` |
+
+## Search
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Sort results by | Best match, name, size, date | Best match | 1b | `search.sort` |
+| Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
+| Search inside documents | On, off | On | 2 | `search.contents` |
+| Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
+| Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
+
+## Folders and scans
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Folders | Add, remove, pause each one | None | 1b | stored in `scan_roots` |
+| Check for changes when the app opens | On, off | On | 1b | `scan.onOpen` |
+| Skip system, program and cache folders | On, off with a warning | On | 1b | `scan.skipSystem` |
+| Skip hidden files | On, off | On | 1b | `scan.skipHidden` |
+| Skipped names and file types | Editable list | Common temporary types | 1b | stored in `exclusions` |
+| Read text from scanned pages | On, off; choose languages | Off | 2 | `scan.ocr` |
+| Watch folders for changes | On, off for each folder | Off | 6 | `scan.watch` |
+| Links and cloud-only files | Always protected | Always | 1a | not a setting |
+
+## Performance
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Mode | Eco, Balanced, Performance | Balanced | 2 | `performance.mode` |
+| Use Eco on battery | On, off | On | 6 | `performance.ecoOnBattery` |
+| Pause when a full-screen app is open | On, off | On | 6 | `performance.pauseFullScreen` |
+| Quiet hours | Off, or a start and end time | Off | 6 | `performance.quietHours` |
+| Memory for background work | Set by mode, or a fixed limit | Set by mode | 6 | `performance.memoryLimit` |
+| Read one drive at a time | On, off | On | 2 | `performance.oneDrive` |
+
+The number of tasks and the memory limit in each mode will be set from the benchmarks (QLT-02), not
+guessed here.
+
+## Notifications
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| A long scan has finished | On, off | Off | 2 | `notify.scanDone` |
+| Something needs attention | On, off | On | 2 | `notify.problems` |
+| Reminders from documents | On, off | Off | 6 | `notify.reminders` |
+
+Notifications never show file names unless the person allows it, because they can appear on a locked
+screen.
+
+## Privacy and data
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Hide folder names in logs | On, off | On | 1b | `privacy.redactLogs` |
+| Delete the index | Button with confirmation | | 1b | action |
+| Move the index to another drive | Button | | 6 | action |
+| Export settings, import settings | Buttons | | 2 | action |
+| Check for updates | On, off | Off | 7 | `privacy.updateCheck` |
+| Allow model downloads | Ask each time, never | Never | 3 | `privacy.modelDownloads` |
+
+The Privacy screen shows the facts. This section holds the controls, and each links to the other.
+
+## Shortcuts
+
+The list appears in stage 1b. Changing a shortcut arrives in stage 4 (APP-12), with a warning if two
+actions share the same keys. Shortcuts work only while Nearfold is in front.
+
+## Assistant (stage 3)
+
+| Setting | Choices | Default | Key |
+|---|---|---|---|
+| Use a model on this PC | On, off | Off | `assistant.enabled` |
+| Model | Installed models, with size and licence | None | `assistant.model` |
+| Your preferences | Text, up to 2,000 characters | Empty | `assistant.preferences` |
+| Answer style | Short, Normal, Detailed | Normal | `assistant.style` |
+| Unload when idle for | 5, 10, 30 minutes, never | 10 minutes | `assistant.unload` |
+| Keep question history | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
+| Suggest moving or renaming files (stage 4) | Never, ask first | Never | `assistant.suggestChanges` |
+
+"Your preferences" shapes tone and format only. It cannot grant permissions or switch off approval.
+
+## Voice (stage 5)
+
+| Setting | Choices | Default | Key |
+|---|---|---|---|
+| Use voice | On, off | Off | `voice.enabled` |
+| Microphone and speaker | Installed devices | Windows default | `voice.devices` |
+| Hold to talk | A key combination | None | `voice.pushToTalk` |
+| Read answers aloud | On, off | Off | `voice.speak` |
+
+## About
+
+Version, licences of every included part, where data is stored, and a button to reset all settings.
+Resetting keeps the folders and the index.

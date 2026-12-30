@@ -1,0 +1,43 @@
+erDiagram
+  scan_roots ||--o{ directories : contains
+  scan_roots ||--o{ scan_jobs : "scanned by"
+  scan_roots |o--o{ exclusions : "limited by"
+  directories |o--o{ directories : "parent of"
+  directories ||--o{ files : holds
+  files ||--|| files_fts : "name index"
+  scan_jobs ||--o{ scan_errors : reports
+  scan_roots { int id PK
+    text path UK
+    text volume_id
+    text status }
+  directories { int id PK
+    int root_id FK
+    int parent_id FK
+    text rel_path }
+  files { int id PK
+    int dir_id FK
+    text name
+    text ext
+    int size
+    int modified_ns
+    blob file_id
+    blob quick_hash
+    blob full_hash
+    int missing_ns }
+  files_fts { int rowid FK
+    text name }
+  scan_jobs { int id PK
+    int root_id FK
+    text state
+    int files_seen
+    int errors }
+  scan_errors { int id PK
+    int job_id FK
+    text path
+    text reason }
+  exclusions { int id PK
+    int root_id FK
+    text kind
+    text pattern }
+  app_settings { text key PK
+    text value }

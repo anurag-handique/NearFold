@@ -1,0 +1,28 @@
+sequenceDiagram
+  actor P as Person
+  participant UI as Interface
+  participant C as Command layer
+  participant S as Scanner
+  participant W as Writer
+  participant DB as SQLite
+  P->>UI: Choose folder
+  UI->>C: add_root
+  C->>C: Open system picker, check policy
+  C->>DB: Save approved root
+  C-->>UI: Root ID
+  UI->>C: start_scan(root ID)
+  C->>S: Start job
+  C-->>UI: Job ID, at once
+  loop Each folder
+    S->>S: Read names, sizes and dates
+    S->>W: Batch, through a bounded queue
+    W->>DB: Commit batch
+    S-->>UI: scan-progress, at most 10 a second
+  end
+  opt Pause or cancel
+    UI->>C: pause_scan or cancel_scan
+    C->>S: Stop at a safe point
+  end
+  S->>W: Walk complete
+  W->>DB: Mark files not seen as missing
+  S-->>UI: scan-finished, with counts and errors

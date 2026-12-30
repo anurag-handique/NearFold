@@ -1,0 +1,126 @@
+/* Nearfold design tokens. The one place where colours, sizes and type are defined.
+   Copy to ui/src/shared/tokens.css when the interface is started. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces, text, accent and status colours. The accent marks the main action, the selected
+     item, links and focus only. Status colours always come with an icon or words. */
+  --window: #f3f4f5;
+  --rail: #e9ebed;
+  --surface: #ffffff;
+  --panel: #f6f7f8;
+  --surface-hover: #f0f3f6;
+  --border: #d8dce0;
+  --control-border: #7f8892;
+  --text: #1b1f24;
+  --text-muted: #545d67;
+  --accent: #2b5f8f;
+  --accent-hover: #234f78;
+  --accent-pressed: #1b3f61;
+  --accent-soft: #e1ebf5;
+  --on-accent: #ffffff;
+  --success: #2c6a3d;
+  --warning: #825200;
+  --danger: #a8302a;
+  --success-soft: #e4f1e7;
+  --warning-soft: #faefd9;
+  --danger-soft: #fae6e4;
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --size-caption: 0.75rem;   /* 12 */
+  --size-body: 0.875rem;     /* 14 */
+  --size-heading: 1rem;      /* 16 */
+  --size-title: 1.375rem;    /* 22 */
+
+  /* Space: multiples of 4 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Shape */
+  --radius: 4px;
+  --radius-panel: 8px;
+  --row: 2rem;               /* 32. Compact density sets 1.75rem, 28 */
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
+
+  /* Motion: only to show a change of state */
+  --quick: 120ms ease-out;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --window: #1b1d20;
+  --rail: #151719;
+  --surface: #232629;
+  --panel: #2a2e32;
+  --surface-hover: #2b2f33;
+  --border: #383d42;
+  --control-border: #7e8790;
+  --text: #eceef0;
+  --text-muted: #a9b1b9;
+  --accent: #8cbbe6;
+  --accent-hover: #a5caec;
+  --accent-pressed: #bdd8f1;
+  --accent-soft: #263b50;
+  --on-accent: #10243a;
+  --success: #86c795;
+  --warning: #e0b060;
+  --danger: #f09a92;
+  --success-soft: #21352a;
+  --warning-soft: #3b3020;
+  --danger-soft: #432826;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+[data-density="compact"] { --row: 1.75rem; }
+
+/* Accent choices. One is active at a time; fold blue is the default. */
+[data-accent="pine"] {
+  --accent: #2a6658;
+  --accent-hover: #235549;
+  --accent-pressed: #1c433a;
+  --accent-soft: #e3ebe9;
+}
+[data-accent="pine"][data-theme="dark"] {
+  --accent: #86c9b5;
+  --accent-hover: #a1d5c5;
+  --accent-pressed: #b9e0d4;
+  --accent-soft: #323e3e;
+  --on-accent: #182421;
+}
+[data-accent="clay"] {
+  --accent: #8f4a2b;
+  --accent-hover: #773d24;
+  --accent-pressed: #5e311c;
+  --accent-soft: #f0e7e3;
+}
+[data-accent="clay"][data-theme="dark"] {
+  --accent: #e5a888;
+  --accent-hover: #ebbba2;
+  --accent-pressed: #f0cdba;
+  --accent-soft: #403a37;
+  --on-accent: #291e18;
+}
+[data-accent="graphite"] {
+  --accent: #3d4650;
+  --accent-hover: #333a42;
+  --accent-pressed: #282e35;
+  --accent-soft: #e6e7e8;
+}
+[data-accent="graphite"][data-theme="dark"] {
+  --accent: #c3cad2;
+  --accent-hover: #d0d6dc;
+  --accent-pressed: #dce0e5;
+  --accent-soft: #3b3f42;
+  --on-accent: #232426;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; }
+}

@@ -1,0 +1,11 @@
+flowchart LR
+  q["New or changed file"] --> g{"Cloud-only,<br/>too large or<br/>unsupported?"}
+  g -->|yes| skip["Record why<br/>name search still works"]
+  g -->|no| w["Extraction worker<br/>time and memory limits"]
+  w -->|"text"| parts["Text with page,<br/>sheet or slide"]
+  w -->|"no text layer"| ocr["OCR<br/>optional, with confidence"]
+  ocr --> parts
+  parts --> v["Core checks the result"]
+  v --> fts[("Content index")]
+  w -->|"crash or timeout"| fail["Mark this file failed<br/>restart worker"]
+  fail --> next["Continue with next file"]
