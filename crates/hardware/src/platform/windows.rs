@@ -1,8 +1,14 @@
 //! Windows. Asks the system through calls that any user may make, and reads one registry value.
 #![allow(unsafe_code)]
 
-use crate::{Disk, Graphics, Memory, Processor, clean_name, vendor_name};
+use crate::{Disk, Graphics, Memory, Processor, Status, clean_name, vendor_name};
 use std::path::{Component, Path, Prefix};
+use windows::Win32::Devices::DeviceAndDriverInstallation::{
+    CM_DEVNODE_STATUS_FLAGS, CM_DRP_DEVICEDESC, CM_DRP_HARDWAREID, CM_GETIDLIST_FILTER_CLASS,
+    CM_GETIDLIST_FILTER_PRESENT, CM_Get_DevNode_Registry_PropertyW, CM_Get_DevNode_Status,
+    CM_Get_Device_ID_List_SizeW, CM_Get_Device_ID_ListW, CM_LOCATE_DEVNODE_NORMAL,
+    CM_Locate_DevNodeW, CM_PROB, CM_PROB_DISABLED, CR_SUCCESS, DN_HAS_PROBLEM, DN_STARTED,
+};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ADAPTER_DESC1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
     IDXGIFactory1,
@@ -118,7 +124,93 @@ pub fn graphics() -> Option<Vec<Graphics>> {
         let info = unsafe { adapter.GetDesc1() }.ok()?;
         found.extend(describe(&info));
     }
+    // DXGI leaves out a card that is switched off, and gives no hint that it did.
+    found.extend(idle_graphics()?);
     Some(found)
+}
+
+/// Display adapters that are fitted but not running. The text of the IDs is used only to ask about
+/// each device, and is not passed on.
+fn idle_graphics() -> Option<Vec<Graphics>> {
+    // The class of display adapters in Device Manager.
+    let class = w!("{4d36e968-e325-11ce-bfc1-08002be10318}");
+    let filter = CM_GETIDLIST_FILTER_CLASS | CM_GETIDLIST_FILTER_PRESENT;
+    let mut length = 0;
+    // SAFETY: the class is a constant that ends with zero, and `length` is writable.
+    if unsafe { CM_Get_Device_ID_List_SizeW(&mut length, class, filter) } != CR_SUCCESS {
+        return None;
+    }
+    let mut ids = vec![0_u16; length as usize];
+    // SAFETY: as above, and the call is given the true length of the buffer.
+    if unsafe { CM_Get_Device_ID_ListW(class, &mut ids, filter) } != CR_SUCCESS {
+        return None;
+    }
+    let mut found = Vec::new();
+    // Each ID ends with a zero, and an empty one ends the list.
+    for id in ids.split_inclusive(|unit| *unit == 0) {
+        if id.len() < 2 || id.last() != Some(&0) {
+            break;
+        }
+        let mut device = 0;
+        // SAFETY: the ID ends with zero, as checked above, and `device` is writable.
+        let result = unsafe {
+            CM_Locate_DevNodeW(&mut device, PCWSTR(id.as_ptr()), CM_LOCATE_DEVNODE_NORMAL)
+        };
+        if result != CR_SUCCESS {
+            return None;
+        }
+        let (mut flags, mut problem) = Default::default();
+        // SAFETY: both results are writable, and the device was just found.
+        if unsafe { CM_Get_DevNode_Status(&mut flags, &mut problem, device, 0) } != CR_SUCCESS {
+            return None;
+        }
+        // DXGI has already listed the ones that run.
+        if flags.0 & DN_STARTED.0 == 0 {
+            found.push(Graphics {
+                name: device_text(device, CM_DRP_DEVICEDESC).and_then(|name| clean_name(&name)),
+                vendor: device_text(device, CM_DRP_HARDWAREID)
+                    .and_then(|id| pci_vendor(&id))
+                    .and_then(vendor_name),
+                dedicated_memory: None,
+                status: idle_status(flags, problem),
+            });
+        }
+    }
+    Some(found)
+}
+
+fn idle_status(flags: CM_DEVNODE_STATUS_FLAGS, problem: CM_PROB) -> Option<Status> {
+    if flags.0 & DN_HAS_PROBLEM.0 == 0 {
+        None
+    } else if problem == CM_PROB_DISABLED {
+        Some(Status::Disabled)
+    } else {
+        Some(Status::NotWorking)
+    }
+}
+
+/// One text that Windows keeps about a device. Of a list, only the first.
+fn device_text(device: u32, property: u32) -> Option<String> {
+    let mut buffer = [0_u16; 512];
+    let mut bytes = size_of_val(&buffer) as u32;
+    // SAFETY: the buffer is writable for the length given. Both properties used here are text.
+    let result = unsafe {
+        CM_Get_DevNode_Registry_PropertyW(
+            device,
+            property,
+            None,
+            Some(buffer.as_mut_ptr().cast()),
+            &mut bytes,
+            0,
+        )
+    };
+    (result == CR_SUCCESS).then(|| text(&buffer))
+}
+
+/// The vendor number in a hardware ID like `PCI\VEN_10DE&DEV_1CBC`.
+fn pci_vendor(id: &str) -> Option<u32> {
+    let digits = id.strip_prefix(r"PCI\VEN_")?.get(..4)?;
+    u32::from_str_radix(digits, 16).ok()
 }
 
 /// Leaves out the renderer that Windows runs on the processor. The structure also holds an ID for the
@@ -131,6 +223,7 @@ fn describe(info: &DXGI_ADAPTER_DESC1) -> Option<Graphics> {
         name: clean_name(&text(&info.Description)),
         vendor: vendor_name(info.VendorId),
         dedicated_memory: Some(info.DedicatedVideoMemory as u64),
+        status: Some(Status::Ready),
     })
 }
 
@@ -234,10 +327,28 @@ mod tests {
                 name: Some("NVIDIA Quadro P620".into()),
                 vendor: Some("NVIDIA"),
                 dedicated_memory: Some(4 << 30),
+                status: Some(Status::Ready),
             })
         );
         info.Flags = DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32;
         assert_eq!(describe(&info), None);
+    }
+
+    #[test]
+    fn a_card_that_is_switched_off_is_told_from_a_broken_one() {
+        let stopped = CM_DEVNODE_STATUS_FLAGS(0);
+        assert_eq!(
+            idle_status(DN_HAS_PROBLEM, CM_PROB(22)),
+            Some(Status::Disabled)
+        );
+        assert_eq!(
+            idle_status(DN_HAS_PROBLEM, CM_PROB(43)),
+            Some(Status::NotWorking)
+        );
+        assert_eq!(idle_status(stopped, CM_PROB(0)), None);
+        assert_eq!(pci_vendor(r"PCI\VEN_10DE&DEV_1CBC&REV_A1"), Some(0x10de));
+        assert_eq!(pci_vendor(r"ROOT\DISPLAY"), None);
+        assert_eq!(pci_vendor(r"PCI\VEN_1"), None);
     }
 
     #[test]

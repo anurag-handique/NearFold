@@ -15,8 +15,9 @@ use std::path::Path;
 pub struct Hardware {
     pub memory: Memory,
     pub processor: Processor,
-    /// The graphics devices the system lists. Empty when it lists none that are real hardware, which
-    /// on Windows includes a card whose driver is missing. `None` when the list cannot be read.
+    /// The graphics devices the system lists, also those it does not use: see [`Graphics::status`].
+    /// Empty when it lists none that are real hardware, which on Windows includes a card that has no
+    /// driver of its own. `None` when the list cannot be read.
     pub graphics: Option<Vec<Graphics>>,
     pub disk: Disk,
 }
@@ -46,6 +47,18 @@ pub struct Graphics {
     pub vendor: Option<&'static str>,
     /// Bytes set aside for graphics alone. Small or zero for a chip that shares the main memory.
     pub dedicated_memory: Option<u64>,
+    pub status: Option<Status>,
+}
+
+/// Whether the system can use a graphics device. Programs can only use one that is ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// A driver is running it.
+    Ready,
+    /// Someone switched it off, on Windows in Device Manager. Linux has no such setting.
+    Disabled,
+    /// Windows reports another problem with it.
+    NotWorking,
 }
 
 /// The disk that holds one folder, in bytes.
@@ -109,6 +122,16 @@ fn size(bytes: Option<u64>) -> OrUnknown<String> {
     OrUnknown(bytes.map(|bytes| format!("{:.1} GiB", bytes as f64 / GIB)))
 }
 
+impl fmt::Display for Status {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Ready => "ready",
+            Self::Disabled => "disabled",
+            Self::NotWorking => "not working",
+        })
+    }
+}
+
 impl fmt::Display for Hardware {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
@@ -137,10 +160,11 @@ impl fmt::Display for Hardware {
                 for device in list {
                     writeln!(
                         f,
-                        "Graphics: {}, made by: {}, own memory: {}",
+                        "Graphics: {}, made by: {}, own memory: {}, status: {}",
                         OrUnknown(device.name.as_ref()),
                         OrUnknown(device.vendor),
-                        size(device.dedicated_memory)
+                        size(device.dedicated_memory),
+                        OrUnknown(device.status)
                     )?;
                 }
             }
@@ -180,9 +204,9 @@ mod tests {
             ..Graphics::default()
         }]);
         assert!(
-            hardware
-                .to_string()
-                .contains("Graphics: unknown, made by: unknown, own memory: 4.0 GiB")
+            hardware.to_string().contains(
+                "Graphics: unknown, made by: unknown, own memory: 4.0 GiB, status: unknown"
+            )
         );
     }
 
