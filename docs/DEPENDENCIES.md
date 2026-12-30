@@ -77,8 +77,9 @@ an async database layer, and any telemetry, analytics or web font.
 |---|---|---|---|
 | blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 (with LLVM exception option) | 1c |
 | infer | 0.22.0 | MIT | 1c |
-| pdfium-render | 0.9.8 | MIT OR Apache-2.0 (PDFium binary licensed separately) | 2 |
-| pdf-extract | 0.12.1 | MIT | 2 |
+| pdf_oxide | 0.3.82 | MIT OR Apache-2.0 | 2, PDF text (D-06) |
+| hayro | 0.10.0 | Apache-2.0 OR MIT. Some of its dependencies use Unicode-3.0, which the licence check already allows | 2, PDF page images (D-06) |
+| tesseract | 0.16.1 | MIT | 2, calls the Tesseract engine (D-07) |
 | calamine | 0.41.0 | MIT | 2 |
 | quick-xml, zip | 0.43.0, 9.10.1 | MIT | 2 |
 | notify | 9.0.1 | CC0-1.0 (no patent grant) | 6 |
@@ -86,12 +87,14 @@ an async database layer, and any telemetry, analytics or web font.
 
 ## Read from the projects' own licence files, 30 December 2026
 
-None of these is chosen yet.
+Tesseract is chosen for stage 2 (D-07). None of the others is chosen yet.
 
 | Component | Licence | Note |
 |---|---|---|
 | llama.cpp, whisper.cpp | MIT | Each model has its own licence |
-| Tesseract | Apache-2.0 | Language data not reviewed |
+| Tesseract | Apache-2.0 | 5.3.4 was the version tested, on Linux |
+| tessdata_fast, English and Hindi | Apache-2.0 | Language data for Tesseract, 5.2 MB |
+| Leptonica, needed by Tesseract | Not yet reviewed | Review before stage 2 ships it |
 | SQLCipher | BSD-style | Only if database encryption is chosen |
 | Piper, current repository | GPL-3.0 | The original repository now only points to it. See D-15 in DECISIONS.md |
 | openWakeWord code | Apache-2.0 | |
@@ -99,5 +102,5 @@ None of these is chosen yet.
 
 ## Not yet verified
 
-The notices inside the PDFium binaries, any other text-to-speech engine, and every model and voice
+The licence of Leptonica, any other text-to-speech engine, and every model and voice
 licence. Model weights carry their own terms.

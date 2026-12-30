@@ -1,6 +1,6 @@
 # Decisions
 
-The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-04 are settled; the rest are open.
+The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-04, D-06 and D-07 are settled; the rest are open.
 When one is settled, record the choice and date here and in the workbook. Licence notes are not legal advice.
 
 ## D-01 Product name
@@ -52,8 +52,12 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Options:** PDFium through pdfium-render; pure Rust (pdf-extract, lopdf).
 - **Trade-offs:** PDFium handles more real files and can render pages, but ships a native binary per platform. Pure Rust is simpler to ship.
 - **Licence, platform and speed:** pdfium-render is MIT/Apache-2.0; the PDFium binary has its own notices to review.
-- **Recommendation:** Benchmark both on the same PDFs. Expect PDFium, inside the worker.
+- **Recommendation:** Benchmark both on the same PDFs, inside the worker.
 - **Needed by:** Start of stage 2.
+- **Decided:** pdf_oxide for text with hayro for page images, by Anurag on 30 December 2026, after a benchmark that added both to the options above.
+- **Why:** pdf_oxide read Hindi correctly and coped best with hostile files. Both are Rust packages, so no PDFium binary is shipped.
+- **Cost:** pdf_oxide is slower than PDFium and a younger project.
+- **Not known yet:** The benchmark ran on Linux only. Windows packaging, speed and memory are unmeasured.
 
 ## D-07 OCR engine
 
@@ -62,6 +66,10 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** Tesseract is Apache-2.0. ocrs is MIT/Apache-2.0. Accuracy is unmeasured.
 - **Recommendation:** Tesseract as the first candidate, especially if Hindi or other Indian languages matter. Confirm with a benchmark.
 - **Needed by:** Start of stage 2.
+- **Decided:** Tesseract, by Anurag on 30 December 2026, after a benchmark.
+- **Why:** It was the best on Hindi and the lightest.
+- **Cost:** Photos and tables need image clean-up first. One noisy page took 32 seconds, so every page needs a time limit.
+- **Not known yet:** The benchmark ran on Linux only. Windows packaging, speed and memory are unmeasured.
 
 ## D-08 Model runtime and format
 

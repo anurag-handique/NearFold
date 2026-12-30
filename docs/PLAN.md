@@ -144,7 +144,7 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Minimum Windows | settled 30 December 2026 | Windows 11 supported; Windows 10 best effort until tested (D-03) |
 | Linux targets and testing | settled 30 December 2026 | CI plus one Ubuntu LTS virtual machine; DEB and AppImage first, RPM later (D-04) |
 | Vector search | FTS5 only, or an extension | FTS5 only until Phase 3 |
-| PDF and OCR | PDFium + Tesseract, or pure Rust/ONNX | Benchmark both at Phase 2 |
+| PDF and OCR | settled 30 December 2026 | pdf_oxide for text, hayro for page images, Tesseract for OCR (D-06, D-07). Windows packaging and speed still to be measured |
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
 | Background monitoring | on or off by default | Off |
 | Model download | in-app, or user-supplied files | User-supplied first, in-app later |
