@@ -335,7 +335,8 @@ export class Store {
     this.#rebuilt = undefined;
     if (!result) return;
     if (result.foldersKept && result.rulesKept && result.settingsKept) {
-      this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
+      if (result.searchesKept) this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
+      else this.notify("error", "The index was rebuilt, but some saved searches could not be read. Your folders are being scanned again.");
       void this.scan(this.#state.roots.map((root) => root.id));
       return;
     }

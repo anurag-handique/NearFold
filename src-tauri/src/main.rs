@@ -52,6 +52,11 @@ fn main() {
             commands::read_text,
             commands::read_documents,
             commands::list_archive,
+            commands::count_files,
+            commands::list_saved_searches,
+            commands::save_search,
+            commands::rename_saved_search,
+            commands::delete_saved_search,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -151,7 +156,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 36);
+        assert_eq!(permissions.len(), 41);
         assert!(capability.get("remote").is_none());
     }
 

@@ -21,6 +21,7 @@ import { FileTable } from "./FileTable";
 import { Filters, SortMenu, WhereToSearch } from "./Filters";
 import { Inside } from "./Inside";
 import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
+import { Saved, SavedMenu } from "./Saved";
 import { useFileActions } from "./use-file-actions";
 import { useResults } from "./use-results";
 
@@ -35,7 +36,7 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts } = useAppState();
-  const [archive, setArchive] = useState<{ file: FileRow; search: FileSearch } | null>(null);
+  const [open, setOpen] = useState<{ archive: FileRow | null; search: FileSearch } | null>(null);
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (
@@ -46,21 +47,26 @@ export function Files(props: FilesProps) {
       </Message>
     );
   }
-  // Another search leaves the archive.
-  if (archive?.search === props.search) {
-    return <Archive key={archive.file.id} file={archive.file} onClose={() => setArchive(null)} />;
+  // Another search leaves the archive or the list of saved searches.
+  if (open?.search === props.search) {
+    const close = () => setOpen(null);
+    return open.archive ? (
+      <Archive key={open.archive.id} file={open.archive} onClose={close} />
+    ) : (
+      <Saved search={props.search} onRun={props.onChange} onClose={close} />
+    );
   }
-  const lookInside = (file: FileRow) => setArchive({ file, search: props.search });
-  return texts && props.search.inside ? (
-    <Inside {...props} onLookInside={lookInside} />
-  ) : (
-    <Names {...props} onLookInside={lookInside} />
-  );
+  const list = {
+    ...props,
+    onLookInside: (archive: FileRow) => setOpen({ archive, search: props.search }),
+    onManageSaved: () => setOpen({ archive: null, search: props.search }),
+  };
+  return texts && props.search.inside ? <Inside {...list} /> : <Names {...list} />;
 }
 
-export type ListProps = FilesProps & { onLookInside(file: FileRow): void };
+export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void };
 
-function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside }: ListProps) {
+function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
   const { store } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
@@ -97,6 +103,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside }:
                 Update list
               </Button>
             )}
+            <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
             <SortMenu search={search} onChange={onChange} />
           </span>
         </div>

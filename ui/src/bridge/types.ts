@@ -69,6 +69,33 @@ export type SearchQuery = {
   limit?: number;
 };
 
+export type Period = "today" | "week" | "month" | "year";
+
+/** What was chosen on the Files screen, as it is saved. */
+export type SavedChoices = {
+  text: string;
+  inside: boolean;
+  type: string | null;
+  minSize: number | null;
+  maxSize: number | null;
+  /** Counted back from the day of the search. */
+  period: Period | null;
+  /** Fixed dates, only without a period. */
+  modifiedAfterMs: number | null;
+  modifiedBeforeMs: number | null;
+  rootId: number | null;
+  sort: Sort | null;
+  descending: boolean;
+};
+
+export type SavedSearch = {
+  id: number;
+  name: string;
+  search: SavedChoices;
+  /** It was limited to a folder that is no longer in Nearfold. */
+  folderGone: boolean;
+};
+
 export type FileRow = {
   id: number;
   name: string;
@@ -191,6 +218,7 @@ export type RebuildResult = {
   foldersKept: boolean;
   rulesKept: boolean;
   settingsKept: boolean;
+  searchesKept: boolean;
 };
 
 export type PrivacyStatus = {

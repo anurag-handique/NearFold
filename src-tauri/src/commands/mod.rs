@@ -4,7 +4,8 @@
 use nearfold_core::{
     ArchivePage, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion,
     ExclusionKind, FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result,
-    Root, ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
+    Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, StorageSummary,
+    SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -102,6 +103,34 @@ pub fn search_files(app: State<'_, App>, query: SearchQuery) -> Result<Page<File
 #[command(async)]
 pub fn search_contents(app: State<'_, App>, query: SearchQuery) -> Result<Page<ContentHit>> {
     app.engine()?.with(|index| index.search_contents(&query))
+}
+
+#[command(async)]
+pub fn count_files(app: State<'_, App>, query: SearchQuery) -> Result<i64> {
+    app.engine()?.with(|index| index.count_files(&query))
+}
+
+#[command(async)]
+pub fn list_saved_searches(app: State<'_, App>) -> Result<Vec<SavedSearch>> {
+    app.engine()?.with(|index| index.list_saved_searches())
+}
+
+#[command(async)]
+pub fn save_search(app: State<'_, App>, name: String, search: SavedChoices) -> Result<i64> {
+    app.engine()?
+        .with(|index| index.save_search(&name, &search))
+}
+
+#[command(async)]
+pub fn rename_saved_search(app: State<'_, App>, search_id: i64, name: String) -> Result<()> {
+    app.engine()?
+        .with(|index| index.rename_saved_search(search_id, &name))
+}
+
+#[command(async)]
+pub fn delete_saved_search(app: State<'_, App>, search_id: i64) -> Result<()> {
+    app.engine()?
+        .with(|index| index.delete_saved_search(search_id))
 }
 
 #[command(async)]

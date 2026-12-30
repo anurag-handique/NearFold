@@ -10,6 +10,8 @@ import type {
   FileDetails,
   ImportPreview,
   Root,
+  SavedChoices,
+  SavedSearch,
   ScanError,
   ScanJob,
   SearchQuery,
@@ -404,6 +406,28 @@ export class SampleCore implements Core {
     const end = start + (query.limit ?? PAGE);
     return { items: found.slice(start, end), nextCursor: found.length > end ? String(end) : null };
   };
+  countFiles = async (query: SearchQuery) => (await this.searchFiles({ ...query, limit: Infinity })).items.length;
+  saved: SavedSearch[] = [];
+  listSavedSearches = async () => this.saved.map((each) => ({ ...each })).toSorted((a, b) => (a.name < b.name ? -1 : 1));
+  saveSearch = async (name: string, search: SavedChoices) => {
+    this.#taken(name);
+    this.#ids += 1;
+    this.saved.push({ id: this.#ids, name, search, folderGone: false });
+    return this.#ids;
+  };
+  renameSavedSearch = async (id: number, name: string) => {
+    this.#taken(name);
+    const saved = this.saved.find((each) => each.id === id);
+    if (saved) saved.name = name;
+  };
+  deleteSavedSearch = async (id: number) => {
+    this.saved = this.saved.filter((each) => each.id !== id);
+  };
+  #taken(name: string): void {
+    if (this.saved.some((each) => each.name.toLowerCase() === name.toLowerCase())) {
+      throw fail("INVALID_INPUT", "A saved search has this name already.");
+    }
+  }
   #file(id: number): FileDetails {
     const file = this.files.find((each) => each.id === id);
     if (!file) throw fail("NOT_FOUND", "That file is no longer in the index.");
@@ -513,7 +537,7 @@ export class SampleCore implements Core {
     this.jobs = [];
     this.checkedMs = null;
     for (const root of this.roots) Object.assign(root, { status: "ready", lastScanMs: null, files: 0 });
-    return { folders: this.roots.length, foldersKept: true, settingsKept: true, ...this.rebuilt };
+    return { folders: this.roots.length, foldersKept: true, settingsKept: true, searchesKept: true, ...this.rebuilt };
   };
   openFile = async (id: number) => {
     const file = this.#file(id);

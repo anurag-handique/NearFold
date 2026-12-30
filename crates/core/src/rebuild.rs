@@ -18,6 +18,8 @@ const NEW_FILES: &[&str] = &["index-new.db-wal", "index-new.db-shm", NEW];
 
 type Folder = (i64, String, Option<String>, i64);
 type Rule = (Option<i64>, String, String);
+/// Name, choices, whether it was limited to a folder, and that folder.
+type Search = (String, String, bool, Option<i64>);
 
 #[derive(Default)]
 struct Saved {
@@ -25,6 +27,7 @@ struct Saved {
     folders: (Vec<Folder>, bool),
     rules: (Vec<Rule>, bool),
     settings: (Vec<(String, String)>, bool),
+    searches: (Vec<Search>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -54,6 +57,7 @@ fn read(path: &Path) -> Result<Saved> {
     if ours != db::APPLICATION_ID {
         return Ok(Saved::default());
     }
+    let version: i32 = old.pragma_query_value(None, "user_version", |row| row.get(0))?;
     Ok(Saved {
         folders: rows(
             &old,
@@ -68,6 +72,16 @@ fn read(path: &Path) -> Result<Saved> {
         settings: rows(&old, "SELECT key, value FROM app_settings", |row| {
             Ok((row.get(0)?, row.get(1)?))
         }),
+        searches: if version < 5 {
+            // There was no such thing yet.
+            (Vec::new(), true)
+        } else {
+            rows(
+                &old,
+                "SELECT name, search, in_folder, root_id FROM saved_searches",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        },
     })
 }
 
@@ -130,6 +144,14 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     for (key, value) in &saved.settings.0 {
         settings::restore(&transaction, key, value)?;
     }
+    for (name, search, in_folder, root) in &saved.searches.0 {
+        // The folder's number is the same as before, if the folder was kept.
+        transaction.execute(
+            "INSERT OR IGNORE INTO saved_searches (name, search, in_folder, root_id)
+             VALUES (?1, ?2, ?3, (SELECT id FROM scan_roots WHERE id = ?4))",
+            (name, search, in_folder, root),
+        )?;
+    }
     transaction.execute(
         "INSERT OR IGNORE INTO app_settings VALUES ('index.ready', 'yes')",
         [],
@@ -143,5 +165,6 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
         folders_kept: saved.folders.1,
         rules_kept,
         settings_kept: saved.settings.1,
+        searches_kept: saved.searches.1,
     })
 }

@@ -39,6 +39,11 @@
     "allow-get-text-summary",
     "allow-read-text",
     "allow-read-documents",
-    "allow-list-archive"
+    "allow-list-archive",
+    "allow-count-files",
+    "allow-list-saved-searches",
+    "allow-save-search",
+    "allow-rename-saved-search",
+    "allow-delete-saved-search"
   ]
 }

@@ -37,6 +37,11 @@ fn main() {
         "read_text",
         "read_documents",
         "list_archive",
+        "count_files",
+        "list_saved_searches",
+        "save_search",
+        "rename_saved_search",
+        "delete_saved_search",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

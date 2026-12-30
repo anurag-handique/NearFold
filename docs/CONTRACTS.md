@@ -39,6 +39,11 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `search_contents` | `SearchQuery` | `Page<ContentHit>` | One row for each place inside a document, best match first; `sort` and `descending` do not apply. Words may stand anywhere in the same passage, a "phrase in quotation marks" must match as it is, and the last word may be unfinished from three letters on |
 | `get_text_summary` | none | `TextSummary` or `null` | `null` when the programs that read documents are not there. The interface then shows nothing about document text |
 | `read_text` | `fileId`, `text`, `at?`, `backwards` | `TextPage` | The stored text from the passage `at` on, or before it, with matches of `text` marked. The file is not opened |
+| `count_files` | `SearchQuery` | number | How many files `search_files` would find |
+| `list_saved_searches` | none | `SavedSearch[]` | By name |
+| `save_search` | `name`, `SavedChoices` | number | The new ID. `INVALID_INPUT` when the name is taken or empty |
+| `rename_saved_search` | `searchId`, `name` | nothing | |
+| `delete_saved_search` | `searchId` | nothing | Only the entry in the list; no file is touched |
 | `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
 | `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
@@ -119,6 +124,18 @@ type SearchQuery = {
   cursor?: string; limit?: number;
 };
 
+type SavedChoices = {          // what was chosen, never what was found
+  text: string; inside: boolean; type: string | null;
+  minSize: number | null; maxSize: number | null;
+  period: "today" | "week" | "month" | "year" | null;  // counted back from the day of the search
+  modifiedAfterMs: number | null; modifiedBeforeMs: number | null;
+  rootId: number | null; sort: Sort | null; descending: boolean;
+};
+type SavedSearch = {
+  id: number; name: string; search: SavedChoices;
+  folderGone: boolean;         // its folder was removed, so it must not be run
+};
+
 type FileRow = {
   id: number; name: string; displayFolder: string; extension: string;
   size: number; modifiedMs: number | null; missing: boolean; cloudOnly: boolean;
@@ -187,7 +204,7 @@ type StorageSummary = {
 };
 
 type RebuildResult = {
-  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean;
+  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean; searchesKept: boolean;
 };
 
 type Exclusion = {

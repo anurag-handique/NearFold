@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SystemFolders};
+use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SavedChoices, SystemFolders};
 use rusqlite::Connection;
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
@@ -58,6 +58,15 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
         setup.engine.rebuild_index(true).unwrap_err().code,
         ErrorCode::InvalidInput
     );
+    let choices = SavedChoices {
+        text: "report".into(),
+        root_id: Some(root.id),
+        ..SavedChoices::default()
+    };
+    setup
+        .engine
+        .with(|index| index.save_search("Reports", &choices))
+        .unwrap();
     let (rules, settings) = index(&setup);
     let files = snapshot(&setup.files);
     let Setup {
@@ -78,6 +87,7 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     let result = engine.rebuild_index(true).unwrap();
     assert_eq!(result.folders, 1);
     assert!(result.folders_kept && result.rules_kept && result.settings_kept);
+    assert!(result.searches_kept);
     let setup = Setup {
         engine,
         temp,
@@ -92,6 +102,9 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     };
     assert_eq!(plain(&kept_rules), plain(&rules));
     assert_eq!(kept_settings, settings);
+    let searches = setup.engine.with(|index| index.list_saved_searches());
+    let searches = searches.unwrap();
+    assert_eq!((searches.len(), &searches[0].search), (1, &choices));
     let roots = setup.engine.with(|index| index.list_roots()).unwrap();
     assert_eq!(
         (roots[0].id, &roots[0].display_path, roots[0].files),

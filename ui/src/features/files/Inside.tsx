@@ -14,13 +14,14 @@ import { Filters, WhereToSearch } from "./Filters";
 import { MarkedText } from "./MarkedText";
 import { placeName } from "./places";
 import { NO_FILTERS, hasFilters, toQuery } from "./query";
+import { SavedMenu } from "./Saved";
 import { useFileActions } from "./use-file-actions";
 import { useResults } from "./use-results";
 
 const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 
 /** Places inside documents where the text was found, the best match first. */
-export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookInside }: ListProps) {
+export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
   const { store } = useApp();
   const { jobs, texts } = useAppState();
   const pane = useSetting("appearance.detailsPane");
@@ -66,6 +67,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
                 Update list
               </Button>
             )}
+            <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
           </span>
         </div>
         {!on ? (

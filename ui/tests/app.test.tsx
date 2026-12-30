@@ -461,6 +461,46 @@ test("what is inside a ZIP file is listed by folder, and nothing in it can be op
   await screen.findByRole("grid");
 });
 
+test("a search is saved by name, run again with current results, renamed and deleted", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}invoice");
+  await user.click(await screen.findByRole("button", { name: "Type: Any type" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "PDF documents" }));
+  await user.click(button("Date: Any date"));
+  await user.click(screen.getByRole("menuitemradio", { name: "Past 7 days" }));
+  await user.click(button("Saved searches: Saved"));
+  await user.click(screen.getByRole("menuitem", { name: "Save this search…" }));
+  screen.getByText("“invoice”, PDF documents, Past 7 days");
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Invoices{Enter}");
+  await waitFor(() => expect(core.saved).toHaveLength(1));
+  // The words are kept, not the day they stood for.
+  expect(core.saved[0]?.search).toMatchObject({ type: "pdf", period: "week", modifiedAfterMs: null });
+
+  await user.click(button("Clear type filter"));
+  await user.click(button("Saved searches: Saved"));
+  await user.click(screen.getByRole("menuitem", { name: "All saved searches" }));
+  await screen.findByRole("heading", { name: "Saved searches" });
+  await screen.findByText(/PDF documents, Past 7 days, \d+ files/);
+  await expectAccessible();
+  await user.click(button("New saved search"));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "invoices{Enter}");
+  expect((await screen.findByText("A saved search has this name already.")).getAttribute("role")).toBe("alert");
+  await user.click(button("Cancel"));
+  await user.click(button("Rename Invoices"));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), " this week{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Run Invoices this week" }));
+  await screen.findByRole("grid");
+  button("Type: PDF documents");
+  button("Date: Past 7 days");
+
+  await user.click(button("Saved searches: Saved"));
+  await user.click(screen.getByRole("menuitem", { name: "All saved searches" }));
+  await user.click(await screen.findByRole("button", { name: "Delete Invoices this week" }));
+  await user.click(button("Delete"));
+  await screen.findByText("No saved searches yet");
+});
+
 test("text is found inside documents, shown at its place and can be switched off", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.write("Invoice-0412-Harbour-Print.pdf", "First page.", "Pay within thirty days.", "<b>Late</b> payment.", "Last page.");

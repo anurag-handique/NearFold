@@ -110,7 +110,7 @@ pub struct Exclusion {
     pub pattern: String,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Sort {
     #[default]
@@ -135,6 +135,48 @@ pub struct SearchQuery {
     pub descending: bool,
     pub cursor: Option<String>,
     pub limit: Option<u32>,
+}
+
+/// Counted back from the day of the search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Period {
+    Today,
+    Week,
+    Month,
+    Year,
+}
+
+/// What the person chose on the Files screen, as it is saved. The interface turns it into a `SearchQuery`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
+pub struct SavedChoices {
+    pub text: String,
+    /// Search the text of documents instead of names.
+    pub inside: bool,
+    /// A group of file types, such as `pdf` or `image`.
+    #[serde(rename = "type")]
+    pub file_type: Option<String>,
+    pub min_size: Option<i64>,
+    pub max_size: Option<i64>,
+    pub period: Option<Period>,
+    /// Fixed dates, only without a period.
+    pub modified_after_ms: Option<i64>,
+    pub modified_before_ms: Option<i64>,
+    pub root_id: Option<i64>,
+    /// `None` uses the order from the settings.
+    pub sort: Option<Sort>,
+    pub descending: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSearch {
+    pub id: i64,
+    pub name: String,
+    pub search: SavedChoices,
+    /// It was limited to a folder that is no longer in Nearfold.
+    pub folder_gone: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -449,6 +491,7 @@ pub struct RebuildResult {
     pub folders_kept: bool,
     pub rules_kept: bool,
     pub settings_kept: bool,
+    pub searches_kept: bool,
 }
 
 /// A rule that applies in every folder, as it is kept in a file with settings.

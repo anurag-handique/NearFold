@@ -15,6 +15,8 @@ import type {
   PrivacyStatus,
   RebuildResult,
   Root,
+  SavedChoices,
+  SavedSearch,
   ScanError,
   ScanJob,
   SearchQuery,
@@ -39,6 +41,11 @@ export type Core = {
   listScanJobs(cursor?: string): Promise<Page<ScanJob>>;
   listScanErrors(jobId: number, cursor?: string): Promise<Page<ScanError>>;
   searchFiles(query: SearchQuery): Promise<Page<FileRow>>;
+  countFiles(query: SearchQuery): Promise<number>;
+  listSavedSearches(): Promise<SavedSearch[]>;
+  saveSearch(name: string, search: SavedChoices): Promise<number>;
+  renameSavedSearch(searchId: number, name: string): Promise<void>;
+  deleteSavedSearch(searchId: number): Promise<void>;
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
   revealFile(fileId: number): Promise<void>;
@@ -86,6 +93,11 @@ export const tauriCore: Core = {
   listScanJobs: (cursor) => invoke("list_scan_jobs", { cursor }),
   listScanErrors: (jobId, cursor) => invoke("list_scan_errors", { jobId, cursor }),
   searchFiles: (query) => invoke("search_files", { query }),
+  countFiles: (query) => invoke("count_files", { query }),
+  listSavedSearches: () => invoke("list_saved_searches"),
+  saveSearch: (name, search) => invoke("save_search", { name, search }),
+  renameSavedSearch: (searchId, name) => invoke("rename_saved_search", { searchId, name }),
+  deleteSavedSearch: (searchId) => invoke("delete_saved_search", { searchId }),
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),
   revealFile: (fileId) => invoke("reveal_file", { fileId }),

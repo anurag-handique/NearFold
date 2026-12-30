@@ -9,6 +9,7 @@ use crate::log::{Event, Log};
 use crate::opening;
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
+use crate::saved;
 use crate::scanner::{Pace, Wish, lock};
 use crate::search;
 use crate::settings;
@@ -17,8 +18,8 @@ use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
     ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow,
-    ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob,
-    SearchQuery, TextPage, TextSummary, WindowPlace,
+    ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, SavedChoices,
+    SavedSearch, ScanError, ScanJob, SearchQuery, TextPage, TextSummary, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -377,6 +378,27 @@ impl Index {
             .documents()
             .is_some_and(|reader| reader.lists(&details.file.name));
         Ok(details)
+    }
+
+    /// How many files a search finds.
+    pub fn count_files(&self, query: &SearchQuery) -> Result<i64> {
+        search::count(&lock(&self.reader), query)
+    }
+
+    pub fn list_saved_searches(&self) -> Result<Vec<SavedSearch>> {
+        saved::list(&lock(&self.reader))
+    }
+
+    pub fn save_search(&self, name: &str, search: &SavedChoices) -> Result<i64> {
+        self.change(|connection| saved::save(connection, name, search))
+    }
+
+    pub fn rename_saved_search(&self, id: i64, name: &str) -> Result<()> {
+        self.change(|connection| saved::rename(connection, id, name))
+    }
+
+    pub fn delete_saved_search(&self, id: i64) -> Result<()> {
+        self.change(|connection| saved::delete(connection, id))
     }
 
     /// Finds text inside documents, one result for each place.

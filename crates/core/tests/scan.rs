@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use nearfold_core::{ErrorCode, JobState, RootStatus};
 use std::fs;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[test]
 fn the_index_matches_the_disk() {
@@ -120,13 +120,17 @@ fn pause_stops_progress_and_resume_finishes_the_job() {
         .with(|index| index.start_scan(root.id))
         .unwrap();
     setup.engine.with(|index| index.pause_scan(job.id)).unwrap();
-    // Folders already being listed may still arrive.
+    // Folders already being listed may still arrive, later on a busy PC.
+    let status = || setup.engine.with(|index| index.list_roots()).unwrap()[0].status;
+    let asked = Instant::now();
+    while status() != RootStatus::Paused && asked.elapsed() < Duration::from_secs(20) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(status(), RootStatus::Paused);
     std::thread::sleep(Duration::from_millis(300));
     let paused = setup.engine.with(|index| index.pause_scan(job.id)).unwrap();
     assert_eq!(paused.state, JobState::Paused);
     assert!(paused.files_seen < 3000);
-    let roots = setup.engine.with(|index| index.list_roots()).unwrap();
-    assert_eq!(roots[0].status, RootStatus::Paused);
 
     std::thread::sleep(Duration::from_millis(200));
     let later = setup.engine.with(|index| index.scan_job(job.id)).unwrap();

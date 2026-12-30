@@ -115,7 +115,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 ## Stage 4: Safe organiser
 
 - [ ] **APP-12 Shortcut list and custom shortcuts** (could, UI). Clashing keys are refused with a clear message. Needs APP-11.
-- [ ] **SRC-06 Saved searches** (could, UI). A saved search returns current results. Needs SRC-02.
+- [x] **SRC-06 Saved searches** (could, UI). A saved search returns current results. Needs SRC-02.
 - [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03.
 - [ ] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05.
 - [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03.

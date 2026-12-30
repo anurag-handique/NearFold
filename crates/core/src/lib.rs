@@ -22,6 +22,7 @@ mod opening;
 mod platform;
 mod policy;
 mod rebuild;
+mod saved;
 mod scanner;
 mod search;
 mod settings;
