@@ -1,7 +1,7 @@
 # Nearfold: technical plan
 
-Status, 30 December 2026: stages 0 and 1a are built and tested on Windows. Stage 1b is
-built and mostly tested in the real window. The rest is a proposal.
+Status, 30 December 2026: stages 0, 1a and 1b are built and tested on Windows. Stage 1c is
+built except for the network capture and the installers. The rest is a proposal.
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.
@@ -82,8 +82,8 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, platform/  (no UI dependency)
-      migrations/0001_init.sql
-      tests/                  scan, rescan, search, permissions, links
+      migrations/             0001_init.sql, 0002_copies.sql
+      tests/                  scan, rescan, search, copies, recovery, permissions, links
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
   ui/src/                     app shell, features/{overview,files,storage,activity,privacy,settings}
   docs/

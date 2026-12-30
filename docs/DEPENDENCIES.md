@@ -61,6 +61,8 @@ Packages here that are not in the table above have not been added yet.
 | rusqlite (`bundled`) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 |
 | serde | 1.0.230 | MIT OR Apache-2.0 | Command payloads |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue |
+| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception; used under Apache-2.0 | Hashes for exact copies. Brings in arrayvec 0.7.9 (MIT OR Apache-2.0) and constant_time_eq 0.6.2 (CC0-1.0 OR MIT-0 OR Apache-2.0) |
+| infer | 0.22.0 | MIT | File type from the first bytes. Tauri already used it |
 | react, react-dom | 19.3.1 | MIT | UI |
 | vite, @vitejs/plugin-react | 8.4.6, 6.4.0 | MIT | Build |
 | typescript | 7.1.2 | Apache-2.0 | Type checking |
@@ -81,8 +83,6 @@ an async database layer, and any telemetry, analytics or web font.
 
 | Package | Version | Licence | Stage |
 |---|---|---|---|
-| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 (with LLVM exception option) | 1c |
-| infer | 0.22.0 | MIT | 1c |
 | pdf_oxide | 0.3.82 | MIT OR Apache-2.0 | 2, PDF text (D-06) |
 | hayro | 0.10.0 | Apache-2.0 OR MIT. Some of its dependencies use Unicode-3.0, which the licence check already allows | 2, PDF page images (D-06) |
 | tesseract | 0.16.1 | MIT | 2, calls the Tesseract engine (D-07) |

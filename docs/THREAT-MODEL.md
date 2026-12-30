@@ -8,9 +8,13 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Data | Read from | Stored | Leaves the machine |
 |---|---|---|---|
 | Names, sizes, dates | Approved folders | SQLite in the per-user app data folder | No |
-| Hashes | Candidate duplicates only | Same database | No |
+| Contents, for finding copies | Files in approved folders with the same size as another file, only when the person starts the check | Not stored; only hashes and the type are | No |
+| First 8 KiB of contents, for the real file type | The file selected in Files, and files read for copies | Not stored; only the type is | No |
 | Settings and scan errors | App | Same database | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
+
+A hash does not show what a file says, but someone with the index and a copy of a file can tell that you
+have it. "Delete index" removes the hashes too.
 
 The index is **not encrypted** in the MVP. Another account on the machine is kept out by operating
 system permissions. Malware running as you, or someone at your unlocked session, can read it, and can
@@ -25,10 +29,11 @@ read your files directly anyway. The Privacy Center must say this plainly and of
 | Running an indexed program | Programs, scripts, installers, shortcuts, disk images, documents with macros and names without a type can only be revealed, never opened. A list decides, and Windows is asked too (PATHEXT, its own dangerous types, and types that start an interpreter) |
 | Leaving approved folders | Canonicalise roots; never follow symlinks or junctions. Opening takes an ID, then compares the true path of the folder and the file with the index |
 | File swapped between scan and action | Re-read metadata before any open or later write. On Windows the file's folder is held in place until the system has been asked. The file itself can still be replaced in that moment, and on Linux the folder too |
-| Cloud placeholder download | Skip content reads on recall-on-access files, and refuse to open a cloud-only file. Showing it in its folder is allowed |
+| Cloud placeholder download | Skip content reads on recall-on-access files, also when finding copies, and refuse to open a cloud-only file. Showing it in its folder is allowed |
 | Hostile documents and archives (Phase 2) | Worker process, size, depth, time and memory limits, no extraction to disk |
 | Prompt injection (Phase 3) | Document text is data; model may only propose allow-listed tools; writes need your confirmation |
-| Damaged database | WAL, integrity check at start, then the person can delete the index and scan again; originals never touched. Automatic rebuild is stage 1c |
+| Damaged database | WAL, integrity check at start, and damage found later stops every command. On confirmation a new index is made beside the old one and then takes its place. Folders, rules and settings are checked again before they are kept. Originals are never touched |
+| Reading a file to compare it | Read-only and with a fixed amount of memory. The same checks as for opening. A file that changed since the scan, or while it was read, is not called a copy |
 | Supply chain | Lock files, few dependencies, licence and advisory checks in the build |
 
 ## Network

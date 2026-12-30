@@ -1,36 +1,42 @@
 # Contract between the interface and the core
 
-Commands marked "Built" exist since stage 1a or 1b; the others are still a proposal. The Rust types in
+Every command here is built. The Rust types in
 `crates/core/src/types.rs` are the source. `ui/src/bridge/types.ts` is written by hand to match, so
-change both together: a generator would be a dependency for about ten small types. IDs are integers and times are Unix milliseconds in this
+change both together: a generator would be a dependency for about fifteen small types. IDs are integers and times are Unix milliseconds in this
 contract. The database stores nanoseconds, which are too large to be exact in JavaScript.
 
 ## Commands
 
 | Command | Input | Returns | Notes |
 |---|---|---|---|
-| `add_root` | none | `Root` or `null` | Built. Rust opens the system folder picker. `null` means cancelled. A folder inside, or around, one already listed is refused |
-| `list_roots` | none | `Root[]` | Built |
-| `remove_root` | `rootId` | nothing | Built. Removes index entries only. Refused during a scan. Confirm in the interface |
-| `list_exclusions` | none | `Exclusion[]` | Built |
-| `add_exclusion` | `rootId` or `null`, `kind`, `pattern` | `Exclusion` | Built. Returns the new rule. `null` applies everywhere. A rule that is already there is refused. Takes effect at the next scan |
-| `remove_exclusion` | `exclusionId` | nothing | Built. The files come back at the next scan |
-| `start_scan` | `rootId` | `ScanJob` | Built. Returns at once. One scan runs at a time for all folders and none is queued: `ALREADY_RUNNING` if one is active |
-| `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Built. Safe to call twice |
-| `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Built. Newest first. A running job carries live numbers |
-| `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | Built |
-| `search_files` | `SearchQuery` | `Page<FileRow>` | Built. 100 rows a page by default, 500 at most |
-| `get_file` | `fileId` | `FileDetails` | Built. From the index; the disk is not touched |
-| `open_file` | `fileId` | nothing | Built. Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
-| `reveal_file` | `fileId` | nothing | Built. The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
-| `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Built. Unknown keys and values are refused |
-| `get_privacy_status` | none | `PrivacyStatus` | Built. Storage paths, index size, network features, encryption |
-| `reset_index` | `confirm: true` | nothing | Built. Deletes the index, never user files. Stops a running scan first |
-| `get_storage_summary` | `rootId?` | `StorageSummary` | Stage 1c |
-| `find_duplicates`, `list_duplicate_groups` | `rootId?`; `cursor?` | `ScanJob`; `Page<DuplicateGroup>` | Stage 1c. Runs as a job |
+| `add_root` | none | `Root` or `null` | Rust opens the system folder picker. `null` means cancelled. A folder inside, or around, one already listed is refused |
+| `list_roots` | none | `Root[]` | |
+| `remove_root` | `rootId` | nothing | Removes index entries only. Refused during a scan. Confirm in the interface |
+| `list_exclusions` | none | `Exclusion[]` | |
+| `add_exclusion` | `rootId` or `null`, `kind`, `pattern` | `Exclusion` | Returns the new rule. `null` applies everywhere. A rule that is already there is refused. Takes effect at the next scan |
+| `remove_exclusion` | `exclusionId` | nothing | The files come back at the next scan |
+| `start_scan` | `rootId` | `ScanJob` | Returns at once. One scan runs at a time for all folders and none is queued: `ALREADY_RUNNING` if one is active |
+| `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Safe to call twice |
+| `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Newest first. A running job carries live numbers |
+| `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | |
+| `search_files` | `SearchQuery` | `Page<FileRow>` | 100 rows a page by default, 500 at most |
+| `get_file` | `fileId` | `FileDetails` | From the index; the disk is not touched. `copies` counts the other files known to have the same contents |
+| `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
+| `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
+| `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
+| `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
+| `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
+| `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
+| `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Refused with `ALREADY_RUNNING` while a scan or another check runs, and with `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
+| `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
+| `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
+| `list_copies` | `fileId`, `cursor?` | `Page<CopyRow>` | The files with the same contents as this one, itself included |
+| `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 
-`find_duplicates` returns the job shape used by scans. Schema version 1 has no job type column, so
-stage 1c needs a migration for it.
+A check for copies is listed with the scans and has `kind: "copies"`. A check that was stopped goes on
+from where it was, because the results are stored as they come. If skip rules were lost in a rebuild, the
+interface must not start a scan by itself: it could read what the person had left out.
 
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
@@ -57,11 +63,13 @@ type Root = {
 };
 
 type ScanJob = {
-  id: number; rootId: number;
+  id: number; kind: "scan" | "copies";
+  rootId: number;              // 0 for a check for copies
   state: "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
+  filesTotal: number | null;   // files to compare; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
-  currentFolder: string | null;  // inside the chosen folder, only while active; "" is the folder itself
+  currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
 };
 
 type ScanError = { id: number; path: string; reason: string };
@@ -88,6 +96,36 @@ type FileRow = {
 type FileDetails = FileRow & {
   createdMs: number | null;
   openable: boolean;           // false for programs, scripts and unclear types
+  copies: number;
+};
+
+type DuplicateSummary = {
+  checkedMs: number | null;    // the last check that finished
+  outdated: boolean;           // files were added or changed since
+  groups: number; extraBytes: number;
+  notConnected: number;        // folders whose files are left out
+};
+
+type DuplicateGroup = {
+  fileId: number; name: string; extension: string;  // one of the files
+  size: number; copies: number; extraBytes: number;
+};
+
+type CopyRow = {
+  id: number; name: string; displayFolder: string; modifiedMs: number | null;
+  sameFile: boolean;           // another name (hard link) of a file listed before it
+};
+
+type StorageSummary = {
+  files: number; bytes: number; cloudBytes: number;
+  byExtension: { extension: string; files: number; bytes: number }[];
+  byFolder: { displayPath: string; loose: boolean; files: number; bytes: number }[];  // the 50 largest
+  byDrive: { name: string; capacity: number | null; connected: boolean; files: number; bytes: number }[];
+  byRoot: { rootId: number; bytes: number }[];
+};
+
+type RebuildResult = {
+  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean;
 };
 
 type Exclusion = {
@@ -106,6 +144,9 @@ type ErrorCode =
 - `reason` is one of `permission_denied`, `not_found`, `in_use`, `unreadable`, `cloud_only` (a folder
   whose list is only in the cloud) and `link_skipped`. A failed scan has `root_unavailable`, or
   `root_replaced` when a different drive or a link is now in the folder's place.
+- A check for copies adds `changed` (not the file that was scanned, or changed while it was read) and
+  `same_file` (another name of a file already compared). Its `path` is the full path; a scan gives the path
+  inside the folder.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.
