@@ -50,6 +50,8 @@ pub enum JobKind {
     Scan,
     /// Finds exact copies in every folder. Its `root_id` is 0.
     Copies,
+    /// Reads the text of new and changed documents in every folder. Its `root_id` is 0.
+    Texts,
 }
 
 impl JobKind {
@@ -58,11 +60,12 @@ impl JobKind {
         match self {
             Self::Scan => "scan",
             Self::Copies => "copies",
+            Self::Texts => "texts",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        [Self::Scan, Self::Copies]
+        [Self::Scan, Self::Copies, Self::Texts]
             .into_iter()
             .find(|kind| kind.as_str() == text)
     }
@@ -169,6 +172,132 @@ pub struct FileDetails {
     pub openable: bool,
     /// Other files with the same contents, as far as is known.
     pub copies: i64,
+    /// `None` when its text was not read.
+    pub text: Option<DocumentText>,
+}
+
+/// What became of a document whose text was looked at.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentText {
+    /// Why it could not be read: a fixed word such as `password_protected`.
+    pub problem: Option<String>,
+    /// Some of the text is missing.
+    pub partial: bool,
+}
+
+/// What part of a document a passage is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlaceKind {
+    /// A page of a PDF.
+    Page,
+    Slide,
+    SlideNotes,
+    /// A row of a sheet, whose name is the label.
+    Sheet,
+    /// A row of a CSV file.
+    Row,
+    /// A paragraph. The label is the heading above it.
+    Section,
+    /// Text outside the main text, such as a footnote. The label says which.
+    Note,
+    /// Lines of a text file. The label is the heading above them, if there are headings.
+    Lines,
+}
+
+impl PlaceKind {
+    const ALL: [(Self, &str); 8] = [
+        (Self::Page, "page"),
+        (Self::Slide, "slide"),
+        (Self::SlideNotes, "slide_notes"),
+        (Self::Sheet, "sheet"),
+        (Self::Row, "row"),
+        (Self::Section, "section"),
+        (Self::Note, "note"),
+        (Self::Lines, "lines"),
+    ];
+
+    pub(crate) fn as_str(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map_or("section", |(_, text)| text)
+    }
+
+    pub(crate) fn parse(text: &str) -> Self {
+        Self::ALL
+            .iter()
+            .find(|(_, known)| *known == text)
+            .map_or(Self::Section, |(kind, _)| *kind)
+    }
+}
+
+/// Where a passage is in its document.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub kind: PlaceKind,
+    /// Counted from 1.
+    pub number: Option<i64>,
+    /// Taken from the document. Only ever shown as plain text.
+    pub label: Option<String>,
+    /// From 0 to 100, for text recognised from a picture: the engine's own estimate.
+    pub confidence: Option<f64>,
+}
+
+/// A piece of a document's text, as a reader hands it over.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passage {
+    pub place: Place,
+    pub text: String,
+}
+
+/// Plain text, with the parts that match the search marked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextPart {
+    pub text: String,
+    pub hit: bool,
+}
+
+/// One place inside one file where the search text was found.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentHit {
+    /// The passage, for showing it.
+    pub id: i64,
+    pub file: FileRow,
+    pub place: Place,
+    pub snippet: Vec<TextPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PassageRow {
+    pub id: i64,
+    pub place: Place,
+    pub text: Vec<TextPart>,
+}
+
+/// Part of a document's text, in reading order.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextPage {
+    pub items: Vec<PassageRow>,
+    pub has_earlier: bool,
+    pub has_later: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextSummary {
+    /// Documents whose text can be searched.
+    pub read: i64,
+    /// Those of them with some of the text missing.
+    pub partial: i64,
+    /// Documents that could not be read.
+    pub problems: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

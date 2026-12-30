@@ -23,6 +23,13 @@ const MAX_LOGGED: i64 = 100;
 /// Old scans kept for the history, for each folder.
 const KEPT_JOBS: i64 = 50;
 
+fn forget_text(connection: &Connection, file: i64) -> Result<()> {
+    connection
+        .prepare_cached("DELETE FROM documents WHERE file_id = ?1")?
+        .execute([file])?;
+    Ok(())
+}
+
 struct Known {
     id: i64,
     size: i64,
@@ -271,6 +278,10 @@ impl<'a> Writer<'a> {
         let details_changed = item.created_ns != known.created_ns
             || item.attributes != known.attributes
             || item.file_id != known.file_id;
+        if content_changed {
+            // The text belongs to the old contents.
+            forget_text(&self.connection, known.id)?;
+        }
         if content_changed || details_changed || known.missing {
             self.connection
                 .prepare_cached(
@@ -362,6 +373,11 @@ impl<'a> Writer<'a> {
             "DELETE FROM files WHERE missing_ns IS NOT NULL AND id IN (SELECT id FROM gone)",
             [],
         )?;
+        // What can no longer be found keeps no text, whether it was deleted or is now skipped.
+        self.connection.execute(
+            "DELETE FROM documents WHERE file_id IN (SELECT id FROM gone)",
+            [],
+        )?;
         self.connection.execute(
             "UPDATE files SET missing_ns = ?1 WHERE id IN (SELECT id FROM gone)",
             [platform::now_ns()],
@@ -447,6 +463,14 @@ impl<'a> Writer<'a> {
                         row.get(5)?,
                     ))
                 })?;
+            // Another type is read in another way.
+            let before: String = self
+                .connection
+                .prepare_cached("SELECT ext FROM files WHERE id = ?1")?
+                .query_row([old], |row| row.get(0))?;
+            if before != place.3 {
+                forget_text(&self.connection, old)?;
+            }
             self.connection
                 .prepare_cached("DELETE FROM files WHERE id = ?1")?
                 .execute([new])?;

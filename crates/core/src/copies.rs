@@ -9,20 +9,20 @@
 
 use crate::content;
 use crate::db;
-use crate::error::{Error, Result};
-use crate::log::{Event, Log};
+use crate::error::Result;
+use crate::jobs::Background;
 use crate::opening::same;
 use crate::platform::{self, Facts, Kind};
 use crate::policy;
-use crate::scanner::{Control, Wish, lock, reason};
+use crate::scanner::{Wish, lock, reason};
 use crate::types::{CopyRow, DuplicateGroup, DuplicateSummary, Page};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 /// Read from each end of a file before reading all of it.
@@ -33,9 +33,6 @@ const BUFFER: usize = 1024 * 1024;
 const LARGE: i64 = 4 * 1024 * 1024;
 const SAVE_EVERY: Duration = Duration::from_millis(250);
 const MAX_WAITING: usize = 1000;
-const MAX_REASONS: i64 = 10_000;
-const MAX_LOGGED: i64 = 100;
-const KEPT_JOBS: i64 = 20;
 const PAGE: i64 = 100;
 
 /// One file, whatever its names. Files on drives that give no identity count as different.
@@ -52,20 +49,6 @@ fn worth_comparing() -> String {
                      WHERE g.size = f.size AND g.missing_ns IS NULL AND g.id <> f.id)",
         platform::CLOUD_ONLY
     )
-}
-
-pub struct Compare {
-    pub index: PathBuf,
-    pub job: i64,
-    pub control: Arc<Control>,
-    pub waiting: Arc<AtomicUsize>,
-    pub damaged: Arc<AtomicBool>,
-    pub log: Arc<Log>,
-}
-
-enum Outcome {
-    Completed,
-    Stopped,
 }
 
 /// Why one file could not be compared, or that the job should stop.
@@ -119,67 +102,12 @@ struct Found {
     content_type: Option<&'static str>,
 }
 
-/// Runs the job to its end and records the result. Errors end the job, never the app.
-pub fn run(compare: &Compare) {
-    let started = Instant::now();
-    compare.log.write(Event::CopiesStarted { job: compare.job });
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| all(compare)))
-        .unwrap_or_else(|_| {
-            Err(Error::new(
-                crate::ErrorCode::Internal,
-                "Finding copies stopped because of a fault in Nearfold.",
-            ))
-        });
-    let state = match (&result, compare.control.wish()) {
-        (Ok(Outcome::Completed), _) => "completed",
-        (Ok(Outcome::Stopped), Wish::Interrupt) => "interrupted",
-        (Ok(Outcome::Stopped), _) => "cancelled",
-        (Err(_), _) => "failed",
-    };
-    for error in [result.err(), record_end(compare, state).err()]
-        .into_iter()
-        .flatten()
-    {
-        if error.code == crate::ErrorCode::IndexDamaged {
-            compare.damaged.store(true, Ordering::Release);
-        }
-        compare.log.write(Event::Failed { code: error.code });
-    }
-    compare.log.write(Event::CopiesEnded {
-        job: compare.job,
-        state,
-        files: compare.control.files.load(Ordering::Relaxed),
-        skipped: compare.control.skipped.load(Ordering::Relaxed),
-        ms: started.elapsed().as_millis(),
-    });
-    compare.control.finished.store(true, Ordering::Release);
-}
-
-fn record_end(compare: &Compare, state: &str) -> Result<()> {
-    let connection = db::connect(&compare.index)?;
-    let control = &compare.control;
-    connection.execute(
-        "UPDATE scan_jobs SET state = ?2, files_seen = ?3, bytes_seen = ?4, errors = ?5,
-             finished_ns = ?6 WHERE id = ?1",
-        (
-            compare.job,
-            state,
-            control.files.load(Ordering::Relaxed),
-            control.bytes.load(Ordering::Relaxed),
-            control.skipped.load(Ordering::Relaxed),
-            platform::now_ns(),
-        ),
-    )?;
-    connection.execute(
-        "DELETE FROM scan_jobs WHERE kind = 'copies' AND id NOT IN (
-             SELECT id FROM scan_jobs WHERE kind = 'copies' ORDER BY id DESC LIMIT ?1)",
-        [KEPT_JOBS],
-    )?;
-    Ok(())
+pub fn run(job: &Background) {
+    job.run(|| all(job));
 }
 
 /// Files of one size are only compared with each other, so each size can be handled on its own thread.
-fn all(compare: &Compare) -> Result<Outcome> {
+fn all(compare: &Background) -> Result<bool> {
     let mut first = Work::new(compare)?;
     first.look_at_roots()?;
     // Only sizes and IDs stay in memory. The largest come first, because they matter most.
@@ -237,15 +165,11 @@ fn all(compare: &Compare) -> Result<Outcome> {
     for result in results {
         completed &= result?;
     }
-    Ok(if completed {
-        Outcome::Completed
-    } else {
-        Outcome::Stopped
-    })
+    Ok(completed)
 }
 
 struct Work<'a> {
-    compare: &'a Compare,
+    compare: &'a Background,
     connection: Connection,
     roots: HashMap<i64, Root>,
     found: Vec<Found>,
@@ -254,7 +178,7 @@ struct Work<'a> {
 }
 
 impl<'a> Work<'a> {
-    fn new(compare: &'a Compare) -> Result<Self> {
+    fn new(compare: &'a Background) -> Result<Self> {
         let connection = db::connect(&compare.index)?;
         let roots = connection
             .prepare("SELECT id, path, volume_id FROM scan_roots")?
@@ -295,7 +219,7 @@ impl<'a> Work<'a> {
             )?;
             if let Err(reason) = found {
                 let shown = platform::display_path(&self.roots[&id].path);
-                self.note(&shown, reason)?;
+                self.compare.note(&self.connection, &shown, reason)?;
             }
         }
         Ok(())
@@ -526,7 +450,7 @@ impl<'a> Work<'a> {
             .get(&row.root)
             .map(|root| root.path.join(&row.folder));
         let shown = platform::display_path(&root.unwrap_or_default().join(&row.name));
-        self.note(&shown, reason)?;
+        self.compare.note(&self.connection, &shown, reason)?;
         self.found.push(Found {
             id: row.id,
             size: row.size,
@@ -538,31 +462,10 @@ impl<'a> Work<'a> {
         Ok(())
     }
 
-    fn note(&self, path: &str, reason: &'static str) -> Result<()> {
-        let count = self.compare.control.skipped.fetch_add(1, Ordering::Relaxed);
-        if count < MAX_REASONS {
-            self.connection
-                .prepare_cached(
-                    "INSERT INTO scan_errors (job_id, path, reason) VALUES (?1, ?2, ?3)",
-                )?
-                .execute((self.compare.job, path, reason))?;
-        }
-        if count < MAX_LOGGED {
-            let job = self.compare.job;
-            self.compare.log.write(Event::Skipped { job, reason, path });
-        }
-        Ok(())
-    }
-
     fn save_if_due(&mut self) -> Result<()> {
         if self.found.len() >= MAX_WAITING || self.saved.elapsed() >= SAVE_EVERY {
             self.save()?;
-            let give_way = Instant::now();
-            while self.compare.waiting.load(Ordering::Acquire) > 0
-                && give_way.elapsed() < Duration::from_secs(1)
-            {
-                std::thread::sleep(Duration::from_millis(1));
-            }
+            self.compare.give_way();
         }
         Ok(())
     }
@@ -666,16 +569,46 @@ impl Peek {
         content::surprise(&self.extension, found).map(str::to_owned)
     }
 
-    /// Reads the first few KiB. `None` when the file cannot be read or is no longer the one listed.
-    pub fn look(&self) -> Option<&'static str> {
-        let root = policy::check_root(&self.root, self.volume.as_deref()).ok()?;
-        let (file, _) = open_checked(
+    /// Opens the file for reading only, if it is still the one listed.
+    pub fn open(&self) -> std::result::Result<File, &'static str> {
+        let root = policy::check_root(&self.root, self.volume.as_deref())?;
+        let opened = open_checked(
             &root.join(&self.place),
             self.size,
             self.modified_ns,
             self.file_id.as_deref(),
-        )
-        .ok()?;
+        );
+        match opened {
+            Ok((file, _)) => Ok(file),
+            Err(Problem::Skip(reason)) => Err(reason),
+            Err(Problem::Stop) => Err("changed"),
+        }
+    }
+
+    /// Whether an open file still has the size, date and identity it is listed with.
+    pub fn unchanged(&self, file: &File) -> bool {
+        platform::facts(file).is_ok_and(|facts| {
+            facts.size == self.size
+                && facts.modified_ns == self.modified_ns
+                && (self.file_id.is_none() || self.file_id == facts.file_id)
+        })
+    }
+
+    pub fn shown_path(&self) -> String {
+        platform::display_path(&self.root.join(&self.place))
+    }
+
+    pub fn size(&self) -> i64 {
+        self.size
+    }
+
+    pub fn modified_ns(&self) -> Option<i64> {
+        self.modified_ns
+    }
+
+    /// Reads the first few KiB. `None` when the file cannot be read or is no longer the one listed.
+    pub fn look(&self) -> Option<&'static str> {
+        let file = self.open().ok()?;
         let mut head = Vec::with_capacity(content::HEAD);
         file.take(content::HEAD as u64)
             .read_to_end(&mut head)

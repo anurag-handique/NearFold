@@ -5,6 +5,7 @@ use crate::error::{Error, Result};
 use crate::opening;
 use crate::platform;
 use crate::settings;
+use crate::texts;
 use crate::types::{FileDetails, FileRow, Page, SearchQuery, Sort};
 use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::Value;
@@ -89,7 +90,83 @@ fn letters(word: &str) -> usize {
         .count()
 }
 
-fn check(query: &SearchQuery) -> Result<()> {
+/// Values for a statement, numbered in the order they are added.
+#[derive(Default)]
+pub struct Binds(pub Vec<Value>);
+
+impl Binds {
+    pub fn text(&mut self, value: impl Into<String>) -> String {
+        self.add(Value::Text(value.into()))
+    }
+
+    pub fn number(&mut self, value: i64) -> String {
+        self.add(Value::Integer(value))
+    }
+
+    fn add(&mut self, value: Value) -> String {
+        self.0.push(value);
+        format!("?{}", self.0.len())
+    }
+}
+
+/// The conditions on `files f` for everything in the query except its text.
+pub fn filters(
+    connection: &Connection,
+    query: &SearchQuery,
+    binds: &mut Binds,
+) -> Result<Vec<String>> {
+    let mut conditions = vec!["f.missing_ns IS NULL".to_owned()];
+    if !settings::is_on(connection, settings::INCLUDE_OFFLINE)? {
+        conditions.push(
+            "f.dir_id IN (SELECT d.id FROM directories d JOIN scan_roots r ON r.id = d.root_id
+                WHERE r.status <> 'unavailable')"
+                .to_owned(),
+        );
+    }
+    if let Some(root) = query.root_id {
+        conditions.push(format!(
+            "f.dir_id IN (SELECT id FROM directories WHERE root_id = {})",
+            binds.number(root)
+        ));
+    }
+    if !query.extensions.is_empty() {
+        let list: Vec<String> = query
+            .extensions
+            .iter()
+            .map(|extension| binds.text(extension.to_lowercase()))
+            .collect();
+        conditions.push(format!("f.ext IN ({})", list.join(", ")));
+    }
+    let mut compare = |column: &str, operator: &str, value: Option<i64>| {
+        if let Some(value) = value {
+            conditions.push(format!("{column} {operator} {}", binds.number(value)));
+        }
+    };
+    compare("f.size", ">=", query.min_size);
+    compare("f.size", "<=", query.max_size);
+    let to_ns = |ms: i64| ms.saturating_mul(1_000_000);
+    compare("f.modified_ns", ">=", query.modified_after_ms.map(to_ns));
+    // The whole of the last millisecond counts.
+    let end = query
+        .modified_before_ms
+        .map(|ms| to_ns(ms).saturating_add(999_999));
+    compare("f.modified_ns", "<=", end);
+    Ok(conditions)
+}
+
+/// How many results to give and where they start.
+pub fn window(query: &SearchQuery) -> Result<(u32, u32)> {
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let start = match &query.cursor {
+        Some(cursor) => cursor
+            .parse()
+            .map_err(|_| Error::invalid("The next page could not be found. Search again."))?,
+        None => 0,
+    };
+    Ok((limit, start))
+}
+
+pub fn check(query: &SearchQuery) -> Result<()> {
     if query.text.chars().count() > MAX_TEXT {
         return Err(Error::invalid("Search for something shorter."));
     }
@@ -114,7 +191,7 @@ fn check(query: &SearchQuery) -> Result<()> {
     Ok(())
 }
 
-const ONE_FILE: &str =
+pub const ONE_FILE: &str =
     "SELECT f.id, f.name, r.path, d.rel_path, f.ext, f.size, f.modified_ns, f.os_attributes,
             r.status = 'unavailable', f.created_ns
      FROM files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id
@@ -128,6 +205,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
             created_ms: row.get::<_, Option<i64>>(9)?.map(to_ms),
             openable: opening::is_openable(&file.name),
             copies: 0,
+            text: None,
             file,
         })
     });
@@ -135,6 +213,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
         return Ok(None);
     };
     details.copies = copies::count_others(connection, file)?;
+    details.text = texts::state_of(connection, file)?;
     Ok(Some(details))
 }
 
@@ -144,13 +223,7 @@ fn to_ms(ns: i64) -> i64 {
 
 pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileRow>> {
     check(query)?;
-    let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    let start: u32 = match &query.cursor {
-        Some(cursor) => cursor
-            .parse()
-            .map_err(|_| Error::invalid("The next page could not be found. Search again."))?,
-        None => 0,
-    };
+    let (limit, start) = window(query)?;
 
     if start == 0
         && let Some(items) = short_word(connection, query, limit)?
@@ -158,12 +231,8 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         return Ok(first_page(items, limit));
     }
 
-    let mut values: Vec<Value> = Vec::new();
-    let mut bind = |value: Value| {
-        values.push(value);
-        format!("?{}", values.len())
-    };
-    let mut conditions = vec!["f.missing_ns IS NULL".to_owned()];
+    let mut binds = Binds::default();
+    let mut conditions = Vec::new();
 
     let text = query.text.replace(char::is_control, " ").to_lowercase();
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -172,65 +241,28 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
     }
     // Each word may be in the name or in the folder path.
     for word in &words {
-        let plain = bind(Value::Text((*word).to_owned()));
+        let plain = binds.text(*word);
         let in_name = if letters(word) >= INDEXED_LETTERS {
-            let quoted = bind(Value::Text(format!("\"{}\"", word.replace('"', "\"\""))));
+            let quoted = binds.text(format!("\"{}\"", word.replace('"', "\"\"")));
             format!("f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {quoted})")
         } else {
             format!("contains_text(f.name, {plain})")
         };
         // People type the separator their system shows.
-        let folder = bind(Value::Text(word.replace('\\', "/")));
+        let folder = binds.text(word.replace('\\', "/"));
         conditions.push(format!(
             "({in_name} OR f.dir_id IN
                 (SELECT id FROM directories WHERE contains_text(rel_path, {folder})))"
         ));
     }
 
-    if !settings::is_on(connection, settings::INCLUDE_OFFLINE)? {
-        conditions.push(
-            "f.dir_id IN (SELECT d.id FROM directories d JOIN scan_roots r ON r.id = d.root_id
-                WHERE r.status <> 'unavailable')"
-                .to_owned(),
-        );
-    }
-    if let Some(root) = query.root_id {
-        conditions.push(format!(
-            "f.dir_id IN (SELECT id FROM directories WHERE root_id = {})",
-            bind(Value::Integer(root))
-        ));
-    }
-    if !query.extensions.is_empty() {
-        let list: Vec<String> = query
-            .extensions
-            .iter()
-            .map(|extension| bind(Value::Text(extension.to_lowercase())))
-            .collect();
-        conditions.push(format!("f.ext IN ({})", list.join(", ")));
-    }
-    let mut compare = |column: &str, operator: &str, value: Option<i64>| {
-        if let Some(value) = value {
-            conditions.push(format!(
-                "{column} {operator} {}",
-                bind(Value::Integer(value))
-            ));
-        }
-    };
-    compare("f.size", ">=", query.min_size);
-    compare("f.size", "<=", query.max_size);
-    let to_ns = |ms: i64| ms.saturating_mul(1_000_000);
-    compare("f.modified_ns", ">=", query.modified_after_ms.map(to_ns));
-    // The whole of the last millisecond counts.
-    let end = query
-        .modified_before_ms
-        .map(|ms| to_ns(ms).saturating_add(999_999));
-    compare("f.modified_ns", "<=", end);
+    conditions.extend(filters(connection, query, &mut binds)?);
 
     let direction = if query.descending { "DESC" } else { "ASC" };
     // Sorted by an indexed column alone, the first page needs no sorting at all.
     let order = match query.sort {
         Sort::Relevance if !words.is_empty() => {
-            let whole = bind(Value::Text(words.join(" ")));
+            let whole = binds.text(words.join(" "));
             format!("name_rank(f.name, {whole}) {direction}, f.name COLLATE NOCASE {direction}")
         }
         Sort::Relevance | Sort::Name => format!("f.name COLLATE NOCASE {direction}"),
@@ -240,8 +272,8 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         Sort::Modified => "f.modified_ns ASC NULLS LAST".to_owned(),
     };
     let (take, skip) = (
-        bind(Value::Integer(i64::from(limit) + 1)),
-        bind(Value::Integer(i64::from(start))),
+        binds.number(i64::from(limit) + 1),
+        binds.number(i64::from(start)),
     );
     // Finds the IDs first, so that sorting many matches does not carry every column along.
     let sql = format!(
@@ -253,7 +285,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
     let moment = connection.unchecked_transaction()?;
     let ids = moment
         .prepare_cached(&sql)?
-        .query_map(params_from_iter(values), |row| row.get(0))?
+        .query_map(params_from_iter(binds.0), |row| row.get(0))?
         .collect::<rusqlite::Result<Vec<i64>>>()?;
     let mut details = moment.prepare_cached(ONE_FILE)?;
     let mut items = ids
@@ -362,7 +394,7 @@ fn short_word(
     Ok(Some(items))
 }
 
-fn read_row(row: &Row<'_>) -> rusqlite::Result<FileRow> {
+pub fn read_row(row: &Row<'_>) -> rusqlite::Result<FileRow> {
     let (root, relative): (String, String) = (row.get(2)?, row.get(3)?);
     Ok(FileRow {
         id: row.get(0)?,

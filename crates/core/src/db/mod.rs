@@ -10,6 +10,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_init.sql"),
     include_str!("../../migrations/0002_copies.sql"),
     include_str!("../../migrations/0003_queue.sql"),
+    include_str!("../../migrations/0004_texts.sql"),
 ];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.
@@ -25,10 +26,12 @@ pub fn connect(path: &Path) -> Result<Connection> {
     let connection = Connection::open(path)?;
     connection.busy_timeout(Duration::from_secs(10))?;
     connection.set_prepared_statement_cache_capacity(64);
+    // Deleted entries are overwritten, because they can be text from a document.
     // A cache of up to 32 MB for each connection, filled only as needed. SQLite's own 2 MB is too
     // small for the name index of a large folder and made both scanning and searching much slower.
     connection.execute_batch(
-        "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -32768;",
+        "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -32768;
+         PRAGMA secure_delete = ON;",
     )?;
     Ok(connection)
 }

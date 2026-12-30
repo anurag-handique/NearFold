@@ -48,6 +48,8 @@ pub struct Control {
     pub folder: Mutex<String>,
     /// Set after the final state is in the index.
     pub finished: AtomicBool,
+    /// Set when the job should end, for code that cannot ask.
+    pub stop: AtomicBool,
 }
 
 impl Control {
@@ -62,6 +64,7 @@ impl Control {
             skipped: AtomicI64::new(0),
             folder: Mutex::new(String::new()),
             finished: AtomicBool::new(false),
+            stop: AtomicBool::new(false),
         }
     }
 
@@ -74,6 +77,9 @@ impl Control {
         let mut current = lock(&self.wish);
         if matches!(*current, Wish::Run | Wish::Pause) {
             *current = wish;
+        }
+        if matches!(*current, Wish::Cancel | Wish::Interrupt) {
+            self.stop.store(true, Ordering::Release);
         }
         self.changed.notify_all();
     }

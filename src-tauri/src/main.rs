@@ -6,7 +6,7 @@ mod commands;
 mod web;
 mod window;
 
-use nearfold_core::{Engine, SystemFolders};
+use nearfold_core::{Engine, Parts, SystemFolders};
 use std::sync::Arc;
 use tauri::{Manager, RunEvent, Url, WebviewWindowBuilder};
 
@@ -54,7 +54,11 @@ fn main() {
             app.manage(commands::App(Engine::open_with(
                 &data,
                 SystemFolders::of_this_computer(),
-                Some(Arc::new(move |notice| window::notify(&handle, notice))),
+                Parts {
+                    notify: Some(Arc::new(move |notice| window::notify(&handle, notice))),
+                    // Documents are only read by a separate program, which is not part of the app yet.
+                    reader: None,
+                },
             )));
 
             let place = window::saved_place(app.handle());

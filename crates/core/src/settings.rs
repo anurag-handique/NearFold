@@ -12,6 +12,8 @@ pub const SKIP_SYSTEM: &str = "scan.skipSystem";
 pub const SKIP_HIDDEN: &str = "scan.skipHidden";
 pub const REDACT_LOGS: &str = "privacy.redactLogs";
 pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
+/// Whether the text inside documents is read, kept in the index and searched.
+pub const CONTENTS: &str = "search.contents";
 /// How hard background work may push.
 pub const MODE: &str = "performance.mode";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
@@ -43,6 +45,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("appearance.reduceMotion", &["system", "on"]),
     ("search.sort", &["relevance", "name", "size", "modified"]),
     (INCLUDE_OFFLINE, ON),
+    (CONTENTS, ON),
     ("scan.onOpen", ON),
     (SKIP_SYSTEM, ON),
     (SKIP_HIDDEN, ON),
@@ -67,7 +70,8 @@ pub fn is_valid(key: &str, value: &str) -> bool {
 /// Whether this value hides or protects less than the usual one.
 pub fn is_weaker(key: &str, value: &str) -> bool {
     let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
-    guards.contains(&key) && value == "off" || key == NOTIFY_NAMES && value == "on"
+    guards.contains(&key) && value == "off"
+        || [NOTIFY_NAMES, CONTENTS].contains(&key) && value == "on"
 }
 
 /// Puts every choice back to its default. What the app remembers for itself stays.

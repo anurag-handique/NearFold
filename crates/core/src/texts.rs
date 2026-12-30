@@ -1,0 +1,545 @@
+//! The text inside documents: reading it in the background, searching it and showing it.
+//!
+//! This crate never parses a document. A [`DocumentReader`] does, in a process of its own, and is given a
+//! file that was checked and opened here for reading only. What comes back is stored as plain text with
+//! its place, and is only ever shown as plain text.
+
+use crate::copies::Peek;
+use crate::db;
+use crate::error::{Error, ErrorCode, Result};
+use crate::jobs::Background;
+use crate::platform;
+use crate::search::{self, Binds};
+use crate::settings;
+use crate::types::{
+    ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind, SearchQuery, TextPage,
+    TextPart, TextSummary,
+};
+use rusqlite::{
+    Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params_from_iter,
+};
+use std::fs::File;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Text kept for one document. The rest is left out and the document is marked as partial.
+const MAX_TEXT: usize = 8 * 1024 * 1024;
+const MAX_LABEL: usize = 300;
+/// Passages given to a preview at once, and the most text in them.
+const PREVIEW: i64 = 200;
+const PREVIEW_TEXT: usize = 256 * 1024;
+const MAX_WORDS: usize = 10;
+/// Letters shown before and after the first match.
+const BEFORE: usize = 50;
+const AFTER: usize = 170;
+/// Put around a match by SQLite. Stored text never holds control characters.
+const START: char = '\u{2}';
+const END: char = '\u{3}';
+
+/// Reads the text out of one document at a time. The app supplies it; without one, nothing about document
+/// text is offered. Tests supply a simple one.
+pub trait DocumentReader: Send + Sync {
+    /// Raised when documents should be read again.
+    fn version(&self) -> i64;
+    /// Whether text is read from files with this name.
+    fn reads(&self, name: &str) -> bool;
+    /// Hands over the passages in reading order. Must stop soon after `cancel` is set. The answer says
+    /// whether all of the text was handed over, or why the document could not be read: a fixed word.
+    fn read(
+        &self,
+        file: &File,
+        name: &str,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(Passage),
+    ) -> std::result::Result<bool, &'static str>;
+}
+
+/// The reader itself cannot be used, which says nothing about a document.
+pub const NOT_AVAILABLE: &str = "not_available";
+/// Reasons that may be over at the next try, so they are not remembered.
+const PASSING: &[&str] = &[
+    "changed",
+    "in_use",
+    "permission_denied",
+    "unreadable",
+    "root_unavailable",
+    "root_replaced",
+    "cloud_only",
+];
+
+const PLACED: &str =
+    "files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id";
+
+/// Files whose text was not looked at yet, or with an older reader.
+fn unread() -> String {
+    format!(
+        "SELECT f.id, f.name FROM {PLACED} LEFT JOIN documents t ON t.file_id = f.id
+         WHERE f.missing_ns IS NULL AND f.size > 0 AND f.os_attributes & {} = 0
+             AND r.status <> 'unavailable' AND (t.file_id IS NULL OR t.reader < ?1)
+         ORDER BY f.modified_ns DESC",
+        platform::CLOUD_ONLY
+    )
+}
+
+pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) -> Result<bool> {
+    let mut select = connection.prepare(&unread())?;
+    let mut rows = select.query([reader.version()])?;
+    while let Some(row) = rows.next()? {
+        if reader.reads(row.get_ref(1)?.as_str().unwrap_or_default()) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub fn run(job: &Background, reader: &dyn DocumentReader) {
+    job.run(|| read_all(job, reader));
+}
+
+/// Newest files first, because they are the most likely to be looked for. Each document is stored as soon
+/// as it was read, so a job that was stopped goes on where it was.
+fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
+    let connection = db::connect(&job.index)?;
+    let files: Vec<(i64, String)> = connection
+        .prepare(&unread())?
+        .query_map([reader.version()], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .filter(|row| {
+            row.as_ref()
+                .map_or(true, |(_, name): &(i64, String)| reader.reads(name))
+        })
+        .collect::<rusqlite::Result<_>>()?;
+    let control = &job.control;
+    control.total.store(files.len() as i64, Ordering::Relaxed);
+    for (id, name) in files {
+        if !control.may_continue() {
+            return Ok(false);
+        }
+        // Gone since the list was made.
+        let Some(place) = Peek::load(&connection, id)? else {
+            continue;
+        };
+        let (found, passages) = read_one(job, reader, &place, &name);
+        if control.stop.load(Ordering::Acquire) {
+            return Ok(false);
+        }
+        if found == Err(NOT_AVAILABLE) {
+            return Err(Error::new(
+                ErrorCode::Unavailable,
+                "The part of Nearfold that reads documents could not start.",
+            ));
+        }
+        if let Err(reason) = found {
+            job.note(&connection, &place.shown_path(), reason)?;
+        }
+        if !matches!(found, Err(reason) if PASSING.contains(&reason))
+            && !store(&connection, id, &place, reader.version(), found, &passages)?
+        {
+            return Ok(false);
+        }
+        control.files.fetch_add(1, Ordering::Relaxed);
+        control.bytes.fetch_add(place.size(), Ordering::Relaxed);
+        job.give_way();
+    }
+    Ok(true)
+}
+
+/// Whether all of the text is there, or why there is none.
+type Found = std::result::Result<bool, &'static str>;
+
+/// The index is free while a document is read.
+fn read_one(
+    job: &Background,
+    reader: &dyn DocumentReader,
+    place: &Peek,
+    name: &str,
+) -> (Found, Vec<Passage>) {
+    let file = match place.open() {
+        Ok(file) => file,
+        Err(reason) => return (Err(reason), Vec::new()),
+    };
+    let mut passages = Vec::new();
+    let mut room = MAX_TEXT;
+    let mut full = false;
+    let mut keep = |passage: Passage| {
+        let mut text = clean(&passage.text);
+        if text.len() > room {
+            text.truncate(text.floor_char_boundary(room));
+            full = true;
+        }
+        room -= text.len();
+        if !text.trim().is_empty() {
+            let mut place = passage.place;
+            place.label = place.label.map(|label| {
+                let label = clean(&label).replace(char::is_whitespace, " ");
+                label.chars().take(MAX_LABEL).collect()
+            });
+            passages.push(Passage { place, text });
+        }
+    };
+    let found = reader.read(&file, name, &job.control.stop, &mut keep);
+    match found {
+        // What was read may be a mix of two versions.
+        Ok(_) if !place.unchanged(&file) => (Err("changed"), Vec::new()),
+        Ok(complete) => (Ok(complete && !full), passages),
+        Err(reason) => (Err(reason), Vec::new()),
+    }
+}
+
+/// Without control characters, which mean nothing in text and could hide something.
+fn clean(text: &str) -> String {
+    text.chars()
+        .filter(|letter| !letter.is_control() || matches!(letter, '\n' | '\t'))
+        .collect()
+}
+
+/// Replaces what is known about the document's text. False when text is no longer wanted.
+fn store(
+    connection: &Connection,
+    file: i64,
+    place: &Peek,
+    version: i64,
+    found: Found,
+    passages: &[Passage],
+) -> Result<bool> {
+    let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
+    // The person may have switched it off while this document was being read.
+    if !settings::is_on(&transaction, settings::CONTENTS)? {
+        return Ok(false);
+    }
+    transaction.execute("DELETE FROM documents WHERE file_id = ?1", [file])?;
+    let added = transaction.execute(
+        "INSERT INTO documents (file_id, problem, partial, reader)
+         SELECT id, ?4, ?5, ?6 FROM files
+         WHERE id = ?1 AND size = ?2 AND modified_ns IS ?3 AND missing_ns IS NULL",
+        (
+            file,
+            place.size(),
+            place.modified_ns(),
+            found.err(),
+            found == Ok(false),
+            version,
+        ),
+    )?;
+    if added > 0 {
+        let mut insert = transaction.prepare_cached(
+            "INSERT INTO passages (file_id, kind, number, label, confidence, text)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )?;
+        for Passage { place, text } in passages {
+            insert.execute((
+                file,
+                place.kind.as_str(),
+                place.number,
+                &place.label,
+                place.confidence,
+                text,
+            ))?;
+        }
+    }
+    transaction.commit()?;
+    Ok(true)
+}
+
+/// Removes all document text. Much faster than row by row.
+pub fn forget_all(transaction: &Connection) -> Result<()> {
+    let trigger: String = transaction.query_row(
+        "SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'passages_ad'",
+        [],
+        |row| row.get(0),
+    )?;
+    transaction.execute_batch(&format!(
+        "DROP TRIGGER passages_ad;
+         DELETE FROM passages;
+         INSERT INTO passages_fts(passages_fts) VALUES ('delete-all');
+         DELETE FROM documents;
+         {trigger};"
+    ))?;
+    Ok(())
+}
+
+pub fn summary(connection: &Connection) -> Result<TextSummary> {
+    Ok(connection.query_row(
+        "SELECT count(*) FILTER (WHERE problem IS NULL),
+                count(*) FILTER (WHERE problem IS NULL AND partial),
+                count(*) FILTER (WHERE problem IS NOT NULL) FROM documents",
+        [],
+        |row| {
+            Ok(TextSummary {
+                read: row.get(0)?,
+                partial: row.get(1)?,
+                problems: row.get(2)?,
+            })
+        },
+    )?)
+}
+
+pub fn state_of(connection: &Connection, file: i64) -> Result<Option<DocumentText>> {
+    Ok(connection
+        .prepare_cached("SELECT problem, partial FROM documents WHERE file_id = ?1")?
+        .query_row([file], |row| {
+            Ok(DocumentText {
+                problem: row.get(0)?,
+                partial: row.get(1)?,
+            })
+        })
+        .optional()?)
+}
+
+/// What was typed, in SQLite's own search language. Words in quotation marks must follow each other. All
+/// of it must be in the same passage. The last word may be unfinished. `None` when there is no word in it.
+fn expression(typed: &str) -> Result<Option<String>> {
+    let typed = typed.replace(char::is_control, " ");
+    let mut phrases: Vec<(String, bool)> = Vec::new();
+    for (at, part) in typed.split('"').enumerate() {
+        let quoted = at % 2 == 1;
+        if quoted {
+            phrases.push((part.to_owned(), true));
+        } else {
+            phrases.extend(part.split_whitespace().map(|word| (word.to_owned(), false)));
+        }
+    }
+    phrases.retain(|(phrase, _)| phrase.contains(char::is_alphanumeric));
+    if phrases.len() > MAX_WORDS {
+        return Err(Error::invalid("Search for fewer words."));
+    }
+    let unfinished = typed.ends_with(char::is_alphanumeric)
+        && phrases
+            .last()
+            .is_some_and(|(phrase, _)| phrase.chars().count() >= 3);
+    let mut text: Vec<String> = phrases
+        .iter()
+        .map(|(phrase, _)| format!("\"{phrase}\""))
+        .collect();
+    if unfinished && let Some(last) = text.last_mut() {
+        last.push('*');
+    }
+    Ok((!text.is_empty()).then(|| text.join(" AND ")))
+}
+
+const HIGHLIGHT: &str = "SELECT highlight(passages_fts, 0, char(2), char(3)) FROM passages_fts
+     WHERE passages_fts MATCH ?1 AND rowid = ?2";
+
+/// Every place where the text was found, the best first. The order chosen for files does not apply.
+pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<ContentHit>> {
+    search::check(query)?;
+    let (limit, start) = search::window(query)?;
+    let Some(expression) = expression(&query.text)? else {
+        return Ok(Page {
+            items: Vec::new(),
+            next_cursor: None,
+        });
+    };
+    let mut binds = Binds::default();
+    let wanted = binds.text(expression.as_str());
+    let conditions = search::filters(connection, query, &mut binds)?.join(" AND ");
+    let (take, skip) = (
+        binds.number(i64::from(limit) + 1),
+        binds.number(i64::from(start)),
+    );
+    let sql = format!(
+        "WITH hits AS MATERIALIZED (
+             SELECT rowid AS id, rank AS score FROM passages_fts WHERE passages_fts MATCH {wanted})
+         SELECT p.id, p.file_id, p.kind, p.number, p.label, p.confidence
+         FROM hits h JOIN passages p ON p.id = h.id JOIN files f ON f.id = p.file_id
+         WHERE {conditions} ORDER BY h.score, p.id LIMIT {take} OFFSET {skip}"
+    );
+    // Every step sees the same moment, even while documents are being read.
+    let moment = connection.unchecked_transaction()?;
+    let mut found = moment
+        .prepare_cached(&sql)?
+        .query_map(params_from_iter(binds.0), |row| {
+            Ok((row.get(0)?, row.get(1)?, read_place(row, 2)?))
+        })?
+        .collect::<rusqlite::Result<Vec<(i64, i64, Place)>>>()?;
+    let more = found.len() > limit as usize;
+    found.truncate(limit as usize);
+    let mut file = moment.prepare_cached(search::ONE_FILE)?;
+    let mut highlight = moment.prepare_cached(HIGHLIGHT)?;
+    let items = found
+        .into_iter()
+        .map(|(id, file_id, mut place)| {
+            let marked: String = highlight.query_row((&expression, id), |row| row.get(0))?;
+            if place.kind == PlaceKind::Lines {
+                let before = marked.split(START).next().unwrap_or_default();
+                let lines = before.matches('\n').count() as i64;
+                place.number = place.number.map(|first| first + lines);
+            }
+            Ok(ContentHit {
+                id,
+                file: file.query_row([file_id], search::read_row)?,
+                place,
+                snippet: snippet(&marked),
+            })
+        })
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Page {
+        items,
+        next_cursor: more.then(|| (start + limit).to_string()),
+    })
+}
+
+fn read_place(row: &Row<'_>, at: usize) -> rusqlite::Result<Place> {
+    Ok(Place {
+        kind: PlaceKind::parse(row.get_ref(at)?.as_str().unwrap_or_default()),
+        number: row.get(at + 1)?,
+        label: row.get(at + 2)?,
+        confidence: row.get(at + 3)?,
+    })
+}
+
+/// Splits text at the marks that SQLite put around the matches.
+fn parts(marked: &str) -> Vec<TextPart> {
+    let mut parts = Vec::new();
+    let mut hit = false;
+    for (at, piece) in marked.split([START, END]).enumerate() {
+        if at > 0 {
+            hit = !hit;
+        }
+        if !piece.is_empty() {
+            parts.push(TextPart {
+                text: piece.to_owned(),
+                hit,
+            });
+        }
+    }
+    parts
+}
+
+/// The words around the first match, on one line.
+fn snippet(marked: &str) -> Vec<TextPart> {
+    let text = marked.split_whitespace().collect::<Vec<_>>().join(" ");
+    let first = text.find(START).unwrap_or(0);
+    let from = text[..first]
+        .char_indices()
+        .rev()
+        .nth(BEFORE)
+        .map_or(0, |(at, _)| {
+            // Not in the middle of a word, unless the word is very long.
+            text[at..first].find(' ').map_or(at, |space| at + space + 1)
+        });
+    let to = text[first..]
+        .char_indices()
+        .nth(AFTER)
+        .map_or(text.len(), |(at, _)| {
+            let end = first + at;
+            text[first..end]
+                .rfind(' ')
+                .map_or(end, |space| first + space)
+        });
+    let mut parts = parts(&text[from..to]);
+    let dots = |text: &str| TextPart {
+        text: text.to_owned(),
+        hit: false,
+    };
+    if from > 0 {
+        parts.insert(0, dots("…"));
+    }
+    if to < text.len() {
+        parts.push(dots("…"));
+    }
+    parts
+}
+
+/// Part of a document's text: from the passage `at`, or the part that ends just before it. `None` starts
+/// at the beginning.
+pub fn read(
+    connection: &Connection,
+    file: i64,
+    typed: &str,
+    at: Option<i64>,
+    backwards: bool,
+) -> Result<TextPage> {
+    let moment = connection.unchecked_transaction()?;
+    let wanted = expression(typed)?;
+    let (compare, order) = if backwards {
+        ("<", "DESC")
+    } else {
+        (">=", "ASC")
+    };
+    let mut select = moment.prepare_cached(&format!(
+        "SELECT id, kind, number, label, confidence, text FROM passages
+         WHERE file_id = ?1 AND id {compare} ?2 ORDER BY id {order} LIMIT ?3"
+    ))?;
+    let mut highlight = moment.prepare_cached(HIGHLIGHT)?;
+    let mut rows = select.query((file, at.unwrap_or(0), PREVIEW))?;
+    let mut items = Vec::new();
+    let mut length = 0;
+    while let Some(row) = rows.next()?
+        && length < PREVIEW_TEXT
+    {
+        let id = row.get(0)?;
+        let marked: Option<String> = match &wanted {
+            Some(wanted) => highlight
+                .query_row((wanted, id), |row| row.get(0))
+                .optional()?,
+            None => None,
+        };
+        let text = match marked {
+            Some(marked) => marked,
+            None => row.get(5)?,
+        };
+        length += text.len();
+        items.push(PassageRow {
+            id,
+            place: read_place(row, 1)?,
+            text: parts(&text),
+        });
+    }
+    if backwards {
+        items.reverse();
+    }
+    let exists = |compare: &str, id: Option<i64>| -> Result<bool> {
+        Ok(moment
+            .prepare_cached(&format!(
+                "SELECT EXISTS (SELECT 1 FROM passages WHERE file_id = ?1 AND id {compare} ?2)"
+            ))?
+            .query_row((file, id), |row| row.get(0))?)
+    };
+    Ok(TextPage {
+        has_earlier: exists("<", items.first().map(|item| item.id))?,
+        has_later: exists(">", items.last().map(|item| item.id))?,
+        items,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wanted(typed: &str) -> String {
+        expression(typed).unwrap().unwrap_or_default()
+    }
+
+    #[test]
+    fn typed_text_never_becomes_search_syntax() {
+        assert_eq!(wanted("annual rent "), r#""annual" AND "rent""#);
+        assert_eq!(wanted("annual rent"), r#""annual" AND "rent"*"#);
+        assert_eq!(
+            wanted(r#""annual rent" 2025 "#),
+            r#""annual rent" AND "2025""#
+        );
+        assert_eq!(wanted(r#""annual re"#), r#""annual re"*"#);
+        assert_eq!(
+            wanted("a OR b* NOT (c) "),
+            r#""a" AND "OR" AND "b*" AND "NOT" AND "(c)""#
+        );
+        assert_eq!(wanted(r#" - "" * "#), "");
+        assert!(expression(&"word ".repeat(11)).is_err());
+    }
+
+    #[test]
+    fn a_snippet_shows_the_match_with_whole_words_around_it() {
+        let text = format!(
+            "{}the \u{2}renewal\u{3} date\nis {}",
+            "before ".repeat(30),
+            "after ".repeat(60)
+        );
+        let parts = snippet(&text);
+        assert_eq!(parts[0].text, "…");
+        assert!(parts[1].text.starts_with("before ") && parts[1].text.ends_with("the "));
+        assert_eq!((parts[2].text.as_str(), parts[2].hit), ("renewal", true));
+        assert!(parts[3].text.starts_with(" date is after") && parts[3].text.ends_with("after"));
+        assert_eq!(parts.last().unwrap().text, "…");
+        assert_eq!(snippet("\u{2}one\u{3}").len(), 1);
+        assert!(!snippet(&format!("{}\u{2}é\u{3}", "é".repeat(400))).is_empty());
+    }
+}

@@ -2,10 +2,10 @@
 
 use crate::copies::{self, Peek};
 use crate::db;
+use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
-use crate::notices::Notify;
 use crate::opening;
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
@@ -13,11 +13,12 @@ use crate::scanner::{Pace, Wish, lock};
 use crate::search;
 use crate::settings;
 use crate::storage;
+use crate::texts;
 use crate::transfer::{self, Import};
 use crate::types::{
-    CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow, ImportPreview,
-    JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob, SearchQuery,
-    WindowPlace,
+    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow,
+    ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob,
+    SearchQuery, TextPage, TextSummary, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::collections::BTreeMap;
@@ -41,7 +42,7 @@ impl Index {
     pub(crate) fn open(
         data: &Path,
         system: SystemFolders,
-        notify: Option<Notify>,
+        parts: Parts,
         log: Arc<Log>,
     ) -> Result<Self> {
         let path = data.join("index.db");
@@ -68,7 +69,7 @@ impl Index {
             data.to_path_buf(),
             system,
             pace,
-            notify,
+            parts,
             Arc::clone(&log),
         )?;
         Ok(Self {
@@ -173,9 +174,10 @@ impl Index {
         {
             return Err(Error::new(
                 ErrorCode::AlreadyRunning,
-                match active.root {
-                    Some(_) => "This folder is being scanned. Cancel the scan first.",
-                    None => "Nearfold is finding copies. Cancel that first.",
+                match active.kind {
+                    JobKind::Scan => "This folder is being scanned. Cancel the scan first.",
+                    JobKind::Copies => "Nearfold is finding copies. Cancel that first.",
+                    JobKind::Texts => "Nearfold is reading documents. Cancel that first.",
                 },
             ));
         }
@@ -260,6 +262,26 @@ impl Index {
     /// Finds exact copies in every folder, in the background. Goes on where an earlier try stopped.
     pub fn find_duplicates(&self) -> Result<ScanJob> {
         self.add_job(JobKind::Copies, None)
+    }
+
+    /// Reads the text of documents that are new or changed, in the background. This also happens by itself
+    /// after each scan.
+    pub fn read_documents(&self) -> Result<ScanJob> {
+        self.reads_documents()?;
+        if !settings::is_on(&lock(&self.reader), settings::CONTENTS)? {
+            return Err(Error::invalid("Switch on search inside documents first."));
+        }
+        self.add_job(JobKind::Texts, None)
+    }
+
+    fn reads_documents(&self) -> Result<()> {
+        match self.queue.shared.reader {
+            Some(_) => Ok(()),
+            None => Err(Error::new(
+                ErrorCode::NotFound,
+                "This version of Nearfold does not read documents.",
+            )),
+        }
     }
 
     fn add_job(&self, kind: JobKind, root: Option<i64>) -> Result<ScanJob> {
@@ -349,6 +371,30 @@ impl Index {
         search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)
     }
 
+    /// Finds text inside documents, one result for each place.
+    pub fn search_contents(&self, query: &SearchQuery) -> Result<Page<ContentHit>> {
+        texts::search(&lock(&self.reader), query)
+    }
+
+    /// `None` when this version does not read documents, so that nothing about it is offered.
+    pub fn text_summary(&self) -> Result<Option<TextSummary>> {
+        if self.reads_documents().is_err() {
+            return Ok(None);
+        }
+        texts::summary(&lock(&self.reader)).map(Some)
+    }
+
+    /// A document's text as it was stored. The file itself is not opened.
+    pub fn read_text(
+        &self,
+        file: i64,
+        text: &str,
+        at: Option<i64>,
+        backwards: bool,
+    ) -> Result<TextPage> {
+        texts::read(&lock(&self.reader), file, text, at, backwards)
+    }
+
     pub fn duplicate_summary(&self) -> Result<DuplicateSummary> {
         copies::summary(&lock(&self.reader))
     }
@@ -416,7 +462,13 @@ impl Index {
     ) -> Result<BTreeMap<&'static str, String>> {
         let (redact, mode) = self.change(|connection| {
             let transaction = connection.unchecked_transaction()?;
+            let contents = |connection| settings::is_on(connection, settings::CONTENTS);
+            let before = contents(&transaction)?;
             action(&transaction)?;
+            if before && !contents(&transaction)? {
+                // Switched off means that no text is kept. A job that is reading notices this too.
+                texts::forget_all(&transaction)?;
+            }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,
                 settings::mode(&transaction)?,
@@ -464,16 +516,15 @@ fn to_ms(ns: i64) -> i64 {
 }
 
 fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
-    let copies = row.get::<_, String>("kind")? == "copies";
+    let kind = JobKind::parse(&row.get::<_, String>("kind")?).unwrap_or(JobKind::Scan);
     Ok(ScanJob {
         id: row.get("id")?,
-        kind: if copies {
-            JobKind::Copies
-        } else {
-            JobKind::Scan
-        },
+        kind,
         files_total: None,
-        root_id: if copies { 0 } else { row.get("root_id")? },
+        root_id: match kind {
+            JobKind::Scan => row.get("root_id")?,
+            _ => 0,
+        },
         state: match row.get::<_, String>("state")?.as_str() {
             "queued" => JobState::Queued,
             "running" => JobState::Running,

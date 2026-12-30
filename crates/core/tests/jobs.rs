@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, JobKind, JobState, Notice, Root, ScanJob, SystemFolders};
+use nearfold_core::{Engine, JobKind, JobState, Notice, Parts, Root, ScanJob, SystemFolders};
 use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -212,7 +212,10 @@ fn a_problem_is_told_once_for_the_whole_queue_without_names() {
     let engine = Engine::open_with(
         &temp.path().join("data"),
         SystemFolders::default(),
-        Some(Arc::new(move |notice| into.lock().unwrap().push(notice))),
+        Parts {
+            notify: Some(Arc::new(move |notice| into.lock().unwrap().push(notice))),
+            reader: None,
+        },
     )
     .unwrap();
     let mut jobs = Vec::new();

@@ -3,6 +3,7 @@
 
 use crate::error::ErrorCode;
 use crate::platform;
+use crate::types::JobKind;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -40,10 +41,12 @@ pub enum Event<'a> {
     Failed {
         code: ErrorCode,
     },
-    CopiesStarted {
+    WorkStarted {
+        kind: JobKind,
         job: i64,
     },
-    CopiesEnded {
+    WorkEnded {
+        kind: JobKind,
         job: i64,
         state: &'static str,
         files: i64,
@@ -52,6 +55,14 @@ pub enum Event<'a> {
     },
     IndexDeleted,
     IndexRebuilt,
+}
+
+fn label(kind: JobKind) -> &'static str {
+    match kind {
+        JobKind::Scan => "scan",
+        JobKind::Copies => "finding copies",
+        JobKind::Texts => "reading documents",
+    }
 }
 
 pub struct Log {
@@ -104,14 +115,18 @@ impl Log {
                 path: at,
             } => format!("scan {job} skipped {reason} {}", path(at)),
             Event::Failed { code } => format!("error {code:?}"),
-            Event::CopiesStarted { job } => format!("finding copies {job} started"),
-            Event::CopiesEnded {
+            Event::WorkStarted { kind, job } => format!("{} {job} started", label(kind)),
+            Event::WorkEnded {
+                kind,
                 job,
                 state,
                 files,
                 skipped,
                 ms,
-            } => format!("finding copies {job} {state}: {files} files, {skipped} skipped, {ms} ms"),
+            } => format!(
+                "{} {job} {state}: {files} files, {skipped} skipped, {ms} ms",
+                label(kind)
+            ),
             Event::IndexDeleted => "index deleted".into(),
             Event::IndexRebuilt => "index rebuilt".into(),
         };

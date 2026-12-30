@@ -4,26 +4,36 @@
 //! A new kind of job needs a `JobKind`, a `Task` and a way to prepare it in `claim`; waiting, pausing,
 //! cancelling and pace then work as for the others.
 
-use crate::copies::{self, Compare};
+use crate::copies;
 use crate::db;
+use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
 use crate::notices::{self, Ended, Notify};
 use crate::platform;
 use crate::policy::{Policy, SystemFolders};
 use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
+use crate::settings;
+use crate::texts::{self, DocumentReader};
 use crate::types::JobKind;
 use rusqlite::{Connection, OptionalExtension};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// Reasons kept for skipped items; the count stays exact beyond that.
+const MAX_REASONS: i64 = 10_000;
+/// Skipped items written to the log for each job.
+const MAX_LOGGED: i64 = 100;
+/// Old jobs kept for the history, for each kind that is about every folder.
+const KEPT_JOBS: i64 = 20;
 
 /// The job that has its turn.
 pub struct Active {
     pub job: i64,
-    kind: JobKind,
+    pub kind: JobKind,
     /// `None` when the job is about every folder.
     pub root: Option<i64>,
     pub control: Arc<Control>,
@@ -33,7 +43,108 @@ pub struct Active {
 
 enum Task {
     Scan(Box<Scan>),
-    Copies(Box<Compare>),
+    Copies(Box<Background>),
+    Texts(Box<Background>, Arc<dyn DocumentReader>),
+}
+
+/// A job about every folder, and what it needs. A scan has more of its own.
+pub struct Background {
+    pub index: PathBuf,
+    pub job: i64,
+    pub kind: JobKind,
+    pub control: Arc<Control>,
+    pub waiting: Arc<AtomicUsize>,
+    pub damaged: Arc<AtomicBool>,
+    pub log: Arc<Log>,
+}
+
+impl Background {
+    /// Runs `work` to its end and records the result. It answers whether everything was done, or it was
+    /// asked to stop. Errors end the job, never the app.
+    pub fn run(&self, work: impl FnOnce() -> Result<bool>) {
+        let (kind, job) = (self.kind, self.job);
+        let started = Instant::now();
+        self.log.write(Event::WorkStarted { kind, job });
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| {
+                Err(Error::new(
+                    ErrorCode::Internal,
+                    "The job stopped because of a fault in Nearfold.",
+                ))
+            });
+        let state = match (&result, self.control.wish()) {
+            (Ok(true), _) => "completed",
+            (Ok(false), Wish::Interrupt) => "interrupted",
+            (Ok(false), _) => "cancelled",
+            (Err(_), _) => "failed",
+        };
+        for error in [result.err(), self.record_end(state).err()]
+            .into_iter()
+            .flatten()
+        {
+            if error.code == ErrorCode::IndexDamaged {
+                self.damaged.store(true, Ordering::Release);
+            }
+            self.log.write(Event::Failed { code: error.code });
+        }
+        self.log.write(Event::WorkEnded {
+            kind,
+            job,
+            state,
+            files: self.control.files.load(Ordering::Relaxed),
+            skipped: self.control.skipped.load(Ordering::Relaxed),
+            ms: started.elapsed().as_millis(),
+        });
+        self.control.finished.store(true, Ordering::Release);
+    }
+
+    fn record_end(&self, state: &str) -> Result<()> {
+        let connection = db::connect(&self.index)?;
+        let control = &self.control;
+        connection.execute(
+            "UPDATE scan_jobs SET state = ?2, files_seen = ?3, bytes_seen = ?4, errors = ?5,
+                 finished_ns = ?6 WHERE id = ?1",
+            (
+                self.job,
+                state,
+                control.files.load(Ordering::Relaxed),
+                control.bytes.load(Ordering::Relaxed),
+                control.skipped.load(Ordering::Relaxed),
+                platform::now_ns(),
+            ),
+        )?;
+        connection.execute(
+            "DELETE FROM scan_jobs WHERE kind = ?1 AND id NOT IN (
+                 SELECT id FROM scan_jobs WHERE kind = ?1 ORDER BY id DESC LIMIT ?2)",
+            (self.kind.as_str(), KEPT_JOBS),
+        )?;
+        Ok(())
+    }
+
+    /// Records why a file was left out.
+    pub fn note(&self, connection: &Connection, path: &str, reason: &'static str) -> Result<()> {
+        let count = self.control.skipped.fetch_add(1, Ordering::Relaxed);
+        if count < MAX_REASONS {
+            connection
+                .prepare_cached(
+                    "INSERT INTO scan_errors (job_id, path, reason) VALUES (?1, ?2, ?3)",
+                )?
+                .execute((self.job, path, reason))?;
+        }
+        if count < MAX_LOGGED {
+            let job = self.job;
+            self.log.write(Event::Skipped { job, reason, path });
+        }
+        Ok(())
+    }
+
+    /// Lets others write first. Call it between two changes to the index.
+    pub fn give_way(&self) {
+        let since = Instant::now();
+        while self.waiting.load(Ordering::Acquire) > 0 && since.elapsed() < Duration::from_secs(1) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
 }
 
 /// What the jobs and the index both need.
@@ -50,6 +161,7 @@ pub struct Shared {
     pub damaged: Arc<AtomicBool>,
     pub pace: Arc<Pace>,
     pub notify: Option<Notify>,
+    pub reader: Option<Arc<dyn DocumentReader>>,
     pub log: Arc<Log>,
 }
 
@@ -72,7 +184,7 @@ impl Queue {
         data: PathBuf,
         system: SystemFolders,
         pace: Pace,
-        notify: Option<Notify>,
+        parts: Parts,
         log: Arc<Log>,
     ) -> Result<Self> {
         // A job that still says it runs did not end in an orderly way. It is not started again by itself,
@@ -91,7 +203,8 @@ impl Queue {
             waiting: Arc::default(),
             damaged: Arc::default(),
             pace: Arc::new(pace),
-            notify,
+            notify: parts.notify,
+            reader: parts.reader,
             log,
         });
         let worker = Arc::clone(&shared);
@@ -229,7 +342,13 @@ impl Shared {
                 drop(active);
                 let started = Instant::now();
                 self.run(connection, job, task);
-                ended.extend(Ended::load(connection, job, started.elapsed()));
+                let done = Ended::load(connection, job, started.elapsed()).ok();
+                if done.as_ref().is_some_and(Ended::is_finished_scan)
+                    && let Err(error) = self.read_new_texts(connection)
+                {
+                    self.log.write(Event::Failed { code: error.code });
+                }
+                ended.extend(done);
                 active = lock(&self.active);
                 // Another job may have taken its place already.
                 if active.as_ref().is_some_and(|active| active.job == job) {
@@ -267,13 +386,33 @@ impl Shared {
         }
     }
 
+    /// After a scan, the text of new and changed documents is read as a job of its own.
+    fn read_new_texts(&self, connection: &Connection) -> Result<()> {
+        let Some(reader) = &self.reader else {
+            return Ok(());
+        };
+        if settings::is_on(connection, settings::CONTENTS)?
+            && texts::anything_to_read(connection, reader.as_ref())?
+        {
+            connection.execute(
+                "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
+                 SELECT min(r.id), ?1, 'queued', ?2 FROM scan_roots r
+                 WHERE NOT EXISTS (SELECT 1 FROM scan_jobs WHERE state = 'queued' AND kind = ?1)
+                 HAVING min(r.id) IS NOT NULL",
+                (JobKind::Texts.as_str(), platform::now_ns()),
+            )?;
+        }
+        Ok(())
+    }
+
     /// A thread for each job, because its priority goes away with it.
     fn run(&self, connection: &Connection, job: i64, task: Task) {
         let started = std::thread::Builder::new()
             .name("job".into())
             .spawn(move || match task {
                 Task::Scan(scan) => scanner::run(&scan),
-                Task::Copies(compare) => copies::run(&compare),
+                Task::Copies(job) => copies::run(&job),
+                Task::Texts(job, reader) => texts::run(&job, reader.as_ref()),
             });
         match started {
             Ok(thread) => drop(thread.join()),
@@ -359,6 +498,17 @@ impl Shared {
         );
         let kind = JobKind::parse(&kind)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "That kind of job is not known."))?;
+        let background = |waiting, damaged, log| {
+            Box::new(Background {
+                index: self.path.clone(),
+                job,
+                kind,
+                control: Arc::clone(&control),
+                waiting,
+                damaged,
+                log,
+            })
+        };
         let (root, task) = match kind {
             JobKind::Scan => {
                 connection.execute(
@@ -379,16 +529,13 @@ impl Shared {
                 };
                 (Some(root), Task::Scan(Box::new(scan)))
             }
-            JobKind::Copies => {
-                let compare = Compare {
-                    index: self.path.clone(),
-                    job,
-                    control: Arc::clone(&control),
-                    waiting,
-                    damaged,
-                    log,
-                };
-                (None, Task::Copies(Box::new(compare)))
+            JobKind::Copies => (None, Task::Copies(background(waiting, damaged, log))),
+            JobKind::Texts => {
+                let reader = self.reader.as_ref().ok_or_else(|| {
+                    Error::new(ErrorCode::Internal, "There is no reader for documents.")
+                })?;
+                let job = background(waiting, damaged, log);
+                (None, Task::Texts(job, Arc::clone(reader)))
             }
         };
         Ok(Active {
