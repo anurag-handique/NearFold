@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "The Nearfold contributors",
+    "copyright": "Copyright (c) 2026 The Nearfold contributors",
+    "license": "MIT OR Apache-2.0",
+    "category": "Utility",
+    "shortDescription": "Find files in the folders you choose, on this computer only",
+    "longDescription": "Nearfold indexes the folders you choose and finds files in them by name, type, size and date. It shows what uses space and finds exact copies. The index stays on this computer.",
+    "useLocalToolsDir": true,
+    "resources": {
+      "../LICENSE-MIT": "licences/LICENSE-MIT.txt",
+      "../LICENSE-APACHE": "licences/LICENSE-APACHE.txt",
+      "../target/notices/THIRD-PARTY-NOTICES.txt": "licences/THIRD-PARTY-NOTICES.txt"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "recommends": ["libnotify-bin"],
+        "files": { "/usr/share/doc/nearfold/copyright": "../target/notices/THIRD-PARTY-NOTICES.txt" }
+      },
+      "appimage": { "bundleMediaFramework": false }
+    }
+  }
+}

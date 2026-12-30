@@ -1,0 +1,113 @@
+// Writes the licence texts of everything inside the app for one system, for the installer and the packages.
+// Usage: node scripts/notices.mjs [output file] [Rust target]
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const windows = process.platform === "win32";
+const [
+  output = "target/notices/THIRD-PARTY-NOTICES.txt",
+  target = windows ? "x86_64-pc-windows-msvc" : "x86_64-unknown-linux-gnu",
+] = process.argv.slice(2);
+
+const texts = fileURLToPath(new URL("licences/", import.meta.url));
+const kept = (name) => readFileSync(join(texts, name), "utf8");
+const LICENCE_FILE = /^(licen[sc]e|copying|copyright|notice|unlicense)/i;
+
+/** Packages that come without a licence file: a package with the same licence and authors, or a kept text. */
+const ELSEWHERE = {
+  "alloc-stdlib": { like: "alloc-no-stdlib" },
+  dlopen2: { text: "dlopen2.txt" },
+  dlopen2_derive: { text: "dlopen2.txt" },
+  "libappindicator-sys": { like: "libappindicator" },
+  selectors: { like: "cssparser" },
+  "webview2-com": { text: "webview2-rs.txt" },
+  "webview2-com-macros": { text: "webview2-rs.txt" },
+  "webview2-com-sys": { text: "webview2-rs.txt" },
+};
+
+function licenceFiles(folder) {
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && LICENCE_FILE.test(entry.name))
+    .map((entry) => readFileSync(join(folder, entry.name), "utf8"));
+}
+
+function rustPackages() {
+  const path = `${process.env.PATH ?? process.env.Path}${delimiter}${join(homedir(), ".cargo", "bin")}`;
+  const metadata = JSON.parse(
+    execFileSync("cargo", ["metadata", "--locked", "--format-version", "1", "--filter-platform", target], {
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+      env: { ...process.env, PATH: path },
+    }),
+  );
+  const packages = new Map(metadata.packages.map((one) => [one.id, one]));
+  const nodes = new Map(metadata.resolve.nodes.map((one) => [one.id, one]));
+  const app = metadata.packages.find((one) => one.name === "nearfold");
+  const inside = new Set();
+  const open = [app.id];
+  while (open.length > 0) {
+    const id = open.pop();
+    if (inside.has(id)) continue;
+    inside.add(id);
+    // Build and test tools are not in the app.
+    for (const { pkg, dep_kinds: kinds } of nodes.get(id).deps) if (kinds.some(({ kind }) => kind === null)) open.push(pkg);
+  }
+  const byName = (name) => metadata.packages.find((one) => one.name === name);
+  return [...inside]
+    .map((id) => packages.get(id))
+    .filter((one) => one.source !== null)
+    .map((one) => {
+      let found = licenceFiles(dirname(one.manifest_path));
+      const other = ELSEWHERE[one.name];
+      if (found.length === 0 && other) found = other.text ? [kept(other.text)] : licenceFiles(dirname(byName(other.like).manifest_path));
+      return { name: one.name, version: one.version, licence: one.license, source: `https://crates.io/crates/${one.name}/${one.version}`, texts: found };
+    });
+}
+
+function npmPackages() {
+  return Object.entries(JSON.parse(readFileSync("package-lock.json", "utf8")).packages)
+    .filter(([path, info]) => path !== "" && !info.dev && !info.devOptional)
+    .map(([path, info]) => {
+      const name = path.replace(/^.*node_modules\//, "");
+      return { name, version: info.version, licence: info.license, source: `https://www.npmjs.com/package/${name}/v/${info.version}`, texts: licenceFiles(path) };
+    });
+}
+
+const all = [...rustPackages(), ...npmPackages()];
+if (target.includes("windows")) {
+  all.push({ name: "Microsoft Edge WebView2 SDK (loader)", version: "in webview2-com-sys", licence: "BSD-3-Clause", source: "https://www.nuget.org/packages/Microsoft.Web.WebView2", texts: [kept("webview2-sdk.txt")] });
+}
+all.sort((a, b) => a.name.localeCompare(b.name, "en"));
+
+const without = all.filter((one) => one.texts.length === 0);
+if (without.length > 0) {
+  console.error(`No licence text for: ${without.map((one) => `${one.name} ${one.version}`).join(", ")}`);
+  process.exit(1);
+}
+
+// Many packages share the same text, so each text is printed once with everything it belongs to.
+const groups = new Map();
+for (const one of all) {
+  for (const text of one.texts) {
+    const clean = text.replaceAll("\r", "").trim();
+    const key = clean.replace(/\s+/g, " ");
+    if (!groups.has(key)) groups.set(key, { text: clean, names: [] });
+    groups.get(key).names.push(`${one.name} ${one.version}`);
+  }
+}
+const mozilla = all.filter((one) => one.licence.includes("MPL-2.0"));
+const line = "=".repeat(78);
+const report = [
+  "Nearfold contains the software listed here. Nearfold itself is available under the MIT licence or the\nApache License 2.0, at your choice.",
+  `These parts are covered by the Mozilla Public License 2.0. Nearfold uses them unchanged. Their source code is at:\n${mozilla.map((one) => `  ${one.name} ${one.version}: ${one.source}`).join("\n")}`,
+  "SQLite is in the public domain: https://www.sqlite.org/copyright.html\nThe Rust standard library is available under MIT or Apache-2.0: https://github.com/rust-lang/rust",
+  `Everything, with its licence:\n${all.map((one) => `  ${one.name} ${one.version}: ${one.licence}`).join("\n")}`,
+  ...[...groups.values()].map(({ text, names }) => `${line}\n${names.join(", ")}\n${line}\n\n${text}`),
+].join("\n\n");
+mkdirSync(dirname(output), { recursive: true });
+// Windows Notepad and every Linux reader understand plain UTF-8 with this line end.
+writeFileSync(output, `${report}\n`);
+console.log(`${all.length} parts, ${groups.size} licence texts: ${output}`);

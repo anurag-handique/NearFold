@@ -11,6 +11,7 @@
     "check": "node scripts/check.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
+    "bundle": "node scripts/bundle.mjs",
     "dev:ui": "vite ui",
     "build:ui": "vite build ui",
     "typecheck": "tsc -p ui/tsconfig.json",

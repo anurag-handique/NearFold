@@ -1,0 +1,64 @@
+# Installers and packages
+
+Status, 31 December 2026: the Windows installer is built and its script was read. **It has not been
+installed or removed on any PC yet**, so REL-01 is open. The settings for the Linux packages are in place;
+what was tested there is in [FEATURES.md](FEATURES.md).
+
+## Build
+
+```
+npm ci
+npm run bundle
+```
+
+On Windows this makes `target/release/bundle/nsis/Nearfold_<version>_x64-setup.exe`. On Linux it makes a
+DEB package and an AppImage. The first build downloads the packaging tools into `target/.tauri` and checks
+them against known hashes. The settings are in `src-tauri/bundle.conf.json`.
+
+`npm run build` makes only the program, as before.
+
+## Windows
+
+| Question | Answer |
+|---|---|
+| Who can install it | Everyone. It installs for one person, in `%LOCALAPPDATA%\Nearfold`, and asks for no administrator rights |
+| What it downloads | Nothing |
+| What it contains | `nearfold.exe`, the uninstaller, and the folder `licences` with both licences of Nearfold and those of every part inside it |
+| What it changes | A Start menu entry, a desktop shortcut if wanted, and the entry in Windows' list of installed apps |
+
+**WebView2.** Nearfold needs Microsoft Edge WebView2 to show its window. Windows 11 has it, and so do most
+Windows 10 PCs. The installer does not bring it, because the small version of Microsoft's installer
+downloads the rest and the full one adds about 127 MB. When it is missing, the installer says so and
+Nearfold shows a message instead of its window. The person then has to get it from Microsoft. A PC without
+WebView2 has not been tried.
+
+**Not signed.** Windows marks a file that came through a browser. For an unsigned one, SmartScreen is
+expected to show "Windows protected your PC" with "Unknown publisher", and the installer starts only after
+"More info" and "Run anyway". Some company PCs do not offer that. Only a certificate changes this (REL-03).
+This has not been seen with our installer yet.
+
+**Removing it.** The uninstaller deletes only what the installer put there. Its page has a box "Delete the
+application data", which is off. Switched on, it deletes `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`,
+which is the index, the settings and the log. The person's own files are never touched. An update keeps the
+index.
+
+### To do on a test PC before ticking REL-01
+
+1. Install without administrator rights, with the network off. Open the app, scan and search.
+2. Install over an older version with the app open. The index must still be there.
+3. Uninstall with the box off, then install again: the index is still there.
+4. Uninstall with the box on: the data folder is gone and the scanned files are not.
+5. Try it on a PC without WebView2.
+
+## Linux
+
+The DEB package asks for `libwebkit2gtk-4.1-0` and `libgtk-3-0`, and recommends `libnotify-bin` for
+notifications. The licence texts are in `/usr/share/doc/nearfold/copyright`.
+Removing the package leaves the index in `~/.local/share/io.github.anurag-handique.nearfold`.
+
+## Licence texts
+
+`node scripts/notices.mjs` collects the licence of every package inside the app, from the packages
+themselves. It stops when one has none, so a new package cannot slip through. The few packages that come
+without a file are listed in the script, with their texts in `scripts/licences`. The five parts under the
+Mozilla Public License are named at the top, with the place of their source code.

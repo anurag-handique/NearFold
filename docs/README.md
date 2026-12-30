@@ -1,7 +1,7 @@
 # Nearfold planning documents
 
 The app was called FilePilot until 30 December 2026, and the folder and workbook file keep that name
-for now. Nothing has been installed and no application code exists yet.
+for now. What is built and proven is in [FEATURES.md](FEATURES.md).
 
 ## Where to start
 
@@ -15,6 +15,7 @@ for now. Nothing has been installed and no application code exists yet.
 | Adding a setting | [SETTINGS.md](SETTINGS.md) | [CONTRACTS.md](CONTRACTS.md) |
 | Settling a choice | [DECISIONS.md](DECISIONS.md) | PLAN.md section 8 |
 | Reviewing safety or privacy | [THREAT-MODEL.md](THREAT-MODEL.md) | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Making an installer | [RELEASE.md](RELEASE.md) | [NETWORK.md](NETWORK.md) |
 | Adding a package | [DEPENDENCIES.md](DEPENDENCIES.md) | |
 
 ## Which file is the authority

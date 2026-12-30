@@ -17,6 +17,7 @@ in `Cargo.lock` and `package-lock.json`.
 | serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
 | serde_json (stage 2, in the core) | 1.0.157 | MIT OR Apache-2.0 | Reads and writes the file with exported settings; reads the app config in tests | Yes |
 | windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b); sets the priority of background threads and shows notifications (stage 2) | Yes, on Windows |
+| webview2-com, windows (stage 1c, already used by Tauri) | 0.39.1, 0.62.2 | MIT; MIT OR Apache-2.0 | Starts WebView2 so that it keeps off the network | Yes, on Windows |
 | @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
 | lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
 | @tanstack/react-virtual (stage 1b) | 3.15.6 | MIT | Draws only the visible rows of long lists | Yes |
@@ -41,8 +42,11 @@ shipped. Besides axe-core, two groups use MPL-2.0, which covers those
 packages' own files and not the whole app:
 
 - `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`, brought in by Tauri.
-  We use them unchanged. Their notices belong in the shipped licence list (REL-04).
+  We use them unchanged. The licence list in the installer names them with their source (RELEASE.md).
 - `lightningcss`, used by Vite while building. It is not shipped.
+
+`webview2-com-sys` contains the loader from Microsoft's WebView2 SDK, which has its own BSD-3-Clause text.
+The installer is made with NSIS 3.13 (zlib licence), which the Tauri command downloads while building.
 
 `tauri-plugin-dialog` brings in Tauri's file-system plugin for its own types. Nearfold never starts
 that plugin and gives the window no permission for either.

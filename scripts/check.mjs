@@ -11,6 +11,7 @@ const light = [
   ["Interface tests", "npm run --silent test:ui"],
   ["npm licences", "npm run --silent licenses"],
   ["npm advisories", "npm audit"],
+  ["Licence texts", "node scripts/notices.mjs"],
   // The Rust app embeds the built interface, so this must finish before the Rust checks.
   ["Interface build", "npm run --silent build:ui"],
 ];

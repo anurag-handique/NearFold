@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+#[cfg(windows)]
+mod web;
 mod window;
 
 use nearfold_core::{Engine, SystemFolders};
@@ -61,7 +63,16 @@ fn main() {
                 let scale = window::scale_at(app.handle(), place);
                 config = window::at_place(&config, place, scale);
             }
-            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?
+            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            #[cfg(windows)]
+            let window = match web::environment(&data) {
+                Ok(environment) => window.with_environment(environment),
+                Err(_) => {
+                    web::explain_missing();
+                    std::process::exit(1);
+                }
+            };
+            let window = window
                 .title(nearfold_core::PRODUCT_NAME)
                 .on_navigation(|url| is_app_page(url, tauri::is_dev()))
                 // Hidden until it is in place, so that it does not jump.
@@ -146,6 +157,14 @@ mod tests {
         for forbidden in ["unsafe", "http", "*", "data:"] {
             assert!(!text.contains(forbidden), "policy contains {forbidden}");
         }
+    }
+
+    #[test]
+    fn the_installer_needs_no_administrator_and_downloads_nothing() {
+        let config: Value = serde_json::from_str(include_str!("../bundle.conf.json")).unwrap();
+        let windows = &config["bundle"]["windows"];
+        assert_eq!(windows["webviewInstallMode"]["type"], "skip");
+        assert_eq!(windows["nsis"]["installMode"], "currentUser");
     }
 
     #[test]
