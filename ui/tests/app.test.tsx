@@ -166,6 +166,9 @@ test("a long list keeps loading at its end while a scan changes the index", asyn
   } finally {
     clearInterval(hold);
   }
+  // Back to the top. At its end, the new list would load its next page before the first can be seen.
+  table.scrollTop = 0;
+  table.dispatchEvent(new Event("scroll"));
   // Files were added while the list was open. It keeps its place until asked, then starts afresh.
   await userEvent.click(await screen.findByRole("button", { name: "Update list" }));
   await waitFor(() => expect(screen.getByText("First 100 files")).toBeTruthy());
