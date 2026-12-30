@@ -62,8 +62,8 @@ export function Privacy() {
                 <strong>{status.networkFeatures.join(", ") || "None"}</strong>
               </Line>
               <Line
-                title="Windows web component (WebView2)"
-                detail={`Made by Microsoft. It has its own updates and may connect. ${PRODUCT_NAME} does not control that.`}
+                title="Web component that shows this window"
+                detail="WebView2 on Windows, WebKitGTK on Linux. It made no requests in our last test, but a system update could change that."
               />
             </Panel>
             <Panel title="Stored on this PC">

@@ -54,6 +54,14 @@ index.
 
 The DEB package asks for `libwebkit2gtk-4.1-0` and `libgtk-3-0`, and recommends `libnotify-bin` for
 notifications. The licence texts are in `/usr/share/doc/nearfold/copyright`.
+Tried on Ubuntu 24.04 in a cloud container, 30 December 2026: the DEB (3.9 MiB) installed with apt, its menu
+entry is valid, the window opened without any network, and `apt remove` took out the program only. The
+AppImage (78.8 MiB) opened in extract-and-run mode, because the container has no FUSE.
+
+**Open before anyone gets the AppImage (REL-04).** It carries WebKitGTK, GTK and other system libraries, several
+under the LGPL. `THIRD-PARTY-NOTICES.txt` lists only our own packages, so the notices for those libraries and the
+offer of their source are missing. The DEB does not carry them.
+
 Removing the package leaves the index in `~/.local/share/io.github.anurag-handique.nearfold`.
 
 ## Licence texts

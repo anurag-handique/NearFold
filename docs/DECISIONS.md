@@ -37,7 +37,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** Tauri needs WebKitGTK 4.1 on Linux, which sets the oldest usable distribution.
 - **Recommendation:** CI for tests plus one Ubuntu LTS virtual machine for hands-on checks. DEB and AppImage first, RPM later.
 - **Needed by:** Before stage 0 ends.
-- **Decided:** As recommended, 30 December 2026. Nothing has been run on Linux yet (APP-04).
+- **Decided:** As recommended, 30 December 2026. The tests pass and the window opens on Ubuntu 24.04 in a cloud container (APP-04). A real desktop has not been tried.
 
 ## D-05 Vector search
 

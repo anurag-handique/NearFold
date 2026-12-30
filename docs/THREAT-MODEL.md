@@ -40,7 +40,7 @@ read your files directly anyway. The Privacy Center must say this plainly and of
 
 ## Network
 
-The app's own code opens no connections and has no update check or telemetry. This is **not yet
-verified for the whole application**: the WebView2 runtime is a Microsoft component with its own
-update and service behaviour. Before the Privacy Center claims anything, capture traffic during a
-scan and search, and disable what can be disabled.
+The app's own code opens no connections and has no update check or telemetry. The web component that shows the
+window did contact Microsoft by itself on Windows, until it was started with its network use switched off. The
+measurements, before and after, are in [NETWORK.md](NETWORK.md). The switches are Chromium's and not promised to
+last, so the check has to be repeated for each release and after larger WebView2 updates.

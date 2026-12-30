@@ -1,7 +1,7 @@
 # Nearfold: technical plan
 
-Status, 30 December 2026: stages 0, 1a and 1b are built and tested on Windows. Stage 1c is
-built except for the network capture and the installers. The rest is a proposal.
+Status, 31 December 2026: stages 0, 1a, 1b and 1c are built and tested on Windows, except that the
+installers have not been tried on a real PC. The rest is a proposal, apart from parts of stage 2.
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.
@@ -34,7 +34,7 @@ baseline. The P620 is an entry-level GPU, so plan for CPU inference in Phase 3.
 | Opening a found `.exe` or script | The app would execute indexed content | Offer "Show in folder" only for executable types |
 | WebView2 and Linux WebKitGTK differences | Layout and behaviour drift | Test both; no engine-specific features |
 | PDF, OCR and office parsing (Phase 2) | Crashes or memory blow-ups on bad input | Separate worker process with memory and time limits |
-| Linux cannot be tested here yet | "Cross-platform" would be unproven | Needs WSL, a VM or CI before any Linux claim |
+| Linux is tested only in a cloud container | A real desktop can behave differently | Try a virtual machine or PC before calling it supported |
 | Name "Nearfold" | Web addresses and trademark registers not checked | Check both before publishing |
 
 "99.9% accuracy" applies where it can be measured: index completeness against the disk, duplicate

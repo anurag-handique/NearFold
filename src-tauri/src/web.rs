@@ -71,3 +71,24 @@ pub fn explain_missing() {
     // SAFETY: both texts live until the person has closed the message.
     unsafe { MessageBoxW(None, &text, &title, MB_OK | MB_ICONERROR) };
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each of these stopped something that was measured. See docs/NETWORK.md before changing one.
+    #[test]
+    fn the_web_component_is_kept_off_the_network() {
+        for needed in [
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--no-proxy-server",
+            "--host-resolver-rules=\"MAP * ~NOTFOUND\"",
+        ] {
+            assert!(ARGUMENTS.contains(&needed), "{needed}");
+        }
+        assert!(ARGUMENTS[0].contains("msSmartScreenProtection"));
+        // The window is started by this file and nowhere else.
+        assert!(include_str!("main.rs").contains("window.with_environment(environment)"));
+    }
+}
