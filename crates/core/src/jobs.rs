@@ -9,6 +9,7 @@ use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
 use crate::notices::{self, Ended, Notify};
+use crate::organise::{self, Organise};
 use crate::platform;
 use crate::policy::{Policy, SystemFolders};
 use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
@@ -23,7 +24,7 @@ use std::time::Instant;
 /// The job that has its turn.
 pub struct Active {
     pub job: i64,
-    kind: JobKind,
+    pub kind: JobKind,
     /// `None` when the job is about every folder.
     pub root: Option<i64>,
     pub control: Arc<Control>,
@@ -34,6 +35,7 @@ pub struct Active {
 enum Task {
     Scan(Box<Scan>),
     Copies(Box<Compare>),
+    Moves(Box<Organise>),
 }
 
 /// What the jobs and the index both need.
@@ -79,6 +81,9 @@ impl Queue {
         // because it may be the reason why the app stopped.
         connection.execute_batch(
             "UPDATE scan_jobs SET state = 'interrupted' WHERE state = 'running';
+             -- Files only move while the person is there, so what was left of a move does not go on by itself.
+             UPDATE scan_jobs SET state = 'interrupted'
+                 WHERE kind = 'moves' AND state IN ('queued', 'paused');
              UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
         )?;
         let shared = Arc::new(Shared {
@@ -274,6 +279,7 @@ impl Shared {
             .spawn(move || match task {
                 Task::Scan(scan) => scanner::run(&scan),
                 Task::Copies(compare) => copies::run(&compare),
+                Task::Moves(moves) => organise::run(&moves),
             });
         match started {
             Ok(thread) => drop(thread.join()),
@@ -389,6 +395,18 @@ impl Shared {
                     log,
                 };
                 (None, Task::Copies(Box::new(compare)))
+            }
+            JobKind::Moves => {
+                let moves = Organise {
+                    index: self.path.clone(),
+                    data: self.data.clone(),
+                    job,
+                    root,
+                    control: Arc::clone(&control),
+                    damaged,
+                    log,
+                };
+                (Some(root), Task::Moves(Box::new(moves)))
             }
         };
         Ok(Active {

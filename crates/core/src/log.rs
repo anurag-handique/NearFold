@@ -50,6 +50,13 @@ pub enum Event<'a> {
         skipped: i64,
         ms: u128,
     },
+    MovesEnded {
+        job: i64,
+        state: &'static str,
+        files: i64,
+        skipped: i64,
+        ms: u128,
+    },
     IndexDeleted,
     IndexRebuilt,
 }
@@ -112,6 +119,13 @@ impl Log {
                 skipped,
                 ms,
             } => format!("finding copies {job} {state}: {files} files, {skipped} skipped, {ms} ms"),
+            Event::MovesEnded {
+                job,
+                state,
+                files,
+                skipped,
+                ms,
+            } => format!("moving files {job} {state}: {files} moved, {skipped} left, {ms} ms"),
             Event::IndexDeleted => "index deleted".into(),
             Event::IndexRebuilt => "index rebuilt".into(),
         };

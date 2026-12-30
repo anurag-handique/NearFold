@@ -113,12 +113,58 @@ pub fn inspect(path: &Path) -> io::Result<OnDisk> {
             Kind::Link
         } else if metadata.is_file() {
             Kind::File
+        } else if metadata.is_dir() {
+            Kind::Folder
         } else {
             Kind::Other
         },
         attributes: 0,
         executable: metadata.mode() & 0o111 != 0,
     })
+}
+
+/// Opens a file to know it by its identity while it is moved. Here another program that uses it is no
+/// obstacle.
+pub fn take_to_move(path: &Path) -> io::Result<(File, PathBuf)> {
+    open_to_read(path)
+}
+
+/// Gives a file from `take_to_move` a new place on the same drive. Never replaces a file and never copies one
+/// to another drive; a drive that cannot promise that gives an error. The name is checked against the open
+/// file right before, but Linux leaves a short gap between the two.
+#[allow(unsafe_code)]
+pub fn move_held(file: &File, from: &Path, to: &Path) -> io::Result<()> {
+    use std::ffi::{CString, c_char, c_int, c_uint};
+    unsafe extern "C" {
+        fn renameat2(
+            from_folder: c_int,
+            from: *const c_char,
+            to_folder: c_int,
+            to: *const c_char,
+            flags: c_uint,
+        ) -> c_int;
+    }
+    const AT_FDCWD: c_int = -100;
+    const RENAME_NOREPLACE: c_uint = 1;
+    if file_id(&fs::symlink_metadata(from)?) != file_id(&file.metadata()?) {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    let from = CString::new(from.as_os_str().as_bytes())?;
+    let to = CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: both names are valid and end with a zero, and the call only reads them.
+    let result = unsafe {
+        renameat2(
+            AT_FDCWD,
+            from.as_ptr(),
+            AT_FDCWD,
+            to.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    };
+    if result != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 /// Opens a file for reading only. Also gives its true path. Refuses a link and anything that is not an

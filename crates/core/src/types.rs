@@ -50,6 +50,8 @@ pub enum JobKind {
     Scan,
     /// Finds exact copies in every folder. Its `root_id` is 0.
     Copies,
+    /// Moves the files a person approved, or moves them back.
+    Moves,
 }
 
 impl JobKind {
@@ -58,11 +60,12 @@ impl JobKind {
         match self {
             Self::Scan => "scan",
             Self::Copies => "copies",
+            Self::Moves => "moves",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        [Self::Scan, Self::Copies]
+        [Self::Scan, Self::Copies, Self::Moves]
             .into_iter()
             .find(|kind| kind.as_str() == text)
     }
@@ -306,4 +309,102 @@ pub struct WindowPlace {
     pub width: u32,
     pub height: u32,
     pub maximized: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SortBy {
+    /// Into folders such as Documents and Pictures.
+    Type,
+    /// Into folders such as 2025-03, by the date a file was last changed.
+    Month,
+}
+
+impl SortBy {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Type => "type",
+            Self::Month => "month",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Self {
+        match text {
+            "month" => Self::Month,
+            _ => Self::Type,
+        }
+    }
+}
+
+/// A folder with files of its own, which can be organised.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LooseFolder {
+    pub id: i64,
+    pub display_path: String,
+    pub files: i64,
+}
+
+/// What would move where. Nothing has happened yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    pub id: i64,
+    pub folder: String,
+    pub by: SortBy,
+    pub items: Vec<PlanItem>,
+    /// There are more files than one plan holds.
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanItem {
+    pub number: i64,
+    pub name: String,
+    /// Inside the folder that is organised.
+    pub new_folder: String,
+    pub new_name: String,
+    /// The name is taken there, so the file would get a new one.
+    pub renamed: bool,
+    /// Why it cannot be moved at all.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChangeState {
+    Moving,
+    Undoing,
+    Ended,
+}
+
+/// One approved plan, with what became of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    pub id: i64,
+    pub by: SortBy,
+    pub folder: String,
+    pub created_ms: i64,
+    pub state: ChangeState,
+    /// In their new place now. These can be moved back.
+    pub moved: i64,
+    /// Never moved.
+    pub kept: i64,
+    /// Back in their old place.
+    pub returned: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeItem {
+    pub id: i64,
+    /// Inside the approved folder, with '/' between names.
+    pub from: String,
+    pub to: String,
+    /// `waiting`, `moving`, `moved`, `kept`, `returning` or `returned`.
+    pub state: String,
+    /// A fixed word that says why the last step was not done.
+    pub reason: Option<String>,
 }
