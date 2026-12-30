@@ -12,16 +12,18 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `add_root` | none | `Root` or `null` | Built. Rust opens the system folder picker. `null` means cancelled. A folder inside, or around, one already listed is refused |
 | `list_roots` | none | `Root[]` | Built |
 | `remove_root` | `rootId` | nothing | Built. Removes index entries only. Refused during a scan. Confirm in the interface |
-| `list_exclusions`, `add_exclusion`, `remove_exclusion` | `rootId` or `null`, kind, pattern; or an exclusion ID | `Exclusion[]` | In the core only, no command yet. `null` applies everywhere |
+| `list_exclusions` | none | `Exclusion[]` | Built |
+| `add_exclusion` | `rootId` or `null`, `kind`, `pattern` | `Exclusion` | Built. Returns the new rule. `null` applies everywhere. A rule that is already there is refused. Takes effect at the next scan |
+| `remove_exclusion` | `exclusionId` | nothing | Built. The files come back at the next scan |
 | `start_scan` | `rootId` | `ScanJob` | Built. Returns at once. One scan runs at a time for all folders and none is queued: `ALREADY_RUNNING` if one is active |
 | `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Built. Safe to call twice |
 | `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Built. Newest first. A running job carries live numbers |
 | `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | Built |
 | `search_files` | `SearchQuery` | `Page<FileRow>` | Built. 100 rows a page by default, 500 at most |
-| `get_file` | `fileId` | `FileDetails` | |
-| `open_file` | `fileId` | nothing | `NOT_OPENABLE` for programs and scripts |
-| `reveal_file` | `fileId` | nothing | Shows the file in its folder |
-| `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys are refused. In the core only, no command yet: see below |
+| `get_file` | `fileId` | `FileDetails` | Built. From the index; the disk is not touched |
+| `open_file` | `fileId` | nothing | Built. Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
+| `reveal_file` | `fileId` | nothing | Built. The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Built. Unknown keys and values are refused |
 | `get_privacy_status` | none | `PrivacyStatus` | Built. Storage paths, index size, network features, encryption |
 | `reset_index` | `confirm: true` | nothing | Built. Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | `rootId?` | `StorageSummary` | Stage 1c |
@@ -31,7 +33,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 stage 1c needs a migration for it.
 
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
-`off`. The core supports `scan.skipSystem`, `scan.skipHidden` and `privacy.redactLogs` so far.
+`off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
+`general.rememberWindow`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
+`privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone` and
+`general.lastScreen` are remembered and not shown.
 
 ## Progress
 
@@ -80,6 +85,16 @@ type FileRow = {
   size: number; modifiedMs: number | null; missing: boolean; cloudOnly: boolean;
 };
 
+type FileDetails = FileRow & {
+  createdMs: number | null;
+  openable: boolean;           // false for programs, scripts and unclear types
+};
+
+type Exclusion = {
+  id: number; rootId: number | null;
+  kind: "path" | "dir_name" | "extension"; pattern: string;
+};
+
 type AppError = { code: ErrorCode; message: string };
 type ErrorCode =
   | "NOT_FOUND" | "NOT_ALLOWED" | "PERMISSION_DENIED" | "UNAVAILABLE"
@@ -94,7 +109,6 @@ type ErrorCode =
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.
-- `NOT_OPENABLE` arrives with `open_file` in stage 1b.
 
 `message` is plain text for the person. It must not contain file contents or a stack trace.
 

@@ -15,7 +15,7 @@ in `Cargo.lock` and `package-lock.json`.
 | rusqlite, `bundled` and `functions` (stage 1a) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 | Yes |
 | crossbeam-channel (stage 1a) | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue | Yes |
 | serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
-| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files | Yes, on Windows |
+| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b) | Yes, on Windows |
 | @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
 | lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
 | tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |

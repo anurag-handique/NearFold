@@ -1,11 +1,13 @@
 //! Finds files by name and folder. Everything typed is passed as a bound value, never as SQL.
 
 use crate::error::{Error, Result};
+use crate::opening;
 use crate::platform;
-use crate::types::{FileRow, Page, SearchQuery, Sort};
+use crate::settings;
+use crate::types::{FileDetails, FileRow, Page, SearchQuery, Sort};
 use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::Value;
-use rusqlite::{Connection, Row, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 const DEFAULT_LIMIT: u32 = 100;
 const MAX_LIMIT: u32 = 500;
@@ -111,6 +113,29 @@ fn check(query: &SearchQuery) -> Result<()> {
     Ok(())
 }
 
+const ONE_FILE: &str =
+    "SELECT f.id, f.name, r.path, d.rel_path, f.ext, f.size, f.modified_ns, f.os_attributes,
+            r.status = 'unavailable', f.created_ns
+     FROM files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id
+     WHERE f.id = ?1 AND f.missing_ns IS NULL";
+
+pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>> {
+    let mut select = connection.prepare_cached(ONE_FILE)?;
+    let found = select.query_row([file], |row| {
+        let file = read_row(row)?;
+        Ok(FileDetails {
+            created_ms: row.get::<_, Option<i64>>(9)?.map(to_ms),
+            openable: opening::is_openable(&file.name),
+            file,
+        })
+    });
+    Ok(found.optional()?)
+}
+
+fn to_ms(ns: i64) -> i64 {
+    ns.div_euclid(1_000_000)
+}
+
 pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileRow>> {
     check(query)?;
     let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
@@ -150,6 +175,13 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         ));
     }
 
+    if !settings::is_on(connection, settings::INCLUDE_OFFLINE)? {
+        conditions.push(
+            "f.dir_id IN (SELECT d.id FROM directories d JOIN scan_roots r ON r.id = d.root_id
+                WHERE r.status <> 'unavailable')"
+                .to_owned(),
+        );
+    }
     if let Some(root) = query.root_id {
         conditions.push(format!(
             "f.dir_id IN (SELECT id FROM directories WHERE root_id = {})",
@@ -211,12 +243,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         .prepare_cached(&sql)?
         .query_map(params_from_iter(values), |row| row.get(0))?
         .collect::<rusqlite::Result<Vec<i64>>>()?;
-    let mut details = moment.prepare_cached(
-        "SELECT f.id, f.name, r.path, d.rel_path, f.ext, f.size, f.modified_ns, f.os_attributes,
-                r.status = 'unavailable'
-         FROM files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id
-         WHERE f.id = ?1",
-    )?;
+    let mut details = moment.prepare_cached(ONE_FILE)?;
     let mut items = ids
         .iter()
         .map(|id| details.query_row([id], read_row))
@@ -237,9 +264,7 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<FileRow> {
         display_folder: platform::display_folder(&root, &relative),
         extension: row.get(4)?,
         size: row.get(5)?,
-        modified_ms: row
-            .get::<_, Option<i64>>(6)?
-            .map(|ns| ns.div_euclid(1_000_000)),
+        modified_ms: row.get::<_, Option<i64>>(6)?.map(to_ms),
         cloud_only: platform::is_cloud_only(row.get(7)?),
         missing: row.get(8)?,
     })

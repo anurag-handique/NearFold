@@ -1,12 +1,13 @@
 //! Linux. Not yet compiled or run by us; see APP-04 in docs/FEATURES.md.
 
-use super::{Listed, list_with_std};
-use std::ffi::OsStr;
-use std::fs::{self, Metadata};
+use super::{Kind, Listed, OnDisk, list_with_std};
+use std::ffi::{OsStr, OsString};
+use std::fs::{self, File, Metadata};
 use std::io;
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 pub fn raw_bytes(name: &OsStr) -> Vec<u8> {
     name.as_bytes().to_vec()
@@ -85,6 +86,70 @@ pub fn system_folders() -> Vec<PathBuf> {
 }
 
 pub const SYSTEM_FOLDER_NAMES: &[&str] = &["lost+found"];
+
+/// A path as it was stored: text, plus the exact bytes when the text is not enough.
+pub fn stored_path(text: &str, raw: Option<&[u8]>) -> PathBuf {
+    match raw {
+        Some(raw) => OsString::from_vec(raw.to_vec()).into(),
+        None => text.into(),
+    }
+}
+
+/// Linux lets a folder be moved while it is open, so the time between check and use stays a gap.
+pub fn hold_folder(path: &Path) -> io::Result<(File, PathBuf)> {
+    Ok((File::open(path)?, fs::canonicalize(path)?))
+}
+
+pub fn inspect(path: &Path) -> io::Result<OnDisk> {
+    let metadata = fs::symlink_metadata(path)?;
+    let folder = fs::canonicalize(path.parent().unwrap_or(Path::new("/")))?;
+    Ok(OnDisk {
+        path: folder.join(path.file_name().unwrap_or_default()),
+        kind: if metadata.is_symlink() {
+            Kind::Link
+        } else if metadata.is_file() {
+            Kind::File
+        } else {
+            Kind::Other
+        },
+        attributes: 0,
+        executable: metadata.mode() & 0o111 != 0,
+    })
+}
+
+pub fn is_plain(_path: &Path) -> bool {
+    true
+}
+
+/// The list of refused types and the executable mark decide here.
+pub fn would_run(_extension: &str) -> bool {
+    false
+}
+
+pub fn has_no_app(_error: &io::Error) -> bool {
+    false
+}
+
+pub fn open_with_usual_app(path: &Path) -> io::Result<()> {
+    xdg_open(path)
+}
+
+/// Opens the folder. Selecting the file in it would need a D-Bus library.
+pub fn show_in_folder(path: &Path) -> io::Result<()> {
+    xdg_open(path.parent().unwrap_or(path))
+}
+
+/// The path is one argument of its own, and it is absolute, so it cannot be taken for an option.
+fn xdg_open(path: &Path) -> io::Result<()> {
+    let mut child = Command::new("xdg-open")
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
 
 pub fn is_in_use(_error: &io::Error) -> bool {
     false

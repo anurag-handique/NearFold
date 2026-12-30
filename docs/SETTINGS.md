@@ -110,6 +110,8 @@ screen.
 | Check for updates | On, off | Off | 7 | `privacy.updateCheck` |
 | Allow model downloads | Ask each time, never | Never | 3 | `privacy.modelDownloads` |
 
+Deleting the index also deletes the folder list, the skip rules and these settings.
+
 The Privacy screen shows the facts. This section holds the controls, and each links to the other.
 
 ## Shortcuts

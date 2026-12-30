@@ -82,6 +82,15 @@ pub enum Listed {
     Failed(OsString, io::Error),
 }
 
+/// What is really at a path, found without following a link and without reading the file.
+pub struct OnDisk {
+    pub path: std::path::PathBuf,
+    pub kind: Kind,
+    pub attributes: u32,
+    /// Marked as a program, on systems that have such a mark.
+    pub executable: bool,
+}
+
 /// Lists a folder with the standard library: Linux, and drives without the faster Windows call.
 fn list_with_std(path: &std::path::Path, visit: &mut dyn FnMut(Listed) -> bool) -> io::Result<()> {
     for entry in std::fs::read_dir(path)? {

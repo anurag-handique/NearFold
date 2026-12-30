@@ -261,3 +261,32 @@ fn impossible_searches_are_refused() {
     };
     assert!(find(&setup.engine, &query).is_empty());
 }
+
+#[test]
+fn files_on_a_missing_drive_can_be_left_out() {
+    let setup = scanned(&["away.txt"]);
+    let here = setup.temp.path().join("here");
+    std::fs::create_dir(&here).unwrap();
+    std::fs::write(here.join("here.txt"), "x").unwrap();
+    let root = setup.engine.with(|index| index.add_root(&here)).unwrap();
+    setup.scan(&root);
+    let include = |value| {
+        setup
+            .engine
+            .with(|index| index.set_setting("search.includeOffline", value))
+            .unwrap();
+    };
+    include("off");
+    assert_eq!(setup.names(""), ["away.txt", "here.txt"]);
+
+    std::fs::rename(&setup.files, setup.temp.path().join("unplugged")).unwrap();
+    let roots = setup.engine.with(|index| index.list_roots()).unwrap();
+    let gone = roots.iter().find(|other| other.id != root.id).unwrap();
+    setup.scan(gone);
+    for text in ["", "txt", "ay"] {
+        assert!(!setup.names(text).contains(&"away.txt".into()), "{text}");
+    }
+    include("on");
+    assert_eq!(setup.names(""), ["away.txt", "here.txt"]);
+    assert!(setup.find("away")[0].missing);
+}

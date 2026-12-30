@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SystemFolders};
+use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SystemFolders, WindowPlace};
 use std::fs;
 use std::path::Path;
 
@@ -214,14 +214,14 @@ fn hidden_files_are_skipped_until_asked_for() {
 fn settings_start_safe_and_unknown_ones_are_refused() {
     let setup = Setup::new();
     let settings = setup.engine.with(|index| index.get_settings()).unwrap();
-    assert_eq!(
-        Vec::from_iter(settings),
-        [
-            ("privacy.redactLogs", "on"),
-            ("scan.skipHidden", "on"),
-            ("scan.skipSystem", "on")
-        ]
-    );
+    // Protections and scanning rules are on, and nothing is off except the note about Welcome.
+    for (key, value) in &settings {
+        assert_eq!(value == "off", *key == "general.welcomeDone", "{key}");
+    }
+    for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
+        assert_eq!(settings[key], "on");
+    }
+    assert_eq!(settings.len(), 20);
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))
@@ -230,7 +230,15 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     for (key, value) in [
         ("network.on", "on"),
         ("index.ready", "off"),
+        ("window.place", "0 0 1 1 0"),
         ("scan.skipHidden", "maybe"),
+        ("scan.skipHidden", "ON"),
+        ("scan.skipHidden", ""),
+        ("appearance.textSize", "110"),
+        ("general.lastScreen", ""),
+        ("general.lastScreen", "Files"),
+        ("general.lastScreen", "../files"),
+        ("general.lastScreen", "abcdefghijklmnopqrstuvwxyz"),
     ] {
         let error = setup
             .engine
@@ -238,4 +246,85 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidInput);
     }
+}
+
+#[test]
+fn settings_and_the_window_place_survive_a_restart() {
+    let temp = tempfile::tempdir().unwrap();
+    let place = WindowPlace {
+        x: -1200,
+        y: 40,
+        width: 1300,
+        height: 800,
+        maximized: true,
+    };
+    let changes = [
+        ("appearance.theme", "dark"),
+        ("appearance.textSize", "150"),
+        ("search.sort", "modified"),
+        ("general.welcomeDone", "on"),
+        ("general.lastScreen", "activity"),
+    ];
+    let engine = open(temp.path());
+    engine
+        .with(|index| {
+            assert_eq!(index.window_place()?, None);
+            for (key, value) in changes {
+                assert_eq!(index.set_setting(key, value)?[key], value);
+            }
+            index.set_window_place(&place)
+        })
+        .unwrap();
+    drop(engine);
+    let engine = open(temp.path());
+    let settings = engine.with(|index| index.get_settings()).unwrap();
+    for (key, value) in changes {
+        assert_eq!(settings[key], value);
+    }
+    assert!(!settings.contains_key("window.place"));
+    engine
+        .with(|index| {
+            assert_eq!(index.window_place()?, Some(place));
+            // Turned off, the place is forgotten and no new one is kept.
+            index.set_setting("general.rememberWindow", "off")?;
+            index.set_window_place(&place)?;
+            assert_eq!(index.window_place()?, None);
+            index.set_setting("general.rememberWindow", "on")?;
+            assert_eq!(index.window_place()?, None);
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn skip_rules_are_checked_and_not_added_twice() {
+    let setup = Setup::new();
+    let root = setup.add();
+    let add = |root, kind, pattern: &str| {
+        setup
+            .engine
+            .with(|index| index.add_exclusion(root, kind, pattern))
+    };
+    let rule = add(Some(root.id), ExclusionKind::Extension, ".Bak").unwrap();
+    assert_eq!(
+        (rule.pattern.as_str(), rule.root_id),
+        ("bak", Some(root.id))
+    );
+    // The same rule for every folder is a different rule.
+    add(None, ExclusionKind::Extension, "bak").unwrap();
+    for (root, kind, pattern) in [
+        (Some(root.id), ExclusionKind::Extension, "BAK"),
+        (None, ExclusionKind::Extension, "*"),
+        (None, ExclusionKind::DirName, "a/b"),
+        (None, ExclusionKind::Path, "not a full path"),
+        (None, ExclusionKind::Path, " "),
+    ] {
+        let error = add(root, kind, pattern).unwrap_err();
+        assert_eq!(error.code, ErrorCode::InvalidInput, "{pattern}");
+    }
+    let error = add(Some(999), ExclusionKind::DirName, "Old").unwrap_err();
+    assert_eq!(error.code, ErrorCode::NotFound);
+    let remove = |id| setup.engine.with(|index| index.remove_exclusion(id));
+    remove(rule.id).unwrap();
+    assert_eq!(remove(rule.id).unwrap_err().code, ErrorCode::NotFound);
 }

@@ -14,6 +14,7 @@ pub enum ErrorCode {
     Unavailable,
     AlreadyRunning,
     InvalidInput,
+    NotOpenable,
     IndexDamaged,
     IndexTooNew,
     Internal,

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod window;
 
 use nearfold_core::{Engine, SystemFolders};
 use tauri::{Manager, Url, WebviewWindowBuilder};
@@ -21,6 +22,14 @@ fn main() {
             commands::list_scan_jobs,
             commands::list_scan_errors,
             commands::search_files,
+            commands::list_exclusions,
+            commands::add_exclusion,
+            commands::remove_exclusion,
+            commands::get_file,
+            commands::open_file,
+            commands::reveal_file,
+            commands::get_settings,
+            commands::set_setting,
             commands::get_privacy_status,
             commands::reset_index,
         ])
@@ -32,11 +41,16 @@ fn main() {
                 SystemFolders::of_this_computer(),
             )));
 
-            let window = &app.config().app.windows[0];
-            WebviewWindowBuilder::from_config(app.handle(), window)?
+            let config = &app.config().app.windows[0];
+            let window = WebviewWindowBuilder::from_config(app.handle(), config)?
                 .title(nearfold_core::PRODUCT_NAME)
                 .on_navigation(|url| is_app_page(url, tauri::is_dev()))
+                // Hidden until it is in place, so that it does not jump.
+                .visible(false)
                 .build()?;
+            window::restore(&window, app.handle());
+            window::remember(&window, app.handle());
+            window.show()?;
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -85,7 +99,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 12);
+        assert_eq!(permissions.len(), 20);
         assert!(capability.get("remote").is_none());
     }
 

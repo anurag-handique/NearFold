@@ -2,10 +2,10 @@
 
 use crate::error::{Error, ErrorCode, Result};
 use crate::platform::{self, Entry, Kind};
-use crate::settings::{self, Setting};
+use crate::settings;
 use crate::types::Exclusion;
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 const DEFAULT_NAMES: &[&str] = &["node_modules", "__pycache__", ".git", ".cache"];
 const DEFAULT_EXTENSIONS: &[&str] = &["tmp", "temp", "crdownload", "part", "partial"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExclusionKind {
     /// One folder or file, by its full path.
@@ -107,6 +107,20 @@ pub fn approve_root(
     Ok(canonical)
 }
 
+/// Confirms that an approved folder is still there, on the same drive, and not a link elsewhere.
+pub fn check_root(path: &Path, volume: Option<&str>) -> std::result::Result<PathBuf, &'static str> {
+    let canonical = fs::canonicalize(path).map_err(|error| match error.kind() {
+        std::io::ErrorKind::PermissionDenied => "permission_denied",
+        _ => "root_unavailable",
+    })?;
+    let found = platform::volume_id(&canonical).map_err(|_| "root_unavailable")?;
+    if path_key(&canonical) == path_key(path) && (volume.is_none() || volume == found.as_deref()) {
+        Ok(canonical)
+    } else {
+        Err("root_replaced")
+    }
+}
+
 /// Checks a skip rule and puts it in the form it is stored in.
 pub fn clean_pattern(kind: ExclusionKind, pattern: &str) -> Result<String> {
     let text = pattern.trim();
@@ -115,12 +129,14 @@ pub fn clean_pattern(kind: ExclusionKind, pattern: &str) -> Result<String> {
     }
     match kind {
         ExclusionKind::Path => {
-            if !Path::new(text).is_absolute() {
+            let path = Path::new(text);
+            if !path.is_absolute() || path.components().any(|part| part == Component::ParentDir) {
                 return Err(Error::invalid("Enter the full path."));
             }
-            Ok(platform::display_path(Path::new(text))
-                .trim_end_matches(std::path::MAIN_SEPARATOR)
-                .to_owned())
+            // One spelling: this system's separators, and none at the end.
+            Ok(platform::display_path(
+                &path.components().collect::<PathBuf>(),
+            ))
         }
         ExclusionKind::DirName | ExclusionKind::Extension => {
             if text.contains(['/', '\\', '*', '?']) {
@@ -128,10 +144,20 @@ pub fn clean_pattern(kind: ExclusionKind, pattern: &str) -> Result<String> {
                     "Enter a plain name, without a path or wildcards.",
                 ));
             }
-            Ok(match kind {
-                ExclusionKind::Extension => text.trim_start_matches('.').to_lowercase(),
-                _ => text.to_owned(),
-            })
+            if kind == ExclusionKind::DirName {
+                return if text.trim_matches('.').is_empty() {
+                    Err(Error::invalid("Enter the name of a folder."))
+                } else {
+                    Ok(text.to_owned())
+                };
+            }
+            let extension = text.trim_start_matches('.').to_lowercase();
+            // Files have one type, the part after the last dot. An empty rule would skip every
+            // file without a type.
+            if extension.is_empty() || extension.contains('.') {
+                return Err(Error::invalid("Enter one file type, such as iso."));
+            }
+            Ok(extension)
         }
     }
 }
@@ -181,13 +207,13 @@ impl Policy {
         own_data: &Path,
     ) -> Result<Self> {
         let mut policy = Self {
-            skip_hidden: settings::get(connection, Setting::SkipHidden)?,
+            skip_hidden: settings::is_on(connection, settings::SKIP_HIDDEN)?,
             names: HashSet::new(),
             extensions: HashSet::new(),
             paths: HashSet::from([path_key(own_data)]),
             has_path_rules: false,
         };
-        if settings::get(connection, Setting::SkipSystem)? {
+        if settings::is_on(connection, settings::SKIP_SYSTEM)? {
             policy
                 .paths
                 .extend(system.0.iter().map(|path| path_key(path)));
@@ -308,7 +334,17 @@ mod tests {
             "Old stuff"
         );
         assert!(clean(ExclusionKind::DirName, r"a\b").is_err());
-        assert!(clean(ExclusionKind::Extension, "*").is_err());
+        for bad in ["*", ".", "..", "tar.gz"] {
+            assert!(clean(ExclusionKind::Extension, bad).is_err(), "{bad}");
+        }
+        assert!(clean(ExclusionKind::DirName, "..").is_err());
+        if cfg!(windows) {
+            assert_eq!(
+                clean(ExclusionKind::Path, "C:/Docs/Old/").unwrap(),
+                r"C:\Docs\Old"
+            );
+            assert!(clean(ExclusionKind::Path, r"C:\Docs\..\Old").is_err());
+        }
         assert!(clean(ExclusionKind::Path, "relative").is_err());
         assert!(clean(ExclusionKind::DirName, "  ").is_err());
     }
