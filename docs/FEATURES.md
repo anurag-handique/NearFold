@@ -74,7 +74,7 @@ for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 ## Stage 2: Documents and content search
 
 - [x] **APP-11 Settings screen with sections, reset, export and import** (should, UI). Only working settings appear; an imported file is validated. Needs APP-10.
-- [ ] **APP-13 Notification choices** (could, UI). File names are hidden unless allowed. Needs APP-11.
+- [x] **APP-13 Notification choices** (could, UI). File names never appear; folder names only if allowed. Needs APP-11.
 - [ ] **SRC-05 Full-text search inside documents** (MVP, must, DOCS). A phrase inside a PDF finds the file, page and snippet. Needs DOC-01, SRC-01.
 - [ ] **DOC-01 Isolated extraction worker with limits** (MVP, must, DOCS). A crashing document does not stop the others. Needs IDX-07.
 - [ ] **DOC-02 Text, Markdown and CSV** (MVP, must, DOCS). Common encodings are read correctly. Needs DOC-01.
