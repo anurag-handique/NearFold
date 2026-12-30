@@ -465,10 +465,14 @@ test("text is found inside documents, shown at its place and can be switched off
   await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
   await waitFor(() => expect(core.settings["search.contents"]).toBe("off"));
   await user.click(rail().getByRole("button", { name: "Files" }));
-  expect(screen.queryByRole("radio", { name: "Inside files" })).toBeNull();
-  await user.keyboard("{Control>},{/Control}");
-  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  // Nothing is stored until the person agrees.
+  screen.getByText(/The index is not encrypted/);
+  await expectAccessible();
+  await user.click(button("Read my documents"));
   await waitFor(() => expect(core.jobs[0]?.kind).toBe("texts"));
+  expect(core.settings["search.contents"]).toBe("on");
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await screen.findByText("Read new and changed documents");
 });
 
 test("nothing about document text is shown while documents are not read", async () => {

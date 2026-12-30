@@ -31,6 +31,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
   const { store } = useApp();
   const { jobs, texts } = useAppState();
   const pane = useSetting("appearance.detailsPane");
+  const on = useSetting("search.contents").value === "on";
   const narrow = useNarrow();
   const actions = useFileActions();
   const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
@@ -74,7 +75,17 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
             )}
           </span>
         </div>
-        {error ? (
+        {!on ? (
+          <Message
+            icon={TextSearch}
+            title="Search inside your files"
+            text="Nearfold can read the text of your documents, so that you find them by what is in them. A copy of the text is kept in the index on this PC. The index is not encrypted."
+          >
+            <Button look="main" onClick={() => void store.setContents(true)}>
+              Read my documents
+            </Button>
+          </Message>
+        ) : error ? (
           <Message icon={TriangleAlert} tone="warning" title="The search did not work" text={error.message}>
             <Button onClick={retry}>Try again</Button>
           </Message>

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod documents;
 #[cfg(windows)]
 mod web;
 mod window;
@@ -60,8 +61,9 @@ fn main() {
                 SystemFolders::of_this_computer(),
                 Parts {
                     notify: Some(Arc::new(move |notice| window::notify(&handle, notice))),
-                    // Documents are only read by a separate program, which is not part of the app yet.
-                    reader: None,
+                    reader: std::env::current_exe()
+                        .ok()
+                        .and_then(|app| documents::Worker::beside(&app)),
                 },
             )));
 

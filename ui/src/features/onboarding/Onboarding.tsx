@@ -115,7 +115,7 @@ function GetStarted({ onBack, onNext }: { onBack(): void; onNext(): void }) {
 
 function ChooseFolders({ onBack, onStart }: { onBack(): void; onStart(): void }) {
   const { store } = useApp();
-  const { roots } = useAppState();
+  const { roots, texts } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -163,7 +163,9 @@ function ChooseFolders({ onBack, onStart }: { onBack(): void; onStart(): void })
       <p className="small muted">System, program and cache folders are skipped. You can change this in Settings.</p>
       <p className="with-icon small muted">
         <Lock className="icon" aria-hidden />
-        The index is stored on this PC and is not encrypted.
+        {texts
+          ? "The index is stored on this PC and is not encrypted. It holds file names and the text of documents, so that both can be searched."
+          : "The index is stored on this PC and is not encrypted."}
       </p>
       <div className="step-footer">
         <Button onClick={onBack}>Back</Button>

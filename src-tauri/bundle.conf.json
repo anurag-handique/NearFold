@@ -8,8 +8,9 @@
     "license": "MIT OR Apache-2.0",
     "category": "Utility",
     "shortDescription": "Find files in the folders you choose, on this computer only",
-    "longDescription": "Nearfold indexes the folders you choose and finds files in them by name, type, size and date. It shows what uses space and finds exact copies. The index stays on this computer.",
+    "longDescription": "Nearfold indexes the folders you choose and finds files in them by name, type, size and date, or by the text inside documents. It shows what uses space and finds exact copies. The index stays on this computer.",
     "useLocalToolsDir": true,
+    "externalBin": ["../target/readers/nearfold-extract-worker", "../target/readers/nearfold-extract-pdf"],
     "resources": {
       "../LICENSE-MIT": "licences/LICENSE-MIT.txt",
       "../LICENSE-APACHE": "licences/LICENSE-APACHE.txt",

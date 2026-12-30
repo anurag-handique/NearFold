@@ -3,6 +3,13 @@ import { formatCount, formatSize, formatWhen, type Formats } from "../shared/for
 
 export type FolderStatus = { tone: "good" | "warning" | "busy" | "plain"; text: string };
 
+/** What a job does, for a sentence, a title and a command. A scan is followed by the name of its folder. */
+export const JOB_NAMES: Record<ScanJob["kind"], { doing: string; paused: string; short: string }> = {
+  scan: { doing: "Scanning", paused: "Scan paused", short: "scanning" },
+  copies: { doing: "Finding exact copies", paused: "Finding copies is paused", short: "finding copies" },
+  texts: { doing: "Reading documents", paused: "Reading documents is paused", short: "reading documents" },
+};
+
 export function folderStatus(root: Root, jobs: readonly ScanJob[]): FolderStatus {
   // The scan itself knows first: the folder's own status can be a moment behind it.
   const last = jobs.find((job) => job.rootId === root.id);
@@ -43,6 +50,7 @@ const REASONS: Record<string, [reason: string, advice: string]> = {
   too_many_entries: ["Too many parts to read safely", "Its name can still be found"],
   suspicious_compression: ["Built in a way that could overload the PC", "Check where the file came from"],
   hostile: ["Built in a way that could harm the PC", "Check where the file came from"],
+  crashed: ["The reader stopped at this file", "Its name can still be found"],
   timed_out: ["Took too long to read", "Its name can still be found"],
   internal: ["The reader stopped at this file", "Its name can still be found"],
   unreadable: ["Could not be read", "Check the drive, then scan again"],

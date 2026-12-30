@@ -14,7 +14,7 @@ const [
 
 const texts = fileURLToPath(new URL("licences/", import.meta.url));
 const kept = (name) => readFileSync(join(texts, name), "utf8");
-const LICENCE_FILE = /^(licen[sc]e|copying|copyright|notice|unlicense)/i;
+const LICENCE_FILE = /^((\w+_)?licen[sc]e|copying|copyright|notice|unlicense)/i;
 
 /** Packages that come without a licence file: a package with the same licence and authors, or a kept text. */
 const ELSEWHERE = {
@@ -23,15 +23,17 @@ const ELSEWHERE = {
   dlopen2_derive: { text: "dlopen2.txt" },
   "libappindicator-sys": { like: "libappindicator" },
   selectors: { like: "cssparser" },
+  taffy: { text: "taffy.txt" },
   "webview2-com": { text: "webview2-rs.txt" },
   "webview2-com-macros": { text: "webview2-rs.txt" },
   "webview2-com-sys": { text: "webview2-rs.txt" },
 };
 
 function licenceFiles(folder) {
-  return readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && LICENCE_FILE.test(entry.name))
-    .map((entry) => readFileSync(join(folder, entry.name), "utf8"));
+  // Fonts and tables inside a package can have a licence of their own, next to them.
+  return readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && LICENCE_FILE.test(entry.name) && !/\.(rs|js|mjs|ts|c|h|py|json|html)$/i.test(entry.name))
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
 }
 
 function rustPackages() {

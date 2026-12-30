@@ -22,6 +22,7 @@ import { useApp, useAppState, useSetting } from "../../app/context";
 import { isActive, openJobs } from "../../app/store";
 import { Dialog } from "../../shared/Dialog";
 import { useAddFolder } from "../use-add-folder";
+import { JOB_NAMES } from "../scan-text";
 
 type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
 
@@ -45,14 +46,14 @@ export function QuickActions({ onClose }: { onClose(): void }) {
     },
     roots.length > 0 && { label: "Show exact copies", icon: Copy, run: () => openStorage("duplicates") },
     job !== undefined && {
-      label: `${job.state === "paused" ? "Resume" : "Pause"} ${job.kind === "copies" ? "finding copies" : "scanning"}`,
+      label: `${job.state === "paused" ? "Resume" : "Pause"} ${JOB_NAMES[job.kind].short}`,
       icon: job.state === "paused" ? Play : Pause,
       keys: "Ctrl+Shift+P",
       run: () => void store.pauseOrResume(),
     },
     open.length > 0 && {
       label:
-        open.length > 1 ? "Cancel all jobs" : open[0]?.kind === "copies" ? "Cancel finding copies" : "Cancel the scan",
+        open.length > 1 ? "Cancel all jobs" : `Cancel ${JOB_NAMES[open[0]?.kind ?? "scan"].short}`,
       icon: CircleSlash,
       run: () => void store.cancel(open),
     },

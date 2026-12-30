@@ -34,7 +34,6 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts } = useAppState();
-  const contents = useSetting("search.contents").value === "on";
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (
@@ -45,7 +44,7 @@ export function Files(props: FilesProps) {
       </Message>
     );
   }
-  return texts && contents && props.search.inside ? <Inside {...props} /> : <Names {...props} />;
+  return texts && props.search.inside ? <Inside {...props} /> : <Names {...props} />;
 }
 
 function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {

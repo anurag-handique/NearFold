@@ -51,6 +51,8 @@ pub trait DocumentReader: Send + Sync {
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> std::result::Result<bool, &'static str>;
+    /// Nothing more to read for now.
+    fn rest(&self) {}
 }
 
 /// The reader itself cannot be used, which says nothing about a document.
@@ -93,6 +95,7 @@ pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) ->
 
 pub fn run(job: &Background, reader: &dyn DocumentReader) {
     job.run(|| read_all(job, reader));
+    reader.rest();
 }
 
 /// Newest files first, because they are the most likely to be looked for. Each document is stored as soon

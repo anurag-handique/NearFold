@@ -27,8 +27,7 @@ const PLACES = [
 /** Only there when the text of documents can be searched. */
 export function WhereToSearch({ search, onChange }: FiltersProps) {
   const { texts } = useAppState();
-  const contents = useSetting("search.contents").value === "on";
-  if (!texts || !contents) return null;
+  if (!texts) return null;
   return (
     <Segments
       label="Search in"

@@ -2261,10 +2261,12 @@ name = "nearfold"
 version = "0.1.0"
 dependencies = [
  "nearfold-core",
+ "nearfold-extract-worker",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tempfile",
  "webview2-com",
  "windows",
 ]

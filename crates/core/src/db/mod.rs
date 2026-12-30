@@ -142,12 +142,21 @@ mod tests {
                         || r.path || x.pattern || s.value
                  FROM files_fts t JOIN files f ON f.id = t.rowid, scan_jobs j, scan_errors e,
                       scan_roots r, exclusions x, app_settings s
-                 WHERE files_fts MATCH '\"name\"'",
+                 WHERE files_fts MATCH '\"name\"' AND s.key = 'appearance.theme'",
                 [],
                 |row| row.get(0),
             )
             .unwrap();
         assert_eq!(kept, "kept name.txt0102-scancompletedin_useC:/atmpdark");
+        // Storing the text of documents was not part of it, so that waits for a yes.
+        let contents: String = upgraded
+            .query_row(
+                "SELECT value FROM app_settings WHERE key = 'search.contents'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(contents, "off");
     }
 
     #[test]
