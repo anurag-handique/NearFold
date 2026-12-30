@@ -1,4 +1,4 @@
--- Nearfold schema v1. docs/schema.sql and crates/core/migrations/0001_init.sql are the same file;
+-- Nearfold schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
 -- a test compares them. Once released, never edit this: add a forward-only migration instead.
 -- The program sets user_version, WAL mode and foreign keys itself, outside these statements.
 -- All times are Unix epoch nanoseconds (UTC). Paths are stored once per directory.
@@ -97,6 +97,17 @@ CREATE TABLE app_settings (
 );
 
 -- Later migrations (not created until the feature exists):
---   v2 extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
---   v3 embeddings, model_registry        v4 operation_history, tags, collections, user_rules
---   v5+ entities, file_entities, file_relationships
+--   extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
+--   embeddings, model_registry, operation_history, tags, collections, user_rules
+--   entities, file_entities, file_relationships
+
+-- Version 2: exact copies and types found by content. Only adds things, so nothing stored is lost.
+
+-- 'copies' compares the files of every folder. root_id cannot be empty in version 1, so such a job
+-- names the first folder there; the program ignores it.
+ALTER TABLE scan_jobs ADD COLUMN kind TEXT NOT NULL DEFAULT 'scan' CHECK (kind IN ('scan','copies'));
+
+-- NULL: not looked at yet. Empty: looked at, not recognised. Otherwise a usual extension, such as 'pdf'.
+ALTER TABLE files ADD COLUMN content_type TEXT;
+
+CREATE INDEX files_quick_hash ON files(size, quick_hash) WHERE quick_hash IS NOT NULL;

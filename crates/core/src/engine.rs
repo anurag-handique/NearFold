@@ -6,9 +6,11 @@ use crate::log::{Event, Log};
 use crate::opening::Launcher;
 use crate::platform;
 use crate::policy::SystemFolders;
+use crate::rebuild;
+use crate::types::{RebuildResult, StorageSummary};
 use std::fs::{self, File, TryLockError};
-use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, RwLock};
 
 pub struct Engine {
@@ -52,7 +54,17 @@ impl Engine {
             .index
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let result = index.as_ref().map_err(Error::clone).and_then(action);
+        let result = index.as_ref().map_err(Error::clone).and_then(|index| {
+            if index.damaged.load(Ordering::Acquire) {
+                return Err(Error::damaged());
+            }
+            let result = action(index);
+            // Damage does not go away, so from now on every use says so.
+            if matches!(&result, Err(error) if error.code == ErrorCode::IndexDamaged) {
+                index.damaged.store(true, Ordering::Release);
+            }
+            result
+        });
         if let Err(error) = &result
             && matches!(error.code, ErrorCode::Internal | ErrorCode::IndexDamaged)
         {
@@ -70,6 +82,57 @@ impl Engine {
     /// Selects a file in the system's file manager. Works for every type.
     pub fn reveal_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
         self.with(|index| index.place_of(id))?.reveal(launcher)
+    }
+
+    /// The type a file's contents show, when its name says otherwise. Reads the first few KiB, once for
+    /// each version of the file.
+    pub fn unexpected_type(&self, id: i64) -> Result<Option<String>> {
+        let peek = self.with(|index| index.peek(id))?;
+        if let Some(known) = peek.known() {
+            return Ok(peek.surprise(Some(known)));
+        }
+        // The index is free while the disk is read.
+        let Some(found) = peek.look() else {
+            return Ok(None);
+        };
+        self.with(|index| index.store_type(&peek, id, found))?;
+        Ok(peek.surprise(Some(found)))
+    }
+
+    pub fn storage_summary(&self) -> Result<StorageSummary> {
+        Ok(self.with(|index| index.storage())?.with_drives())
+    }
+
+    /// Replaces a damaged index with an empty one that keeps the folders, skip rules and settings that
+    /// can be read. The folders must be scanned again. No file outside the data folder is touched.
+    pub fn rebuild_index(&self, confirmed: bool) -> Result<RebuildResult> {
+        if !confirmed {
+            return Err(Error::invalid("Rebuilding the index must be confirmed."));
+        }
+        let mut index = self
+            .index
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let damaged = match index.as_ref() {
+            Ok(index) => index.damaged.load(Ordering::Acquire),
+            Err(error) => error.code == ErrorCode::IndexDamaged,
+        };
+        if !damaged {
+            return Err(Error::invalid("The index is not damaged."));
+        }
+        // Dropping it stops a running job and closes every connection.
+        *index = Err(Error::new(
+            ErrorCode::Unavailable,
+            "The index is being rebuilt.",
+        ));
+        let result = rebuild::rebuild(&self.data);
+        if result.is_ok() {
+            self.log.write(Event::IndexRebuilt);
+        }
+        *index = open_index(&self.data, &self.system, &self.log);
+        let result = result?;
+        index.as_ref().map_err(Error::clone)?;
+        Ok(result)
     }
 
     /// Deletes the index and starts an empty one. Removes only Nearfold's own index files; the
@@ -92,12 +155,7 @@ impl Engine {
             ErrorCode::Unavailable,
             "The index is being deleted.",
         ));
-        let removed = ["index.db-wal", "index.db-shm", "index.db"]
-            .iter()
-            .try_for_each(|name| match fs::remove_file(self.data.join(name)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            });
+        let removed = rebuild::remove(&self.data, rebuild::FILES);
         if removed.is_ok() {
             self.log.write(Event::IndexDeleted);
         }

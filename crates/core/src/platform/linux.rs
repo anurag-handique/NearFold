@@ -1,6 +1,6 @@
 //! Linux. Not yet compiled or run by us; see APP-04 in docs/FEATURES.md.
 
-use super::{Kind, Listed, OnDisk, list_with_std};
+use super::{Facts, Kind, Listed, OnDisk, list_with_std, to_ns};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, Metadata};
 use std::io;
@@ -32,6 +32,9 @@ pub fn file_id(metadata: &Metadata) -> Option<Vec<u8>> {
 pub fn is_hidden(name: &OsStr, _metadata: &Metadata) -> bool {
     name.as_bytes().starts_with(b".")
 }
+
+/// No attribute says this here.
+pub const CLOUD_ONLY: u32 = 0;
 
 pub fn is_cloud_only(_attributes: u32) -> bool {
     false
@@ -115,6 +118,48 @@ pub fn inspect(path: &Path) -> io::Result<OnDisk> {
         attributes: 0,
         executable: metadata.mode() & 0o111 != 0,
     })
+}
+
+/// Opens a file for reading only. Also gives its true path. Refuses a link and anything that is not an
+/// ordinary file.
+pub fn open_to_read(path: &Path) -> io::Result<(File, PathBuf)> {
+    let before = fs::symlink_metadata(path)?;
+    if !before.is_file() {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    let file = File::open(path)?;
+    // A link that took its place in between leads to another file.
+    if file_id(&file.metadata()?) != file_id(&before) {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    Ok((file, fs::canonicalize(path)?))
+}
+
+pub fn facts(file: &File) -> io::Result<Facts> {
+    let metadata = file.metadata()?;
+    Ok(Facts {
+        kind: if metadata.is_file() {
+            Kind::File
+        } else {
+            Kind::Other
+        },
+        size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+        modified_ns: metadata.modified().ok().and_then(to_ns),
+        file_id: file_id(&metadata),
+        attributes: 0,
+    })
+}
+
+/// The mount point that holds a folder. Its size would need another library, so it stays unknown.
+pub fn drive(path: &Path) -> (String, Option<i64>) {
+    let device = |path: &Path| fs::metadata(path).map(|metadata| metadata.dev()).ok();
+    let mut mount = path;
+    if let Some(here) = device(path) {
+        while let Some(parent) = mount.parent().filter(|parent| device(parent) == Some(here)) {
+            mount = parent;
+        }
+    }
+    (display_path(mount), None)
 }
 
 pub fn is_plain(_path: &Path) -> bool {

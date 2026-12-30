@@ -1,4 +1,4 @@
--- Nearfold schema v1. docs/schema.sql and crates/core/migrations/0001_init.sql are the same file;
+-- Nearfold schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
 -- a test compares them. Once released, never edit this: add a forward-only migration instead.
 -- The program sets user_version, WAL mode and foreign keys itself, outside these statements.
 -- All times are Unix epoch nanoseconds (UTC). Paths are stored once per directory.
@@ -97,6 +97,6 @@ CREATE TABLE app_settings (
 );
 
 -- Later migrations (not created until the feature exists):
---   v2 extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
---   v3 embeddings, model_registry        v4 operation_history, tags, collections, user_rules
---   v5+ entities, file_entities, file_relationships
+--   extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
+--   embeddings, model_registry, operation_history, tags, collections, user_rules
+--   entities, file_entities, file_relationships

@@ -95,6 +95,17 @@ pub fn set(connection: &Connection, key: &str, value: &str) -> Result<()> {
     write(connection, key, value)
 }
 
+/// Puts back a setting read from a damaged index. Anything that is not a valid choice is dropped.
+pub fn restore(connection: &Connection, key: &str, value: &str) -> Result<()> {
+    let valid = SETTINGS
+        .iter()
+        .any(|(known, choices)| *known == key && allows(known, choices, value));
+    if valid {
+        write(connection, key, value)?;
+    }
+    Ok(())
+}
+
 pub fn window_place(connection: &Connection) -> Result<Option<WindowPlace>> {
     if !is_on(connection, REMEMBER_WINDOW)? {
         return Ok(None);

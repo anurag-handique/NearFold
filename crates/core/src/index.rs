@@ -1,5 +1,6 @@
 //! One open index: folders, scans, search and settings.
 
+use crate::copies::{self, Compare, Peek};
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
@@ -9,14 +10,15 @@ use crate::policy::{self, ExclusionKind, Policy, SystemFolders};
 use crate::scanner::{self, Control, Scan, Wish, lock};
 use crate::search;
 use crate::settings;
+use crate::storage;
 use crate::types::{
-    Exclusion, FileDetails, FileRow, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError,
-    ScanJob, SearchQuery, WindowPlace,
+    CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow, JobKind, JobState,
+    Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob, SearchQuery, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -24,7 +26,8 @@ const PAGE: i64 = 100;
 
 struct Active {
     job: i64,
-    root: i64,
+    /// `None` when the job is about every folder.
+    root: Option<i64>,
     control: Arc<Control>,
     thread: Option<JoinHandle<()>>,
 }
@@ -38,6 +41,8 @@ pub struct Index {
     reader: Mutex<Connection>,
     active: Mutex<Option<Active>>,
     waiting: Arc<AtomicUsize>,
+    /// Damage found while the index was in use.
+    pub(crate) damaged: Arc<AtomicBool>,
     log: Arc<Log>,
 }
 
@@ -74,6 +79,7 @@ impl Index {
             reader: Mutex::new(reader),
             active: Mutex::new(None),
             waiting: Arc::default(),
+            damaged: Arc::default(),
             log,
         })
     }
@@ -157,10 +163,15 @@ impl Index {
     /// Forgets a folder. Its files are not touched.
     pub fn remove_root(&self, id: i64) -> Result<()> {
         let active = lock(&self.active);
-        if running(&active).is_some_and(|active| active.root == id) {
+        if let Some(active) = running(&active)
+            && active.root.is_none_or(|root| root == id)
+        {
             return Err(Error::new(
                 ErrorCode::AlreadyRunning,
-                "This folder is being scanned. Cancel the scan first.",
+                match active.root {
+                    Some(_) => "This folder is being scanned. Cancel the scan first.",
+                    None => "Nearfold is finding copies. Cancel that first.",
+                },
             ));
         }
         self.change(|connection| {
@@ -232,10 +243,7 @@ impl Index {
     pub fn start_scan(&self, root: i64) -> Result<ScanJob> {
         let mut active = lock(&self.active);
         if running(&active).is_some() {
-            return Err(Error::new(
-                ErrorCode::AlreadyRunning,
-                "Another scan is running.",
-            ));
+            return Err(busy());
         }
         let (scan, job) = self.change(|connection| {
             let (path, volume): (String, Option<String>) = connection
@@ -271,6 +279,7 @@ impl Index {
                 policy,
                 control: Arc::new(Control::new()),
                 waiting: Arc::clone(&self.waiting),
+                damaged: Arc::clone(&self.damaged),
                 log: Arc::clone(&self.log),
             };
             Ok((scan, job))
@@ -282,7 +291,47 @@ impl Index {
             .spawn(move || scanner::run(&scan))?;
         *active = Some(Active {
             job: id,
-            root,
+            root: Some(root),
+            control,
+            thread: Some(thread),
+        });
+        Ok(job)
+    }
+
+    /// Finds exact copies in every folder, in the background. Goes on where an earlier try stopped.
+    pub fn find_duplicates(&self) -> Result<ScanJob> {
+        let mut active = lock(&self.active);
+        if running(&active).is_some() {
+            return Err(busy());
+        }
+        let job = self.change(|connection| {
+            let first: Option<i64> =
+                connection.query_row("SELECT min(id) FROM scan_roots", [], |row| row.get(0))?;
+            let first =
+                first.ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a folder first."))?;
+            connection.execute(
+                "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
+                 VALUES (?1, 'copies', 'running', ?2)",
+                (first, platform::now_ns()),
+            )?;
+            let id = connection.last_insert_rowid();
+            Ok(connection.query_row("SELECT * FROM scan_jobs WHERE id = ?1", [id], read_job)?)
+        })?;
+        let control = Arc::new(Control::new());
+        let compare = Compare {
+            index: self.path.clone(),
+            job: job.id,
+            control: Arc::clone(&control),
+            waiting: Arc::clone(&self.waiting),
+            damaged: Arc::clone(&self.damaged),
+            log: Arc::clone(&self.log),
+        };
+        let thread = std::thread::Builder::new()
+            .name("copies".into())
+            .spawn(move || copies::run(&compare))?;
+        *active = Some(Active {
+            job: job.id,
+            root: None,
             control,
             thread: Some(thread),
         });
@@ -365,6 +414,31 @@ impl Index {
         search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)
     }
 
+    pub fn duplicate_summary(&self) -> Result<DuplicateSummary> {
+        copies::summary(&lock(&self.reader))
+    }
+
+    pub fn list_duplicate_groups(&self, cursor: Option<&str>) -> Result<Page<DuplicateGroup>> {
+        copies::list_groups(&lock(&self.reader), start(cursor)?)
+    }
+
+    /// Every place with the same contents as this file, the file itself included.
+    pub fn list_copies(&self, file: i64, cursor: Option<&str>) -> Result<Page<CopyRow>> {
+        copies::list_copies(&lock(&self.reader), file, start(cursor)?)
+    }
+
+    pub(crate) fn storage(&self) -> Result<storage::Totals> {
+        storage::read(&lock(&self.reader))
+    }
+
+    pub(crate) fn peek(&self, file: i64) -> Result<Peek> {
+        Peek::load(&lock(&self.reader), file)?.ok_or_else(opening::gone)
+    }
+
+    pub(crate) fn store_type(&self, peek: &Peek, file: i64, found: &str) -> Result<()> {
+        self.change(|connection| peek.store(connection, file, found))
+    }
+
     pub(crate) fn place_of(&self, id: i64) -> Result<opening::Place> {
         opening::Place::load(&lock(&self.reader), id)
     }
@@ -429,6 +503,18 @@ fn running(active: &Option<Active>) -> Option<&Active> {
         .filter(|active| !active.control.finished.load(Ordering::Acquire))
 }
 
+fn busy() -> Error {
+    Error::new(
+        ErrorCode::AlreadyRunning,
+        "Nearfold is already scanning or finding copies.",
+    )
+}
+
+/// Where a page of a list that has no lasting order starts.
+fn start(cursor: Option<&str>) -> Result<i64> {
+    Ok(parse_cursor(cursor)?.unwrap_or(0).max(0))
+}
+
 fn to_ms(ns: i64) -> i64 {
     ns.div_euclid(1_000_000)
 }
@@ -436,6 +522,11 @@ fn to_ms(ns: i64) -> i64 {
 fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
     Ok(ScanJob {
         id: row.get("id")?,
+        kind: match row.get::<_, String>("kind")?.as_str() {
+            "copies" => JobKind::Copies,
+            _ => JobKind::Scan,
+        },
+        files_total: None,
         root_id: row.get("root_id")?,
         state: match row.get::<_, String>("state")?.as_str() {
             "running" => JobState::Running,
@@ -467,10 +558,11 @@ fn with_progress(mut job: ScanJob, live: Option<&Active>) -> ScanJob {
             _ => JobState::Running,
         };
         job.files_seen = control.files.load(Ordering::Relaxed);
+        job.files_total = Some(control.total.load(Ordering::Relaxed)).filter(|total| *total >= 0);
         job.bytes_seen = control.bytes.load(Ordering::Relaxed);
         job.errors = control.skipped.load(Ordering::Relaxed);
         job.finished_ms = None;
-        job.current_folder = Some(lock(&control.folder).clone());
+        job.current_folder = active.root.map(|_| lock(&control.folder).clone());
     } else if matches!(job.state, JobState::Running | JobState::Paused) {
         // It ended without being able to record how.
         job.state = JobState::Interrupted;

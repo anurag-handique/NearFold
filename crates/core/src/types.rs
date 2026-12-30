@@ -40,13 +40,26 @@ pub enum JobState {
     Interrupted,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum JobKind {
+    /// Lists the files of one folder.
+    Scan,
+    /// Finds exact copies in every folder. Its `root_id` means nothing.
+    Copies,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanJob {
     pub id: i64,
+    pub kind: JobKind,
     pub root_id: i64,
     pub state: JobState,
     pub files_seen: i64,
+    /// How many files there are to look at. Only while finding copies, once it is known.
+    pub files_total: Option<i64>,
+    /// The size of the files found by a scan, or how much was read to find copies.
     pub bytes_seen: i64,
     /// Everything skipped, links included.
     pub errors: i64,
@@ -135,6 +148,99 @@ pub struct FileDetails {
     pub created_ms: Option<i64>,
     /// False for programs, scripts and unclear types, which can only be shown in their folder.
     pub openable: bool,
+    /// Other files with the same contents, as far as is known.
+    pub copies: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateSummary {
+    /// When copies were last looked for to the end.
+    pub checked_ms: Option<i64>,
+    /// Files were added or changed since, so there may be more copies.
+    pub outdated: bool,
+    pub groups: i64,
+    /// What the copies use beyond one of each.
+    pub extra_bytes: i64,
+    /// Folders whose drive is not there. Their files are left out.
+    pub not_connected: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateGroup {
+    /// One of the files, which stands for the group.
+    pub file_id: i64,
+    pub name: String,
+    pub extension: String,
+    /// Of each file.
+    pub size: i64,
+    pub copies: i64,
+    pub extra_bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyRow {
+    pub id: i64,
+    pub name: String,
+    pub display_folder: String,
+    pub modified_ms: Option<i64>,
+    /// Another name (hard link) of a file listed before it, which uses no extra space.
+    pub same_file: bool,
+}
+
+/// File sizes added up, not space on the disk.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageSummary {
+    pub files: i64,
+    pub bytes: i64,
+    /// The part of `bytes` that is only in the cloud.
+    pub cloud_bytes: i64,
+    pub by_extension: Vec<ExtensionUse>,
+    /// The largest folders directly inside the approved ones.
+    pub by_folder: Vec<FolderUse>,
+    pub by_drive: Vec<DriveUse>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionUse {
+    pub extension: String,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderUse {
+    pub display_path: String,
+    /// The files directly in an approved folder, not those in its folders.
+    pub loose: bool,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveUse {
+    pub name: String,
+    /// The size of the whole drive, when the system says.
+    pub capacity: Option<i64>,
+    pub connected: bool,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+/// What a rebuilt index still knows. A part counts as kept only if all of it could be read.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RebuildResult {
+    pub folders: i64,
+    pub folders_kept: bool,
+    pub rules_kept: bool,
+    pub settings_kept: bool,
 }
 
 /// Where the window was, in physical pixels. The size is that of a window that is not maximized.

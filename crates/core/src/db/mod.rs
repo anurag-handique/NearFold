@@ -6,10 +6,13 @@ use std::path::Path;
 use std::time::Duration;
 
 /// Applied in order. The position in this list, counted from 1, is the version it creates.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_init.sql"),
+    include_str!("../../migrations/0002_copies.sql"),
+];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.
-const APPLICATION_ID: i32 = 0x4E46_4C44;
+pub const APPLICATION_ID: i32 = 0x4E46_4C44;
 
 /// Opens the index, creating or upgrading it when needed.
 pub fn open(path: &Path) -> Result<Connection> {
@@ -52,10 +55,7 @@ fn open_with(path: &Path, migrations: &[&str]) -> Result<Connection> {
     }
     let problem: String = connection.query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
     if problem != "ok" {
-        return Err(Error::new(
-            ErrorCode::IndexDamaged,
-            "The index is damaged. Your files are not affected. Delete the index and scan again.",
-        ));
+        return Err(Error::damaged());
     }
 
     connection.pragma_update(None, "journal_mode", "WAL")?;
@@ -112,6 +112,41 @@ mod tests {
     }
 
     #[test]
+    fn a_version_1_index_keeps_everything_in_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("index.db");
+        let first = open_with(&path, &MIGRATIONS[..1]).unwrap();
+        first
+            .execute_batch(
+                "INSERT INTO scan_roots (id, path, added_ns) VALUES (1, 'C:/a', 5);
+                 INSERT INTO exclusions (root_id, kind, pattern) VALUES (1, 'extension', 'tmp');
+                 INSERT INTO directories VALUES (1, 1, NULL, '', NULL, 1);
+                 INSERT INTO files (id, dir_id, name, size, full_hash, added_scan)
+                     VALUES (7, 1, 'kept name.txt', 3, x'0102', 1);
+                 INSERT INTO scan_jobs (id, root_id, state, started_ns) VALUES (1, 1, 'completed', 9);
+                 INSERT INTO scan_errors (job_id, path, reason) VALUES (1, 'x', 'in_use');
+                 INSERT INTO app_settings VALUES ('appearance.theme', 'dark');",
+            )
+            .unwrap();
+        drop(first);
+
+        let upgraded = open(&path).unwrap();
+        assert_eq!(version(&upgraded), 2);
+        let kept: String = upgraded
+            .query_row(
+                "SELECT f.name || hex(f.full_hash) || ifnull(f.content_type, '-') || j.kind || e.reason
+                        || r.path || x.pattern || s.value
+                 FROM files_fts t JOIN files f ON f.id = t.rowid, scan_jobs j, scan_errors e,
+                      scan_roots r, exclusions x, app_settings s
+                 WHERE files_fts MATCH '\"name\"'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "kept name.txt0102-scanin_useC:/atmpdark");
+    }
+
+    #[test]
     fn a_failed_upgrade_leaves_the_old_version_usable() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("index.db");
@@ -163,7 +198,7 @@ mod tests {
         let documented = include_str!("../../../../docs/schema.sql");
         assert_eq!(
             documented.replace("\r\n", "\n"),
-            MIGRATIONS[0].replace("\r\n", "\n")
+            MIGRATIONS.join("\n").replace("\r\n", "\n")
         );
     }
 }

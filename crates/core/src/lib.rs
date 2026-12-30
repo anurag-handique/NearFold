@@ -1,10 +1,13 @@
 //! Nearfold core library.
 //!
 //! This crate must not depend on Tauri or on the interface, so it can be tested alone.
-//! It reads names, sizes and dates. It never reads a file's contents and never changes a file: the only
+//! It reads names, sizes and dates. Contents are read only to find exact copies, when the person asks for
+//! that, and the first few KiB to recognise the type of a file they select. It never changes a file: the only
 //! files it writes are its own index and log, in the data folder it is given. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
+mod content;
+mod copies;
 mod db;
 mod engine;
 mod error;
@@ -13,9 +16,11 @@ mod log;
 mod opening;
 mod platform;
 mod policy;
+mod rebuild;
 mod scanner;
 mod search;
 mod settings;
+mod storage;
 mod types;
 
 pub use engine::Engine;

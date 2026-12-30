@@ -35,6 +35,13 @@ impl Error {
         }
     }
 
+    pub(crate) fn damaged() -> Self {
+        Self::new(
+            ErrorCode::IndexDamaged,
+            "The index is damaged. Your files are not affected. Rebuild the index to go on.",
+        )
+    }
+
     pub(crate) fn invalid(message: &str) -> Self {
         Self::new(ErrorCode::InvalidInput, message)
     }
@@ -52,10 +59,7 @@ impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Self {
         use rusqlite::ErrorCode as Sqlite;
         match error.sqlite_error_code() {
-            Some(Sqlite::DatabaseCorrupt | Sqlite::NotADatabase) => Self::new(
-                ErrorCode::IndexDamaged,
-                "The index is damaged. Your files are not affected. Delete the index and scan again.",
-            ),
+            Some(Sqlite::DatabaseCorrupt | Sqlite::NotADatabase) => Self::damaged(),
             Some(Sqlite::DiskFull) => Self::new(
                 ErrorCode::Unavailable,
                 "The drive that holds the index is full. Your files are not affected.",

@@ -1,7 +1,7 @@
 //! Windows: fast folder listing with file IDs, cloud-only attributes and volume identity.
 #![allow(unsafe_code)]
 
-use super::{Entry, Kind, Listed, OnDisk, list_with_std};
+use super::{Entry, Facts, Kind, Listed, OnDisk, list_with_std};
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -19,9 +19,10 @@ use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_NO_RECALL,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo,
-    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_SEQUENTIAL_SCAN, FILE_ID_BOTH_DIR_INFO,
+    FILE_LIST_DIRECTORY, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdBothDirectoryInfo,
+    FileIdBothDirectoryRestartInfo, GetDiskFreeSpaceExW, GetFileInformationByHandle,
+    GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
 };
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
@@ -180,12 +181,11 @@ pub fn is_hidden(_name: &OsStr, metadata: &Metadata) -> bool {
 }
 
 /// The contents are not on this PC, so reading them would download them.
+pub const CLOUD_ONLY: u32 =
+    FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_OFFLINE;
+
 pub fn is_cloud_only(attributes: u32) -> bool {
-    attributes
-        & (FILE_ATTRIBUTE_RECALL_ON_OPEN
-            | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
-            | FILE_ATTRIBUTE_OFFLINE)
-        != 0
+    attributes & CLOUD_ONLY != 0
 }
 
 /// Listing this folder would ask the cloud service for its contents.
@@ -193,17 +193,90 @@ pub fn is_cloud_only_folder(attributes: u32) -> bool {
     attributes & (FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS) != 0
 }
 
-/// Identifies the drive that holds `path`, to notice a different disk under the same letter.
-pub fn volume_id(path: &Path) -> io::Result<Option<String>> {
-    let folder = open_folder(path)?;
+fn handle_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
     // SAFETY: the structure is plain data, and the handle is open while the call fills it in.
-    let info = unsafe {
+    unsafe {
         let mut info: BY_HANDLE_FILE_INFORMATION = zeroed();
-        if GetFileInformationByHandle(folder.as_raw_handle(), &mut info) == 0 {
+        if GetFileInformationByHandle(file.as_raw_handle(), &mut info) == 0 {
             return Err(io::Error::last_os_error());
         }
-        info
+        Ok(info)
+    }
+}
+
+/// Opens a file for reading only. Also gives its true path. Other programs can still read, change,
+/// rename and delete it meanwhile. Does not follow a link and does not make the cloud send the file; the
+/// caller must look at the facts before reading.
+pub fn open_to_read(path: &Path) -> io::Result<(File, PathBuf)> {
+    let open = |flags| {
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_NO_RECALL | flags)
+            .open(path)
     };
+    let file = open(FILE_FLAG_OPEN_REPARSE_POINT)?;
+    let info = handle_information(&file)?;
+    let real = final_path(&file)?;
+    if info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT == 0
+        || is_cloud_only(info.dwFileAttributes)
+        || file.metadata()?.file_type().is_symlink()
+    {
+        return Ok((file, real));
+    }
+    // Stored in a special way, such as deduplicated by Windows. Opened like this it would give the raw
+    // stored form, so it is opened again in the usual way, and must still be the same file.
+    let usual = open(0)?;
+    let again = handle_information(&usual)?;
+    let id = |info: &BY_HANDLE_FILE_INFORMATION| {
+        (
+            info.dwVolumeSerialNumber,
+            info.nFileIndexHigh,
+            info.nFileIndexLow,
+        )
+    };
+    if id(&again) != id(&info) || final_path(&usual)? != real {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    Ok((usual, real))
+}
+
+pub fn facts(file: &File) -> io::Result<Facts> {
+    let info = handle_information(file)?;
+    let join = |high: u32, low: u32| (i64::from(high) << 32) | i64::from(low);
+    let id = join(info.nFileIndexHigh, info.nFileIndexLow);
+    let modified = info.ftLastWriteTime;
+    Ok(Facts {
+        kind: if file.metadata()?.file_type().is_symlink() {
+            Kind::Link
+        } else if info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
+            Kind::Folder
+        } else {
+            Kind::File
+        },
+        size: join(info.nFileSizeHigh, info.nFileSizeLow),
+        modified_ns: ticks_to_ns(join(modified.dwHighDateTime, modified.dwLowDateTime)),
+        file_id: (id != 0 && id != -1).then(|| id.to_le_bytes().to_vec()),
+        attributes: info.dwFileAttributes,
+    })
+}
+
+/// The drive letter or network share that holds a folder, and its size when it is connected.
+pub fn drive(path: &Path) -> (String, Option<i64>) {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return (display_path(path), None);
+    };
+    let name = display_path(Path::new(prefix.as_os_str()));
+    let root = wide(OsStr::new(&format!(r"{name}\")));
+    let mut size = 0_u64;
+    // SAFETY: the path ends with zero, and the one result asked for is writable.
+    let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), null_mut(), &mut size, null_mut()) };
+    let size = (ok != 0).then(|| i64::try_from(size).unwrap_or(i64::MAX));
+    (name, size)
+}
+
+/// Identifies the drive that holds `path`, to notice a different disk under the same letter.
+pub fn volume_id(path: &Path) -> io::Result<Option<String>> {
+    let info = handle_information(&open_folder(path)?)?;
     Ok(Some(format!("{:08x}", info.dwVolumeSerialNumber)))
 }
 

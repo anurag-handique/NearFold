@@ -40,7 +40,18 @@ pub enum Event<'a> {
     Failed {
         code: ErrorCode,
     },
+    CopiesStarted {
+        job: i64,
+    },
+    CopiesEnded {
+        job: i64,
+        state: &'static str,
+        files: i64,
+        skipped: i64,
+        ms: u128,
+    },
     IndexDeleted,
+    IndexRebuilt,
 }
 
 pub struct Log {
@@ -93,7 +104,16 @@ impl Log {
                 path: at,
             } => format!("scan {job} skipped {reason} {}", path(at)),
             Event::Failed { code } => format!("error {code:?}"),
+            Event::CopiesStarted { job } => format!("finding copies {job} started"),
+            Event::CopiesEnded {
+                job,
+                state,
+                files,
+                skipped,
+                ms,
+            } => format!("finding copies {job} {state}: {files} files, {skipped} skipped, {ms} ms"),
             Event::IndexDeleted => "index deleted".into(),
+            Event::IndexRebuilt => "index rebuilt".into(),
         };
         let mut file = self
             .file

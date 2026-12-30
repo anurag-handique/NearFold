@@ -54,7 +54,7 @@ impl SystemFolders {
 }
 
 /// Compares whole path parts, so `C:\Docs` does not contain `C:\Docs2`.
-fn is_same_or_inside(path: &Path, folder: &Path) -> bool {
+pub fn is_same_or_inside(path: &Path, folder: &Path) -> bool {
     let parts = |path: &Path| -> Vec<String> {
         PathBuf::from(platform::display_path(path))
             .components()
@@ -172,6 +172,17 @@ pub fn add_defaults(connection: &Connection) -> Result<()> {
     for extension in DEFAULT_EXTENSIONS {
         insert.execute((ExclusionKind::Extension.as_str(), extension))?;
     }
+    Ok(())
+}
+
+/// Adds the default rules that are not there yet.
+pub fn add_missing_defaults(connection: &Connection) -> Result<()> {
+    add_defaults(connection)?;
+    connection.execute(
+        "DELETE FROM exclusions WHERE id NOT IN
+             (SELECT min(id) FROM exclusions GROUP BY root_id, kind, pattern)",
+        [],
+    )?;
     Ok(())
 }
 

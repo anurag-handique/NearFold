@@ -384,7 +384,7 @@ impl Place {
     }
 }
 
-fn same(one: &Path, other: &Path) -> bool {
+pub(crate) fn same(one: &Path, other: &Path) -> bool {
     // As paths, so that a separator at the end does not count.
     let key = |path| PathBuf::from(platform::compare_key(&platform::display_path(path)));
     // Names that are not valid Unicode can look alike once they are turned into text.

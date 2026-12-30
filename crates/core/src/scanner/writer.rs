@@ -266,7 +266,8 @@ impl<'a> Writer<'a> {
                     "UPDATE files SET size = ?2, modified_ns = ?3, created_ns = ?4,
                          os_attributes = ?5, file_id = ?6, missing_ns = NULL,
                          quick_hash = iif(?7, NULL, quick_hash),
-                         full_hash = iif(?7, NULL, full_hash)
+                         full_hash = iif(?7, NULL, full_hash),
+                         content_type = iif(?7, NULL, content_type)
                      WHERE id = ?1",
                 )?
                 .execute((
@@ -363,8 +364,8 @@ impl<'a> Writer<'a> {
         )? > 0
         {}
         self.connection.execute(
-            "DELETE FROM scan_jobs WHERE root_id = ?1 AND id NOT IN (
-                 SELECT id FROM scan_jobs WHERE root_id = ?1 ORDER BY id DESC LIMIT ?2)",
+            "DELETE FROM scan_jobs WHERE root_id = ?1 AND kind = 'scan' AND id NOT IN (
+                 SELECT id FROM scan_jobs WHERE root_id = ?1 AND kind = 'scan' ORDER BY id DESC LIMIT ?2)",
             (root, KEPT_JOBS),
         )?;
         self.commit()
@@ -382,7 +383,8 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let last_complete: i64 = self.connection.query_row(
-            "SELECT ifnull(max(id), 0) FROM scan_jobs WHERE root_id = ?1 AND state = 'completed'",
+            "SELECT ifnull(max(id), 0) FROM scan_jobs
+             WHERE root_id = ?1 AND kind = 'scan' AND state = 'completed'",
             [self.scan.root],
             |row| row.get(0),
         )?;

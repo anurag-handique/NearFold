@@ -1,5 +1,6 @@
 //! Finds files by name and folder. Everything typed is passed as a bound value, never as SQL.
 
+use crate::copies;
 use crate::error::{Error, Result};
 use crate::opening;
 use crate::platform;
@@ -126,10 +127,15 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
         Ok(FileDetails {
             created_ms: row.get::<_, Option<i64>>(9)?.map(to_ms),
             openable: opening::is_openable(&file.name),
+            copies: 0,
             file,
         })
     });
-    Ok(found.optional()?)
+    let Some(mut details) = found.optional()? else {
+        return Ok(None);
+    };
+    details.copies = copies::count_others(connection, file)?;
+    Ok(Some(details))
 }
 
 fn to_ms(ns: i64) -> i64 {

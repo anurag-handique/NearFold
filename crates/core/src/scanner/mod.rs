@@ -3,6 +3,8 @@
 mod walk;
 mod writer;
 
+pub use walk::reason;
+
 use crate::db;
 use crate::error::{Error, Result};
 use crate::log::{Event, Log};
@@ -38,6 +40,8 @@ pub struct Control {
     wish: Mutex<Wish>,
     changed: Condvar,
     pub files: AtomicI64,
+    /// Known only while finding copies; below zero otherwise.
+    pub total: AtomicI64,
     pub bytes: AtomicI64,
     pub skipped: AtomicI64,
     pub folder: Mutex<String>,
@@ -51,6 +55,7 @@ impl Control {
             wish: Mutex::new(Wish::Run),
             changed: Condvar::new(),
             files: AtomicI64::new(0),
+            total: AtomicI64::new(-1),
             bytes: AtomicI64::new(0),
             skipped: AtomicI64::new(0),
             folder: Mutex::new(String::new()),
@@ -76,7 +81,7 @@ impl Control {
     }
 
     /// Waits while paused. Returns false when the scan should stop.
-    fn may_continue(&self) -> bool {
+    pub fn may_continue(&self) -> bool {
         let mut wish = lock(&self.wish);
         while *wish == Wish::Pause {
             wish = self
@@ -99,6 +104,8 @@ pub struct Scan {
     pub control: Arc<Control>,
     /// Other threads waiting to write; the scan gives way to them between batches.
     pub waiting: Arc<AtomicUsize>,
+    /// Set when the index turns out to be damaged.
+    pub damaged: Arc<AtomicBool>,
     pub log: Arc<Log>,
 }
 
@@ -175,6 +182,9 @@ pub fn run(scan: &Scan) {
         (Ok(Outcome::RootUnavailable) | Err(_), _) => "failed",
     };
     if let Err(error) = &result {
+        if error.code == crate::ErrorCode::IndexDamaged {
+            scan.damaged.store(true, Ordering::Release);
+        }
         scan.log.write(Event::Failed { code: error.code });
     }
     let available = !matches!(result, Ok(Outcome::RootUnavailable));
