@@ -1,0 +1,155 @@
+// The list is one control with places in it, which <select> cannot show.
+/* oxlint-disable jsx-a11y/prefer-tag-over-role */
+import { FileSearch as FileSearchIcon, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
+import { useCallback, useMemo, useState, type KeyboardEvent, type Ref } from "react";
+import { useNarrow } from "../../app/appearance";
+import { useApp, useAppState, useSetting } from "../../app/context";
+import type { ContentHit } from "../../bridge/types";
+import { Button, Message } from "../../shared/controls";
+import { FileIcon } from "../../shared/file-types";
+import { formatCount } from "../../shared/format";
+import { Details } from "./Details";
+import { Filters, WhereToSearch } from "./Filters";
+import { MarkedText } from "./MarkedText";
+import { placeName } from "./places";
+import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
+import { useFileActions } from "./use-file-actions";
+import { useResults } from "./use-results";
+
+type InsideProps = {
+  search: FileSearch;
+  onChange(change: Partial<FileSearch>): void;
+  overlay: boolean;
+  onOverlay(open: boolean): void;
+  tableRef: Ref<HTMLDivElement>;
+};
+
+const optionId = (hit: ContentHit) => `hit-${hit.id}`;
+
+/** Places inside documents where the text was found, the best match first. */
+export function Inside({ search, onChange, overlay, onOverlay, tableRef }: InsideProps) {
+  const { store } = useApp();
+  const { jobs, texts } = useAppState();
+  const pane = useSetting("appearance.detailsPane");
+  const narrow = useNarrow();
+  const actions = useFileActions();
+  const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
+  const { rows, text, more, error, outdated, loadMore, retry } = useResults(query, store.core.searchContents);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  const at = Math.max(rows?.findIndex((hit) => hit.id === selectedId) ?? 0, 0);
+  const selected = rows?.[at];
+  const goTo = useCallback((hit: ContentHit | undefined) => {
+    if (!hit) return;
+    setSelectedId(hit.id);
+    document.getElementById(optionId(hit))?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+  function onKeyDown(event: KeyboardEvent) {
+    if (!selected || !rows || event.altKey) return;
+    const move: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 };
+    const next = move[event.key];
+    if (next !== undefined && !event.ctrlKey) goTo(rows[next]);
+    else if (event.key === "Enter") void (event.ctrlKey ? actions.reveal : actions.open)(selected.file);
+    else return;
+    event.preventDefault();
+  }
+
+  const reading = jobs.some((job) => job.kind === "texts" && (job.state === "running" || job.state === "queued"));
+  const showPane = selected !== undefined && (narrow ? overlay : pane.value === "on");
+  return (
+    <div className="files" data-pane={showPane ? "wide" : undefined} data-overlay={(showPane && narrow) || undefined}>
+      <h1 className="hidden">Files</h1>
+      <div className="files-main">
+        <div className="filters">
+          <WhereToSearch search={search} onChange={onChange} />
+          <Filters search={search} onChange={onChange} />
+          <span className="filters-end">
+            <output className="small muted">
+              {rows && text.trim() && `${more ? "First " : ""}${formatCount(rows.length, "place")}, best match first`}
+            </output>
+            {outdated && (
+              <Button small icon={RefreshCw} title="The index has changed since this list was made" onClick={retry}>
+                Update list
+              </Button>
+            )}
+          </span>
+        </div>
+        {error ? (
+          <Message icon={TriangleAlert} tone="warning" title="The search did not work" text={error.message}>
+            <Button onClick={retry}>Try again</Button>
+          </Message>
+        ) : rows === null ? null : rows.length > 0 ? (
+          <div
+            // A new search starts at the top.
+            key={text}
+            ref={tableRef}
+            className="hits"
+            role="listbox"
+            aria-label="Places inside files"
+            aria-activedescendant={selected && optionId(selected)}
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+          >
+            {rows.map((hit) => (
+              // The keyboard is handled once for the whole list, above.
+              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
+              <div
+                key={hit.id}
+                id={optionId(hit)}
+                role="option"
+                tabIndex={-1}
+                aria-selected={hit === selected}
+                className="hit"
+                onClick={() => {
+                  setSelectedId(hit.id);
+                  if (narrow) onOverlay(true);
+                }}
+                onDoubleClick={() => void actions.open(hit.file)}
+              >
+                <FileIcon extension={hit.file.extension} />
+                <span className="cut" title={hit.file.displayFolder}>
+                  {hit.file.name}
+                </span>
+                <span className="small muted cut">{placeName(hit.place)}</span>
+                <p>
+                  <MarkedText parts={hit.snippet} />
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : text.trim() ? (
+          <Message
+            icon={FileSearchIcon}
+            title={`“${text.trim()}” was not found inside your files`}
+            text={
+              reading
+                ? "Documents are still being read, so it may appear later."
+                : "Put words in quotation marks to find them next to each other. Pictures of text are not read."
+            }
+          >
+            {hasFilters(search) && <Button onClick={() => onChange(NO_FILTERS)}>Clear filters</Button>}
+          </Message>
+        ) : (
+          <Message
+            icon={TextSearch}
+            title="Search inside your files"
+            text={`Type words or a “phrase in quotation marks”. The text of ${formatCount(texts?.read ?? 0, "document")} can be searched.`}
+          />
+        )}
+        {more && (
+          <div className="buttons">
+            <Button onClick={loadMore}>Show more</Button>
+          </div>
+        )}
+      </div>
+      {showPane && selected && (
+        <Details
+          key={selected.id}
+          file={selected.file}
+          found={{ text, passageId: selected.id }}
+          onClose={narrow ? () => onOverlay(false) : undefined}
+        />
+      )}
+    </div>
+  );
+}

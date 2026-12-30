@@ -433,6 +433,53 @@ test("details tell of copies and of contents that do not fit the name", async ()
   await screen.findByText(/groups of exact copies/);
 });
 
+test("text is found inside documents, shown at its place and can be switched off", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("Invoice-0412-Harbour-Print.pdf", "First page.", "Pay within thirty days.", "<b>Late</b> payment.", "Last page.");
+  core.write("notes.md", "Pay the plumber.");
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await user.click(screen.getByRole("radio", { name: "Inside files" }));
+  screen.getByText(/The text of 2 documents can be searched/);
+  await user.type(screen.getByRole("textbox"), "pay");
+  const list = await screen.findByRole("listbox", { name: "Places inside files" });
+  await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(3));
+  const options = within(list).getAllByRole("option");
+  expect(options[0]?.textContent).toContain("Page 2");
+  expect(options[0]?.querySelector("mark")?.textContent).toBe("Pay");
+  // The preview starts at the place that was found, and markup in a document is only text.
+  const text = await screen.findByRole("group", { name: "Text of the document" });
+  expect(text.textContent).toBe("Page 2Pay within thirty days.Page 3<b>Late</b> payment.");
+  await expectAccessible();
+  await user.click(button("Earlier text"));
+  await waitFor(() => expect(text.textContent).toContain("First page."));
+  expect(button("Earlier text")).toHaveProperty("disabled", true);
+  list.focus();
+  await user.keyboard("{ArrowDown}{Enter}{Control>}{Enter}{/Control}");
+  await waitFor(() => expect(core.asked).toEqual(["open Invoice-0412-Harbour-Print.pdf", "reveal Invoice-0412-Harbour-Print.pdf"]));
+  await user.type(screen.getByRole("textbox"), "xyz");
+  await screen.findByText(/was not found inside your files/);
+
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Search"));
+  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  await waitFor(() => expect(core.settings["search.contents"]).toBe("off"));
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  expect(screen.queryByRole("radio", { name: "Inside files" })).toBeNull();
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  await waitFor(() => expect(core.jobs[0]?.kind).toBe("texts"));
+});
+
+test("nothing about document text is shown while documents are not read", async () => {
+  const user = await open(new SampleCore({ folders: [DOCUMENTS], settings: quiet }));
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  expect(screen.queryByText("Inside files")).toBeNull();
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Search"));
+  expect(screen.queryByText("Search inside documents")).toBeNull();
+});
+
 test("settings apply at once, are stored, and go back if they were not stored", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   const user = await open(core);

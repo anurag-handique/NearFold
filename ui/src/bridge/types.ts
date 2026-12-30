@@ -26,13 +26,13 @@ export type ImportPreview = {
 
 export type ScanJob = {
   id: number;
-  /** "copies" compares the files of every folder, and its `rootId` is 0. */
-  kind: "scan" | "copies";
+  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. */
+  kind: "scan" | "copies" | "texts";
   rootId: number;
   /** One job runs at a time. The others are "queued" and start by themselves. */
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number;
-  /** How many files there are to compare. Null for a scan, and until it is known. */
+  /** How many files there are to compare or read. Null for a scan, and until it is known. */
   filesTotal: number | null;
   bytesSeen: number;
   /** Everything skipped, links included. */
@@ -87,6 +87,35 @@ export type FileDetails = FileRow & {
   openable: boolean;
   /** Other files known to have the same contents. */
   copies: number;
+  /** Null when its text was not read. */
+  text: { problem: string | null; partial: boolean } | null;
+};
+
+/** Where something is in a document. The label comes from the document. */
+export type Place = {
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
+  number: number | null;
+  label: string | null;
+  /** From 0 to 100, for text read from a picture. */
+  confidence: number | null;
+};
+
+export type TextPart = { text: string; hit: boolean };
+
+export type ContentHit = { id: number; file: FileRow; place: Place; snippet: TextPart[] };
+
+export type TextPage = {
+  items: { id: number; place: Place; text: TextPart[] }[];
+  hasEarlier: boolean;
+  hasLater: boolean;
+};
+
+export type TextSummary = {
+  /** Documents whose text can be searched. */
+  read: number;
+  /** Those of them with some of the text missing. */
+  partial: number;
+  problems: number;
 };
 
 export type DuplicateSummary = {

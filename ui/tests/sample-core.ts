@@ -1,6 +1,7 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AppError,
+  ContentHit,
   DuplicateGroup,
   ErrorCode,
   Exclusion,
@@ -10,7 +11,9 @@ import type {
   ScanError,
   ScanJob,
   SearchQuery,
+  TextPart,
 } from "../src/bridge/types";
+import { highlight } from "../src/shared/highlight";
 import { SETTINGS } from "../src/shared/settings";
 
 /**
@@ -116,6 +119,67 @@ export class SampleCore implements Core {
 
   #isBusy = () => this.jobs.some((job) => job.finishedMs === null);
 
+  /** The text of documents by file ID, one entry for each page. Null when documents are not read at all. */
+  documents: Map<number, string[]> | null = null;
+
+  /** Gives the first file with this name some pages of text. */
+  write(name: string, ...pages: string[]): void {
+    const file = this.files.find((each) => each.name === name);
+    if (!file) throw fail("NOT_FOUND", name);
+    this.documents ??= new Map();
+    this.documents.set(file.id, pages);
+    file.text = { problem: null, partial: false };
+  }
+
+  #marked = (text: string, search: string): TextPart[] =>
+    highlight(text, search.replaceAll('"', "")).map((part) => ({ text: part.text, hit: part.match }));
+  #passages = (id: number) =>
+    (this.documents?.get(id) ?? []).map((text, index) => ({
+      id: id * 1000 + index,
+      place: { kind: "page" as const, number: index + 1, label: null, confidence: null },
+      text,
+    }));
+  searchContents = async (query: SearchQuery) => {
+    const words = query.text.toLowerCase().replaceAll('"', "").split(/\s+/).filter(Boolean);
+    const files = (await this.searchFiles({ ...query, text: "", limit: Infinity })).items;
+    const items: ContentHit[] = files.flatMap((file) =>
+      this.#passages(file.id)
+        .filter(({ text }) => words.length > 0 && words.every((word) => text.toLowerCase().includes(word)))
+        .map(({ id, place, text }) => ({ id, place, file, snippet: this.#marked(text, query.text) })),
+    );
+    return { items, nextCursor: null };
+  };
+  getTextSummary = async () => this.documents && { read: this.documents.size, partial: 0, problems: 0 };
+  readText: Core["readText"] = async (fileId, text, at, backwards) => {
+    const all = this.#passages(fileId);
+    const start = at === undefined ? 0 : all.findIndex((each) => each.id >= at);
+    // Two pages at a time, so that tests see both directions.
+    const [from, to] = backwards ? [Math.max(0, start - 2), start] : [start, start + 2];
+    return {
+      items: all.slice(from, to).map((each) => ({ ...each, text: this.#marked(each.text, text) })),
+      hasEarlier: from > 0,
+      hasLater: to < all.length,
+    };
+  };
+  readDocuments = async () => {
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      kind: "texts",
+      rootId: 0,
+      state: this.#isBusy() ? "queued" : "running",
+      filesSeen: 0,
+      filesTotal: this.documents?.size ?? 0,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: null,
+      currentFolder: null,
+    };
+    this.jobs.unshift(job);
+    return { ...job };
+  };
+
   #begin(root: Root): ScanJob {
     const queued = this.#isBusy();
     this.#ids += 1;
@@ -141,6 +205,10 @@ export class SampleCore implements Core {
     if (job.kind === "copies") {
       this.checkedMs = this.#now;
       this.notCompared = false;
+      Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
+      return;
+    }
+    if (job.kind === "texts") {
       Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
       return;
     }
@@ -184,6 +252,7 @@ export class SampleCore implements Core {
         cloudOnly: false,
         openable: extension !== "exe",
         copies: 0,
+        text: null,
       });
       root.files += 1;
     }
@@ -273,7 +342,7 @@ export class SampleCore implements Core {
     if (job) {
       const seen = job.filesSeen + this.#speed;
       if (seen >= (job.filesTotal ?? this.#filesPerRoot)) this.#finish(job);
-      else if (job.kind === "copies") job.filesSeen = seen;
+      else if (job.kind !== "scan") job.filesSeen = seen;
       else this.#read(job, seen);
     }
     const start = Number(cursor ?? 0);
@@ -428,6 +497,7 @@ export class SampleCore implements Core {
   setSetting = async (key: string, value: string) => {
     if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");
     this.settings[key] = value;
+    if (key === "search.contents" && value === "off") this.documents?.clear();
     return { ...this.settings };
   };
   /** The file that the next import finds. Null is a cancelled dialog. */

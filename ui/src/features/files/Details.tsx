@@ -1,18 +1,28 @@
 import { X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { useApp, useFormats } from "../../app/context";
+import { useApp, useAppState, useFormats } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { FileIcon, fileTypeName } from "../../shared/file-types";
 import { formatCount, formatDateTime, formatSize } from "../../shared/format";
 import { pathParts } from "../../shared/paths";
+import { skipReason } from "../scan-text";
+import { Preview } from "./Preview";
 import { useFileActions } from "./use-file-actions";
 
 /** Holding an arrow key passes many files. Only the one it stops on is worth asking about. */
 const SETTLE_MS = 80;
 
-export function Details({ file, onClose }: { file: FileRow; onClose: (() => void) | undefined }) {
+type DetailsProps = {
+  file: FileRow;
+  /** What was searched for inside files, and the place that was chosen. */
+  found?: { text: string; passageId: number };
+  onClose: (() => void) | undefined;
+};
+
+export function Details({ file, found, onClose }: DetailsProps) {
   const { store, openStorage } = useApp();
+  const { texts } = useAppState();
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
@@ -39,6 +49,7 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
   }, [store, file.id, readable]);
 
   const openable = details?.openable ?? true;
+  const read = texts ? details?.text : null;
   return (
     <aside className="panel details" aria-label="Details">
       <header>
@@ -100,6 +111,12 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
           ))}
         </dd>
       </dl>
+      {read?.problem && (
+        <p className="small muted">{`Its text can’t be searched: ${skipReason(read.problem)[0].toLowerCase()}.`}</p>
+      )}
+      {read && !read.problem && (
+        <Preview fileId={file.id} text={found?.text ?? ""} passageId={found?.passageId} partial={read.partial} />
+      )}
     </aside>
   );
 }

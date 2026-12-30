@@ -2,7 +2,7 @@ import { ChevronDown, FolderPlus, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useAppState, useSetting } from "../../app/context";
 import type { Sort } from "../../bridge/types";
-import { Button } from "../../shared/controls";
+import { Button, Segments } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { FILE_TYPES } from "../../shared/file-types";
 import { MenuButton, type MenuGroups } from "../../shared/Menu";
@@ -18,6 +18,26 @@ const SORTS: readonly (readonly [Sort, string])[] = [
   ["size", "Size"],
   ["modified", "Modified date"],
 ];
+
+const PLACES = [
+  ["names", "Names"],
+  ["inside", "Inside files"],
+] as const;
+
+/** Only there when the text of documents can be searched. */
+export function WhereToSearch({ search, onChange }: FiltersProps) {
+  const { texts } = useAppState();
+  const contents = useSetting("search.contents").value === "on";
+  if (!texts || !contents) return null;
+  return (
+    <Segments
+      label="Search in"
+      value={search.inside ? "inside" : "names"}
+      choices={PLACES}
+      onChange={(value) => onChange({ inside: value === "inside" })}
+    />
+  );
+}
 
 export function Filters({ search, onChange }: FiltersProps) {
   const { roots } = useAppState();

@@ -1,5 +1,5 @@
 import { toAppError, type Core } from "../bridge/core";
-import type { AppError, RebuildResult, Root, ScanJob, Settings } from "../bridge/types";
+import type { AppError, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -16,6 +16,8 @@ export type State = {
   jobs: readonly ScanJob[];
   olderJobs: string | null;
   notice: Notice | null;
+  /** Null when this version does not read documents. Nothing about their text is shown then. */
+  texts: TextSummary | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
 };
@@ -29,6 +31,7 @@ const EMPTY: State = {
   jobs: [],
   olderJobs: null,
   notice: null,
+  texts: null,
   revision: 0,
 };
 
@@ -100,16 +103,18 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs] = await Promise.all([
+      const [settings, roots, jobs, texts] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
+        this.core.getTextSummary(),
       ]);
       this.#set({
         phase: "ready",
         settings,
         roots,
         jobs: jobs.items,
+        texts,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
       });
@@ -170,8 +175,8 @@ export class Store {
   }
 
   async #readRoots(): Promise<void> {
-    const roots = await this.core.listRoots();
-    this.#set({ roots, revision: this.#state.revision + 1 });
+    const [roots, texts] = await Promise.all([this.core.listRoots(), this.core.getTextSummary()]);
+    this.#set({ roots, texts, revision: this.#state.revision + 1 });
   }
 
   // Jobs
@@ -193,6 +198,21 @@ export class Store {
       this.#putJobs([await this.core.findDuplicates()]);
       this.#watch();
     });
+  }
+
+  /** Reads the text of new and changed documents, after whatever runs now. */
+  async readDocuments(): Promise<void> {
+    await this.attempt(async () => {
+      this.#putJobs([await this.core.readDocuments()]);
+      this.#watch();
+    });
+  }
+
+  /** Switching it off removes all text from the index at once. */
+  async setContents(on: boolean): Promise<void> {
+    await this.setSetting("search.contents", on ? "on" : "off");
+    if (on) await this.readDocuments();
+    await this.attempt(() => this.#readRoots());
   }
 
   async pauseOrResume(): Promise<void> {

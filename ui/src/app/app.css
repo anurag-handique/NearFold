@@ -344,6 +344,10 @@ dd {
   grid-template-columns: minmax(0, 1fr) 18.75rem;
 }
 
+.files[data-pane="wide"]:not([data-overlay]) {
+  grid-template-columns: minmax(0, 1fr) minmax(18.75rem, 38%);
+}
+
 .files-main {
   display: flex;
   flex-direction: column;
@@ -552,6 +556,71 @@ mark {
 .details-note {
   display: block;
   color: var(--warning);
+}
+
+.preview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 12rem;
+  gap: var(--space-2);
+}
+
+.preview header {
+  align-items: center;
+}
+
+.preview h3 {
+  flex: 1;
+}
+
+.preview-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+
+.preview-text h4 {
+  margin: var(--space-2) 0 2px;
+  color: var(--text-muted);
+  font-size: var(--size-caption);
+  font-weight: 400;
+}
+
+.preview-text p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hits {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: var(--radius);
+}
+
+.hit {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, max-content) minmax(5rem, 1fr);
+  gap: 2px 0.625rem;
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+
+.hit:hover {
+  background: var(--surface-hover);
+}
+
+.hit[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.hit p {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
 }
 
 /* Storage */

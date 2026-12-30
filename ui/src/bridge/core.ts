@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
+  ContentHit,
   CopyRow,
   DuplicateGroup,
   DuplicateSummary,
@@ -18,6 +19,8 @@ import type {
   SearchQuery,
   Settings,
   StorageSummary,
+  TextPage,
+  TextSummary,
 } from "./types";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
@@ -56,6 +59,13 @@ export type Core = {
   listCopies(fileId: number, cursor?: string): Promise<Page<CopyRow>>;
   /** The usual extension of what the contents are, when the name says something else. */
   getUnexpectedType(fileId: number): Promise<string | null>;
+  /** One result for each place inside a document. */
+  searchContents(query: SearchQuery): Promise<Page<ContentHit>>;
+  /** Null when this version does not read documents. */
+  getTextSummary(): Promise<TextSummary | null>;
+  /** Text around `at`, or from the beginning. `text` is what to mark in it. */
+  readText(fileId: number, text: string, at: number | undefined, backwards: boolean): Promise<TextPage>;
+  readDocuments(): Promise<ScanJob>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -91,6 +101,10 @@ export const tauriCore: Core = {
   listDuplicateGroups: (cursor) => invoke("list_duplicate_groups", { cursor }),
   listCopies: (fileId, cursor) => invoke("list_copies", { fileId, cursor }),
   getUnexpectedType: (fileId) => invoke("get_unexpected_type", { fileId }),
+  searchContents: (query) => invoke("search_contents", { query }),
+  getTextSummary: () => invoke("get_text_summary"),
+  readText: (fileId, text, at, backwards) => invoke("read_text", { fileId, text, at, backwards }),
+  readDocuments: () => invoke("read_documents"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

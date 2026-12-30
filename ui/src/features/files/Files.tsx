@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
 import { useNarrow } from "../../app/appearance";
-import { useAppState, useSetting } from "../../app/context";
+import { useApp, useAppState, useSetting } from "../../app/context";
 import type { FileRow, Sort } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
@@ -17,7 +17,8 @@ import { Menu } from "../../shared/Menu";
 import { useAddFolder } from "../use-add-folder";
 import { Details } from "./Details";
 import { FileTable } from "./FileTable";
-import { Filters, SortMenu } from "./Filters";
+import { Filters, SortMenu, WhereToSearch } from "./Filters";
+import { Inside } from "./Inside";
 import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
 import { useFileActions } from "./use-file-actions";
 import { useResults } from "./use-results";
@@ -31,16 +32,31 @@ type FilesProps = {
   tableRef: Ref<HTMLDivElement>;
 };
 
-export function Files({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
-  const { roots } = useAppState();
+export function Files(props: FilesProps) {
+  const { roots, texts } = useAppState();
+  const contents = useSetting("search.contents").value === "on";
+  const addFolder = useAddFolder();
+  if (roots.length === 0) {
+    return (
+      <Message icon={FolderOpen} title="No folders added" text="Add a folder to start searching.">
+        <Button look="main" onClick={addFolder}>
+          Add folder
+        </Button>
+      </Message>
+    );
+  }
+  return texts && contents && props.search.inside ? <Inside {...props} /> : <Names {...props} />;
+}
+
+function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
+  const { store } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
   const pane = useSetting("appearance.detailsPane");
   const narrow = useNarrow();
   const actions = useFileActions();
-  const addFolder = useAddFolder();
   const query = useMemo(() => toQuery(search, sort), [search, sort]);
-  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query);
+  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchFiles);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ file: FileRow; at: { left: number; top: number } } | null>(null);
 
@@ -51,16 +67,6 @@ export function Files({ search, onChange, overlay, onOverlay, tableRef }: FilesP
     if (!narrow) onOverlay(false);
   }, [narrow, onOverlay]);
 
-  if (roots.length === 0) {
-    return (
-      <Message icon={FolderOpen} title="No folders added" text="Add a folder to start searching.">
-        <Button look="main" onClick={addFolder}>
-          Add folder
-        </Button>
-      </Message>
-    );
-  }
-
   const showPane = selected !== undefined && (narrow ? overlay : pane.value === "on");
   const showDetails = () => (narrow ? onOverlay(true) : pane.set("on"));
   return (
@@ -68,6 +74,7 @@ export function Files({ search, onChange, overlay, onOverlay, tableRef }: FilesP
       <h1 className="hidden">Files</h1>
       <div className="files-main">
         <div className="filters">
+          <WhereToSearch search={search} onChange={onChange} />
           <Filters search={search} onChange={onChange} />
           <span className="filters-end">
             <output className="small muted">

@@ -34,6 +34,10 @@
     "allow-export-settings",
     "allow-choose-import",
     "allow-apply-import",
-    "allow-reset-settings"
+    "allow-reset-settings",
+    "allow-search-contents",
+    "allow-get-text-summary",
+    "allow-read-text",
+    "allow-read-documents"
   ]
 }

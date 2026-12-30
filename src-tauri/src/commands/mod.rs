@@ -2,9 +2,9 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
+    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
     FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result, Root,
-    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher,
+    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -97,6 +97,33 @@ pub fn list_scan_errors(
 #[command(async)]
 pub fn search_files(app: State<'_, App>, query: SearchQuery) -> Result<Page<FileRow>> {
     app.engine()?.with(|index| index.search_files(&query))
+}
+
+#[command(async)]
+pub fn search_contents(app: State<'_, App>, query: SearchQuery) -> Result<Page<ContentHit>> {
+    app.engine()?.with(|index| index.search_contents(&query))
+}
+
+#[command(async)]
+pub fn get_text_summary(app: State<'_, App>) -> Result<Option<TextSummary>> {
+    app.engine()?.with(|index| index.text_summary())
+}
+
+#[command(async)]
+pub fn read_text(
+    app: State<'_, App>,
+    file_id: i64,
+    text: String,
+    at: Option<i64>,
+    backwards: bool,
+) -> Result<TextPage> {
+    app.engine()?
+        .with(|index| index.read_text(file_id, &text, at, backwards))
+}
+
+#[command(async)]
+pub fn read_documents(app: State<'_, App>) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.read_documents())
 }
 
 #[command(async)]

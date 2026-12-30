@@ -99,6 +99,7 @@ export const SETTINGS = {
       ["modified", "Date"],
     ],
   },
+  "search.contents": { title: "Search inside documents", fallback: "on", choices: ON_OFF },
   "search.includeOffline": { title: "Include files from offline drives", fallback: "on", choices: ON_OFF },
   "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },

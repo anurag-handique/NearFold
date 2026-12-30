@@ -22,6 +22,17 @@ const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: 
 /** What a job did, as a sentence without its end. */
 function told(job: ScanJob, path: string): string {
   if (job.kind === "scan") return `${STATES[job.state].verb} ${path}`;
+  if (job.kind === "texts") {
+    return {
+      queued: "Read documents",
+      running: "Reading documents",
+      paused: "Reading documents is paused",
+      completed: "Read new and changed documents",
+      cancelled: "Cancelled reading documents",
+      failed: "Could not finish reading documents",
+      interrupted: "Stopped while reading documents",
+    }[job.state];
+  }
   return {
     queued: "Find exact copies",
     running: "Finding exact copies",
@@ -33,7 +44,14 @@ function told(job: ScanJob, path: string): string {
   }[job.state];
 }
 
-const CONTINUES = "Checking again goes on from there.";
+const CONTINUES = "Starting it again goes on from there.";
+
+/** Skipped items of a job, in words. */
+const SKIPPED = {
+  scan: "Skipped items are not in search results unless an older entry exists.",
+  copies: "These files were not compared. They can still be found by searching.",
+  texts: "The text of these files can’t be searched. Their names still can.",
+};
 
 export function Activity() {
   const { store } = useApp();
@@ -184,16 +202,19 @@ function Skipped({ job, path }: { job: ScanJob; path: string }) {
     });
 
   if (errors === 0) return null;
-  const copies = job.kind === "copies";
-  const name = copies ? "the check for copies" : lastPart(path);
+  const scan = job.kind === "scan";
+  const name = scan ? lastPart(path) : job.kind === "copies" ? "the check for copies" : "documents";
+  const again = {
+    scan: () => store.scan([job.rootId]),
+    copies: () => store.findCopies(),
+    texts: () => store.readDocuments(),
+  }[job.kind];
   const separator = path.includes("/") ? "/" : "\\";
   return (
     <section aria-labelledby="skipped">
       <h2 id="skipped">Skipped in {name}</h2>
       <p className="muted">
-        {copies
-          ? "These files were not compared. They can still be found by searching."
-          : "Skipped items are not in search results unless an older entry exists."}
+        {SKIPPED[job.kind]}
       </p>
       {problem ? (
         <Panel>
@@ -215,7 +236,7 @@ function Skipped({ job, path }: { job: ScanJob; path: string }) {
               const [reason, advice] = skipReason(item.reason);
               return (
                 <tr key={item.id}>
-                  <td className="path">{copies ? item.path : item.path ? item.path.replaceAll("/", separator) : path}</td>
+                  <td className="path">{!scan ? item.path : item.path ? item.path.replaceAll("/", separator) : path}</td>
                   <td>{reason}</td>
                   <td className="muted">{advice}</td>
                 </tr>
@@ -228,8 +249,8 @@ function Skipped({ job, path }: { job: ScanJob; path: string }) {
         {next && (
           <Button onClick={() => void more(next)}>Show more</Button>
         )}
-        <Button onClick={() => void (copies ? store.findCopies() : store.scan([job.rootId]))}>
-          {copies ? "Check for copies again" : `Scan ${name} again`}
+        <Button onClick={() => void again()}>
+          {scan ? `Scan ${name} again` : job.kind === "copies" ? "Check for copies again" : "Read documents again"}
         </Button>
       </div>
     </section>

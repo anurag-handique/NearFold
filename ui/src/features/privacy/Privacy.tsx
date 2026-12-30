@@ -4,12 +4,12 @@ import { toAppError } from "../../bridge/core";
 import type { PrivacyStatus } from "../../bridge/types";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import { Button, Line, Message, Panel, Status } from "../../shared/controls";
-import { formatSize } from "../../shared/format";
+import { formatCount, formatSize } from "../../shared/format";
 import { PRODUCT_NAME } from "../../shared/product";
 
 export function Privacy() {
   const { store, openSettings, showDialog } = useApp();
-  const { roots, revision } = useAppState();
+  const { roots, revision, texts } = useAppState();
   const skipSystem = useSetting("scan.skipSystem").value === "on";
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,6 +71,16 @@ export function Privacy() {
                 title="Index of names, sizes and dates"
                 detail={<span className="path">{`${status.indexPath}, ${formatSize(status.indexBytes)}`}</span>}
               />
+              {texts && (
+                <Line
+                  title="Text of documents"
+                  detail={
+                    texts.read > 0
+                      ? `The index also holds the text of ${formatCount(texts.read, "document")}`
+                      : "None is stored"
+                  }
+                />
+              )}
               <Line title="Log" detail={<span className="path">{status.logPath}</span>} />
               <Line
                 title="Encryption"

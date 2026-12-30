@@ -4,6 +4,7 @@ import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
 import { SHORTCUTS } from "../../app/shortcuts";
 import { Button, Keys, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
+import { formatCount, formatNumber } from "../../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
@@ -258,14 +259,46 @@ function AccentChoice() {
 }
 
 function SearchSection() {
+  const { store } = useApp();
+  const { texts } = useAppState();
+  const { value } = useSetting("search.contents");
+  const { title } = SETTINGS["search.contents"];
   return (
-    <Group
-      title="Results"
-      lines={[
-        { setting: "search.sort", control: "select" },
-        { setting: "search.includeOffline", control: "switch" },
-      ]}
-    />
+    <>
+      <Group
+        title="Results"
+        lines={[
+          { setting: "search.sort", control: "select" },
+          { setting: "search.includeOffline", control: "switch" },
+        ]}
+      />
+      {texts && (
+        <section className="group">
+          <h2>Documents</h2>
+          <Panel>
+            <Line title={title} detail="Keeps a copy of their text in the index, which is not encrypted">
+              <Switch
+                label={title}
+                value={value}
+                onChange={(next) => void store.setContents(next === "on")}
+              />
+            </Line>
+            {value === "on" && (
+              <Line
+                title={`${formatCount(texts.read, "document")} can be searched`}
+                detail={[
+                  texts.partial > 0 && `${formatNumber(texts.partial)} with some text missing.`,
+                  texts.problems > 0 && `${formatNumber(texts.problems)} could not be read. See Activity.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              />
+            )}
+          </Panel>
+          <p className="small muted">Switching this off removes the text from the index at once.</p>
+        </section>
+      )}
+    </>
   );
 }
 

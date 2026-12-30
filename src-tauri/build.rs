@@ -32,6 +32,10 @@ fn main() {
         "choose_import",
         "apply_import",
         "reset_settings",
+        "search_contents",
+        "get_text_summary",
+        "read_text",
+        "read_documents",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
