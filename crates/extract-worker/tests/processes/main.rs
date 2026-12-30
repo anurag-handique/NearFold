@@ -288,10 +288,47 @@ fn is_running(folder: &Path) -> bool {
     folder.join("alive").exists()
 }
 
+/// Only its lock file, which is empty, may stay until the next document.
+fn temporary_folder(folder: &Path) -> Option<PathBuf> {
+    let entries = fs::read_dir(folder.join("temporary")).unwrap();
+    entries
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.is_dir())
+}
+
+/// Stops the temporary folder from being deleted for a moment, as a virus scanner can.
+fn in_use(temporary: &Path, meanwhile: impl FnOnce()) {
+    #[cfg(windows)]
+    let file = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        fs::File::options()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(temporary.join("left-behind.txt"))
+            .unwrap()
+    };
+    // Makes no difference to an administrator.
+    #[cfg(unix)]
+    let set = |mode| {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(temporary, fs::Permissions::from_mode(mode))
+    };
+    #[cfg(unix)]
+    set(0o500).unwrap();
+    meanwhile();
+    thread::sleep(Duration::from_millis(1500));
+    #[cfg(windows)]
+    drop(file);
+    // Already deleted for an administrator.
+    #[cfg(unix)]
+    let _ = set(0o700);
+}
+
 fn all_ended(folder: &Path) {
     // The PDF reader deletes its folder as the last thing it does.
     wait_for("temporary files were left behind", || {
-        fs::read_dir(folder.join("temporary")).unwrap().count() == 0
+        temporary_folder(folder).is_none()
     });
     let before = fs::read(folder.join("alive")).unwrap();
     thread::sleep(Duration::from_millis(500));
@@ -325,7 +362,9 @@ fn stuck_chain(how: Stopped) {
             match how {
                 Stopped::Cancelled => cancel.store(true, Ordering::Relaxed),
                 Stopped::Late => {}
-                Stopped::WorkerKilled => kill(process),
+                Stopped::WorkerKilled => {
+                    in_use(&temporary_folder(folder).unwrap(), || kill(process));
+                }
             }
         });
         extractor.extract(&fixture("scan.pdf"), Kind::Pdf, &cancel, |_| {})
@@ -341,6 +380,12 @@ fn stuck_chain(how: Stopped) {
     // And the next document is read.
     let (result, items) = read(&mut extractor, &file(b"next"), Kind::Text);
     assert_eq!((result.is_ok(), text(&items).as_str()), (true, "next"));
+    // A PDF also clears away the lock file of the one that was killed.
+    read(&mut extractor, &fixture("text.pdf"), Kind::Pdf)
+        .0
+        .unwrap();
+    let left = fs::read_dir(folder.join("temporary")).unwrap();
+    assert_eq!(left.count(), 0);
 }
 
 fn play_app(folder: &Path) {
