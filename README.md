@@ -11,6 +11,11 @@ exact copies, and it never deletes anything. It cannot search inside files yet. 
 The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,
 sizes, dates, and hashes of files checked for copies, not contents, and is not encrypted. "Delete index" in the app removes it.
 
+## Text inside documents
+
+The app offers this only when two more programs are next to it. After `npm run build`:
+`node scripts/readers.mjs target/release`. The first build takes some minutes.
+
 ## Network
 
 Nearfold does not use the network. What was measured, and how to repeat it, is in

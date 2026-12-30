@@ -10,6 +10,7 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Names, sizes, dates | Approved folders | SQLite in the per-user app data folder | No |
 | Contents, for finding copies | Files in approved folders with the same size as another file, only when the person starts the check | Not stored; only hashes and the type are | No |
 | First 8 KiB of contents, for the real file type | The file selected in Files, and files read for copies | Not stored; only the type is | No |
+| Text of documents, while "Search inside documents" is on | Documents in approved folders, by type. Files that usually hold passwords or keys are left out by name | The text itself, in the same database, up to 8 MiB for each document | No |
 | Settings and scan errors | App | Same database | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
 
@@ -18,7 +19,8 @@ have it. "Delete index" removes the hashes too.
 
 The index is **not encrypted** in the MVP. Another account on the machine is kept out by operating
 system permissions. Malware running as you, or someone at your unlocked session, can read it, and can
-read your files directly anyway. The Privacy Center must say this plainly and offer "delete index".
+read your files directly anyway. Since stage 2 it can also hold the text of documents. Someone who has only the
+index file, such as an old backup of it, can then read that text, even after the original was deleted. The Privacy Center must say this plainly and offer "delete index".
 
 ## Threats and controls
 
@@ -30,7 +32,7 @@ read your files directly anyway. The Privacy Center must say this plainly and of
 | Leaving approved folders | Canonicalise roots; never follow symlinks or junctions. Opening takes an ID, then compares the true path of the folder and the file with the index |
 | File swapped between scan and action | Re-read metadata before any open or later write. On Windows the file's folder is held in place until the system has been asked. The file itself can still be replaced in that moment, and on Linux the folder too |
 | Cloud placeholder download | Skip content reads on recall-on-access files, also when finding copies, and refuse to open a cloud-only file. Showing it in its folder is allowed |
-| Hostile documents and archives (Phase 2) | Worker process, size, depth, time and memory limits, no extraction to disk |
+| Hostile documents | Read only in a separate process, which gets one open file and not its name or path. Size, depth, time and memory limits, no extraction to disk. The process runs with the person's own rights: there is **no sandbox yet**, so a document that takes it over could read other files. Text is shown as plain text only |
 | Crafted file with settings | Read only after the person picks it, at most 256 KiB, every key and value checked against the known list, and refused as a whole if one is wrong. It cannot add a folder or remove a skip rule. Changes that protect less are shown apart and need their own yes |
 | Names on a locked screen | Notifications hold counts only. A folder's name appears only if the person switches that on; file names never. On Linux the text goes to the desktop through `notify-send`, without a shell |
 | Prompt injection (Phase 3) | Document text is data; model may only propose allow-listed tools; writes need your confirmation |

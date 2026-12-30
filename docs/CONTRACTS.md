@@ -36,6 +36,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
 | `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
 | `list_copies` | `fileId`, `cursor?` | `Page<CopyRow>` | The files with the same contents as this one, itself included |
+| `search_contents` | `SearchQuery` | `Page<ContentHit>` | One row for each place inside a document, best match first; `sort` and `descending` do not apply. Words may stand anywhere in the same passage, a "phrase in quotation marks" must match as it is, and the last word may be unfinished from three letters on |
+| `get_text_summary` | none | `TextSummary` or `null` | `null` when the programs that read documents are not there. The interface then shows nothing about document text |
+| `read_text` | `fileId`, `text`, `at?`, `backwards` | `TextPage` | The stored text from the passage `at` on, or before it, with matches of `text` marked. The file is not opened |
+| `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 
 One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
@@ -83,11 +87,11 @@ type Root = {
 };
 
 type ScanJob = {
-  id: number; kind: "scan" | "copies";
-  rootId: number;              // 0 for a check for copies
+  id: number; kind: "scan" | "copies" | "texts";
+  rootId: number;              // 0 for a check for copies and for reading documents
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
-  filesTotal: number | null;   // files to compare; null for a scan and until it is known
+  filesTotal: number | null;   // files to compare or read; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
   currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
 };
@@ -123,7 +127,22 @@ type FileDetails = FileRow & {
   createdMs: number | null;
   openable: boolean;           // false for programs, scripts and unclear types
   copies: number;
+  text: { problem: string | null; partial: boolean } | null;  // null when its text was not read
 };
+
+type Place = {
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
+  number: number | null;       // from 1: the page, slide, row, paragraph or first line
+  label: string | null;        // name of the sheet or heading, taken from the document
+  confidence: number | null;   // 0 to 100, for text recognised from a picture
+};
+type TextPart = { text: string; hit: boolean };
+type ContentHit = { id: number; file: FileRow; place: Place; snippet: TextPart[] };
+type TextPage = {
+  items: { id: number; place: Place; text: TextPart[] }[];
+  hasEarlier: boolean; hasLater: boolean;
+};
+type TextSummary = { read: number; partial: number; problems: number };
 
 type DuplicateSummary = {
   checkedMs: number | null;    // the last check that finished
@@ -173,6 +192,9 @@ type ErrorCode =
 - A check for copies adds `changed` (not the file that was scanned, or changed while it was read) and
   `same_file` (another name of a file already compared). Its `path` is the full path; a scan gives the path
   inside the folder.
+- Reading documents adds `password_protected`, `damaged`, `wrong_type`, `not_text`, `unsupported`, `too_large`,
+  `too_many_entries`, `suspicious_compression`, `hostile`, `timed_out`, `crashed` and `internal`. Such a file is not
+  tried again until it changes.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.
@@ -187,9 +209,13 @@ type ErrorCode =
 - A long task returns a job at once and can be cancelled.
 - The interface discards results from an older search when a newer one has been sent.
 
-## Worker messages (stage 2 outline)
+## The document worker
 
-One JSON message per line over standard input and output. The core sends `extract` with a request ID, a
-path it has already approved, a type and limits. The worker replies with `part` messages (text and
-source position), then `done` or `failed` with a reason. The core kills and restarts a worker that
-exceeds its time or memory limit. DOCS and CORE settle the details before stage 2.
+The core never parses a document. It asks a `DocumentReader` (`crates/core/src/texts.rs`), which the app supplies in
+`src-tauri/src/documents.rs`: that starts `nearfold-extract-worker`, which in turn starts `nearfold-extract-pdf` for
+a PDF. Both programs must be next to the app; without them the feature is hidden. The core checks and opens the
+file, and only the open file and its type go to the worker, never its name or path. The messages are in
+`crates/protocol`. Limits, a crash or a hang cost only the document that caused them.
+
+The core keeps at most 8 MiB of text for each document and removes control characters. Text goes when the file
+changes, is deleted or skipped, when its folder is removed, and at once when `search.contents` is switched off.

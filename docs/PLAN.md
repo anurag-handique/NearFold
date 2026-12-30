@@ -1,7 +1,8 @@
 # Nearfold: technical plan
 
 Status, 31 December 2026: stages 0, 1a, 1b and 1c are built and tested on Windows, except that the
-installers have not been tried on a real PC. The rest is a proposal, apart from parts of stage 2.
+installers have not been tried on a real PC. The rest is a proposal, apart from stage 2: text inside documents is read, searched and
+shown. Scanned pages (OCR) and the contents of ZIP files are not read yet.
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.

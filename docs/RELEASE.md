@@ -58,6 +58,9 @@ Tried on Ubuntu 24.04 in a cloud container, 30 December 2026: the DEB (3.9 MiB) 
 entry is valid, the window opened without any network, and `apt remove` took out the program only. The
 AppImage (78.8 MiB) opened in extract-and-run mode, because the container has no FUSE.
 
+The packages also hold `nearfold-extract-worker` and `nearfold-extract-pdf`, which read documents. The tests above
+were made before they were added.
+
 **Open before anyone gets the AppImage (REL-04).** It carries WebKitGTK, GTK and other system libraries, several
 under the LGPL. `THIRD-PARTY-NOTICES.txt` lists only our own packages, so the notices for those libraries and the
 offer of their source are missing. The DEB does not carry them.

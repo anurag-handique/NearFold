@@ -57,7 +57,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 |---|---|---|---|---|
 | Sort results by | Best match, name, size, date | Best match | 1b | `search.sort` |
 | Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
-| Search inside documents | On, off | On | 2 | `search.contents` |
+| Search inside documents | On, off | On; off for an index made before this existed, until the person agrees | 2 | `search.contents` |
 | Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
 | Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
 
