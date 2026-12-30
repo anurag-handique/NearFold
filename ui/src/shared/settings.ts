@@ -93,6 +93,14 @@ export const SETTINGS = {
   "scan.onOpen": { fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { fallback: "on", choices: ON_OFF },
   "scan.skipHidden": { fallback: "on", choices: ON_OFF },
+  "performance.mode": {
+    fallback: "balanced",
+    choices: [
+      ["eco", "Eco"],
+      ["balanced", "Balanced"],
+      ["performance", "Performance"],
+    ],
+  },
   "privacy.redactLogs": { fallback: "on", choices: ON_OFF },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { fallback: "off", choices: ON_OFF },

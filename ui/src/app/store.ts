@@ -15,8 +15,6 @@ export type State = {
   /** Newest first. */
   jobs: readonly ScanJob[];
   olderJobs: string | null;
-  /** Folders waiting for the running scan to finish, because one scan runs at a time. */
-  waiting: readonly number[];
   notice: Notice | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
@@ -30,7 +28,6 @@ const EMPTY: State = {
   roots: [],
   jobs: [],
   olderJobs: null,
-  waiting: [],
   notice: null,
   revision: 0,
 };
@@ -43,9 +40,19 @@ export function isActive(job: ScanJob): boolean {
   return job.state === "running" || job.state === "paused";
 }
 
+/** Has not ended yet. */
+export function isOpen(job: ScanJob): boolean {
+  return isActive(job) || job.state === "queued";
+}
+
+/** The jobs that have not ended, in the order in which they run. */
+export function openJobs(jobs: readonly ScanJob[]): ScanJob[] {
+  return jobs.filter(isOpen).toSorted((a, b) => Number(isActive(b)) - Number(isActive(a)) || a.id - b.id);
+}
+
 /**
- * What the interface knows about folders, scans and settings. While a scan is active it asks for
- * progress; the rest of the time it asks for nothing.
+ * What the interface knows about folders, jobs and settings. While a job runs or waits it asks for
+ * progress; the rest of the time it asks for nothing. The queue itself is in the core.
  */
 export class Store {
   readonly core: Core;
@@ -53,7 +60,6 @@ export class Store {
   readonly #listeners = new Set<() => void>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #polls = 0;
-  #starting = false;
   #notices = 0;
 
   constructor(core: Core) {
@@ -159,10 +165,7 @@ export class Store {
 
   async removeFolder(rootId: number): Promise<void> {
     await this.core.removeRoot(rootId);
-    this.#set({
-      waiting: this.#state.waiting.filter((id) => id !== rootId),
-      jobs: this.#state.jobs.filter((job) => job.rootId !== rootId),
-    });
+    this.#set({ jobs: this.#state.jobs.filter((job) => job.rootId !== rootId) });
     await this.#readRoots();
   }
 
@@ -171,43 +174,20 @@ export class Store {
     this.#set({ roots, revision: this.#state.revision + 1 });
   }
 
-  // Scans
+  // Jobs
 
-  /** Scans the folders one after another. */
+  /** Scans the folders one after another. A folder that is already waiting is not added again. */
   async scan(rootIds: readonly number[]): Promise<void> {
-    const busy = new Set([...this.#state.waiting, this.activeJob?.rootId]);
-    const added = rootIds.filter((id) => !busy.has(id));
-    this.#set({ waiting: [...this.#state.waiting, ...added] });
-    await this.#startNext();
-  }
-
-  async #startNext(): Promise<void> {
-    const next = this.#state.waiting[0];
-    if (this.#starting || this.activeJob || next === undefined) return;
-    this.#starting = true;
-    let blocked = false;
-    try {
-      const job = await this.core.startScan(next);
-      // The job goes in first, so there is no moment when nothing seems to be running or waiting.
-      this.#putJobs([job]);
-      this.#set({ waiting: this.#state.waiting.filter((id) => id !== next) });
-      await this.#readRoots();
-    } catch (problem) {
-      const error = toAppError(problem);
-      // Another scan got in first. The folder keeps its place and starts after it.
-      blocked = error.code === "ALREADY_RUNNING";
-      if (!blocked) {
-        this.#set({ waiting: this.#state.waiting.filter((id) => id !== next) });
-        this.notify("error", error.message);
-      }
-    } finally {
-      this.#starting = false;
+    for (const id of rootIds) {
+      // One after another, so that they run in this order.
+      // oxlint-disable-next-line no-await-in-loop
+      await this.attempt(async () => this.#putJobs([await this.core.startScan(id)]));
     }
-    if (blocked || this.activeJob) this.#watch(true);
-    else await this.#startNext();
+    if (rootIds.length > 0) await this.attempt(() => this.#readRoots());
+    this.#watch();
   }
 
-  /** Finds exact copies in every folder. Nothing waits for its turn here: a running scan refuses it. */
+  /** Finds exact copies in every folder, after whatever runs now. */
   async findCopies(): Promise<void> {
     await this.attempt(async () => {
       this.#putJobs([await this.core.findDuplicates()]);
@@ -226,13 +206,14 @@ export class Store {
     });
   }
 
-  /** Stops the running scan and forgets the folders that were waiting for it. */
-  async cancel(): Promise<void> {
-    const job = this.activeJob;
-    this.#set({ waiting: [] });
-    if (!job) return;
+  /** Stops these jobs, or takes them out of the queue. What a job found so far is kept. */
+  async cancel(jobs: readonly ScanJob[]): Promise<void> {
     await this.attempt(async () => {
-      this.#putJobs([await this.core.cancelScan(job.id)]);
+      // The ones that wait go first, so that none of them starts when the running one ends.
+      for (const job of openJobs(jobs).toReversed()) {
+        // oxlint-disable-next-line no-await-in-loop
+        this.#putJobs([await this.core.cancelScan(job.id)]);
+      }
       await this.#readRoots();
       this.#watch();
     });
@@ -254,25 +235,24 @@ export class Store {
     this.#set({ jobs: [...jobs.values()].toSorted((a, b) => b.id - a.id) });
   }
 
-  #watch(force = false): void {
+  #watch(): void {
     clearTimeout(this.#timer);
-    if (force || this.activeJob) this.#timer = setTimeout(() => void this.#poll(), POLL_MS);
+    if (this.#state.jobs.some(isOpen)) this.#timer = setTimeout(() => void this.#poll(), POLL_MS);
   }
 
   async #poll(): Promise<void> {
-    const before = this.activeJob;
+    const before = this.#state.jobs.filter(isOpen).length;
     try {
       const page = await this.core.listScanJobs();
       this.#putJobs(page.items);
       this.#polls += 1;
-      const ended = before && this.activeJob?.id !== before.id;
+      const ended = this.#state.jobs.filter(isOpen).length < before;
       if (ended || this.#polls % POLLS_PER_COUNT === 0) await this.#readRoots();
     } catch (problem) {
       if (this.explain(problem).code === "INDEX_DAMAGED") return;
       // Busy for a moment: the next poll asks again.
     }
     this.#watch();
-    await this.#startNext();
   }
 
   /** Stops asking for progress. The scan itself carries on. */

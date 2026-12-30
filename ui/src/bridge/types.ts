@@ -15,7 +15,8 @@ export type ScanJob = {
   /** "copies" compares the files of every folder, and its `rootId` is 0. */
   kind: "scan" | "copies";
   rootId: number;
-  state: "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
+  /** One job runs at a time. The others are "queued" and start by themselves. */
+  state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number;
   /** How many files there are to compare. Null for a scan, and until it is known. */
   filesTotal: number | null;

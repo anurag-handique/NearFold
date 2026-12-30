@@ -2,7 +2,7 @@ import { Folder, FolderOpen, Pause, Play, Plus, RefreshCw, Unplug } from "lucide
 import { useApp, useAppState, useFormats } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { StorageSummary } from "../../bridge/types";
-import { isActive } from "../../app/store";
+import { openJobs } from "../../app/store";
 import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
 import { formatCount, formatSize, formatWhen } from "../../shared/format";
 import { joinPath, lastPart } from "../../shared/paths";
@@ -69,9 +69,10 @@ function Space({ storage }: { storage: StorageSummary }) {
 
 function ScanPanel() {
   const { store } = useApp();
-  const { roots, jobs, waiting } = useAppState();
+  const { roots, jobs } = useAppState();
   const formats = useFormats();
-  const job = jobs.find(isActive);
+  const open = openJobs(jobs);
+  const job = open[0];
 
   if (!job) {
     const last = Math.max(...roots.map((root) => root.lastScanMs ?? 0));
@@ -104,7 +105,7 @@ function ScanPanel() {
           <h2>{!paused ? doing : copies ? "Finding copies is paused" : `Paused while scanning ${name}`}</h2>
           <p className="muted">
             {formatCount(job.filesSeen, "file")} checked. {job.errors > 0 && `${formatCount(job.errors, "item")} skipped. `}
-            {waiting.length > 0 && `${formatCount(waiting.length, "more folder")} waiting. `}
+            {open.length > 1 && `${formatCount(open.length - 1, "more job")} waiting. `}
             You can keep searching while this runs.
           </p>
         </div>
@@ -112,7 +113,7 @@ function ScanPanel() {
           <Button icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>
             {paused ? "Resume" : "Pause"}
           </Button>
-          <Button onClick={() => void store.cancel()}>Cancel</Button>
+          <Button onClick={() => void store.cancel(open)}>{open.length > 1 ? "Cancel all" : "Cancel"}</Button>
         </div>
       </div>
       <Progress label={doing} paused={paused} share={job.filesTotal ? job.filesSeen / job.filesTotal : undefined} />
@@ -123,7 +124,7 @@ function ScanPanel() {
 
 function Folders({ onAdd, storage }: { onAdd(): void; storage: StorageSummary | null }) {
   const { showDialog } = useApp();
-  const { roots, jobs, waiting } = useAppState();
+  const { roots, jobs } = useAppState();
   const formats = useFormats();
   return (
     <Panel
@@ -135,7 +136,7 @@ function Folders({ onAdd, storage }: { onAdd(): void; storage: StorageSummary | 
       }
     >
       {roots.map((root) => {
-        const status = folderStatus(root, jobs, waiting);
+        const status = folderStatus(root, jobs);
         return (
           <Line
             key={root.id}

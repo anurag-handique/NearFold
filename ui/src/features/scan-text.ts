@@ -3,12 +3,12 @@ import { formatCount, formatSize, formatWhen, type Formats } from "../shared/for
 
 export type FolderStatus = { tone: "good" | "warning" | "busy" | "plain"; text: string };
 
-export function folderStatus(root: Root, jobs: readonly ScanJob[], waiting: readonly number[]): FolderStatus {
+export function folderStatus(root: Root, jobs: readonly ScanJob[]): FolderStatus {
   // The scan itself knows first: the folder's own status can be a moment behind it.
   const last = jobs.find((job) => job.rootId === root.id);
   if (last?.state === "running") return { tone: "busy", text: "Scanning" };
   if (last?.state === "paused") return { tone: "busy", text: "Paused" };
-  if (waiting.includes(root.id)) return { tone: "plain", text: "Waiting" };
+  if (last?.state === "queued") return { tone: "plain", text: "Waiting" };
   if (root.status === "unavailable") return { tone: "warning", text: "Unavailable" };
   if (last && last.state !== "completed") return { tone: "warning", text: "Scan not finished" };
   return root.lastScanMs === null

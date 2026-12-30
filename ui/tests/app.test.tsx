@@ -194,15 +194,39 @@ test("a scan can be paused, resumed and cancelled, and cancelling stops the ones
   const user = await open(core);
   await user.click(button("Scan now"));
   await user.click(await screen.findByRole("button", { name: "Pause" }));
-  expect(core.jobs[0]?.state).toBe("paused");
+  expect(core.jobs.at(-1)?.state).toBe("paused");
   await screen.findByText("Paused");
   await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
-  await waitFor(() => expect(core.jobs[0]?.state).toBe("running"));
-  await user.click(button("Cancel"));
+  await waitFor(() => expect(core.jobs.at(-1)?.state).toBe("running"));
+  screen.getByText(/1 more job waiting/);
+  await user.click(button("Cancel all"));
   await screen.findByRole("heading", { name: /have not been scanned/ });
   await new Promise((done) => setTimeout(done, 700));
-  expect(core.jobs.map((job) => job.state)).toEqual(["cancelled"]);
-  screen.getByText("Scan not finished");
+  expect(core.jobs.map((job) => job.state)).toEqual(["cancelled", "cancelled"]);
+  expect(screen.getAllByText("Scan not finished")).toHaveLength(2);
+});
+
+test("Activity shows what runs and waits, and each job can be cancelled", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet, speed: 1 });
+  const user = await open(core);
+  await user.click(button("Scan now"));
+  await user.keyboard("{Control>}3{/Control}");
+  await user.click(screen.getByRole("radio", { name: "Duplicates" }));
+  await user.click(await screen.findByRole("button", { name: "Find copies" }));
+  await screen.findByText("Waiting to find copies");
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  const list = within(screen.getByRole("region", { name: "Running and waiting" }));
+  expect(list.getAllByText("Waiting for the job before it")).toHaveLength(2);
+  await expectAccessible();
+  await user.click(list.getByRole("button", { name: `Cancel: Scan ${DOWNLOADS}` }));
+  await waitFor(() => expect(list.getAllByText("Waiting for the job before it")).toHaveLength(1));
+  await user.click(list.getByRole("button", { name: `Cancel: Scanning ${DOCUMENTS}` }));
+  // The check for copies is next, by itself.
+  await screen.findByRole("progressbar", { name: "Finding exact copies" }, { timeout: 3000 });
+  await user.click(button("Change"));
+  await user.click(await screen.findByRole("radio", { name: /^Eco/ }));
+  expect(core.settings["performance.mode"]).toBe("eco");
+  await expectAccessible();
 });
 
 test("folders are checked on opening only when that is switched on", async () => {

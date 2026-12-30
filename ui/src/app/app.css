@@ -782,6 +782,40 @@ mark {
   margin-bottom: var(--space-2);
 }
 
+.modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--space-2);
+}
+
+.modes legend {
+  margin-bottom: var(--space-2);
+}
+
+.modes label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: center;
+  gap: 0.25rem var(--space-2);
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.modes label:has(:checked) {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.modes label > span {
+  grid-column: 2;
+}
+
+.modes p {
+  grid-column: 1 / -1;
+}
+
 .theme-picture {
   display: flex;
   height: 5.25rem;

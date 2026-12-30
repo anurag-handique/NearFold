@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanJob } from "../../bridge/types";
 import { useApp, useAppState } from "../../app/context";
-import { isActive } from "../../app/store";
+import { openJobs } from "../../app/store";
 import { Button, Line, Panel, Progress } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Mark } from "../../shared/Mark";
@@ -182,10 +182,10 @@ const ENDED: Partial<Record<ScanJob["state"], string>> = {
 };
 
 function FirstScan({ onDone }: { onDone(): void }) {
-  const { jobs, waiting, notice } = useAppState();
-  const job = jobs.find(isActive);
+  const { jobs, notice } = useAppState();
+  const job = openJobs(jobs)[0];
   const checked = jobs.reduce((total, each) => total + each.filesSeen, 0);
-  const working = job !== undefined || waiting.length > 0;
+  const working = job !== undefined;
   const ended = notice?.kind === "error" ? notice.text : ENDED[jobs[0]?.state ?? "failed"];
   return (
     <StepPage

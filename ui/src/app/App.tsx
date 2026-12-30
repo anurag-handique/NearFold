@@ -178,8 +178,8 @@ function Appearance() {
 /** The scanning step promises these two shortcuts, so they work before the rest of the app is shown. */
 function FirstRun({ onDone }: { onDone(screen: Screen): void }) {
   const { store } = useApp();
-  const { jobs, waiting } = useAppState();
-  const started = jobs.length > 0 || waiting.length > 0;
+  const { jobs } = useAppState();
+  const started = jobs.length > 0;
   useShortcuts((keys) => {
     if (!started) return undefined;
     if (keys === "ctrl+k") return () => onDone("files");

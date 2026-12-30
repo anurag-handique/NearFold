@@ -1,7 +1,7 @@
-import { ChevronDown, ChevronRight, Copy, CopyCheck, Pause, Play, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, Copy, CopyCheck, Pause, Play, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useApp, useAppState, useFormats } from "../../app/context";
-import { isActive } from "../../app/store";
+import { isActive, isOpen } from "../../app/store";
 import type { Core } from "../../bridge/core";
 import type { CopyRow, DuplicateGroup, DuplicateSummary, Page, ScanJob } from "../../bridge/types";
 import { Button, Line, Message, Panel, Progress } from "../../shared/controls";
@@ -21,8 +21,9 @@ export function Duplicates() {
   const { jobs, roots } = useAppState();
   const formats = useFormats();
   const { answer, problem, retry } = useAnswer(askCopies);
-  const job = jobs.find(isActive);
-  if (job?.kind === "copies") return <Finding job={job} />;
+  const open = jobs.filter(isOpen);
+  const job = open.find((each) => each.kind === "copies");
+  if (job) return <Finding job={job} />;
   if (problem) return <Unreadable problem={problem} onRetry={retry} />;
   if (!answer) return <p className="muted">Reading the list of copies…</p>;
 
@@ -34,13 +35,13 @@ export function Duplicates() {
     <Button
       look={main ? "main" : "normal"}
       icon={main ? undefined : RefreshCw}
-      disabled={job !== undefined || !scanned}
+      disabled={!scanned}
       onClick={() => void store.findCopies()}
     >
       {label}
     </Button>
   );
-  const waits = job && "You can start this when the scan has finished.";
+  const waits = open.length > 0 ? "It starts when the scan has finished." : undefined;
 
   if (summary.checkedMs === null && summary.groups === 0) {
     return (
@@ -49,12 +50,13 @@ export function Duplicates() {
           icon={Copy}
           title={unfinished ? "The check for copies did not finish" : "Find exact copies"}
           text={
-            waits ??
-            (!scanned
+            !scanned
               ? "Scan your folders first."
-              : unfinished
-                ? "Go on to continue where it stopped."
-                : "Nearfold reads files of the same size on this PC and compares their contents. It changes nothing and can take a while.")
+              : `${
+                  unfinished
+                    ? "Go on to continue where it stopped."
+                    : "Nearfold reads files of the same size on this PC and compares their contents. It changes nothing and can take a while."
+                } ${waits ?? ""}`
           }
         >
           {find(unfinished ? "Go on" : "Find copies", true)}
@@ -104,6 +106,15 @@ function Finding({ job }: { job: ScanJob }) {
   const { store } = useApp();
   const paused = job.state === "paused";
   const total = job.filesTotal;
+  if (!isActive(job)) {
+    return (
+      <Panel>
+        <Message icon={Clock} title="Waiting to find copies" text="It starts when the scan has finished.">
+          <Button onClick={() => void store.cancel([job])}>Cancel</Button>
+        </Message>
+      </Panel>
+    );
+  }
   return (
     <Panel>
       <div className="scan">
@@ -121,7 +132,7 @@ function Finding({ job }: { job: ScanJob }) {
           <Button icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>
             {paused ? "Resume" : "Pause"}
           </Button>
-          <Button onClick={() => void store.cancel()}>Cancel</Button>
+          <Button onClick={() => void store.cancel([job])}>Cancel</Button>
         </div>
       </div>
       <Progress label="Finding exact copies" paused={paused} share={total ? job.filesSeen / total : undefined} />
@@ -158,8 +169,8 @@ function Groups({ first }: { first: Page<DuplicateGroup> }) {
           </tr>
         </thead>
         {groups.map((group) => {
-          const isOpen = group.fileId === open;
-          const Arrow = isOpen ? ChevronDown : ChevronRight;
+          const shown = group.fileId === open;
+          const Arrow = shown ? ChevronDown : ChevronRight;
           return (
             <tbody key={group.fileId}>
               <tr>
@@ -168,8 +179,8 @@ function Groups({ first }: { first: Page<DuplicateGroup> }) {
                     type="button"
                     className="cell-name"
                     title={group.name}
-                    aria-expanded={isOpen}
-                    onClick={() => setOpen(isOpen ? null : group.fileId)}
+                    aria-expanded={shown}
+                    onClick={() => setOpen(shown ? null : group.fileId)}
                   >
                     <Arrow className="icon" aria-hidden />
                     <FileIcon extension={group.extension} />
@@ -180,7 +191,7 @@ function Groups({ first }: { first: Page<DuplicateGroup> }) {
                 <td className="end">{formatSize(group.size)}</td>
                 <td className="end">{formatSize(group.extraBytes)}</td>
               </tr>
-              {isOpen && (
+              {shown && (
                 <tr>
                   <td colSpan={4}>
                     <Places fileId={group.fileId} />

@@ -17,7 +17,7 @@ import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
 import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
-import { isActive } from "./store";
+import { openJobs } from "./store";
 
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
@@ -91,7 +91,7 @@ export function StatusBar() {
   const formats = useFormats();
   const files = roots.reduce((total, root) => total + root.files, 0);
   const last = Math.max(0, ...roots.map((root) => root.lastScanMs ?? 0));
-  const job = jobs.find(isActive);
+  const job = openJobs(jobs)[0];
   const folder = roots.find((root) => root.id === job?.rootId);
   return (
     <footer className="status-bar">

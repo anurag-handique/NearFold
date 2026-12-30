@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp, useAppState } from "../app/context";
-import { isActive } from "../app/store";
+import { isOpen } from "../app/store";
 import type { Core } from "../bridge/core";
 
 /** The file counts are read again every few seconds while a job runs. Adding everything up each time would slow it. */
@@ -13,7 +13,7 @@ const CHANGES_WHILE_BUSY = 2;
 export function useAnswer<T>(ask: (core: Core) => Promise<T>) {
   const { store } = useApp();
   const { revision, jobs } = useAppState();
-  const change = jobs.some(isActive) ? `busy ${Math.floor(revision / CHANGES_WHILE_BUSY)}` : revision;
+  const change = jobs.some(isOpen) ? `busy ${Math.floor(revision / CHANGES_WHILE_BUSY)}` : revision;
   const [answer, setAnswer] = useState<T | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);

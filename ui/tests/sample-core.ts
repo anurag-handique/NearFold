@@ -113,13 +113,16 @@ export class SampleCore implements Core {
     return root;
   }
 
+  #isBusy = () => this.jobs.some((job) => job.finishedMs === null);
+
   #begin(root: Root): ScanJob {
+    const queued = this.#isBusy();
     this.#ids += 1;
     const job: ScanJob = {
       id: this.#ids,
       kind: "scan",
       rootId: root.id,
-      state: "running",
+      state: queued ? "queued" : "running",
       filesSeen: 0,
       filesTotal: null,
       bytesSeen: 0,
@@ -129,7 +132,7 @@ export class SampleCore implements Core {
       currentFolder: "",
     };
     this.jobs.unshift(job);
-    root.status = "scanning";
+    if (!queued) root.status = "scanning";
     return job;
   }
 
@@ -236,17 +239,17 @@ export class SampleCore implements Core {
   };
   startScan = async (rootId: number) => {
     const root = this.#root(rootId);
-    if (this.jobs.some((job) => job.state === "running" || job.state === "paused")) {
-      throw fail("ALREADY_RUNNING", "Another scan is running.");
-    }
-    return { ...this.#begin(root) };
+    const known = this.jobs.find((job) => job.rootId === rootId && job.finishedMs === null);
+    return { ...(known ?? this.#begin(root)) };
   };
   pauseScan = async (id: number) => this.#ask(id, "paused");
   resumeScan = async (id: number) => this.#ask(id, "running");
   cancelScan = async (id: number) => this.#ask(id, "cancelled");
   #ask(id: number, state: "paused" | "running" | "cancelled"): ScanJob {
     const job = this.#job(id);
-    if (job.finishedMs === null) {
+    if (job.state === "queued") {
+      if (state === "cancelled") Object.assign(job, { state, finishedMs: this.#now });
+    } else if (job.finishedMs === null) {
       // As in the real core, a cancelled scan counts as running until the next look at the list.
       if (state === "cancelled") this.#cancelled = id;
       else if (this.#cancelled !== id) job.state = state;
@@ -260,12 +263,17 @@ export class SampleCore implements Core {
       Object.assign(stopped, { state: "cancelled", finishedMs: this.#now, currentFolder: null });
       if (stopped.kind === "scan") this.#root(stopped.rootId).status = "ready";
     }
+    const next = this.jobs.findLast((each) => each.state === "queued");
+    if (next && !this.jobs.some((each) => each.state === "running" || each.state === "paused")) {
+      next.state = "running";
+      if (next.kind === "scan") this.#root(next.rootId).status = "scanning";
+    }
     const job = this.jobs.find((each) => each.state === "running");
     if (job) {
-      const next = job.filesSeen + this.#speed;
-      if (next >= (job.filesTotal ?? this.#filesPerRoot)) this.#finish(job);
-      else if (job.kind === "copies") job.filesSeen = next;
-      else this.#read(job, next);
+      const seen = job.filesSeen + this.#speed;
+      if (seen >= (job.filesTotal ?? this.#filesPerRoot)) this.#finish(job);
+      else if (job.kind === "copies") job.filesSeen = seen;
+      else this.#read(job, seen);
     }
     const start = Number(cursor ?? 0);
     const items = this.jobs.slice(start, start + PAGE).map((each) => ({ ...each }));
@@ -324,15 +332,14 @@ export class SampleCore implements Core {
       .toSorted((a, b) => b.extraBytes - a.extraBytes);
   }
   findDuplicates = async () => {
-    if (this.jobs.some((job) => job.finishedMs === null)) {
-      throw fail("ALREADY_RUNNING", "Nearfold is already scanning or finding copies.");
-    }
+    const known = this.jobs.find((job) => job.kind === "copies" && job.finishedMs === null);
+    if (known) return { ...known };
     this.#ids += 1;
     const job: ScanJob = {
       id: this.#ids,
       kind: "copies",
       rootId: 0,
-      state: "running",
+      state: this.#isBusy() ? "queued" : "running",
       filesSeen: 0,
       filesTotal: this.files.length,
       bytesSeen: 0,

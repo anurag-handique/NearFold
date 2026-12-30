@@ -1,14 +1,16 @@
-import { Activity as ActivityIcon, CircleCheck, CircleSlash, LoaderCircle, Pause, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Activity as ActivityIcon, CircleCheck, CircleSlash, Clock, LoaderCircle, Pause, Play, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanError, ScanJob } from "../../bridge/types";
-import { useApp, useAppState, useFormats } from "../../app/context";
-import { Button, Message, Panel, Status } from "../../shared/controls";
-import { capitalise, formatCount, formatWhen } from "../../shared/format";
+import { useApp, useAppState, useFormats, useSetting } from "../../app/context";
+import { isActive, isOpen, openJobs } from "../../app/store";
+import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
+import { capitalise, formatCount, formatNumber, formatWhen } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
 import { skipReason } from "../scan-text";
 
 const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: string }> = {
+  queued: { icon: Clock, verb: "Scan" },
   running: { icon: LoaderCircle, verb: "Scanning" },
   paused: { icon: Pause, verb: "Paused while scanning" },
   completed: { icon: CircleCheck, verb: "Scanned" },
@@ -21,6 +23,7 @@ const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: 
 function told(job: ScanJob, path: string): string {
   if (job.kind === "scan") return `${STATES[job.state].verb} ${path}`;
   return {
+    queued: "Find exact copies",
     running: "Finding exact copies",
     paused: "Finding copies is paused",
     completed: "Looked for exact copies",
@@ -34,7 +37,9 @@ const CONTINUES = "Checking again goes on from there.";
 
 export function Activity() {
   const { store } = useApp();
-  const { roots, jobs, olderJobs } = useAppState();
+  const { roots, jobs: every, olderJobs } = useAppState();
+  const jobs = every.filter((job) => !isOpen(job));
+  const open = openJobs(every);
   const formats = useFormats();
   const [chosen, setChosen] = useState<number | null>(null);
   // Until the person picks a scan, show the newest one that skipped something.
@@ -45,8 +50,10 @@ export function Activity() {
   return (
     <div className="page">
       <h1>Activity</h1>
+      {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
+      {open.length > 0 && selected && <h2>Finished</h2>}
       {!selected ? (
-        <Panel>
+        open.length === 0 && <Panel>
           <Message icon={ActivityIcon} title="No scans yet" text="Scans and anything they skipped are listed here." />
         </Panel>
       ) : (
@@ -90,6 +97,56 @@ export function Activity() {
         </>
       )}
     </div>
+  );
+}
+
+/** What runs now, and what starts after it. */
+function Open({ jobs, pathOf }: { jobs: readonly ScanJob[]; pathOf(job: ScanJob): string }) {
+  const { store, openSettings } = useApp();
+  const mode = useSetting("performance.mode");
+  return (
+    <section className="group" aria-labelledby="open-jobs">
+      <h2 id="open-jobs">Running and waiting</h2>
+      <Panel>
+        {jobs.map((job) => {
+          const title = told(job, pathOf(job));
+          const paused = job.state === "paused";
+          const total = job.filesTotal;
+          const seen = total
+            ? `${formatNumber(job.filesSeen)} of ${formatCount(total, "file")}`
+            : `${formatCount(job.filesSeen, "file")} checked`;
+          return (
+            <Fragment key={job.id}>
+              <Line
+                icon={STATES[job.state].icon}
+                title={<span className="path">{title}</span>}
+                detail={isActive(job) ? seen : "Waiting for the job before it"}
+              >
+                {isActive(job) && (
+                  <Button small icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>
+                    {paused ? "Resume" : "Pause"}
+                  </Button>
+                )}
+                <Button small aria-label={`Cancel: ${title}`} onClick={() => void store.cancel([job])}>
+                  Cancel
+                </Button>
+              </Line>
+              {isActive(job) && (
+                <Progress label={title} paused={paused} share={total ? job.filesSeen / total : undefined} />
+              )}
+            </Fragment>
+          );
+        })}
+      </Panel>
+      {mode.supported && (
+        <p className="small muted">
+          Performance mode: {mode.choices.find(([value]) => value === mode.value)?.[1]}.{" "}
+          <Button look="link" onClick={() => openSettings("performance")}>
+            Change
+          </Button>
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -171,11 +228,9 @@ function Skipped({ job, path }: { job: ScanJob; path: string }) {
         {next && (
           <Button onClick={() => void more(next)}>Show more</Button>
         )}
-        {(job.state !== "running" && job.state !== "paused") && (
-          <Button onClick={() => void (copies ? store.findCopies() : store.scan([job.rootId]))}>
-            {copies ? "Check for copies again" : `Scan ${name} again`}
-          </Button>
-        )}
+        <Button onClick={() => void (copies ? store.findCopies() : store.scan([job.rootId]))}>
+          {copies ? "Check for copies again" : `Scan ${name} again`}
+        </Button>
       </div>
     </section>
   );

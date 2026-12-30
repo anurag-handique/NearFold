@@ -1,4 +1,4 @@
-import { FolderSync, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
@@ -54,6 +54,7 @@ const SECTIONS: readonly Section[] = [
     body: SearchSection,
   },
   { id: "folders", label: "Folders and scans", icon: FolderSync, body: FoldersAndScans },
+  { id: "performance", label: "Performance", icon: Gauge, keys: ["performance.mode"], body: Performance },
   { id: "privacy", label: "Privacy and data", icon: Shield, body: PrivacyAndData },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard, body: Shortcuts },
 ];
@@ -335,6 +336,41 @@ function FoldersAndScans() {
         <p className="small muted">Changes here take effect at the next scan.</p>
       </section>
     </>
+  );
+}
+
+const MODES: Record<string, string> = {
+  eco: "Reads one file or folder at a time and rests in between. Best on battery or an older PC.",
+  balanced: "Gives way when you or other apps need the PC.",
+  performance: "Uses more of the PC to finish sooner. Fans may get louder.",
+};
+
+function Performance() {
+  const { value, choices, set } = useSetting("performance.mode");
+  return (
+    <fieldset className="group modes">
+      <legend>How hard Nearfold works in the background</legend>
+      {choices.map(([choice, label]) => (
+        <label key={choice}>
+          <input
+            type="radio"
+            name="mode"
+            className="radio"
+            aria-describedby={`mode-${choice}`}
+            checked={choice === value}
+            onChange={() => set(choice)}
+          />
+          {label}
+          <span id={`mode-${choice}`} className="small muted">
+            {MODES[choice]}
+          </span>
+        </label>
+      ))}
+      <p className="small muted">
+        This is about scanning and finding copies. A change applies at once; the number of files read together changes
+        with the next job.
+      </p>
+    </fieldset>
   );
 }
 
