@@ -25,6 +25,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
 | `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
 | `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
+| `export_settings` | `withRules` | `true`, or `false` when cancelled | Rust opens the system's save dialog, which asks before a file is replaced. Only a `.json` file outside Nearfold's own folder. Approved folders are never in the file; skip rules that apply everywhere are, only when `withRules` is true |
+| `choose_import` | none | `ImportPreview` or `null` | Rust opens the system's dialog and reads at most 256 KiB. Every part is checked, and one wrong part refuses the whole file. Changes nothing |
+| `apply_import` | `importId`, `allowWeaker` | `Settings` | All in one transaction. Works once for each preview. Never adds a folder and never removes a skip rule. Changes marked `weaker` are left out unless `allowWeaker` is true |
+| `reset_settings` | `confirm: true` | `Settings` | Every choice goes back to its default. Folders, skip rules and the index stay |
 | `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
@@ -81,6 +85,12 @@ type ScanJob = {
   filesTotal: number | null;   // files to compare; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
   currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
+};
+
+type ImportPreview = {
+  id: number;
+  changes: { key: string; from: string; to: string; weaker: boolean }[];  // weaker: hides or skips less
+  rules: { kind: "path" | "dir_name" | "extension"; pattern: string }[];  // would be added
 };
 
 type ScanError = { id: number; path: string; reason: string };

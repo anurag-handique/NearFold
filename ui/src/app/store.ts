@@ -283,6 +283,17 @@ export class Store {
     }
   }
 
+  /** Takes over what a file with settings holds. */
+  async applyImport(importId: number, allowWeaker: boolean): Promise<void> {
+    this.#set({ settings: await this.core.applyImport(importId, allowWeaker), session: {} });
+    this.notify("info", "The settings were imported.");
+  }
+
+  async resetSettings(): Promise<void> {
+    this.#set({ settings: await this.core.resetSettings(), session: {} });
+    this.notify("info", "All settings are back to how they were at first.");
+  }
+
   // Index
 
   async resetIndex(): Promise<void> {

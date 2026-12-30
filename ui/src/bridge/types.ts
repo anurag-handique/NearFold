@@ -10,6 +10,20 @@ export type Root = {
   files: number;
 };
 
+/** What a file with settings would change. Nothing has changed yet. */
+export type ImportPreview = {
+  id: number;
+  changes: {
+    key: string;
+    from: string;
+    to: string;
+    /** It hides or protects less than now, so it needs the person's agreement. */
+    weaker: boolean;
+  }[];
+  /** Skip rules that would be added. */
+  rules: { kind: ExclusionKind; pattern: string }[];
+};
+
 export type ScanJob = {
   id: number;
   /** "copies" compares the files of every folder, and its `rootId` is 0. */

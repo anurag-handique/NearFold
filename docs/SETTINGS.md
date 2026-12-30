@@ -113,6 +113,10 @@ screen.
 
 Deleting the index also deletes the folder list, the skip rules and these settings.
 
+An exported file holds the choices on this page. It never holds approved folders, and skip rules only when
+the person switches that on, with a warning, because they can hold folder names. Importing shows every change
+first. Settings that would hide or skip less than now need a separate yes.
+
 The Privacy screen shows the facts. This section holds the controls, and each links to the other.
 
 ## Shortcuts
@@ -145,5 +149,6 @@ actions share the same keys. Shortcuts work only while Nearfold is in front.
 
 ## About
 
-Version, licences of every included part, where data is stored, and a button to reset all settings.
-Resetting keeps the folders and the index.
+Version, licences of every included part, and where data is stored. This section arrives with the licence
+list (REL-04). Until then the button to reset all settings is in Privacy and data. Resetting keeps the
+folders, the skip rules and the index.

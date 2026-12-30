@@ -1,6 +1,6 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
-// Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive
-// or ?copies for a finished check for copies.
+// Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
+// ?copies for a finished check for copies, or ?import for a file with settings to import.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -12,6 +12,12 @@ const core = new SampleCore({
   speed: Number(options.get("speed") ?? files / 40),
 });
 if (options.has("copies")) core.checkedMs = Date.now();
+if (options.has("import")) {
+  core.importFile = {
+    settings: { "appearance.density": "compact", "performance.mode": "eco", "scan.skipHidden": "off" },
+    rules: [{ kind: "extension", pattern: "bak" }],
+  };
+}
 if (options.has("offline")) core.disconnect("E:\\Backup");
 for (const [key, value] of options) if (key in core.settings) core.settings[key] = value;
 const failure = options.get("fail");

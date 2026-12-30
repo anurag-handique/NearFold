@@ -5,6 +5,7 @@ import type {
   ErrorCode,
   Exclusion,
   FileDetails,
+  ImportPreview,
   Root,
   ScanError,
   ScanJob,
@@ -427,6 +428,35 @@ export class SampleCore implements Core {
   setSetting = async (key: string, value: string) => {
     if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");
     this.settings[key] = value;
+    return { ...this.settings };
+  };
+  /** The file that the next import finds. Null is a cancelled dialog. */
+  importFile: { settings: Record<string, string>; rules?: ImportPreview["rules"] } | null = null;
+  /** Every export, with whether it held skip rules. */
+  exported: boolean[] = [];
+  exportSettings = async (withRules: boolean) => {
+    this.exported.push(withRules);
+    return true;
+  };
+  chooseImport = async (): Promise<ImportPreview | null> => {
+    if (!this.importFile) return null;
+    const changes = Object.entries(this.importFile.settings)
+      .filter(([key, to]) => this.settings[key] !== to)
+      .map(([key, to]) => ({
+        key,
+        from: this.settings[key] ?? "",
+        to,
+        weaker: to === "off" && ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"].includes(key),
+      }));
+    return { id: 1, changes, rules: this.importFile.rules ?? [] };
+  };
+  applyImport = async (_id: number, allowWeaker: boolean) => {
+    const preview = await this.chooseImport();
+    for (const { key, to, weaker } of preview?.changes ?? []) if (allowWeaker || !weaker) this.settings[key] = to;
+    return { ...this.settings };
+  };
+  resetSettings = async () => {
+    this.settings = allSettings({ "general.welcomeDone": this.settings["general.welcomeDone"] ?? "off" });
     return { ...this.settings };
   };
   getPrivacyStatus = async () => ({

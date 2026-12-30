@@ -450,6 +450,49 @@ test("settings apply at once, are stored, and go back if they were not stored", 
   expect(dataset.theme).toBe("dark");
 });
 
+test("settings are exported, imported after a look, and reset", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Privacy and data"));
+  await user.click(button("Export settings"));
+  await expectAccessible();
+  await user.click(button("Choose where to save"));
+  await waitFor(() => expect(core.exported).toEqual([false]));
+  await user.click(button("Export settings"));
+  await user.click(screen.getByRole("switch", { name: "Include skip rules" }));
+  await user.click(button("Choose where to save"));
+  await waitFor(() => expect(core.exported).toEqual([false, true]));
+
+  // A cancelled dialog changes nothing and shows nothing.
+  await user.click(button("Import settings"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  core.importFile = {
+    settings: { "appearance.theme": "dark", "scan.skipHidden": "off" },
+    rules: [{ kind: "extension", pattern: "bak" }],
+  };
+  await user.click(button("Import settings"));
+  const dialog = within(await screen.findByRole("dialog", { name: "Import these settings?" }));
+  dialog.getByText("Match Windows now, then Dark");
+  dialog.getByText("*.bak");
+  expect(core.settings["appearance.theme"]).toBe("system");
+  await expectAccessible();
+  await user.click(dialog.getByRole("button", { name: "Import" }));
+  await waitFor(() => expect(core.settings["appearance.theme"]).toBe("dark"));
+  expect(core.settings["scan.skipHidden"]).toBe("on");
+  await waitFor(() => expect(document.documentElement.dataset["theme"]).toBe("dark"));
+  await user.click(button("Import settings"));
+  await user.click(await screen.findByRole("switch", { name: "Change these too" }));
+  await user.click(button("Import"));
+  await waitFor(() => expect(core.settings["scan.skipHidden"]).toBe("off"));
+
+  await user.click(button("Reset all settings"));
+  await user.click(button("Reset settings"));
+  await waitFor(() => expect(core.settings["scan.skipHidden"]).toBe("on"));
+  expect(core.settings["general.welcomeDone"]).toBe(quiet["general.welcomeDone"]);
+  expect(core.roots).toHaveLength(1);
+});
+
 test("settings the core does not support are not shown", async () => {
   const settings = { "scan.skipSystem": "on", "scan.skipHidden": "on", "privacy.redactLogs": "on" };
   const user = await open(new SampleCore({ folders: [DOCUMENTS], settings }));

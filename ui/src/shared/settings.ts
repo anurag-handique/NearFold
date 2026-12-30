@@ -9,6 +9,7 @@ const ON_OFF: Choices = [
 /** Choices and defaults from docs/SETTINGS.md. */
 export const SETTINGS = {
   "general.startScreen": {
+    title: "Open to",
     fallback: "overview",
     choices: [
       ["overview", "Overview"],
@@ -16,16 +17,18 @@ export const SETTINGS = {
       ["last", "Last screen"],
     ],
   },
-  "general.rememberWindow": { fallback: "on", choices: ON_OFF },
+  "general.rememberWindow": { title: "Remember window size and position", fallback: "on", choices: ON_OFF },
   "general.doubleClick": {
+    title: "Double-click a result",
     fallback: "open",
     choices: [
       ["open", "Open"],
       ["reveal", "Show in folder"],
     ],
   },
-  "general.showExtensions": { fallback: "on", choices: ON_OFF },
+  "general.showExtensions": { title: "Show file extensions", fallback: "on", choices: ON_OFF },
   "general.formats": {
+    title: "Dates and sizes",
     fallback: "system",
     choices: [
       ["system", "Same as Windows"],
@@ -33,6 +36,7 @@ export const SETTINGS = {
     ],
   },
   "appearance.theme": {
+    title: "Theme",
     fallback: "system",
     choices: [
       ["system", "Match Windows"],
@@ -41,6 +45,7 @@ export const SETTINGS = {
     ],
   },
   "appearance.accent": {
+    title: "Accent colour",
     fallback: "blue",
     choices: [
       ["blue", "Fold blue"],
@@ -50,6 +55,7 @@ export const SETTINGS = {
     ],
   },
   "appearance.density": {
+    title: "Row spacing",
     fallback: "comfortable",
     choices: [
       ["comfortable", "Comfortable"],
@@ -57,6 +63,7 @@ export const SETTINGS = {
     ],
   },
   "appearance.textSize": {
+    title: "Text size",
     fallback: "100",
     choices: [
       ["100", "100%"],
@@ -65,8 +72,9 @@ export const SETTINGS = {
       ["150", "150%"],
     ],
   },
-  "appearance.detailsPane": { fallback: "on", choices: ON_OFF },
+  "appearance.detailsPane": { title: "Details pane", fallback: "on", choices: ON_OFF },
   "appearance.sidebar": {
+    title: "Navigation",
     fallback: "names",
     choices: [
       ["names", "Icons and names"],
@@ -74,6 +82,7 @@ export const SETTINGS = {
     ],
   },
   "appearance.reduceMotion": {
+    title: "Reduce motion",
     fallback: "system",
     choices: [
       ["system", "Same as Windows"],
@@ -81,6 +90,7 @@ export const SETTINGS = {
     ],
   },
   "search.sort": {
+    title: "Sort results by",
     fallback: "relevance",
     choices: [
       ["relevance", "Best match"],
@@ -89,11 +99,12 @@ export const SETTINGS = {
       ["modified", "Date"],
     ],
   },
-  "search.includeOffline": { fallback: "on", choices: ON_OFF },
-  "scan.onOpen": { fallback: "on", choices: ON_OFF },
-  "scan.skipSystem": { fallback: "on", choices: ON_OFF },
-  "scan.skipHidden": { fallback: "on", choices: ON_OFF },
+  "search.includeOffline": { title: "Include files from offline drives", fallback: "on", choices: ON_OFF },
+  "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
+  "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },
+  "scan.skipHidden": { title: "Skip hidden files", fallback: "on", choices: ON_OFF },
   "performance.mode": {
+    title: "Performance mode",
     fallback: "balanced",
     choices: [
       ["eco", "Eco"],
@@ -101,11 +112,11 @@ export const SETTINGS = {
       ["performance", "Performance"],
     ],
   },
-  "privacy.redactLogs": { fallback: "on", choices: ON_OFF },
+  "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
   // Remembered by the app and not shown as settings.
-  "general.welcomeDone": { fallback: "off", choices: ON_OFF },
-  "general.lastScreen": { fallback: "overview", choices: [] },
-} as const satisfies Record<string, { fallback: string; choices: Choices }>;
+  "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },
+  "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
+} as const satisfies Record<string, { title: string; fallback: string; choices: Choices }>;
 
 export type SettingKey = keyof typeof SETTINGS;
 
@@ -115,4 +126,11 @@ export function settingValue(settings: Settings, key: SettingKey): string {
 
 export function isSupported(settings: Settings, key: SettingKey): boolean {
   return settings[key] !== undefined;
+}
+
+/** The name and the chosen value of a setting, as the Settings screen shows them. */
+export function settingText(key: string, value: string): [title: string, value: string] {
+  const setting = Object.entries(SETTINGS).find(([known]) => known === key)?.[1];
+  const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
+  return [setting?.title ?? key, label ?? value];
 }

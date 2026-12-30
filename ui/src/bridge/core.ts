@@ -8,6 +8,7 @@ import type {
   ExclusionKind,
   FileDetails,
   FileRow,
+  ImportPreview,
   Page,
   PrivacyStatus,
   RebuildResult,
@@ -39,6 +40,11 @@ export type Core = {
   revealFile(fileId: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: string): Promise<Settings>;
+  /** Rust opens the system's dialogs, so no path comes here. False or null means cancelled. */
+  exportSettings(withRules: boolean): Promise<boolean>;
+  chooseImport(): Promise<ImportPreview | null>;
+  applyImport(importId: number, allowWeaker: boolean): Promise<Settings>;
+  resetSettings(): Promise<Settings>;
   getPrivacyStatus(): Promise<PrivacyStatus>;
   resetIndex(): Promise<void>;
   /** Works only while the index is damaged. */
@@ -72,6 +78,10 @@ export const tauriCore: Core = {
   revealFile: (fileId) => invoke("reveal_file", { fileId }),
   getSettings: () => invoke("get_settings"),
   setSetting: (key, value) => invoke("set_setting", { key, value }),
+  exportSettings: (withRules) => invoke("export_settings", { withRules }),
+  chooseImport: () => invoke("choose_import"),
+  applyImport: (importId, allowWeaker) => invoke("apply_import", { importId, allowWeaker }),
+  resetSettings: () => invoke("reset_settings", { confirm: true }),
   getPrivacyStatus: () => invoke("get_privacy_status"),
   resetIndex: () => invoke("reset_index", { confirm: true }),
   rebuildIndex: () => invoke("rebuild_index", { confirm: true }),

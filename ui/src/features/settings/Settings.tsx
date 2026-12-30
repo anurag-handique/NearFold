@@ -4,7 +4,7 @@ import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
 import { SHORTCUTS } from "../../app/shortcuts";
 import { Button, Keys, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
-import { isSupported, type SettingKey } from "../../shared/settings";
+import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 
@@ -91,13 +91,13 @@ export function Settings({ section, onSection }: SettingsProps) {
 
 type SettingLineProps = {
   setting: SettingKey;
-  title: string;
   detail?: string;
   control: "switch" | "segments" | "select";
 };
 
 /** Shows nothing while the core does not support the setting. */
-function SettingLine({ setting, title, detail, control }: SettingLineProps) {
+function SettingLine({ setting, detail, control }: SettingLineProps) {
+  const { title } = SETTINGS[setting];
   const { value, supported, choices, set } = useSetting(setting);
   if (!supported) return null;
   const props = { label: title, value, choices, onChange: set };
@@ -133,8 +133,8 @@ function General() {
       <Group
         title="Startup"
         lines={[
-          { setting: "general.startScreen", title: "Open to", control: "select" },
-          { setting: "general.rememberWindow", title: "Remember window size and position", control: "switch" },
+          { setting: "general.startScreen", control: "select" },
+          { setting: "general.rememberWindow", control: "switch" },
         ]}
       />
       <Group
@@ -142,12 +142,11 @@ function General() {
         lines={[
           {
             setting: "general.doubleClick",
-            title: "Double-click a result",
             detail: "Programs and scripts are always shown in their folder, never opened",
             control: "segments",
           },
-          { setting: "general.showExtensions", title: "Show file extensions", control: "switch" },
-          { setting: "general.formats", title: "Dates and sizes", control: "select" },
+          { setting: "general.showExtensions", control: "switch" },
+          { setting: "general.formats", control: "select" },
         ]}
       />
     </>
@@ -165,19 +164,18 @@ function Appearance() {
           {isSupported(settings, "appearance.accent") && <AccentChoice />}
           <SettingLine
             setting="appearance.density"
-            title="Row spacing"
             detail="Compact fits more files on screen"
             control="segments"
           />
-          <SettingLine setting="appearance.textSize" title="Text size" control="segments" />
+          <SettingLine setting="appearance.textSize" control="segments" />
         </Panel>
       </section>
       <Group
         title="Layout"
         lines={[
-          { setting: "appearance.detailsPane", title: "Details pane", control: "switch" },
-          { setting: "appearance.sidebar", title: "Navigation", control: "segments" },
-          { setting: "appearance.reduceMotion", title: "Reduce motion", control: "select" },
+          { setting: "appearance.detailsPane", control: "switch" },
+          { setting: "appearance.sidebar", control: "segments" },
+          { setting: "appearance.reduceMotion", control: "select" },
         ]}
       />
     </>
@@ -257,8 +255,8 @@ function SearchSection() {
     <Group
       title="Results"
       lines={[
-        { setting: "search.sort", title: "Sort results by", control: "select" },
-        { setting: "search.includeOffline", title: "Include files from offline drives", control: "switch" },
+        { setting: "search.sort", control: "select" },
+        { setting: "search.includeOffline", control: "switch" },
       ]}
     />
   );
@@ -302,7 +300,6 @@ function FoldersAndScans() {
         lines={[
           {
             setting: "scan.onOpen",
-            title: "Check for changes when Nearfold opens",
             control: "switch",
           },
         ]}
@@ -312,11 +309,10 @@ function FoldersAndScans() {
         <Panel>
           <SettingLine
             setting="scan.skipSystem"
-            title="System, program and cache folders"
             detail="Turning this off adds many files that you did not make"
             control="switch"
           />
-          <SettingLine setting="scan.skipHidden" title="Hidden files" control="switch" />
+          <SettingLine setting="scan.skipHidden" control="switch" />
           <Line title="Folder names and file types" detail="Such as node_modules, .git and .tmp">
             <Button
               look="link"
@@ -375,15 +371,33 @@ function Performance() {
 }
 
 function PrivacyAndData() {
-  const { go, showDialog } = useApp();
+  const { store, go, showDialog } = useApp();
+  const importSettings = () =>
+    void store.attempt(async () => {
+      const preview = await store.core.chooseImport();
+      if (preview) showDialog({ name: "importSettings", preview });
+    });
   return (
     <section className="group">
       <h2>Stored on this PC</h2>
       <Panel>
-        <SettingLine setting="privacy.redactLogs" title="Hide folder names in logs" control="switch" />
+        <SettingLine setting="privacy.redactLogs" control="switch" />
         <Line title="Where the index is, and what can use the network">
           <Button look="link" onClick={() => go("privacy")}>
             Open Privacy
+          </Button>
+        </Line>
+        <Line title="Export or import settings" detail="A small file for another PC. It does not hold your folders.">
+          <Button small aria-label="Export settings" onClick={() => showDialog({ name: "exportSettings" })}>
+            Export…
+          </Button>
+          <Button small aria-label="Import settings" onClick={importSettings}>
+            Import…
+          </Button>
+        </Line>
+        <Line title="Reset all settings" detail="Folders, skip rules and the index stay">
+          <Button small aria-label="Reset all settings" onClick={() => showDialog({ name: "resetSettings" })}>
+            Reset…
           </Button>
         </Line>
         <Line title="Delete the index" detail="Your files are not touched">
