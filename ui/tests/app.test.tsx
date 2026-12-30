@@ -166,10 +166,45 @@ test("a long list keeps loading at its end while a scan changes the index", asyn
   } finally {
     clearInterval(hold);
   }
+  // Back to the top. At its end, the new list would load its next page before the first can be seen.
+  table.scrollTop = 0;
+  table.dispatchEvent(new Event("scroll"));
   // Files were added while the list was open. It keeps its place until asked, then starts afresh.
   await userEvent.click(await screen.findByRole("button", { name: "Update list" }));
   await waitFor(() => expect(screen.getByText("First 100 files")).toBeTruthy());
   await waitFor(() => expect(screen.queryByRole("button", { name: "Update list" })).toBeNull());
+});
+
+test("Update list still works when the index changes before the new list arrives", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 4000, settings: quiet });
+  const store = new Store(core);
+  render(<App store={store} />);
+  await waitFor(() => expect(screen.queryByText("Opening the index")).toBeNull());
+  await userEvent.keyboard("{Control>}2{/Control}");
+  const table = await screen.findByRole("grid");
+  const search = core.searchFiles;
+  await waitFor(() => {
+    table.scrollTop = Number.parseInt((table.lastElementChild as HTMLElement).style.height, 10);
+    table.dispatchEvent(new Event("scroll"));
+    expect(screen.getByText("First 600 files")).toBeTruthy();
+  });
+  table.scrollTop = 0;
+  table.dispatchEvent(new Event("scroll"));
+  await act(() => store.load());
+  const update = await screen.findByRole("button", { name: "Update list" });
+
+  let answers = 0;
+  core.searchFiles = async (query) => {
+    await new Promise((done) => setTimeout(done, 200));
+    answers += 1;
+    return search(query);
+  };
+  await userEvent.click(update);
+  await new Promise((done) => setTimeout(done, 100));
+  expect(answers).toBe(0);
+  await act(() => store.load());
+  await waitFor(() => expect(screen.getByText("First 100 files")).toBeTruthy());
+  expect(screen.queryByRole("button", { name: "Update list" })).toBeNull();
 });
 
 test("late answers to an older search are dropped", async () => {

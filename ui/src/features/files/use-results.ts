@@ -52,7 +52,6 @@ export function useResults(query: SearchQuery): Results {
       setOutdated(true);
       return;
     }
-    triesShown.current = tries;
     newest.current += 1;
     loading.current = false;
     const mine = newest.current;
@@ -66,6 +65,8 @@ export function useResults(query: SearchQuery): Results {
           .then(
             (page) => {
               if (!current()) return;
+              // Only now: if the index changes before the answer is here, the request still stands.
+              triesShown.current = tries;
               show({ key, text: asked.text, rows: page.items, next: page.nextCursor });
               setError(null);
               setOutdated(false);
