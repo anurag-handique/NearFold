@@ -335,7 +335,7 @@ export class Store {
     ].filter(Boolean);
     this.notify(
       "error",
-      `The index was rebuilt, but not all of these could be read: ${lost.join(", ")}. Check them, then scan again.`,
+      `The index was rebuilt, but some ${lost.join(" and ")} could not be read. Check them, then scan again.`,
     );
   }
 }

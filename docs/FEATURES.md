@@ -47,24 +47,30 @@ imitated by moving the folder away; no real drive was unplugged.
 
 Ticks here were shown in the real window on Windows 11, with generated files. APP-05 was walked through by
 a script; no new user has tried it yet. SRC-04: Windows once showed "Pick an app" for a text file instead of
-Notepad. The same file opened correctly later and the cause was not found, so watch for it. Still open:
-APP-08, until deleting the index by keyboard is seen in the window and a screen reader is tried; APP-09, until
-a permission-denied folder is seen on screen; APP-10, until contrast is measured in the window.
+Notepad. The same file opened correctly later and the cause was not found, so watch for it. Copy path was
+confirmed by hand. Still open: APP-08, until a screen reader is tried; APP-09, until every state has been
+seen with real conditions (a denied folder has); APP-10, until contrast is measured with every accent (the
+default accent passes in light and dark on every main screen except Settings).
 
 ## Stage 1c: Duplicates and storage
 
-- [ ] **IDX-10 File type detection by content signature** (MVP, should, CORE). A renamed PDF is still recognised as a PDF. Needs IDX-03.
-- [ ] **IDX-12 Index integrity check and rebuild** (MVP, should, CORE). A damaged index is detected and rebuilt without touching originals. Needs IDX-07.
-- [ ] **DUP-01 Exact duplicate detection** (MVP, must, CORE). Matches proven by full hash; only same-size files are read. Needs IDX-07.
-- [ ] **DUP-02 Duplicates screen** (MVP, must, UI). Shows groups and space used; offers no delete button. Needs DUP-01, APP-06.
-- [ ] **STO-01 Storage overview by drive, folder and type** (MVP, must, CORE). Totals agree with the operating system on the corpus. Needs IDX-07.
-- [ ] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
+- [x] **IDX-10 File type detection by content signature** (MVP, should, CORE). A renamed PDF is still recognised as a PDF. Needs IDX-03.
+- [x] **IDX-12 Index integrity check and rebuild** (MVP, should, CORE). A damaged index is detected and rebuilt without touching originals. Needs IDX-07.
+- [x] **DUP-01 Exact duplicate detection** (MVP, must, CORE). Matches proven by full hash; only same-size files are read. Needs IDX-07.
+- [x] **DUP-02 Duplicates screen** (MVP, must, UI). Shows groups and space used; offers no delete button. Needs DUP-01, APP-06.
+- [x] **STO-01 Storage overview by drive, folder and type** (MVP, must, CORE). Totals agree with the operating system on the corpus. Needs IDX-07.
+- [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
 - [ ] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
 - [ ] **PRV-04 Measured proof of no network traffic** (MVP, must, QA). A traffic capture during scan and search is on file. Needs IDX-09, SRC-03.
 - [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05.
 - [ ] **REL-02 Linux DEB and AppImage** (MVP, must, QA). Installs and runs on the chosen distributions. Needs APP-04, APP-05.
-- [ ] **QLT-02 Repeatable benchmarks** (MVP, must, QA). Results recorded with the hardware used. Needs QLT-01, IDX-07, SRC-02.
-- [ ] **QLT-03 Forced-shutdown and corruption recovery tests** (MVP, must, QA). No lost index and no changed originals. Needs IDX-12.
+- [x] **QLT-02 Repeatable benchmarks** (MVP, must, QA). Results recorded with the hardware used. Needs QLT-01, IDX-07, SRC-02.
+- [x] **QLT-03 Forced-shutdown and corruption recovery tests** (MVP, must, QA). No lost index and no changed originals. Needs IDX-12.
+
+Ticks here were shown on Windows 11 with generated files. Storage totals equalled the disk's own count of
+100,014 files and 329,733,607 bytes. Forced stops were tested by ending the process during a scan, a check
+for copies, an index upgrade and a rebuild; the PC itself was not switched off. STO-03 stays open: the list
+of largest files has no filters of its own, but Files sorts by size with every filter.
 
 ## Stage 2: Documents and content search
 

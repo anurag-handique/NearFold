@@ -132,7 +132,7 @@ once it works. Menu items, tabs and settings for later features follow the same 
 | Ctrl+I | Show or hide the details pane |
 | Ctrl+B | Show or hide the navigation names |
 | Ctrl+Shift+K | Quick actions |
-| Ctrl+Shift+P | Pause or resume scanning |
+| Ctrl+Shift+P | Pause or resume scanning or finding copies |
 | Ctrl+, | Settings |
 
 Focus is always visible: a 2-pixel accent outline with a 2-pixel gap.

@@ -280,7 +280,7 @@ test("nothing is scanned after a rebuild that lost skip rules", async () => {
   const user = await open(core);
   await user.click(button("Rebuild index…"));
   await user.click(button("Rebuild index"));
-  expect((await screen.findByRole("alert")).textContent).toContain("could be read: skip rules.");
+  expect((await screen.findByRole("alert")).textContent).toContain("some skip rules could not be read");
   expect(core.jobs).toHaveLength(0);
 });
 
