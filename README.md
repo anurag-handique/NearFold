@@ -1,7 +1,7 @@
 # Nearfold
 
 A local-first desktop app that will find files in folders you choose. Free and open source, for
-Windows first and Linux later.
+Windows and Linux.
 
 **Status: early build.** On Windows you can choose folders, scan them, and find files by name or folder
 with filters for type, size, date and folder, open them with their usual app or show them in their
@@ -10,6 +10,11 @@ exact copies, and it never deletes anything. It cannot search inside files yet. 
 
 The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,
 sizes, dates, and hashes of files checked for copies, not contents, and is not encrypted. "Delete index" in the app removes it.
+
+## Network
+
+Nearfold does not use the network. What was measured, and how to repeat it, is in
+[docs/NETWORK.md](docs/NETWORK.md).
 
 ## Build it on Windows
 
@@ -21,7 +26,10 @@ npm ci
 npm run build
 ```
 
-The app is then `target/release/nearfold.exe`. Linux has not been built or tested yet.
+The app is then `target/release/nearfold.exe`. `npm run bundle` makes an installer:
+see [docs/RELEASE.md](docs/RELEASE.md).
+
+On Linux the tests pass and the app opens and scans, tried on Ubuntu 24.04 in a cloud container only.
 
 ## Check it
 

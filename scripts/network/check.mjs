@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [exe, seed, folder, minutes = "10", report = "network-report.json"] = process.argv.slice(2);
@@ -19,6 +19,8 @@ const data = join(process.env.LOCALAPPDATA, identity);
 if (existsSync(data)) throw new Error(`Left from an earlier run, delete it first: ${data}`);
 
 const PORT = 9333;
+/** Typed into the search box. It must never be in anything that is sent. */
+const SEARCHED = "quillfeather ledger";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const work = mkdtempSync(join(tmpdir(), "nearfold-network-"));
 const log = join(work, "web.json");
@@ -40,7 +42,7 @@ const watch = spawn(
     env: {
       ...process.env,
       // The web component's own record of everything its network code does, and a door for this script.
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--log-net-log="${log}" --remote-debugging-port=${PORT}`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--log-net-log="${log}" --net-log-capture-mode=Everything --remote-debugging-port=${PORT}`,
     },
   },
 );
@@ -101,7 +103,7 @@ await call("start_scan", { rootId: root.id });
 note(`scan: ${(await jobsDone()).state}`);
 await call("start_scan", { rootId: root.id });
 note(`rescan: ${(await jobsDone()).state}`);
-for (const query of ["report", "a", "photo 2024", "zzzz"]) {
+for (const query of ["report", "a", "photo 2024", SEARCHED]) {
   await run(`(() => { const box = document.querySelector("input"); box.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, ${JSON.stringify(query)}); box.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   await wait(400);
 }
@@ -151,10 +153,19 @@ function readWebLog(path) {
   if (!text.endsWith("}")) text = `${text.replace(/,$/, "")}]}`;
   const { constants, events } = JSON.parse(text);
   const names = Object.fromEntries(Object.entries(constants.logEventTypes).map(([name, id]) => [id, name]));
-  const found = { events: events.length, requests: {}, lookups: {}, connections: {} };
+  const found = { events: events.length, requests: {}, lookups: {}, connections: {}, sent: { pieces: 0, bytes: 0, withNamesOrSearches: 0 } };
+  const secret = [SEARCHED, SEARCHED.split(" ")[0], basename(resolve(folder)), "nearfold"].map((word) => word.toLowerCase());
   for (const { type, phase, params } of events) {
     const name = names[type];
     if (phase === constants.logEventPhase.PHASE_END || !params) continue;
+    if (name.endsWith("BYTES_SENT") && params.bytes) {
+      // Encrypted connections are recorded before they are encrypted. Compressed text would not be recognised.
+      const bytes = Buffer.from(params.bytes, "base64");
+      const words = decodeURIComponent(bytes.toString("latin1").toLowerCase().replaceAll(/%(?![0-9a-f]{2})/g, "").replaceAll(/%[89a-f][0-9a-f]/g, ""));
+      found.sent.pieces += 1;
+      found.sent.bytes += bytes.length;
+      if (secret.some((word) => words.includes(word) || words.includes(word.replaceAll(" ", "+")))) found.sent.withNamesOrSearches += 1;
+    }
     if (name === "URL_REQUEST_START_JOB" && params.url) {
       const url = new URL(params.url);
       count(found.requests, `${url.protocol}//${url.host}${url.pathname.split("/").slice(0, 3).join("/")}`);
