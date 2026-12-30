@@ -1,10 +1,13 @@
 import { HardDrive, TriangleAlert } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useApp, useAppState, useFormats, type StorageView } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { FileRow, Page } from "../../bridge/types";
 import { Button, Message, Panel, Segments } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
 import { formatCount, formatDate, formatSize } from "../../shared/format";
+import { Filters } from "../files/Filters";
+import { NEW_SEARCH, NO_FILTERS, hasFilters, toQuery, type FileSearch } from "../files/query";
 import { useAddFolder } from "../use-add-folder";
 import { useAnswer } from "../use-answer";
 import { Bars } from "./Bars";
@@ -99,15 +102,39 @@ function Types() {
 }
 
 const LARGEST = 100;
-const askLargest = (core: Core): Promise<Page<FileRow>> =>
-  core.searchFiles({ text: "", sort: "size", descending: true, limit: LARGEST });
 
 function Largest() {
+  const [search, setSearch] = useState<FileSearch>(NEW_SEARCH);
+  const change = (next: Partial<FileSearch>) => setSearch({ ...search, ...next });
+  return (
+    <>
+      <div className="filters">
+        <Filters search={search} onChange={change} />
+      </div>
+      <LargestList search={search} onClear={() => change(NO_FILTERS)} />
+    </>
+  );
+}
+
+function LargestList({ search, onClear }: { search: FileSearch; onClear(): void }) {
   const { store } = useApp();
   const formats = useFormats();
-  const { answer, problem, retry } = useAnswer(askLargest);
+  const ask = useMemo(() => {
+    const query = { ...toQuery(search, "size"), limit: LARGEST };
+    return (core: Core): Promise<Page<FileRow>> => core.searchFiles(query);
+  }, [search]);
+  const { answer, problem, retry } = useAnswer(ask);
   if (problem) return <Unreadable problem={problem} onRetry={retry} />;
   if (!answer) return <p className="muted">Looking for the largest files…</p>;
+  if (answer.items.length === 0 && hasFilters(search)) {
+    return (
+      <Panel>
+        <Message icon={HardDrive} title="No files match these filters" text="Change or clear the filters.">
+          <Button onClick={onClear}>Clear filters</Button>
+        </Message>
+      </Panel>
+    );
+  }
   if (answer.items.length === 0) {
     return (
       <Panel>
@@ -118,7 +145,7 @@ function Largest() {
   return (
     <>
       <p className="muted">
-        {answer.nextCursor ? `The ${LARGEST} largest files. ` : ""}
+        {answer.nextCursor ? `The ${LARGEST} largest${hasFilters(search) ? " matching" : ""} files. ` : ""}
         Nearfold does not say that a large file is safe to delete.
       </p>
       <table className="list list-largest">

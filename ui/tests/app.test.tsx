@@ -248,6 +248,12 @@ test("a damaged index is explained, and deleting it leads back to Welcome", asyn
   await screen.findByRole("heading", { name: "Welcome to Nearfold" });
 });
 
+const names = () =>
+  within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.textContent);
+
 /** An index that is damaged until it is rebuilt. */
 function damagedCore() {
   const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
@@ -299,6 +305,21 @@ test("storage adds up by type, folder and drive, and lists the largest files", a
   await user.click((await screen.findAllByRole("button", { name: /^Show .* in folder$/ }))[0] as HTMLElement);
   const largest = Math.max(...core.files.filter((file) => !file.missing).map((file) => file.size));
   expect(core.asked).toEqual([`reveal ${core.files.find((file) => file.size === largest)?.name}`]);
+  const sizes = (list: typeof core.files) => list.map((file) => file.size).toSorted((a, b) => b - a);
+  await user.click(button(/^Type/));
+  await user.click(screen.getByRole("menuitemradio", { name: "PDF documents" }));
+  const pdfs = core.files.filter((file) => file.extension === "pdf");
+  await waitFor(() => expect(names()).toHaveLength(pdfs.length));
+  expect(names().every((name) => name?.includes(".pdf"))).toBe(true);
+  await user.click(button(/^Folder/));
+  await user.click(screen.getByRole("menuitemradio", { name: DOCUMENTS }));
+  const both = pdfs.filter((file) => file.displayFolder.startsWith(DOCUMENTS));
+  await waitFor(() => expect(names()).toHaveLength(both.length));
+  expect(names()[0]).toContain(both.find((file) => file.size === sizes(both)[0])?.name);
+  await user.click(button(/^Size/));
+  await user.click(screen.getByRole("menuitemradio", { name: "Over 100 MB" }));
+  await user.click(await screen.findByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(names()).toHaveLength(80));
   await expectAccessible();
 });
 

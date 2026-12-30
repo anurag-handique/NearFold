@@ -60,7 +60,7 @@ default accent passes in light and dark on every main screen except Settings).
 - [x] **DUP-02 Duplicates screen** (MVP, must, UI). Shows groups and space used; offers no delete button. Needs DUP-01, APP-06.
 - [x] **STO-01 Storage overview by drive, folder and type** (MVP, must, CORE). Totals agree with the operating system on the corpus. Needs IDX-07.
 - [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
-- [ ] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
+- [x] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
 - [ ] **PRV-04 Measured proof of no network traffic** (MVP, must, QA). A traffic capture during scan and search is on file. Needs IDX-09, SRC-03.
 - [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05.
 - [ ] **REL-02 Linux DEB and AppImage** (MVP, must, QA). Installs and runs on the chosen distributions. Needs APP-04, APP-05.
@@ -69,8 +69,7 @@ default accent passes in light and dark on every main screen except Settings).
 
 Ticks here were shown on Windows 11 with generated files. Storage totals equalled the disk's own count of
 100,014 files and 329,733,607 bytes. Forced stops were tested by ending the process during a scan, a check
-for copies, an index upgrade and a rebuild; the PC itself was not switched off. STO-03 stays open: the list
-of largest files has no filters of its own, but Files sorts by size with every filter.
+for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 
 ## Stage 2: Documents and content search
 
