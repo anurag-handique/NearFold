@@ -152,6 +152,12 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         None => 0,
     };
 
+    if start == 0
+        && let Some(items) = short_word(connection, query, limit)?
+    {
+        return Ok(first_page(items, limit));
+    }
+
     let mut values: Vec<Value> = Vec::new();
     let mut bind = |value: Value| {
         values.push(value);
@@ -260,6 +266,100 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         items,
         next_cursor: more.then(|| (start + limit).to_string()),
     })
+}
+
+fn first_page(mut items: Vec<FileRow>, limit: u32) -> Page<FileRow> {
+    let more = items.len() > limit as usize;
+    items.truncate(limit as usize);
+    Page {
+        items,
+        next_cursor: more.then(|| limit.to_string()),
+    }
+}
+
+/// The first page for one or two plain letters without filters, which is what a search begins with.
+/// Gives the same rows in the same order as the general way, best matches first, but walks the sorted
+/// names and stops as soon as the page is full. `None` when the general way is needed.
+fn short_word(
+    connection: &Connection,
+    query: &SearchQuery,
+    limit: u32,
+) -> Result<Option<Vec<FileRow>>> {
+    let word = query.text.trim().to_lowercase();
+    let plain = !word.is_empty()
+        && word.len() < INDEXED_LETTERS
+        && word.bytes().all(|letter| letter.is_ascii_graphic());
+    let unfiltered = SearchQuery {
+        text: query.text.clone(),
+        limit: query.limit,
+        ..SearchQuery::default()
+    };
+    if !plain || *query != unfiltered {
+        return Ok(None);
+    }
+    let shown = if settings::is_on(connection, settings::INCLUDE_OFFLINE)? {
+        "f.missing_ns IS NULL"
+    } else {
+        "f.missing_ns IS NULL
+         AND f.dir_id IN (SELECT d.id FROM directories d JOIN scan_roots r ON r.id = d.root_id
+                          WHERE r.status <> 'unavailable')"
+    };
+    // Every name that starts with the word sorts before this.
+    let mut end = word.clone().into_bytes();
+    if let Some(last) = end.last_mut() {
+        *last += 1;
+    }
+    let end = String::from_utf8_lossy(&end).into_owned();
+    let folder = word.replace('\\', "/");
+    let steps = [
+        format!(
+            "SELECT f.id FROM files f INDEXED BY files_name_nocase
+             WHERE f.name COLLATE NOCASE >= ?1 AND f.name COLLATE NOCASE < ?2
+                 AND name_rank(f.name, ?1) < 2 AND {shown}
+             ORDER BY name_rank(f.name, ?1), f.name COLLATE NOCASE, f.id LIMIT ?4"
+        ),
+        format!(
+            "SELECT f.id FROM files f INDEXED BY files_name_nocase
+             WHERE name_rank(f.name, ?1) = 2 AND {shown}
+             ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?4"
+        ),
+        format!(
+            "SELECT f.id FROM files f
+             WHERE f.dir_id IN (SELECT id FROM directories WHERE contains_text(rel_path, ?3))
+                 AND name_rank(f.name, ?1) = 3 AND {shown}
+             ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?4"
+        ),
+    ];
+    let wanted = limit as usize + 1;
+    let moment = connection.unchecked_transaction()?;
+    let mut ids: Vec<i64> = Vec::new();
+    for sql in steps {
+        if ids.len() < wanted {
+            let mut select = moment.prepare_cached(&sql)?;
+            // Each statement must be given only the values it names.
+            let mut bind = |at: usize, value: Value| {
+                if at <= select.parameter_count() {
+                    select.raw_bind_parameter(at, value)
+                } else {
+                    Ok(())
+                }
+            };
+            bind(1, Value::Text(word.clone()))?;
+            bind(2, Value::Text(end.clone()))?;
+            bind(3, Value::Text(folder.clone()))?;
+            bind(4, Value::Integer((wanted - ids.len()) as i64))?;
+            let mut rows = select.raw_query();
+            while let Some(row) = rows.next()? {
+                ids.push(row.get(0)?);
+            }
+        }
+    }
+    let mut details = moment.prepare_cached(ONE_FILE)?;
+    let items = ids
+        .iter()
+        .map(|id| details.query_row([id], read_row))
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(Some(items))
 }
 
 fn read_row(row: &Row<'_>) -> rusqlite::Result<FileRow> {

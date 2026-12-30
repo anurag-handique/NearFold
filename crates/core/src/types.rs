@@ -202,6 +202,14 @@ pub struct StorageSummary {
     /// The largest folders directly inside the approved ones.
     pub by_folder: Vec<FolderUse>,
     pub by_drive: Vec<DriveUse>,
+    pub by_root: Vec<RootUse>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RootUse {
+    pub root_id: i64,
+    pub bytes: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

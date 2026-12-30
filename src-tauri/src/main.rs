@@ -32,6 +32,13 @@ fn main() {
             commands::set_setting,
             commands::get_privacy_status,
             commands::reset_index,
+            commands::get_storage_summary,
+            commands::find_duplicates,
+            commands::get_duplicate_summary,
+            commands::list_duplicate_groups,
+            commands::list_copies,
+            commands::get_unexpected_type,
+            commands::rebuild_index,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -106,7 +113,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 20);
+        assert_eq!(permissions.len(), 27);
         assert!(capability.get("remote").is_none());
     }
 

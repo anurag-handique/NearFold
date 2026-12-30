@@ -2,8 +2,9 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    Engine, Error, Exclusion, ExclusionKind, FileDetails, FileRow, Page, PrivacyStatus, Result,
-    Root, ScanError, ScanJob, SearchQuery, SystemLauncher,
+    CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
+    FileDetails, FileRow, Page, PrivacyStatus, RebuildResult, Result, Root, ScanError, ScanJob,
+    SearchQuery, StorageSummary, SystemLauncher,
 };
 use std::collections::BTreeMap;
 use tauri::{State, WebviewWindow, command};
@@ -150,4 +151,48 @@ pub fn get_privacy_status(app: State<'_, App>) -> Result<PrivacyStatus> {
 #[command(async)]
 pub fn reset_index(app: State<'_, App>, confirm: bool) -> Result<()> {
     app.engine()?.reset_index(confirm)
+}
+
+#[command(async)]
+pub fn rebuild_index(app: State<'_, App>, confirm: bool) -> Result<RebuildResult> {
+    app.engine()?.rebuild_index(confirm)
+}
+
+#[command(async)]
+pub fn get_storage_summary(app: State<'_, App>) -> Result<StorageSummary> {
+    app.engine()?.storage_summary()
+}
+
+#[command(async)]
+pub fn find_duplicates(app: State<'_, App>) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.find_duplicates())
+}
+
+#[command(async)]
+pub fn get_duplicate_summary(app: State<'_, App>) -> Result<DuplicateSummary> {
+    app.engine()?.with(|index| index.duplicate_summary())
+}
+
+#[command(async)]
+pub fn list_duplicate_groups(
+    app: State<'_, App>,
+    cursor: Option<String>,
+) -> Result<Page<DuplicateGroup>> {
+    app.engine()?
+        .with(|index| index.list_duplicate_groups(cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn list_copies(
+    app: State<'_, App>,
+    file_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<CopyRow>> {
+    app.engine()?
+        .with(|index| index.list_copies(file_id, cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn get_unexpected_type(app: State<'_, App>, file_id: i64) -> Result<Option<String>> {
+    app.engine()?.unexpected_type(file_id)
 }

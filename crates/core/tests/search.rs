@@ -292,3 +292,47 @@ fn files_on_a_missing_drive_can_be_left_out() {
     assert_eq!(setup.names(""), ["away.txt", "here.txt"]);
     assert!(setup.find("away")[0].missing);
 }
+
+#[test]
+fn short_words_give_the_same_first_page_as_the_general_search() {
+    let setup = Setup::with_corpus(3000);
+    for name in [
+        "in.txt",
+        "IN",
+        "in.",
+        "in.in.txt",
+        "@.txt",
+        "in dir/zz.txt",
+        "b_in.txt",
+        "Éin.txt",
+    ] {
+        if name != "in." || cfg!(unix) {
+            setup.write(name, name);
+        }
+    }
+    let root = setup.add();
+    setup.scan(&root);
+    for text in [
+        "e", "in", "IN", " z ", "zz", "q9", "@", "_", ".", "0", "/", "é", "a.", "%",
+    ] {
+        for limit in [1, 7, 100, 500] {
+            let quick = SearchQuery {
+                text: text.into(),
+                limit: Some(limit),
+                ..Default::default()
+            };
+            // A filter that leaves nothing out takes the general way.
+            let general = SearchQuery {
+                min_size: Some(0),
+                ..quick.clone()
+            };
+            let ask = |query| {
+                setup
+                    .engine
+                    .with(|index| index.search_files(query))
+                    .unwrap()
+            };
+            assert_eq!(ask(&quick), ask(&general), "{text} {limit}");
+        }
+    }
+}

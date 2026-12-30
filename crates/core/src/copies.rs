@@ -14,21 +14,25 @@ use crate::log::{Event, Log};
 use crate::opening::same;
 use crate::platform::{self, Facts, Kind};
 use crate::policy;
-use crate::scanner::{Control, Wish, reason};
+use crate::scanner::{Control, Wish, lock, reason};
 use crate::types::{CopyRow, DuplicateGroup, DuplicateSummary, Page};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Read from each end of a file before reading all of it.
 const EDGE: usize = 64 * 1024;
 /// Memory used for reading, whatever the size of the file.
 const BUFFER: usize = 1024 * 1024;
+/// Opening many small files is mostly waiting, so several are open at once.
+const THREADS: usize = 4;
+/// Files larger than this are read one at a time, so that a slow drive need not jump between them.
+const LARGE: i64 = 4 * 1024 * 1024;
 const SAVE_EVERY: Duration = Duration::from_millis(250);
 const MAX_WAITING: usize = 1000;
 const MAX_REASONS: i64 = 10_000;
@@ -121,14 +125,13 @@ struct Found {
 pub fn run(compare: &Compare) {
     let started = Instant::now();
     compare.log.write(Event::CopiesStarted { job: compare.job });
-    let result =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Work::new(compare)?.all()))
-            .unwrap_or_else(|_| {
-                Err(Error::new(
-                    crate::ErrorCode::Internal,
-                    "Finding copies stopped because of a fault in Nearfold.",
-                ))
-            });
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| all(compare)))
+        .unwrap_or_else(|_| {
+            Err(Error::new(
+                crate::ErrorCode::Internal,
+                "Finding copies stopped because of a fault in Nearfold.",
+            ))
+        });
     let state = match (&result, compare.control.wish()) {
         (Ok(Outcome::Completed), _) => "completed",
         (Ok(Outcome::Stopped), Wish::Interrupt) => "interrupted",
@@ -177,6 +180,72 @@ fn record_end(compare: &Compare, state: &str) -> Result<()> {
     Ok(())
 }
 
+/// Files of one size are only compared with each other, so each size can be handled on its own thread.
+fn all(compare: &Compare) -> Result<Outcome> {
+    let mut first = Work::new(compare)?;
+    first.look_at_roots()?;
+    // Only sizes and IDs stay in memory. The largest come first, because they matter most.
+    let candidates: Vec<(i64, i64)> = first
+        .connection
+        .prepare(&format!(
+            "SELECT f.size, f.id FROM {PLACED} WHERE {} ORDER BY f.size DESC, f.id",
+            worth_comparing()
+        ))?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    drop(first);
+    let control = &compare.control;
+    control
+        .total
+        .store(candidates.len() as i64, Ordering::Relaxed);
+    let groups = Mutex::new(candidates.chunk_by(|one, other| one.0 == other.0));
+    let large = Mutex::new(());
+    let work = || -> Result<bool> {
+        let mut work = Work::new(compare)?;
+        let mut go_on = true;
+        while go_on {
+            let Some(group) = lock(&groups).next() else {
+                break;
+            };
+            let _alone = (group[0].0 > LARGE).then(|| lock(&large));
+            go_on = work.one_size(group)?;
+        }
+        work.save()?;
+        Ok(go_on)
+    };
+    let results: Vec<Result<bool>> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..THREADS)
+            .map(|_| {
+                scope.spawn(|| {
+                    let result = work();
+                    if result.is_err() {
+                        // The others need not go on.
+                        control.ask(Wish::Interrupt);
+                    }
+                    result
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .map(|thread| {
+                thread
+                    .join()
+                    .unwrap_or_else(|fault| std::panic::resume_unwind(fault))
+            })
+            .collect()
+    });
+    let mut completed = true;
+    for result in results {
+        completed &= result?;
+    }
+    Ok(if completed {
+        Outcome::Completed
+    } else {
+        Outcome::Stopped
+    })
+}
+
 struct Work<'a> {
     compare: &'a Compare,
     connection: Connection,
@@ -208,31 +277,6 @@ impl<'a> Work<'a> {
             saved: Instant::now(),
             buffer: vec![0; BUFFER],
         })
-    }
-
-    fn all(&mut self) -> Result<Outcome> {
-        self.look_at_roots()?;
-        // Only sizes and IDs stay in memory. The largest come first, because they matter most.
-        let candidates: Vec<(i64, i64)> = self
-            .connection
-            .prepare(&format!(
-                "SELECT f.size, f.id FROM {PLACED} WHERE {} ORDER BY f.size DESC, f.id",
-                worth_comparing()
-            ))?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
-        let control = &self.compare.control;
-        control
-            .total
-            .store(candidates.len() as i64, Ordering::Relaxed);
-        for group in candidates.chunk_by(|one, other| one.0 == other.0) {
-            if !self.one_size(group)? {
-                self.save()?;
-                return Ok(Outcome::Stopped);
-            }
-        }
-        self.save()?;
-        Ok(Outcome::Completed)
     }
 
     /// A drive that is not there is noted once, and its files are left out.

@@ -4,7 +4,7 @@
 use crate::error::Result;
 use crate::platform;
 use crate::policy;
-use crate::types::{DriveUse, ExtensionUse, FolderUse, StorageSummary};
+use crate::types::{DriveUse, ExtensionUse, FolderUse, RootUse, StorageSummary};
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -115,6 +115,13 @@ pub fn read(connection: &Connection) -> Result<Totals> {
             by_extension,
             by_folder: folders,
             by_drive: Vec::new(),
+            by_root: roots
+                .iter()
+                .map(|root| RootUse {
+                    root_id: root.root,
+                    bytes: root.bytes,
+                })
+                .collect(),
         },
         roots,
     })
