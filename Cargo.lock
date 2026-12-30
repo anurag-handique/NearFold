@@ -2299,6 +2299,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-extract-worker"
+version = "0.1.0"
+dependencies = [
+ "cap",
+ "nearfold-extract-office",
+ "nearfold-extract-pdf",
+ "nearfold-protocol",
+ "rustix",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "nearfold-hardware"
 version = "0.1.0"
 dependencies = [
@@ -2313,6 +2326,14 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "tempfile",
+]
+
+[[package]]
+name = "nearfold-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

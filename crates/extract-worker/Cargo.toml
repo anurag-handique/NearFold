@@ -1,0 +1,48 @@
+[package]
+name = "nearfold-extract-worker"
+description = "Reads documents in a separate process, with limits, cancelling and a restart after a crash."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cap = "0.1.2"
+nearfold-extract-office = { path = "../extract-office" }
+nearfold-extract-pdf = { path = "../extract-pdf" }
+nearfold-protocol = { path = "../protocol" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.7", features = ["net", "process"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_ErrorReporting",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# No tests inside these. An empty test program would still hold the whole PDF engine, about 500 MB.
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "nearfold-extract-worker"
+path = "src/main.rs"
+test = false
+
+# Has its own `main`, because copies of it play broken workers, Tesseract and an app that is killed.
+[[test]]
+name = "processes"
+path = "tests/processes/main.rs"
+harness = false
+
+[lints]
+workspace = true
