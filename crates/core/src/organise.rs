@@ -13,7 +13,7 @@ use crate::platform::{self, Facts, Kind};
 use crate::policy;
 use crate::scanner::{Control, Wish, reason};
 use crate::types::{Change, ChangeItem, ChangeState, LooseFolder, Page, Plan, PlanItem, SortBy};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
@@ -274,9 +274,14 @@ fn open(data: &Path, create: bool) -> Result<Option<Connection>> {
     let version: i32 = journal.pragma_query_value(None, "user_version", |row| row.get(0))?;
     match version {
         0 => {
-            let transaction = journal.transaction()?;
-            transaction.execute_batch(include_str!("journal.sql"))?;
-            transaction.pragma_update(None, "user_version", 1)?;
+            // Another reader may be making it at this moment, so it looks again when it is its turn to write.
+            let transaction = journal.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let version: i32 =
+                transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            if version == 0 {
+                transaction.execute_batch(include_str!("journal.sql"))?;
+                transaction.pragma_update(None, "user_version", 1)?;
+            }
             transaction.commit()?;
         }
         1 => {}
@@ -841,6 +846,26 @@ impl<'a> Work<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_can_make_the_journal_at_the_same_time() {
+        let data = tempfile::tempdir().unwrap();
+        let first = db::connect(&data.path().join("changes.db")).unwrap();
+        first.pragma_update(None, "journal_mode", "WAL").unwrap();
+        first
+            .execute_batch(concat!(
+                "BEGIN IMMEDIATE;",
+                include_str!("journal.sql"),
+                "PRAGMA user_version = 1;"
+            ))
+            .unwrap();
+        std::thread::scope(|scope| {
+            let second = scope.spawn(|| open(data.path(), true).map(|journal| journal.is_some()));
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            first.execute_batch("COMMIT").unwrap();
+            assert!(second.join().unwrap().unwrap());
+        });
+    }
 
     #[test]
     fn a_taken_name_gets_the_next_free_number() {
