@@ -1800,6 +1800,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-hardware"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+ "windows",
+]
+
+[[package]]
 name = "nearfold-hostile-corpus"
 version = "0.1.0"
 dependencies = [
