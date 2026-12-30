@@ -3,6 +3,7 @@
 //! name the ones that this crate applies itself.
 
 use crate::error::{Error, Result};
+use crate::scanner::Mode;
 use crate::types::WindowPlace;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::BTreeMap;
@@ -11,6 +12,8 @@ pub const SKIP_SYSTEM: &str = "scan.skipSystem";
 pub const SKIP_HIDDEN: &str = "scan.skipHidden";
 pub const REDACT_LOGS: &str = "privacy.redactLogs";
 pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
+/// How hard background work may push.
+pub const MODE: &str = "performance.mode";
 pub const REMEMBER_WINDOW: &str = "general.rememberWindow";
 /// Holds the name of a screen, which only the interface knows.
 const LAST_SCREEN: &str = "general.lastScreen";
@@ -39,6 +42,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (SKIP_SYSTEM, ON),
     (SKIP_HIDDEN, ON),
     (REDACT_LOGS, ON),
+    (MODE, &["balanced", "eco", "performance"]),
 ];
 
 fn allows(key: &str, choices: &[&str], value: &str) -> bool {
@@ -74,6 +78,10 @@ pub fn all(connection: &Connection) -> Result<BTreeMap<&'static str, String>> {
             Ok((*key, value.unwrap_or_else(|| choices[0].to_owned())))
         })
         .collect()
+}
+
+pub fn mode(connection: &Connection) -> Result<Mode> {
+    Ok(Mode::parse(&read(connection, MODE)?.unwrap_or_default()))
 }
 
 /// For the on or off settings named above, which are all on by default.

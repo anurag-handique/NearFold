@@ -88,7 +88,10 @@ pub fn wait(engine: &Engine, job: i64) -> ScanJob {
     let started = Instant::now();
     loop {
         let job = engine.with(|index| index.scan_job(job)).unwrap();
-        if !matches!(job.state, JobState::Running | JobState::Paused) {
+        if !matches!(
+            job.state,
+            JobState::Queued | JobState::Running | JobState::Paused
+        ) {
             return job;
         }
         assert!(

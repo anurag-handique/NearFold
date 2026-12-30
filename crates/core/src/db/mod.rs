@@ -9,6 +9,7 @@ use std::time::Duration;
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_init.sql"),
     include_str!("../../migrations/0002_copies.sql"),
+    include_str!("../../migrations/0003_queue.sql"),
 ];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.
@@ -131,10 +132,10 @@ mod tests {
         drop(first);
 
         let upgraded = open(&path).unwrap();
-        assert_eq!(version(&upgraded), 2);
+        assert_eq!(version(&upgraded) as usize, MIGRATIONS.len());
         let kept: String = upgraded
             .query_row(
-                "SELECT f.name || hex(f.full_hash) || ifnull(f.content_type, '-') || j.kind || e.reason
+                "SELECT f.name || hex(f.full_hash) || ifnull(f.content_type, '-') || j.kind || j.state || e.reason
                         || r.path || x.pattern || s.value
                  FROM files_fts t JOIN files f ON f.id = t.rowid, scan_jobs j, scan_errors e,
                       scan_roots r, exclusions x, app_settings s
@@ -143,7 +144,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(kept, "kept name.txt0102-scanin_useC:/atmpdark");
+        assert_eq!(kept, "kept name.txt0102-scancompletedin_useC:/atmpdark");
     }
 
     #[test]

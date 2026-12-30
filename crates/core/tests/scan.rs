@@ -171,7 +171,7 @@ fn a_cancelled_rescan_loses_nothing_and_can_be_repeated() {
 }
 
 #[test]
-fn an_interrupted_scan_can_be_restarted() {
+fn a_paused_scan_is_still_paused_after_a_restart() {
     let mut setup = Setup::with_corpus(3000);
     let root = setup.add();
     let job = setup
@@ -181,20 +181,25 @@ fn an_interrupted_scan_can_be_restarted() {
     setup.engine.with(|index| index.pause_scan(job.id)).unwrap();
     std::thread::sleep(Duration::from_millis(100));
 
-    // Closing the app stops the scan. The old engine must go before a new one may open.
+    // Closing the app stops the threads. The old engine must go before a new one may open.
     let spare = tempfile::tempdir().unwrap();
     drop(std::mem::replace(&mut setup.engine, open(spare.path())));
     setup.engine = open(setup.temp.path());
 
-    let stopped = setup.engine.with(|index| index.scan_job(job.id)).unwrap();
-    assert_eq!(stopped.state, JobState::Interrupted);
+    std::thread::sleep(Duration::from_millis(200));
+    let paused = setup.engine.with(|index| index.scan_job(job.id)).unwrap();
+    assert_eq!(paused.state, JobState::Paused);
     assert!(indexed(&setup.engine).len() < 3000);
-    assert_eq!(setup.scan(&root).state, JobState::Completed);
+    setup
+        .engine
+        .with(|index| index.resume_scan(job.id))
+        .unwrap();
+    assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
     assert_eq!(indexed(&setup.engine), on_disk(&setup.files));
 }
 
 #[test]
-fn one_scan_runs_at_a_time_and_unknown_ids_are_refused() {
+fn a_folder_is_scanned_once_at_a_time_and_unknown_ids_are_refused() {
     let setup = Setup::with_corpus(1000);
     let root = setup.add();
     let code = |result: nearfold_core::Result<_>| result.map(|_: ()| ()).unwrap_err().code;
@@ -206,10 +211,7 @@ fn one_scan_runs_at_a_time_and_unknown_ids_are_refused() {
             assert_eq!(code(index.remove_root(999)), ErrorCode::NotFound);
             let job = index.start_scan(root.id)?;
             index.pause_scan(job.id)?;
-            assert_eq!(
-                code(index.start_scan(root.id).map(drop)),
-                ErrorCode::AlreadyRunning
-            );
+            assert_eq!(index.start_scan(root.id)?.id, job.id);
             assert_eq!(code(index.remove_root(root.id)), ErrorCode::AlreadyRunning);
             index.cancel_scan(job.id)
         })

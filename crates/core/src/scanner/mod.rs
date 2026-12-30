@@ -1,8 +1,10 @@
 //! Scans one approved folder: several threads list folders, one thread writes to the index.
 
+mod pace;
 mod walk;
 mod writer;
 
+pub use pace::{Mode, Pace};
 pub use walk::reason;
 
 use crate::db;
@@ -13,10 +15,8 @@ use crate::policy::{self, Policy};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-/// Folders are listed in parallel; more threads mostly wait for the same drive.
-const THREADS: usize = 4;
 /// Batches waiting for the writer. When full, listing waits, so memory stays bounded.
 const QUEUE: usize = 64;
 
@@ -39,6 +39,7 @@ pub enum Wish {
 pub struct Control {
     wish: Mutex<Wish>,
     changed: Condvar,
+    pub pace: Arc<Pace>,
     pub files: AtomicI64,
     /// Known only while finding copies; below zero otherwise.
     pub total: AtomicI64,
@@ -50,8 +51,9 @@ pub struct Control {
 }
 
 impl Control {
-    pub fn new() -> Self {
+    pub fn new(pace: Arc<Pace>) -> Self {
         Self {
+            pace,
             wish: Mutex::new(Wish::Run),
             changed: Condvar::new(),
             files: AtomicI64::new(0),
@@ -80,7 +82,8 @@ impl Control {
         matches!(self.wish(), Wish::Cancel | Wish::Interrupt)
     }
 
-    /// Waits while paused. Returns false when the scan should stop.
+    /// Waits while paused, and rests if the mode asks for it. Returns false when the job should stop.
+    /// Never call it with a change to the index open.
     pub fn may_continue(&self) -> bool {
         let mut wish = lock(&self.wish);
         while *wish == Wish::Pause {
@@ -88,6 +91,24 @@ impl Control {
                 .changed
                 .wait(wish)
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        if *wish == Wish::Run
+            && let Some(rest) = self.pace.rest()
+        {
+            let end = Instant::now() + rest;
+            // Any other wish ends the rest at once.
+            while *wish == Wish::Run {
+                let left = end.saturating_duration_since(Instant::now());
+                if left == Duration::ZERO {
+                    break;
+                }
+                wish = self
+                    .changed
+                    .wait_timeout(wish, left)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .0;
+            }
+            self.pace.rested();
         }
         *wish == Wish::Run
     }
@@ -248,7 +269,7 @@ fn scan_root(scan: &Scan) -> Result<Outcome> {
     let written = std::thread::scope(|scope| {
         let (sender, receiver) = crossbeam_channel::bounded(QUEUE);
         let walk = Arc::new(walk::Walk::new(root));
-        for _ in 0..THREADS {
+        for _ in 0..scan.control.pace.mode().threads() {
             let (walk, sender) = (Arc::clone(&walk), sender.clone());
             scope.spawn(move || walk.work(&scan.policy, &scan.control, &sender));
         }

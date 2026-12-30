@@ -228,7 +228,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), 20);
+    assert_eq!(settings.len(), 21);
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))

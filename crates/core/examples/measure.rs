@@ -131,7 +131,10 @@ fn main() -> Result<()> {
 fn wait(engine: &Engine, job: i64) -> Result<ScanJob> {
     loop {
         let job = engine.with(|index| index.scan_job(job))?;
-        if !matches!(job.state, JobState::Running | JobState::Paused) {
+        if !matches!(
+            job.state,
+            JobState::Queued | JobState::Running | JobState::Paused
+        ) {
             return Ok(job);
         }
         std::thread::sleep(Duration::from_millis(1));

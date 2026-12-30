@@ -1,6 +1,7 @@
 //! Linux. Not yet compiled or run by us; see APP-04 in docs/FEATURES.md.
 
 use super::{Facts, Kind, Listed, OnDisk, list_with_std, to_ns};
+use crate::scanner::Mode;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, Metadata};
 use std::io;
@@ -205,4 +206,22 @@ pub fn create_private_folder(path: &Path) -> io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(path)
+}
+
+/// Lowers the priority of this thread; on Linux each thread has its own. An app may not raise it again,
+/// so a change from Eco to a faster mode reaches full speed with the next job.
+#[allow(unsafe_code)]
+pub fn set_priority(mode: Mode) {
+    use std::ffi::c_int;
+    unsafe extern "C" {
+        fn setpriority(which: c_int, who: u32, priority: c_int) -> c_int;
+    }
+    const PRIO_PROCESS: c_int = 0;
+    let nice = match mode {
+        Mode::Eco => 19,
+        Mode::Balanced => 10,
+        Mode::Performance => 0,
+    };
+    // SAFETY: takes numbers only, and 0 means the calling thread. A refusal changes nothing.
+    unsafe { setpriority(PRIO_PROCESS, 0, nice) };
 }

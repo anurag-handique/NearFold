@@ -1,0 +1,204 @@
+//! The queue: order, cancelling, restarts and the performance modes.
+
+mod common;
+
+use common::*;
+use nearfold_core::{Engine, JobKind, JobState, Root, ScanJob};
+use std::fs;
+use std::time::{Duration, Instant};
+
+/// A first folder with many files, and three small ones.
+fn folders() -> (Setup, Vec<Root>) {
+    let setup = Setup::with_corpus(3000);
+    let mut roots = vec![setup.add()];
+    for name in ["b", "c", "d"] {
+        let folder = setup.temp.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join(format!("in {name}.txt")), name).unwrap();
+        roots.push(setup.engine.with(|index| index.add_root(&folder)).unwrap());
+    }
+    (setup, roots)
+}
+
+fn scan(engine: &Engine, root: &Root) -> ScanJob {
+    engine.with(|index| index.start_scan(root.id)).unwrap()
+}
+
+fn state(engine: &Engine, job: &ScanJob) -> JobState {
+    engine.with(|index| index.scan_job(job.id)).unwrap().state
+}
+
+fn all(engine: &Engine) -> Vec<ScanJob> {
+    engine
+        .with(|index| index.list_scan_jobs(None))
+        .unwrap()
+        .items
+}
+
+/// Closes the app in an orderly way and opens it again.
+fn restart(setup: &mut Setup) {
+    let spare = tempfile::tempdir().unwrap();
+    drop(std::mem::replace(&mut setup.engine, open(spare.path())));
+    setup.engine = open(setup.temp.path());
+}
+
+#[test]
+fn jobs_run_one_at_a_time_in_the_order_they_were_asked_for() {
+    let (setup, roots) = folders();
+    let engine = &setup.engine;
+    let first = scan(engine, &roots[0]);
+    engine.with(|index| index.pause_scan(first.id)).unwrap();
+    let copies = engine.with(|index| index.find_duplicates()).unwrap();
+    let last = scan(engine, &roots[1]);
+    assert_eq!(
+        (copies.kind, copies.state),
+        (JobKind::Copies, JobState::Queued)
+    );
+    assert_eq!(last.state, JobState::Queued);
+    // Asking again does not add another one.
+    assert_eq!(scan(engine, &roots[1]).id, last.id);
+    assert_eq!(
+        engine.with(|index| index.find_duplicates()).unwrap().id,
+        copies.id
+    );
+    // A job that waits cannot be paused, and a paused one keeps its turn.
+    std::thread::sleep(Duration::from_millis(100));
+    engine.with(|index| index.pause_scan(last.id)).unwrap();
+    assert_eq!(state(engine, &last), JobState::Queued);
+    assert_eq!(state(engine, &copies), JobState::Queued);
+
+    engine.with(|index| index.resume_scan(first.id)).unwrap();
+    let started = Instant::now();
+    loop {
+        let jobs = all(engine);
+        let running = jobs
+            .iter()
+            .filter(|job| job.state == JobState::Running)
+            .count();
+        assert!(running <= 1, "two jobs ran together");
+        if jobs.iter().all(|job| job.state == JobState::Completed) {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(120));
+    }
+    let ended = |job: &ScanJob| {
+        engine
+            .with(|index| index.scan_job(job.id))
+            .unwrap()
+            .finished_ms
+            .unwrap()
+    };
+    assert!(ended(&first) <= ended(&copies) && ended(&copies) <= ended(&last));
+}
+
+#[test]
+fn a_waiting_job_can_be_cancelled_and_goes_away_with_its_folder() {
+    let (setup, roots) = folders();
+    let engine = &setup.engine;
+    let first = scan(engine, &roots[0]);
+    engine.with(|index| index.pause_scan(first.id)).unwrap();
+    let cancelled = scan(engine, &roots[1]);
+    let removed = scan(engine, &roots[2]);
+    let kept = scan(engine, &roots[3]);
+    let now = engine
+        .with(|index| index.cancel_scan(cancelled.id))
+        .unwrap();
+    assert_eq!(now.state, JobState::Cancelled);
+    engine.with(|index| index.remove_root(roots[2].id)).unwrap();
+    // Cancelling the one that runs lets the next one begin.
+    engine.with(|index| index.cancel_scan(first.id)).unwrap();
+    assert_eq!(wait(engine, kept.id).state, JobState::Completed);
+    assert_eq!(state(engine, &first), JobState::Cancelled);
+    assert_eq!(state(engine, &cancelled), JobState::Cancelled);
+    assert!(all(engine).iter().all(|job| job.id != removed.id));
+}
+
+#[test]
+fn removing_the_first_folder_keeps_a_waiting_check_for_copies() {
+    let (setup, roots) = folders();
+    let engine = &setup.engine;
+    let first = scan(engine, &roots[1]);
+    engine.with(|index| index.pause_scan(first.id)).unwrap();
+    let copies = engine.with(|index| index.find_duplicates()).unwrap();
+    if copies.state == JobState::Queued {
+        engine.with(|index| index.remove_root(roots[0].id)).unwrap();
+    }
+    engine.with(|index| index.resume_scan(first.id)).unwrap();
+    assert_eq!(wait(engine, copies.id).state, JobState::Completed);
+}
+
+#[test]
+fn the_queue_survives_a_restart() {
+    let (mut setup, roots) = folders();
+    let running = scan(&setup.engine, &roots[0]);
+    let waiting = scan(&setup.engine, &roots[1]);
+    restart(&mut setup);
+    assert_eq!(wait(&setup.engine, waiting.id).state, JobState::Completed);
+    assert_eq!(state(&setup.engine, &running), JobState::Completed);
+    assert_eq!(indexed(&setup.engine).len(), 3001);
+
+    // A paused job stays paused and keeps its place before the others.
+    let paused = scan(&setup.engine, &roots[0]);
+    setup
+        .engine
+        .with(|index| index.pause_scan(paused.id))
+        .unwrap();
+    let waiting = scan(&setup.engine, &roots[1]);
+    restart(&mut setup);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(state(&setup.engine, &paused), JobState::Paused);
+    assert_eq!(state(&setup.engine, &waiting), JobState::Queued);
+    setup
+        .engine
+        .with(|index| index.resume_scan(paused.id))
+        .unwrap();
+    assert_eq!(wait(&setup.engine, waiting.id).state, JobState::Completed);
+}
+
+#[test]
+fn every_mode_finds_the_same_files_and_can_change_during_a_job() {
+    let setup = Setup::with_corpus(3000);
+    let root = setup.add();
+    let engine = &setup.engine;
+    let mode = |value: &str| {
+        engine
+            .with(|index| index.set_setting("performance.mode", value))
+            .unwrap()
+    };
+    assert_eq!(mode("eco")["performance.mode"], "eco");
+    assert_eq!(setup.scan(&root).state, JobState::Completed);
+    let expected = on_disk(&setup.files);
+    assert_eq!(indexed(engine), expected);
+    for value in ["performance", "balanced"] {
+        mode(value);
+        assert_eq!(setup.scan(&root).state, JobState::Completed);
+        assert_eq!(indexed(engine), expected);
+    }
+    let job = engine.with(|index| index.find_duplicates()).unwrap();
+    for value in ["eco", "performance", "eco", "balanced"] {
+        mode(value);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(wait(engine, job.id).state, JobState::Completed);
+    assert!(
+        engine
+            .with(|index| index.set_setting("performance.mode", "turbo"))
+            .is_err()
+    );
+}
+
+#[test]
+fn a_rest_in_eco_ends_at_once_when_the_job_is_cancelled() {
+    let setup = Setup::with_corpus(3000);
+    let root = setup.add();
+    let engine = &setup.engine;
+    engine
+        .with(|index| index.set_setting("performance.mode", "eco"))
+        .unwrap();
+    let job = scan(engine, &root);
+    std::thread::sleep(Duration::from_millis(30));
+    let asked = Instant::now();
+    engine.with(|index| index.cancel_scan(job.id)).unwrap();
+    wait(engine, job.id);
+    assert!(asked.elapsed() < Duration::from_secs(2));
+}

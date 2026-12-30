@@ -1,13 +1,14 @@
 //! One open index: folders, scans, search and settings.
 
-use crate::copies::{self, Compare, Peek};
+use crate::copies::{self, Peek};
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
+use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
 use crate::opening;
 use crate::platform;
-use crate::policy::{self, ExclusionKind, Policy, SystemFolders};
-use crate::scanner::{self, Control, Scan, Wish, lock};
+use crate::policy::{self, ExclusionKind, SystemFolders};
+use crate::scanner::{Mode, Pace, Wish, lock};
 use crate::search;
 use crate::settings;
 use crate::storage;
@@ -17,32 +18,18 @@ use crate::types::{
 };
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
 
 const PAGE: i64 = 100;
 
-struct Active {
-    job: i64,
-    /// `None` when the job is about every folder.
-    root: Option<i64>,
-    control: Arc<Control>,
-    thread: Option<JoinHandle<()>>,
-}
-
 pub struct Index {
-    path: PathBuf,
-    data: PathBuf,
-    system: SystemFolders,
-    /// For everything except searching and scanning, which have their own connections.
+    /// Dropped first, so that no job runs when the connections close.
+    queue: Queue,
+    /// For everything except searching and jobs, which have their own connections.
     main: Mutex<Connection>,
     reader: Mutex<Connection>,
-    active: Mutex<Option<Active>>,
-    waiting: Arc<AtomicUsize>,
-    /// Damage found while the index was in use.
-    pub(crate) damaged: Arc<AtomicBool>,
     log: Arc<Log>,
 }
 
@@ -62,26 +49,33 @@ impl Index {
             transaction.execute("INSERT INTO app_settings VALUES ('index.ready', 'yes')", [])?;
             transaction.commit()?;
         }
-        // Whatever was running when the app last stopped did not finish.
-        main.execute_batch(
-            "UPDATE scan_jobs SET state = 'interrupted' WHERE state IN ('running', 'paused');
-             UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
-        )?;
         log.set_redact(settings::is_on(&main, settings::REDACT_LOGS)?);
         let reader = db::connect(&path)?;
         search::prepare(&reader)?;
         log.write(Event::Opened);
-        Ok(Self {
+        let pace = Pace::new(settings::mode(&main)?);
+        let queue = Queue::open(
+            &main,
             path,
-            data: data.to_path_buf(),
+            data.to_path_buf(),
             system,
+            pace,
+            Arc::clone(&log),
+        )?;
+        Ok(Self {
+            queue,
             main: Mutex::new(main),
             reader: Mutex::new(reader),
-            active: Mutex::new(None),
-            waiting: Arc::default(),
-            damaged: Arc::default(),
             log,
         })
+    }
+
+    fn active(&self) -> &Mutex<Option<Active>> {
+        &self.queue.shared.active
+    }
+
+    pub(crate) fn damaged(&self) -> &AtomicBool {
+        &self.queue.shared.damaged
     }
 
     /// Runs a change, asking a running scan to make room for it.
@@ -92,8 +86,9 @@ impl Index {
                 self.0.fetch_sub(1, Ordering::Release);
             }
         }
-        self.waiting.fetch_add(1, Ordering::Release);
-        let _waiting = Waiting(&self.waiting);
+        let waiting = &self.queue.shared.waiting;
+        waiting.fetch_add(1, Ordering::Release);
+        let _waiting = Waiting(waiting);
         action(&lock(&self.main))
     }
 
@@ -101,12 +96,13 @@ impl Index {
 
     /// Approves a folder. The path comes from the system's folder picker, never from the interface.
     pub fn add_root(&self, chosen: &Path) -> Result<Root> {
+        let shared = &self.queue.shared;
         let id = self.change(|connection| {
             let existing: Vec<String> = connection
                 .prepare("SELECT path FROM scan_roots")?
                 .query_map([], |row| row.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
-            let approved = policy::approve_root(chosen, &existing, &self.system, &self.data)?;
+            let approved = policy::approve_root(chosen, &existing, &shared.system, &shared.data)?;
             if approved.to_str().is_none() {
                 return Err(Error::invalid(
                     "That folder's name has characters Nearfold cannot use.",
@@ -162,7 +158,7 @@ impl Index {
 
     /// Forgets a folder. Its files are not touched.
     pub fn remove_root(&self, id: i64) -> Result<()> {
-        let active = lock(&self.active);
+        let active = lock(self.active());
         if let Some(active) = running(&active)
             && active.root.is_none_or(|root| root == id)
         {
@@ -176,6 +172,13 @@ impl Index {
         }
         self.change(|connection| {
             let transaction = connection.unchecked_transaction()?;
+            // Jobs about every folder are only kept under this one, so they move to another.
+            transaction.execute(
+                "UPDATE scan_jobs SET root_id = other.id
+                 FROM (SELECT min(id) AS id FROM scan_roots WHERE id <> ?1) AS other
+                 WHERE root_id = ?1 AND kind <> 'scan' AND other.id IS NOT NULL",
+                [id],
+            )?;
             if transaction.execute("DELETE FROM scan_roots WHERE id = ?1", [id])? == 0 {
                 return Err(Error::new(
                     ErrorCode::NotFound,
@@ -239,103 +242,23 @@ impl Index {
 
     // Scans
 
-    /// Starts in the background and returns at once. One scan runs at a time.
+    /// Scans a folder in the background and returns at once. Only one job runs at a time, so this one may
+    /// have to wait. Asking again for the same folder gives the scan that is already there.
     pub fn start_scan(&self, root: i64) -> Result<ScanJob> {
-        let mut active = lock(&self.active);
-        if running(&active).is_some() {
-            return Err(busy());
-        }
-        let (scan, job) = self.change(|connection| {
-            let (path, volume): (String, Option<String>) = connection
-                .query_row(
-                    "SELECT path, volume_id FROM scan_roots WHERE id = ?1",
-                    [root],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )
-                .optional()?
-                .ok_or_else(|| {
-                    Error::new(ErrorCode::NotFound, "That folder is not in Nearfold.")
-                })?;
-            let policy = Policy::load(connection, root, &self.system, &self.data)?;
-            let transaction = connection.unchecked_transaction()?;
-            transaction.execute(
-                "INSERT INTO scan_jobs (root_id, state, started_ns) VALUES (?1, 'running', ?2)",
-                (root, platform::now_ns()),
-            )?;
-            let id = transaction.last_insert_rowid();
-            transaction.execute(
-                "UPDATE scan_roots SET status = 'scanning' WHERE id = ?1",
-                [root],
-            )?;
-            let job =
-                transaction.query_row("SELECT * FROM scan_jobs WHERE id = ?1", [id], read_job)?;
-            transaction.commit()?;
-            let scan = Scan {
-                index: self.path.clone(),
-                job: id,
-                root,
-                root_path: path.into(),
-                volume,
-                policy,
-                control: Arc::new(Control::new()),
-                waiting: Arc::clone(&self.waiting),
-                damaged: Arc::clone(&self.damaged),
-                log: Arc::clone(&self.log),
-            };
-            Ok((scan, job))
-        })?;
-        let control = Arc::clone(&scan.control);
-        let id = scan.job;
-        let thread = std::thread::Builder::new()
-            .name("scan".into())
-            .spawn(move || scanner::run(&scan))?;
-        *active = Some(Active {
-            job: id,
-            root: Some(root),
-            control,
-            thread: Some(thread),
-        });
-        Ok(job)
+        self.add_job(JobKind::Scan, Some(root))
     }
 
     /// Finds exact copies in every folder, in the background. Goes on where an earlier try stopped.
     pub fn find_duplicates(&self) -> Result<ScanJob> {
-        let mut active = lock(&self.active);
-        if running(&active).is_some() {
-            return Err(busy());
-        }
-        let job = self.change(|connection| {
-            let first: Option<i64> =
-                connection.query_row("SELECT min(id) FROM scan_roots", [], |row| row.get(0))?;
-            let first =
-                first.ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a folder first."))?;
-            connection.execute(
-                "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
-                 VALUES (?1, 'copies', 'running', ?2)",
-                (first, platform::now_ns()),
-            )?;
-            let id = connection.last_insert_rowid();
-            Ok(connection.query_row("SELECT * FROM scan_jobs WHERE id = ?1", [id], read_job)?)
-        })?;
-        let control = Arc::new(Control::new());
-        let compare = Compare {
-            index: self.path.clone(),
-            job: job.id,
-            control: Arc::clone(&control),
-            waiting: Arc::clone(&self.waiting),
-            damaged: Arc::clone(&self.damaged),
-            log: Arc::clone(&self.log),
+        self.add_job(JobKind::Copies, None)
+    }
+
+    fn add_job(&self, kind: JobKind, root: Option<i64>) -> Result<ScanJob> {
+        let id = {
+            let mut active = lock(self.active());
+            self.change(|connection| self.queue.add(&mut active, connection, kind, root))?
         };
-        let thread = std::thread::Builder::new()
-            .name("copies".into())
-            .spawn(move || copies::run(&compare))?;
-        *active = Some(Active {
-            job: job.id,
-            root: None,
-            control,
-            thread: Some(thread),
-        });
-        Ok(job)
+        self.scan_job(id)
     }
 
     pub fn pause_scan(&self, job: i64) -> Result<ScanJob> {
@@ -351,19 +274,22 @@ impl Index {
         self.ask(job, Wish::Cancel)
     }
 
-    /// Asking about a scan that has already ended changes nothing and returns how it ended.
+    /// Asking about a job that has already ended changes nothing and returns how it ended. A job that
+    /// waits can only be cancelled.
     fn ask(&self, job: i64, wish: Wish) -> Result<ScanJob> {
-        if let Some(active) = lock(&self.active)
-            .as_ref()
-            .filter(|active| active.job == job)
         {
-            active.control.ask(wish);
+            let active = lock(self.active());
+            if let Some(active) = active.as_ref().filter(|active| active.job == job) {
+                active.control.ask(wish);
+            } else if wish == Wish::Cancel {
+                self.change(|connection| Queue::cancel_waiting(connection, job))?;
+            }
         }
         self.scan_job(job)
     }
 
     pub fn scan_job(&self, id: i64) -> Result<ScanJob> {
-        let active = lock(&self.active);
+        let active = lock(self.active());
         let live = running(&active);
         let job = lock(&self.reader)
             .query_row("SELECT * FROM scan_jobs WHERE id = ?1", [id], read_job)
@@ -375,7 +301,7 @@ impl Index {
     /// Newest first.
     pub fn list_scan_jobs(&self, cursor: Option<&str>) -> Result<Page<ScanJob>> {
         let before = parse_cursor(cursor)?.unwrap_or(i64::MAX);
-        let active = lock(&self.active);
+        let active = lock(self.active());
         let live = running(&active);
         let jobs = lock(&self.reader)
             .prepare_cached("SELECT * FROM scan_jobs WHERE id < ?1 ORDER BY id DESC LIMIT ?2")?
@@ -458,6 +384,9 @@ impl Index {
         if key == settings::REDACT_LOGS {
             self.log.set_redact(value == "on");
         }
+        if key == settings::MODE {
+            self.queue.shared.pace.set(Mode::parse(value));
+        }
         self.get_settings()
     }
 
@@ -471,43 +400,19 @@ impl Index {
     }
 
     pub fn privacy_status(&self) -> PrivacyStatus {
+        let shared = &self.queue.shared;
         let size = |suffix: &str| {
-            std::fs::metadata(self.data.join(format!("index.db{suffix}")))
+            std::fs::metadata(shared.data.join(format!("index.db{suffix}")))
                 .map_or(0, |metadata| metadata.len())
         };
         PrivacyStatus {
-            index_path: platform::display_path(&self.path),
+            index_path: platform::display_path(&shared.path),
             index_bytes: size("") + size("-wal") + size("-shm"),
             log_path: platform::display_path(self.log.path()),
             encrypted: false,
             network_features: Vec::new(),
         }
     }
-}
-
-impl Drop for Index {
-    /// Closing the app stops a scan at the next safe point; the next scan picks up from there.
-    fn drop(&mut self) {
-        if let Some(active) = lock(&self.active).as_mut() {
-            active.control.ask(Wish::Interrupt);
-            if let Some(thread) = active.thread.take() {
-                let _ = thread.join();
-            }
-        }
-    }
-}
-
-fn running(active: &Option<Active>) -> Option<&Active> {
-    active
-        .as_ref()
-        .filter(|active| !active.control.finished.load(Ordering::Acquire))
-}
-
-fn busy() -> Error {
-    Error::new(
-        ErrorCode::AlreadyRunning,
-        "Nearfold is already scanning or finding copies.",
-    )
 }
 
 /// Where a page of a list that has no lasting order starts.
@@ -531,6 +436,7 @@ fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
         files_total: None,
         root_id: if copies { 0 } else { row.get("root_id")? },
         state: match row.get::<_, String>("state")?.as_str() {
+            "queued" => JobState::Queued,
             "running" => JobState::Running,
             "paused" => JobState::Paused,
             "completed" => JobState::Completed,

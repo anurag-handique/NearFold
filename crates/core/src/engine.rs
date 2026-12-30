@@ -55,13 +55,13 @@ impl Engine {
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let result = index.as_ref().map_err(Error::clone).and_then(|index| {
-            if index.damaged.load(Ordering::Acquire) {
+            if index.damaged().load(Ordering::Acquire) {
                 return Err(Error::damaged());
             }
             let result = action(index);
             // Damage does not go away, so from now on every use says so.
             if matches!(&result, Err(error) if error.code == ErrorCode::IndexDamaged) {
-                index.damaged.store(true, Ordering::Release);
+                index.damaged().store(true, Ordering::Release);
             }
             result
         });
@@ -114,7 +114,7 @@ impl Engine {
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let damaged = match index.as_ref() {
-            Ok(index) => index.damaged.load(Ordering::Acquire),
+            Ok(index) => index.damaged().load(Ordering::Acquire),
             Err(error) => error.code == ErrorCode::IndexDamaged,
         };
         if !damaged {

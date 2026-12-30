@@ -12,6 +12,7 @@ mod db;
 mod engine;
 mod error;
 mod index;
+mod jobs;
 mod log;
 mod opening;
 mod platform;

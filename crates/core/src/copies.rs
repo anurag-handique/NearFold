@@ -29,8 +29,6 @@ use std::time::{Duration, Instant};
 const EDGE: usize = 64 * 1024;
 /// Memory used for reading, whatever the size of the file.
 const BUFFER: usize = 1024 * 1024;
-/// Opening many small files is mostly waiting, so several are open at once.
-const THREADS: usize = 4;
 /// Files larger than this are read one at a time, so that a slow drive need not jump between them.
 const LARGE: i64 = 4 * 1024 * 1024;
 const SAVE_EVERY: Duration = Duration::from_millis(250);
@@ -214,7 +212,7 @@ fn all(compare: &Compare) -> Result<Outcome> {
         Ok(go_on)
     };
     let results: Vec<Result<bool>> = std::thread::scope(|scope| {
-        let threads: Vec<_> = (0..THREADS)
+        let threads: Vec<_> = (0..control.pace.mode().threads())
             .map(|_| {
                 scope.spawn(|| {
                     let result = work();

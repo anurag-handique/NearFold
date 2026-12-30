@@ -68,6 +68,7 @@ impl<'a> Writer<'a> {
     /// Handles messages until every listing thread has finished.
     pub fn receive(&mut self, receiver: &Receiver<Message>) -> Result<()> {
         let mut paused = false;
+        self.rest();
         loop {
             match receiver.recv_timeout(Duration::from_millis(50)) {
                 Ok(message) => {
@@ -88,12 +89,22 @@ impl<'a> Writer<'a> {
                 {
                     std::thread::sleep(Duration::from_millis(1));
                 }
+                self.rest();
             }
             let wish = self.scan.control.wish();
             if paused != (wish == Wish::Pause) && matches!(wish, Wish::Run | Wish::Pause) {
                 paused = !paused;
                 self.record_pause(paused)?;
             }
+        }
+    }
+
+    /// Keeps to the mode like the listing threads. A pause is noticed below, so this does not wait for it.
+    fn rest(&self) {
+        let pace = &self.scan.control.pace;
+        if let Some(rest) = pace.rest() {
+            std::thread::sleep(rest);
+            pace.rested();
         }
     }
 

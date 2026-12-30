@@ -32,6 +32,8 @@ pub struct Root {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum JobState {
+    /// Waits for the job before it.
+    Queued,
     Running,
     Paused,
     Completed,
@@ -47,6 +49,22 @@ pub enum JobKind {
     Scan,
     /// Finds exact copies in every folder. Its `root_id` is 0.
     Copies,
+}
+
+impl JobKind {
+    /// The word stored in the index.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Scan => "scan",
+            Self::Copies => "copies",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        [Self::Scan, Self::Copies]
+            .into_iter()
+            .find(|kind| kind.as_str() == text)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

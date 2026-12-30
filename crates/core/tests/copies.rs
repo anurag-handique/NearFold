@@ -257,26 +257,10 @@ fn it_pauses_cancels_and_goes_on_after_a_restart() {
         index(&|index| index.scan_job(job.id)).bytes_seen,
         paused.bytes_seen
     );
-    // One job at a time, and no folder goes away under it.
-    let refused = [
-        setup
-            .engine
-            .with(|index| index.start_scan(root.id))
-            .unwrap_err(),
-        setup
-            .engine
-            .with(|index| index.find_duplicates())
-            .unwrap_err(),
-        setup
-            .engine
-            .with(|index| index.remove_root(root.id))
-            .unwrap_err(),
-    ];
-    assert!(
-        refused
-            .iter()
-            .all(|error| error.code == ErrorCode::AlreadyRunning)
-    );
+    // The same job is not started twice, and no folder goes away under it.
+    assert_eq!(index(&|index| index.find_duplicates()).id, job.id);
+    let refused = setup.engine.with(|index| index.remove_root(root.id));
+    assert_eq!(refused.unwrap_err().code, ErrorCode::AlreadyRunning);
     index(&|index| index.resume_scan(job.id));
     std::thread::sleep(Duration::from_millis(60));
     index(&|index| index.cancel_scan(job.id));
@@ -292,10 +276,8 @@ fn it_pauses_cancels_and_goes_on_after_a_restart() {
     } = setup;
     drop(engine);
     let engine = open(temp.path());
-    assert_eq!(
-        engine.with(|index| index.scan_job(job.id)).unwrap().state,
-        JobState::Interrupted
-    );
+    // It goes on by itself, under the same number.
+    assert_eq!(wait(&engine, job.id).state, JobState::Completed);
     let setup = Setup {
         engine,
         temp,

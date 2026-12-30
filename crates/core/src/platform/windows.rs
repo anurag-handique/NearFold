@@ -2,6 +2,7 @@
 #![allow(unsafe_code)]
 
 use super::{Entry, Facts, Kind, Listed, OnDisk, list_with_std};
+use crate::scanner::Mode;
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -607,6 +608,22 @@ pub fn is_in_use(error: &io::Error) -> bool {
 /// The per-user application data folder already belongs to this account only.
 pub fn create_private_folder(path: &Path) -> io::Result<()> {
     std::fs::create_dir_all(path)
+}
+
+/// Lowers the priority of this thread. Windows gives a busy app in front its turn first.
+pub fn set_priority(mode: Mode) {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_LOWEST,
+        THREAD_PRIORITY_NORMAL,
+    };
+    let priority = match mode {
+        Mode::Eco => THREAD_PRIORITY_LOWEST,
+        Mode::Balanced => THREAD_PRIORITY_BELOW_NORMAL,
+        Mode::Performance => THREAD_PRIORITY_NORMAL,
+    };
+    // SAFETY: the handle stands for this thread and needs no closing. A refusal only leaves the thread
+    // at its old priority.
+    unsafe { SetThreadPriority(GetCurrentThread(), priority) };
 }
 
 #[cfg(test)]
