@@ -4,7 +4,9 @@
 //! It reads names, sizes and dates. Contents are read only to find exact copies, when the person asks for
 //! that, and the first few KiB to recognise the type of a file they select. It never reads the text of a
 //! document itself, nor the list of what is in a ZIP file: a [`DocumentReader`] given by the app does, and
-//! this crate stores the text it finds. It never changes a file: the only files it writes are its own index and log, in the data folder it is given, and a file with settings where
+//! this crate stores the text it finds. It never changes what is in a file. `organise` moves files to other
+//! folders, after the person approved each move; nothing else changes where files are. The only files it
+//! writes are its own index, journal and log, in the data folder it is given, and a file with settings where
 //! the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
@@ -22,6 +24,7 @@ mod jobs;
 mod log;
 mod notices;
 mod opening;
+mod organise;
 mod platform;
 mod policy;
 mod rebuild;

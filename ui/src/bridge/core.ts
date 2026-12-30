@@ -3,6 +3,8 @@ import type {
   AppError,
   ArchivePage,
   ContentHit,
+  Change,
+  ChangeItem,
   CopyRow,
   DuplicateGroup,
   DuplicateSummary,
@@ -16,6 +18,8 @@ import type {
   GroupFile,
   GroupKind,
   ImportPreview,
+  LooseFolder,
+  MovePlan,
   Page,
   PrivacyStatus,
   RebuildResult,
@@ -27,6 +31,7 @@ import type {
   SearchQuery,
   Settings,
   SimilarGroup,
+  SortBy,
   StorageSummary,
   TextPage,
   TextSummary,
@@ -96,6 +101,15 @@ export type Core = {
   readDocuments(): Promise<ScanJob>;
   /** What one folder inside an archive holds. `folder` only chooses what to show. */
   listArchive(fileId: number, folder: string, cursor?: string): Promise<ArchivePage>;
+  /** Null when this version cannot move files; the interface then shows nothing about it. */
+  listLooseFolders(): Promise<LooseFolder[] | null>;
+  /** Changes nothing. */
+  planMoves(folderId: number, by: SortBy): Promise<MovePlan>;
+  /** Moves the files with these numbers and no others. */
+  approveMoves(planId: number, numbers: number[]): Promise<ScanJob>;
+  undoChange(changeId: number): Promise<ScanJob>;
+  listChanges(): Promise<Change[]>;
+  listChangeItems(changeId: number, cursor?: string): Promise<Page<ChangeItem>>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -152,6 +166,12 @@ export const tauriCore: Core = {
   readText: (fileId, text, at, backwards) => invoke("read_text", { fileId, text, at, backwards }),
   readDocuments: () => invoke("read_documents"),
   listArchive: (fileId, folder, cursor) => invoke("list_archive", { fileId, folder, cursor }),
+  listLooseFolders: () => invoke("list_loose_folders"),
+  planMoves: (folderId, by) => invoke("plan_moves", { folderId, by }),
+  approveMoves: (planId, numbers) => invoke("approve_moves", { planId, numbers }),
+  undoChange: (changeId) => invoke("undo_change", { changeId }),
+  listChanges: () => invoke("list_changes"),
+  listChangeItems: (changeId, cursor) => invoke("list_change_items", { changeId, cursor }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

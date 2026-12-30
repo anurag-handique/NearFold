@@ -10,6 +10,7 @@ use crate::groups;
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
 use crate::opening;
+use crate::organise::{self, Draft};
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
 use crate::saved;
@@ -22,9 +23,9 @@ use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
     Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails,
-    FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, Page,
+    FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, LooseFolder, Page,
     PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery,
-    SimilarGroup, TextPage, TextSummary, WindowPlace,
+    SimilarGroup, SortBy, TextPage, TextSummary, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -184,6 +185,9 @@ impl Index {
                     JobKind::Scan => "This folder is being scanned. Cancel the scan first.",
                     JobKind::Copies => "Nearfold is finding copies. Cancel that first.",
                     JobKind::Texts => "Nearfold is reading documents. Cancel that first.",
+                    JobKind::Moves => {
+                        "Files in this folder are being moved. Wait until that has finished."
+                    }
                 },
             ));
         }
@@ -294,6 +298,44 @@ impl Index {
                 "This version of Nearfold does not read documents.",
             )),
         }
+    }
+
+    // Organising
+
+    pub(crate) fn loose_folders(&self) -> Result<Vec<LooseFolder>> {
+        organise::loose_folders(&lock(&self.reader))
+    }
+
+    pub(crate) fn plan(&self, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
+        organise::plan(&lock(&self.reader), id, folder, by)
+    }
+
+    /// Whether a job that moves files waits or runs.
+    pub(crate) fn is_moving(&self) -> Result<bool> {
+        let active = lock(self.active());
+        if running(&active).is_some_and(|active| active.kind == JobKind::Moves) {
+            return Ok(true);
+        }
+        Ok(lock(&self.reader).query_row(
+            "SELECT EXISTS (SELECT 1 FROM scan_jobs WHERE kind = 'moves' AND state IN ('queued', 'paused'))",
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Starts the job that does what the journal asks for. `root` is the approved folder's path.
+    pub(crate) fn start_moves(&self, root: &str) -> Result<ScanJob> {
+        let root = self
+            .list_roots()?
+            .into_iter()
+            .find(|one| one.display_path == root)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::NotFound,
+                    "That folder is not in Nearfold any more. Add it again first.",
+                )
+            })?;
+        self.add_job(JobKind::Moves, Some(root.id))
     }
 
     fn add_job(&self, kind: JobKind, root: Option<i64>) -> Result<ScanJob> {
@@ -624,7 +666,7 @@ fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
         kind,
         files_total: None,
         root_id: match kind {
-            JobKind::Scan => row.get("root_id")?,
+            JobKind::Scan | JobKind::Moves => row.get("root_id")?,
             _ => 0,
         },
         state: match row.get::<_, String>("state")?.as_str() {

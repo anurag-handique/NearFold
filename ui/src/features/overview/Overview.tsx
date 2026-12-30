@@ -94,10 +94,10 @@ function ScanPanel() {
   }
 
   const folder = roots.find((root) => root.id === job.rootId);
+  const scan = job.kind === "scan";
   const name = folder ? lastPart(folder.displayPath) : "folder";
   const paused = job.state === "paused";
-  const scan = job.kind === "scan";
-  const doing = scan ? `Scanning ${name}` : JOB_NAMES[job.kind].doing;
+  const doing = scan || job.kind === "moves" ? `${JOB_NAMES[job.kind].doing} ${name}` : JOB_NAMES[job.kind].doing;
   return (
     <Panel>
       <div className="scan">

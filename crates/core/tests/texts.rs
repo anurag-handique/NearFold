@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use nearfold_core::{
     ContentHit, DocumentReader, Engine, ErrorCode, JobKind, JobState, NOT_AVAILABLE, Parts,
-    Passage, Place, PlaceKind, ScanJob, SearchQuery, SystemFolders, TextPart,
+    Passage, Place, PlaceKind, ScanJob, SearchQuery, SortBy, SystemFolders, TextPart,
 };
 use std::fs::{self, File};
 use std::io::Read;
@@ -636,4 +636,68 @@ fn similar_documents_are_found_with_the_reason_and_compared() {
         .query_row("SELECT count(*) FROM document_prints", [], |row| row.get(0))
         .unwrap();
     assert_eq!(left, 0);
+}
+
+#[test]
+fn a_document_keeps_its_text_and_tags_when_it_is_moved_and_moved_back() {
+    let (setup, reader) = setup();
+    setup.write("letter.txt", "a quince tree");
+    setup.write("other.txt", "a plum tree");
+    update(&setup);
+    let engine = &setup.engine;
+    let file = setup.find("letter.txt")[0].id;
+    engine
+        .with(|index| index.set_file_groups(file, &[], &["garden".into()]))
+        .unwrap();
+    let idle = || {
+        let mut quiet = 0;
+        while quiet < 20 {
+            let jobs = engine.with(|index| index.list_scan_jobs(None)).unwrap();
+            let busy = |job: &ScanJob| matches!(job.state, JobState::Queued | JobState::Running);
+            quiet = if jobs.items.iter().any(busy) {
+                0
+            } else {
+                quiet + 1
+            };
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    let holds = |folder: &str| {
+        let hits = hits(&setup, "quince");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].file.id, file, "it is still the same file");
+        assert!(hits[0].file.display_folder.ends_with(folder), "{folder}");
+        let group = engine.with(|index| index.list_groups()).unwrap()[0].id;
+        let tagged = engine.with(|index| index.list_group_files(group, None));
+        assert_eq!(tagged.unwrap().items[0].file.id, file);
+    };
+    let read = reader.documents.load(Ordering::Relaxed);
+    let folder = engine.loose_folders().unwrap()[0].id;
+
+    // Reading documents is still going on when the move is approved.
+    setup.write("late.txt", "a pear tree");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = engine.with(|index| index.list_roots()).unwrap()[0].clone();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == read {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let plan = engine.plan_moves(folder, SortBy::Type).unwrap();
+    let numbers: Vec<i64> = plan.items.iter().map(|item| item.number).collect();
+    let moves = engine.approve_moves(plan.id, &numbers).unwrap();
+    assert_eq!(moves.state, JobState::Queued);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(setup.files.join("letter.txt").exists());
+    reader.slow.store(false, Ordering::Relaxed);
+    assert_eq!(wait(engine, moves.id).files_seen, 3);
+    idle();
+    holds("Documents");
+
+    let change = engine.list_changes().unwrap()[0].id;
+    let back = engine.undo_change(change).unwrap();
+    assert_eq!(wait(engine, back.id).files_seen, 3);
+    idle();
+    holds("files");
+    // Only the late one had to be read. Moving is not a change.
+    assert_eq!(reader.documents.load(Ordering::Relaxed), read + 1);
 }

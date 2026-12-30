@@ -8,6 +8,7 @@ use crate::index::Index;
 use crate::log::{Event, Log};
 use crate::notices::Notify;
 use crate::opening::Launcher;
+use crate::organise::{self, Draft};
 use crate::platform;
 use crate::policy::SystemFolders;
 use crate::rebuild;
@@ -16,8 +17,8 @@ use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
 use crate::types::{
-    ArchivePage, Comparison, EmptyFolder, ImportPreview, Page, RebuildResult, SimilarGroup,
-    StorageSummary,
+    ArchivePage, Change, ChangeItem, Comparison, EmptyFolder, ImportPreview, LooseFolder, Page,
+    Plan, RebuildResult, ScanJob, SimilarGroup, SortBy, StorageSummary,
 };
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
@@ -46,6 +47,8 @@ pub struct Engine {
     import: Mutex<(i64, Option<Import>)>,
     /// The archive that was listed last.
     archive: Mutex<Option<Listing>>,
+    /// The same for the last plan. Locked for as long as the journal is used from here.
+    draft: Mutex<(i64, Option<Draft>)>,
 }
 
 impl Engine {
@@ -78,6 +81,7 @@ impl Engine {
             index: RwLock::new(index),
             import: Mutex::new((0, None)),
             archive: Mutex::new(None),
+            draft: Mutex::new((0, None)),
         })
     }
 
@@ -224,6 +228,85 @@ impl Engine {
         Ok(settings)
     }
 
+    /// Folders that can be organised.
+    pub fn loose_folders(&self) -> Result<Vec<LooseFolder>> {
+        self.with(|index| index.loose_folders())
+    }
+
+    /// Says what would move where. Changes nothing.
+    pub fn plan_moves(&self, folder: i64, by: SortBy) -> Result<Plan> {
+        let mut last = lock(&self.draft);
+        let draft = self.with(|index| index.plan(last.0 + 1, folder, by))?;
+        let shown = draft.shown.clone();
+        *last = (shown.id, Some(draft));
+        Ok(shown)
+    }
+
+    /// Moves the files with these numbers, and no others. Each plan can be used once.
+    pub fn approve_moves(&self, plan: i64, numbers: &[i64]) -> Result<ScanJob> {
+        let mut last = lock(&self.draft);
+        let draft = last
+            .1
+            .as_ref()
+            .filter(|_| last.0 == plan)
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "Make the plan again."))?;
+        self.no_moves()?;
+        let (_, root) = organise::approve(&self.data, draft, numbers)?;
+        last.1 = None;
+        self.start_moves(&root)
+    }
+
+    /// Moves the files of an earlier change back to where they were.
+    pub fn undo_change(&self, change: i64) -> Result<ScanJob> {
+        let _only = lock(&self.draft);
+        self.no_moves()?;
+        let root = organise::ask_undo(&self.data, change)?;
+        self.start_moves(&root)
+    }
+
+    pub fn list_changes(&self) -> Result<Vec<Change>> {
+        let _only = lock(&self.draft);
+        self.settle_changes()?;
+        organise::list(&self.data)
+    }
+
+    pub fn list_change_items(&self, change: i64, cursor: Option<&str>) -> Result<Page<ChangeItem>> {
+        let after = cursor.map_or(Ok(0), |cursor| {
+            cursor
+                .parse()
+                .map_err(|_| Error::invalid("The next page could not be found."))
+        })?;
+        organise::list_items(&self.data, change, after)
+    }
+
+    fn start_moves(&self, root: &str) -> Result<ScanJob> {
+        let started = self.with(|index| index.start_moves(root));
+        if started.is_err() {
+            // Nothing will do it, so it must not wait for a later job.
+            organise::settle(&self.data)?;
+        }
+        started
+    }
+
+    fn no_moves(&self) -> Result<()> {
+        if self.settle_changes()? {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorCode::AlreadyRunning,
+            "Nearfold is already moving files. Wait until that has finished.",
+        ))
+    }
+
+    /// After a stop, finds out how far a move got. Returns false while one is still under way.
+    fn settle_changes(&self) -> Result<bool> {
+        if self.with(|index| index.is_moving())? {
+            return Ok(false);
+        }
+        organise::settle(&self.data)?;
+        Ok(true)
+    }
+
     pub fn storage_summary(&self) -> Result<StorageSummary> {
         Ok(self.with(|index| index.storage())?.with_drives())
     }
@@ -280,7 +363,8 @@ impl Engine {
             ErrorCode::Unavailable,
             "The index is being deleted.",
         ));
-        let removed = rebuild::remove(&self.data, rebuild::FILES);
+        let removed = rebuild::remove(&self.data, rebuild::FILES)
+            .and_then(|()| rebuild::remove(&self.data, organise::FILES));
         if removed.is_ok() {
             self.log.write(Event::IndexDeleted);
         }

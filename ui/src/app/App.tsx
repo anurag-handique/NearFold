@@ -6,6 +6,7 @@ import { Dialogs } from "../features/dialogs/Dialogs";
 import { Files } from "../features/files/Files";
 import { NEW_SEARCH, type FileSearch } from "../features/files/query";
 import { Onboarding } from "../features/onboarding/Onboarding";
+import { Organise } from "../features/organise/Organise";
 import { Overview } from "../features/overview/Overview";
 import { Privacy } from "../features/privacy/Privacy";
 import { Settings } from "../features/settings/Settings";
@@ -31,11 +32,12 @@ import { SHORTCUTS, screenFor } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
-const SCREENS: readonly string[] = ["overview", "files", "storage", "activity", "privacy", "collections", "settings"];
+const SCREENS: readonly string[] = ["overview", "files", "storage", "organise", "activity", "privacy", "collections", "settings"];
 
-function firstScreen({ settings }: State): Screen {
+function firstScreen({ settings, organise }: State): Screen {
   const start = settingValue(settings, "general.startScreen");
   const screen = start === "last" ? settingValue(settings, "general.lastScreen") : start;
+  if (screen === "organise" && !organise) return "overview";
   return SCREENS.includes(screen) ? (screen as Screen) : "overview";
 }
 
@@ -268,6 +270,7 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
         {screen === "files" && (
           <Files search={search} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
         )}
+        {screen === "organise" && <Organise />}
         {screen === "activity" && <Activity />}
         {screen === "privacy" && <Privacy />}
         {screen === "collections" && <Collections />}

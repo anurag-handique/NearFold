@@ -62,6 +62,7 @@ fn label(kind: JobKind) -> &'static str {
         JobKind::Scan => "scan",
         JobKind::Copies => "finding copies",
         JobKind::Texts => "reading documents",
+        JobKind::Moves => "moving files",
     }
 }
 

@@ -18,13 +18,14 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
+    BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_NO_RECALL,
     FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_SEQUENTIAL_SCAN, FILE_ID_BOTH_DIR_INFO,
-    FILE_LIST_DIRECTORY, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdBothDirectoryInfo,
-    FileIdBothDirectoryRestartInfo, GetDiskFreeSpaceExW, GetFileInformationByHandle,
-    GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, FileRenameInfo, GetDiskFreeSpaceExW,
+    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    SetFileInformationByHandle,
 };
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
@@ -412,6 +413,47 @@ pub fn hold_folder(path: &Path) -> io::Result<(File, PathBuf)> {
     }
     let real = final_path(&folder)?;
     Ok((folder, real))
+}
+
+/// Opens a file to move it, without access to its contents. Fails while another program uses the file in a
+/// way that does not allow it to be moved. Does not follow a link. Also gives its true path.
+pub fn take_to_move(path: &Path) -> io::Result<(File, PathBuf)> {
+    let file = OpenOptions::new()
+        .access_mode(DELETE | FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL)
+        .open(path)?;
+    let real = final_path(&file)?;
+    Ok((file, real))
+}
+
+/// Gives a file from `take_to_move` a new place on the same drive. It is this very file that moves, even if
+/// something else has its name by now. Never replaces a file and never copies one to another drive.
+pub fn move_held(file: &File, _from: &Path, to: &Path) -> io::Result<()> {
+    let name: Vec<u16> = to.as_os_str().encode_wide().collect();
+    let start = offset_of!(FILE_RENAME_INFO, FileName);
+    let bytes = start + (name.len() + 1) * size_of::<u16>();
+    // Whole structures, so that the memory is aligned for one. The rest of it stays zero: no replacing, no
+    // other folder handle, and an end for the name.
+    let count = bytes.div_ceil(size_of::<FILE_RENAME_INFO>());
+    // SAFETY: the structure is plain data, for which all zeros is valid.
+    let mut memory: Vec<FILE_RENAME_INFO> = (0..count).map(|_| unsafe { zeroed() }).collect();
+    memory[0].FileNameLength = (name.len() * size_of::<u16>()) as u32;
+    // SAFETY: `memory` is at least `bytes` long, so the name fits behind the start of the structure. The
+    // handle is open with the right to move the file.
+    let moved = unsafe {
+        let target = memory.as_mut_ptr().cast::<u8>().add(start).cast::<u16>();
+        target.copy_from_nonoverlapping(name.as_ptr(), name.len());
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileRenameInfo,
+            memory.as_ptr().cast(),
+            bytes as u32,
+        )
+    };
+    if moved == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 /// Asks for no access to the contents, so this works while another program has the file locked.

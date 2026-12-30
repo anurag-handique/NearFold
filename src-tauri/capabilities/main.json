@@ -55,6 +55,12 @@
     "allow-rename-group",
     "allow-delete-group",
     "allow-set-file-groups",
-    "allow-take-out-of-group"
+    "allow-take-out-of-group",
+    "allow-list-loose-folders",
+    "allow-plan-moves",
+    "allow-approve-moves",
+    "allow-undo-change",
+    "allow-list-changes",
+    "allow-list-change-items"
   ]
 }

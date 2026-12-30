@@ -1,6 +1,6 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
-// ?copies for a finished check for copies, ?import for a file with settings to import, or ?texts for
+// ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
 // documents whose text can be searched, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
@@ -51,6 +51,11 @@ if (options.has("library")) {
     ["Site-plan-A1.pdf", "Internet-invoice-Jul.pdf", 100],
   ];
   for (const file of core.files.slice(3, 9)) file.modifiedMs = new Date(2021, 3, 9).getTime();
+}
+if (options.has("organise")) {
+  core.organise = true;
+  const names = core.files.filter((file) => file.displayFolder === core.roots[1]?.displayPath).map((file) => file.name);
+  core.taken = new Set(names.slice(2, 4));
 }
 if (options.has("import")) {
   core.importFile = {

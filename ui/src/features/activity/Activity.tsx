@@ -7,7 +7,11 @@ import { isActive, isOpen, openJobs } from "../../app/store";
 import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
 import { capitalise, formatCount, formatNumber, formatWhen } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
+import { Changes } from "../organise/Changes";
 import { skipReason } from "../scan-text";
+
+/** A job in the list. Moves have a list of their own. */
+type Finished = ScanJob & { kind: Exclude<ScanJob["kind"], "moves"> };
 
 const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: string }> = {
   queued: { icon: Clock, verb: "Scan" },
@@ -33,6 +37,7 @@ function told(job: ScanJob, path: string): string {
       interrupted: "Stopped while reading documents",
     }[job.state];
   }
+  if (job.kind === "moves") return `${job.state === "queued" ? "Move files in" : "Moving files in"} ${path}`;
   return {
     queued: "Find exact copies",
     running: "Finding exact copies",
@@ -55,8 +60,9 @@ const SKIPPED = {
 
 export function Activity() {
   const { store } = useApp();
-  const { roots, jobs: every, olderJobs } = useAppState();
-  const jobs = every.filter((job) => !isOpen(job));
+  const { roots, jobs: every, olderJobs, organise } = useAppState();
+  // Finished moves are listed with their files and a way back.
+  const jobs = every.filter((job): job is Finished => !isOpen(job) && job.kind !== "moves");
   const open = openJobs(every);
   const formats = useFormats();
   const [chosen, setChosen] = useState<number | null>(null);
@@ -69,6 +75,7 @@ export function Activity() {
     <div className="page">
       <h1>Activity</h1>
       {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
+      {organise && <Changes />}
       {open.length > 0 && selected && <h2>Finished</h2>}
       {!selected ? (
         open.length === 0 && <Panel>
@@ -168,7 +175,7 @@ function Open({ jobs, pathOf }: { jobs: readonly ScanJob[]; pathOf(job: ScanJob)
   );
 }
 
-function Skipped({ job, path }: { job: ScanJob; path: string }) {
+function Skipped({ job, path }: { job: Finished; path: string }) {
   const { store } = useApp();
   const [items, setItems] = useState<readonly ScanError[]>([]);
   const [next, setNext] = useState<string | null>(null);

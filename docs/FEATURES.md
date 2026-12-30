@@ -129,10 +129,16 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03.
 - [ ] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
 - [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02.
-- [ ] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03.
+- [ ] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month.
 - [ ] **ORG-02 Organiser screen and approval** (must, UI). Items can be excluded one by one before approval. Needs ORG-01.
 - [ ] **ORG-03 Run approved moves and renames** (must, SAFE). Rechecks each file first; never overwrites. Needs ORG-01.
 - [ ] **ORG-04 Operation log and undo** (must, SAFE). Undo restores the corpus, including after a forced stop. Needs ORG-03.
+
+ORG-01 to ORG-04 are built and tested with made-up files on Windows, and stay unticked and switched off until
+the owner has reviewed them. Build with `npm run build -- --features organise` to try them. Tests cover taken
+names, links, files in use, changed and deleted files, a journal that cannot be written at each step, and a
+process killed while moving and while undoing. Not tried: a drive that is really full, a second drive, a
+drive that is not NTFS, the real window, and Linux.
 - [ ] **ORG-05 Suggested folder structure in plain language** (should, AI). Output passes the same planner and checks. Needs ORG-01, AI-07.
 - [x] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
 - [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.

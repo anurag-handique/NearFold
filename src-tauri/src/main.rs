@@ -68,6 +68,12 @@ fn main() {
             commands::delete_group,
             commands::set_file_groups,
             commands::take_out_of_group,
+            commands::list_loose_folders,
+            commands::plan_moves,
+            commands::approve_moves,
+            commands::undo_change,
+            commands::list_changes,
+            commands::list_change_items,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -167,7 +173,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 52);
+        assert_eq!(permissions.len(), 58);
         assert!(capability.get("remote").is_none());
     }
 

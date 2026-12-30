@@ -108,10 +108,13 @@ function RebuildIndex({ onClose }: { onClose(): void }) {
 
 function DeleteIndex({ onClose }: { onClose(): void }) {
   const { store } = useApp();
+  const { organise } = useAppState();
   return (
     <Confirm
       title="Delete the index?"
-      text="Your files stay where they are. The folder list, skip rules, settings, saved searches, tags and collections are deleted too. You will need to add folders and scan again before you can search."
+      text={`Your files stay where they are. The folder list, skip rules, settings, saved searches, tags and collections are deleted too. You will need to add folders and scan again before you can search.${
+        organise ? " The record of moved files is also deleted, so earlier moves can no longer be undone." : ""
+      }`}
       action="Delete index"
       run={() => store.resetIndex()}
       onClose={onClose}

@@ -5,7 +5,7 @@ import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
-export type Screen = "overview" | "files" | "storage" | "activity" | "privacy" | "collections" | "settings";
+export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "old";
 export type DialogName =

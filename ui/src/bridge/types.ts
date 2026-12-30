@@ -26,8 +26,8 @@ export type ImportPreview = {
 
 export type ScanJob = {
   id: number;
-  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. */
-  kind: "scan" | "copies" | "texts";
+  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. "moves" moves approved files. */
+  kind: "scan" | "copies" | "texts" | "moves";
   rootId: number;
   /** One job runs at a time. The others are "queued" and start by themselves. */
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
@@ -294,3 +294,37 @@ export type ErrorCode =
   | "INTERNAL";
 
 export type AppError = { code: ErrorCode; message: string };
+
+export type SortBy = "type" | "month";
+export type LooseFolder = { id: number; displayPath: string; files: number };
+export type PlanItem = {
+  number: number;
+  name: string;
+  /** Inside the folder that is organised. */
+  newFolder: string;
+  newName: string;
+  /** The name is taken there, so the file would get a new one. */
+  renamed: boolean;
+  /** Why it cannot be moved at all. */
+  problem: string | null;
+};
+/** What would move where. Nothing has happened yet. */
+export type MovePlan = { id: number; folder: string; by: SortBy; items: PlanItem[]; more: boolean };
+export type Change = {
+  id: number;
+  by: SortBy;
+  folder: string;
+  createdMs: number;
+  state: "moving" | "undoing" | "ended";
+  /** In their new place now, so they can be moved back. */
+  moved: number;
+  kept: number;
+  returned: number;
+};
+export type ChangeItem = {
+  id: number;
+  from: string;
+  to: string;
+  state: "waiting" | "moving" | "moved" | "kept" | "returning" | "returned";
+  reason: string | null;
+};

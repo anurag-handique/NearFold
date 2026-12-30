@@ -6,33 +6,9 @@ use common::*;
 use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SavedChoices, SystemFolders};
 use rusqlite::Connection;
 use std::fs;
-use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
-
-/// Overwrites the pages that hold a table or index, leaving the rest of the file as it was.
-fn damage(database: &Path, what: &str) {
-    let connection = Connection::open(database).unwrap();
-    connection
-        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
-        .unwrap();
-    let page: u32 = connection
-        .query_row(
-            "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
-            [what],
-            |row| row.get(0),
-        )
-        .unwrap();
-    let size: u32 = connection
-        .query_row("PRAGMA page_size", [], |row| row.get(0))
-        .unwrap();
-    drop(connection);
-    let mut file = fs::File::options().write(true).open(database).unwrap();
-    file.seek(SeekFrom::Start(u64::from(page - 1) * u64::from(size)))
-        .unwrap();
-    file.write_all(&vec![0x5a; size as usize]).unwrap();
-}
 
 #[test]
 fn a_rebuilt_index_keeps_folders_rules_and_settings() {

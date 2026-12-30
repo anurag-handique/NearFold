@@ -3,6 +3,7 @@ import {
   Bookmark,
   CircleCheck,
   Files,
+  FolderTree,
   HardDrive,
   LayoutDashboard,
   Lock,
@@ -25,6 +26,7 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
   ["storage", "Storage", HardDrive],
+  ["organise", "Organise", FolderTree],
   ["activity", "Activity", Activity],
   ["privacy", "Privacy", Shield],
   ["collections", "Collections", Bookmark],
@@ -33,10 +35,11 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
 
 export function Rail({ screen }: { screen: Screen }) {
   const { go } = useApp();
+  const { organise } = useAppState();
   const iconsOnly = useSetting("appearance.sidebar").value === "icons";
   return (
     <nav className="rail" aria-label="Screens">
-      {SCREENS.map(([id, name, Icon]) => (
+      {SCREENS.filter(([id]) => id !== "organise" || organise).map(([id, name, Icon]) => (
         <button
           key={id}
           type="button"

@@ -53,6 +53,12 @@ fn main() {
         "delete_group",
         "set_file_groups",
         "take_out_of_group",
+        "list_loose_folders",
+        "plan_moves",
+        "approve_moves",
+        "undo_change",
+        "list_changes",
+        "list_change_items",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
