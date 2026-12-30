@@ -95,6 +95,35 @@ fn files_that_are_not_text_are_refused() {
     assert_eq!(read(b" \n\n ", Kind::Text).unwrap().0, []);
 }
 
+#[test]
+fn other_formats_named_as_text_are_refused() {
+    // Without zero bytes, so that only the first bytes tell it from text in an old encoding.
+    let pdf = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n";
+    let marked = [b"\xef\xbb\xbf\r\n", &pdf[..]].concat();
+    for bytes in [
+        &pdf[..],
+        &marked,
+        b"%PDF-1.7\nonly plain letters\n",
+        b"\x89PNG\r\n\x1a\nabc",
+        b"\xff\xd8\xff\xe1abc",
+        b"\x1f\x8b\x08abc",
+        b"PK\x03\x04abc",
+    ] {
+        for kind in [Kind::Text, Kind::Markdown, Kind::Csv, Kind::Code] {
+            assert_eq!(read(bytes, kind).unwrap_err(), Reason::WrongType);
+        }
+    }
+    for text in [
+        "A file that starts with %PDF-1.4 is a PDF.",
+        "%PDF- is the mark",
+        "% PDF notes",
+        "PK is a short name",
+        "Rar! 7z",
+    ] {
+        assert_eq!(read(text.as_bytes(), Kind::Text).unwrap().0.len(), 1);
+    }
+}
+
 /// Every word must be findable at the line that its piece claims.
 #[test]
 fn line_numbers_are_right_in_long_files() {
