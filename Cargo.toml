@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/corpus", "crates/extract-office", "crates/extract-pdf", "crates/hostile-corpus", "crates/hardware", "src-tauri"]
+members = ["crates/core", "crates/corpus", "crates/extract-office", "crates/extract-pdf", "crates/extract-worker", "crates/hostile-corpus", "crates/hardware", "crates/protocol", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,10 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# The PDF engine's debug information fills each program that uses it, and the disk of the check machine.
+[profile.dev.package.pdf_oxide]
+debug = false
 
 [profile.release]
 lto = true
