@@ -41,7 +41,15 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
 
   const first = page?.items[0];
   const last = page?.items.at(-1);
-  if (!page || !first || !last) return null;
+  if (!page) return null;
+  if (!first || !last) {
+    return (
+      <section className="preview" aria-labelledby="preview">
+        <h3 id="preview">Text</h3>
+        <p className="small muted">No text was found in this file. Pictures and scanned pages are not read yet.</p>
+      </section>
+    );
+  }
   return (
     <section className="preview" aria-labelledby="preview">
       <header>
