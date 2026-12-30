@@ -1,0 +1,154 @@
+import { ChevronDown, CircleCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useId, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  look?: "normal" | "main" | "danger" | "link" | "icon";
+  small?: boolean;
+  icon?: LucideIcon;
+  ref?: Ref<HTMLButtonElement>;
+};
+
+export function Button({ look = "normal", small, icon: Icon, children, className, ...rest }: ButtonProps) {
+  const classes = ["button", `button-${look}`, small && "button-small", className].filter(Boolean);
+  return (
+    <button type="button" className={classes.join(" ")} {...rest}>
+      {Icon && <Icon className="icon" aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+/** A bordered panel. With a title it becomes a named region. */
+export function Panel({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="panel" aria-labelledby={title && id}>
+      {title && (
+        <header className="panel-header">
+          <h2 id={id}>{title}</h2>
+          {action}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+type LineProps = { icon?: LucideIcon; title: ReactNode; detail?: ReactNode; children?: ReactNode };
+
+/** One line in a panel: an icon, a title with a smaller line under it, then a status or control. */
+export function Line({ icon: Icon, title, detail, children }: LineProps) {
+  return (
+    <div className="line">
+      {Icon && <Icon className="icon icon-large" aria-hidden />}
+      <div className="line-text">
+        <div>{title}</div>
+        {detail && <p className="small muted">{detail}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Status always has an icon or words, never colour alone. */
+export function Status({ tone, children }: { tone: "good" | "warning" | "busy" | "plain"; children: ReactNode }) {
+  return (
+    <span className={`status status-${tone}`}>
+      {tone === "good" && <CircleCheck className="icon" aria-hidden />}
+      {tone === "warning" && <TriangleAlert className="icon" aria-hidden />}
+      {children}
+    </span>
+  );
+}
+
+export function Keys({ keys }: { keys: string }) {
+  return (
+    <span className="keys">
+      {keys.split("+").map((key) => (
+        <kbd key={key}>{key}</kbd>
+      ))}
+    </span>
+  );
+}
+
+/** The total is not known during a scan, so this shows that work goes on and not how much is left. */
+export function Progress({ label, paused }: { label: string; paused: boolean }) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled this way
+    <div className="progress" role="progressbar" aria-label={label} data-paused={paused || undefined}>
+      <div className="progress-part" />
+    </div>
+  );
+}
+
+type Choice = { label: string; value: string; onChange(value: string): void };
+type Choices = Choice & { choices: readonly (readonly [value: string, label: string])[] };
+
+export function Switch({ label, value, onChange }: Choice) {
+  return (
+    <input
+      type="checkbox"
+      // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- `checked` already says it
+      role="switch"
+      className="switch"
+      aria-label={label}
+      checked={value === "on"}
+      onChange={(event) => onChange(event.target.checked ? "on" : "off")}
+    />
+  );
+}
+
+export function Segments({ label, value, choices, onChange }: Choices) {
+  const name = useId();
+  return (
+    <div className="segments" role="radiogroup" aria-label={label}>
+      {choices.map(([choice, text]) => (
+        <label key={choice}>
+          <input
+            type="radio"
+            name={name}
+            value={choice}
+            checked={choice === value}
+            onChange={() => onChange(choice)}
+          />
+          <span>{text}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+export function Select({ label, value, choices, onChange }: Choices) {
+  return (
+    <span className="select">
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        {choices.map(([choice, text]) => (
+          <option key={choice} value={choice}>
+            {text}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="icon" aria-hidden />
+    </span>
+  );
+}
+
+type MessageProps = {
+  icon: LucideIcon;
+  tone?: "plain" | "warning" | "danger";
+  title: string;
+  text: string;
+  children?: ReactNode;
+};
+
+/** A whole-area message for empty, denied, disconnected and failed states. */
+export function Message({ icon: Icon, tone = "plain", title, text, children }: MessageProps) {
+  return (
+    <div className={`message message-${tone}`} role={tone === "plain" ? "status" : "alert"}>
+      <Icon className="icon" aria-hidden />
+      <h2>{title}</h2>
+      <p className="muted">{text}</p>
+      {children && <div className="message-actions">{children}</div>}
+    </div>
+  );
+}

@@ -1,0 +1,161 @@
+import { Activity as ActivityIcon, CircleCheck, CircleSlash, LoaderCircle, Pause, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toAppError } from "../../bridge/core";
+import type { ScanError, ScanJob } from "../../bridge/types";
+import { useApp, useAppState, useFormats } from "../../app/context";
+import { Button, Message, Panel, Status } from "../../shared/controls";
+import { capitalise, formatCount, formatWhen } from "../../shared/format";
+import { lastPart } from "../../shared/paths";
+import { skipReason } from "../scan-text";
+
+const STATES: Record<ScanJob["state"], { icon: LucideIcon; verb: string; note?: string }> = {
+  running: { icon: LoaderCircle, verb: "Scanning" },
+  paused: { icon: Pause, verb: "Paused while scanning" },
+  completed: { icon: CircleCheck, verb: "Scanned" },
+  cancelled: { icon: CircleSlash, verb: "Cancelled while scanning", note: "What it found was kept." },
+  failed: { icon: TriangleAlert, verb: "Could not finish scanning", note: "Older entries were kept." },
+  interrupted: { icon: TriangleAlert, verb: "Stopped while scanning", note: "Scan again to finish." },
+};
+
+export function Activity() {
+  const { store } = useApp();
+  const { roots, jobs, olderJobs } = useAppState();
+  const formats = useFormats();
+  const [chosen, setChosen] = useState<number | null>(null);
+  // Until the person picks a scan, show the newest one that skipped something.
+  const selected = jobs.find((job) => job.id === chosen) ?? jobs.find((job) => job.errors > 0) ?? jobs[0];
+  const pathOf = (job: ScanJob) =>
+    roots.find((root) => root.id === job.rootId)?.displayPath ?? "a folder that was removed";
+
+  return (
+    <div className="page">
+      <h1>Activity</h1>
+      {!selected ? (
+        <Panel>
+          <Message icon={ActivityIcon} title="No scans yet" text="Scans and anything they skipped are listed here." />
+        </Panel>
+      ) : (
+        <>
+          <div className="panel jobs">
+            {jobs.map((job) => {
+              const { icon: Icon, verb, note } = STATES[job.state];
+              return (
+                <button
+                  key={job.id}
+                  type="button"
+                  className="line"
+                  aria-pressed={job.id === selected.id}
+                  onClick={() => setChosen(job.id)}
+                >
+                  <Icon className="icon icon-large" aria-hidden />
+                  <span className="line-text">
+                    <span className="path">{`${verb} ${pathOf(job)}`}</span>
+                    <span className="small muted">
+                      {`${capitalise(formatWhen(job.startedMs, formats))}. ${formatCount(job.filesSeen, "file")} checked. ${note ?? ""}`}
+                    </span>
+                  </span>
+                  {job.errors > 0 ? (
+                    <Status tone="warning">{formatCount(job.errors, "item")} skipped</Status>
+                  ) : (
+                    <Status tone="plain">Nothing skipped</Status>
+                  )}
+                </button>
+              );
+            })}
+            {olderJobs && (
+              <div className="line">
+                <Button small onClick={() => void store.loadOlderJobs()}>
+                  Show older scans
+                </Button>
+              </div>
+            )}
+          </div>
+          <Skipped key={selected.id} job={selected} path={pathOf(selected)} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Skipped({ job, path }: { job: ScanJob; path: string }) {
+  const { store } = useApp();
+  const [items, setItems] = useState<readonly ScanError[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  const { id, errors } = job;
+
+  useEffect(() => {
+    if (errors === 0) return;
+    let current = true;
+    store.core.listScanErrors(id).then(
+      (page) => {
+        if (!current) return;
+        setItems(page.items);
+        setNext(page.nextCursor);
+        setProblem(null);
+      },
+      (error: unknown) => current && setProblem(toAppError(error).message),
+    );
+    return () => {
+      current = false;
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `tries` runs it again on purpose
+  }, [store, id, errors, tries]);
+
+  const more = (cursor: string) =>
+    store.attempt(async () => {
+      const page = await store.core.listScanErrors(id, cursor);
+      setItems((before) => [...before, ...page.items]);
+      setNext(page.nextCursor);
+    });
+
+  if (errors === 0) return null;
+  const name = lastPart(path);
+  const separator = path.includes("/") ? "/" : "\\";
+  return (
+    <section aria-labelledby="skipped">
+      <h2 id="skipped">Skipped in {name}</h2>
+      <p className="muted">
+        Skipped items are not in search results unless an older entry exists.
+      </p>
+      {problem ? (
+        <Panel>
+          <Message icon={TriangleAlert} tone="warning" title="The list could not be read" text={problem}>
+            <Button onClick={() => setTries(tries + 1)}>Try again</Button>
+          </Message>
+        </Panel>
+      ) : (
+        <table className="skipped">
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th scope="col">Reason</th>
+              <th scope="col">What you can do</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const [reason, advice] = skipReason(item.reason);
+              return (
+                <tr key={item.id}>
+                  <td className="path">{item.path ? item.path.replaceAll("/", separator) : path}</td>
+                  <td>{reason}</td>
+                  <td className="muted">{advice}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <div className="buttons">
+        {next && (
+          <Button onClick={() => void more(next)}>Show more</Button>
+        )}
+        {(job.state !== "running" && job.state !== "paused") && (
+          <Button onClick={() => void store.scan([job.rootId])}>Scan {name} again</Button>
+        )}
+      </div>
+    </section>
+  );
+}

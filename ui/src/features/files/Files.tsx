@@ -1,0 +1,156 @@
+import {
+  Copy,
+  ExternalLink,
+  FileSearch as FileSearchIcon,
+  FolderOpen,
+  Info,
+  TriangleAlert,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
+import { useNarrow } from "../../app/appearance";
+import { useAppState, useSetting } from "../../app/context";
+import type { FileRow, Sort } from "../../bridge/types";
+import { Button, Message } from "../../shared/controls";
+import { formatCount } from "../../shared/format";
+import { Menu } from "../../shared/Menu";
+import { useAddFolder } from "../use-add-folder";
+import { Details } from "./Details";
+import { FileTable } from "./FileTable";
+import { Filters, SortMenu } from "./Filters";
+import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
+import { useFileActions } from "./use-file-actions";
+import { useResults } from "./use-results";
+
+type FilesProps = {
+  search: FileSearch;
+  onChange(change: Partial<FileSearch>): void;
+  /** The details pane when it opens over the table, in a narrow window. */
+  overlay: boolean;
+  onOverlay(open: boolean): void;
+  tableRef: Ref<HTMLDivElement>;
+};
+
+export function Files({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
+  const { roots } = useAppState();
+  const sort = useSetting("search.sort").value as Sort;
+  const doubleClick = useSetting("general.doubleClick").value;
+  const pane = useSetting("appearance.detailsPane");
+  const narrow = useNarrow();
+  const actions = useFileActions();
+  const addFolder = useAddFolder();
+  const query = useMemo(() => toQuery(search, sort), [search, sort]);
+  const { rows, text, more, error, slow, loadMore, retry } = useResults(query);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ file: FileRow; at: { left: number; top: number } } | null>(null);
+
+  const found = rows?.findIndex((row) => row.id === selectedId) ?? -1;
+  const selected = rows?.[Math.max(found, 0)];
+  const select = useCallback((file: FileRow) => setSelectedId(file.id), []);
+  useEffect(() => {
+    if (!narrow) onOverlay(false);
+  }, [narrow, onOverlay]);
+
+  if (roots.length === 0) {
+    return (
+      <Message icon={FolderOpen} title="No folders added" text="Add a folder to start searching.">
+        <Button look="main" onClick={addFolder}>
+          Add folder
+        </Button>
+      </Message>
+    );
+  }
+
+  const showPane = selected !== undefined && (narrow ? overlay : pane.value === "on");
+  const showDetails = () => (narrow ? onOverlay(true) : pane.set("on"));
+  return (
+    <div className="files" data-pane={showPane || undefined} data-overlay={(showPane && narrow) || undefined}>
+      <h1 className="hidden">Files</h1>
+      <div className="files-main">
+        <div className="filters">
+          <Filters search={search} onChange={onChange} />
+          <span className="filters-end">
+            <output className="small muted">
+              {rows && (more ? `First ${formatCount(rows.length, "file")}` : formatCount(rows.length, "file"))}
+            </output>
+            <SortMenu search={search} onChange={onChange} />
+          </span>
+        </div>
+        {error ? (
+          <Message icon={TriangleAlert} tone="warning" title="The search did not work" text={error.message}>
+            <Button onClick={retry}>Try again</Button>
+          </Message>
+        ) : rows === null ? (
+          slow && <Placeholder />
+        ) : rows.length === 0 ? (
+          <NoResults text={text} search={search} onChange={onChange} />
+        ) : (
+          <FileTable
+            ref={tableRef}
+            rows={rows}
+            text={text}
+            more={more}
+            selected={selected}
+            order={{ sort: query.sort, descending: query.descending }}
+            onOrder={(order) => onChange({ order })}
+            onSelect={select}
+            onOpen={(file) => void actions.open(file)}
+            onReveal={(file) => void actions.reveal(file)}
+            onDoubleClick={(file) => void (doubleClick === "reveal" ? actions.reveal(file) : actions.open(file))}
+            onMenu={(file, at) => setMenu({ file, at })}
+            onEnd={loadMore}
+          />
+        )}
+      </div>
+      {showPane && selected && (
+        <Details key={selected.id} file={selected} onClose={narrow ? () => onOverlay(false) : undefined} />
+      )}
+      {menu && (
+        <Menu
+          label={menu.file.name}
+          at={menu.at}
+          onClose={() => setMenu(null)}
+          groups={[
+            [
+              { label: "Open", icon: ExternalLink, keys: "Enter", onSelect: () => void actions.open(menu.file) },
+              {
+                label: "Show in folder",
+                icon: FolderOpen,
+                keys: "Ctrl+Enter",
+                onSelect: () => void actions.reveal(menu.file),
+              },
+              { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(menu.file) },
+              { label: "Details", icon: Info, onSelect: showDetails },
+            ],
+          ]}
+        />
+      )}
+    </div>
+  );
+}
+
+function NoResults({ text, search, onChange }: { text: string } & Pick<FilesProps, "search" | "onChange">) {
+  const { jobs } = useAppState();
+  const filtered = hasFilters(search);
+  const scanning = jobs.some((job) => job.state === "running");
+  const title = text.trim() ? `No files match “${text.trim()}”` : filtered ? "No files match these filters" : "No files yet";
+  const advice = filtered
+    ? "Check the spelling or clear the filters."
+    : text.trim()
+      ? "Check the spelling or try fewer letters."
+      : "Files appear here once a scan has found them.";
+  return (
+    <Message icon={FileSearchIcon} title={title} text={scanning ? `${advice} A scan is still running.` : advice}>
+      {filtered && <Button onClick={() => onChange(NO_FILTERS)}>Clear filters</Button>}
+    </Message>
+  );
+}
+
+function Placeholder() {
+  return (
+    <output className="placeholder" aria-label="Loading">
+      {[70, 52, 64, 45, 58].map((width) => (
+        <span key={width} style={{ width: `${width}%` }} />
+      ))}
+    </output>
+  );
+}

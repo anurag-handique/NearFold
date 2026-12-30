@@ -1,0 +1,310 @@
+import type { Core } from "../src/bridge/core";
+import type {
+  AppError,
+  ErrorCode,
+  Exclusion,
+  FileDetails,
+  Root,
+  ScanError,
+  ScanJob,
+  SearchQuery,
+} from "../src/bridge/types";
+import { SETTINGS } from "../src/shared/settings";
+
+/**
+ * A stand-in for the Rust core, with made-up files. For tests and the development page only: the app
+ * never imports it, and tests/build.test.ts checks that nothing from here is in the built interface.
+ */
+export const SAMPLE_MARKER = "nearfold-sample-core";
+
+export function fail(code: ErrorCode, message: string): AppError {
+  return { code, message };
+}
+
+type SampleOptions = {
+  folders?: readonly string[];
+  /** Files in each folder. */
+  files?: number;
+  settings?: Record<string, string>;
+  /** Files read per progress check. */
+  speed?: number;
+  scanned?: boolean;
+  now?: number;
+};
+
+const PAGE = 100;
+const within = (value: number, min = -Infinity, max = Infinity) => value >= min && value <= max;
+const NAMES = [
+  "Laptop-Invoice-2025.pdf",
+  "Invoice-tracker.xlsx",
+  "Invoice-0412-Harbour-Print.pdf",
+  "invoice-scan-front.jpg",
+  "Internet-invoice-Jul.pdf",
+  "Invoice-template.docx",
+  "invoices-2024.zip",
+  "Week-06-slides.pptx",
+  "Site-plan-A1.pdf",
+  "team-offsite.mp4",
+  "setup-tool.exe",
+  "notes.md",
+  "build.gradle",
+  "LICENSE",
+];
+const FOLDERS = ["Invoices/2025", "Home/Bills", "", "Projects/Harbour refit/Drawings/Issued for construction/Rev C"];
+const SKIPPED = [
+  ["Tax-2023", "permission_denied"],
+  ["Mail/Mail-export.pst", "in_use"],
+  ["Shared-photos", "link_skipped"],
+  ["Cloud archive", "cloud_only"],
+] as const;
+
+export function allSettings(changes: Record<string, string> = {}): Record<string, string> {
+  const defaults = Object.entries(SETTINGS).map(([key, { fallback }]) => [key, fallback] as const);
+  return { ...Object.fromEntries(defaults), ...changes };
+}
+
+export class SampleCore implements Core {
+  roots: Root[] = [];
+  jobs: ScanJob[] = [];
+  errors = new Map<number, ScanError[]>();
+  files: FileDetails[] = [];
+  settings: Record<string, string>;
+  exclusions: Exclusion[] = [
+    { id: 1, rootId: null, kind: "dir_name", pattern: "node_modules" },
+    { id: 2, rootId: null, kind: "dir_name", pattern: ".git" },
+    { id: 3, rootId: null, kind: "extension", pattern: "tmp" },
+  ];
+  /** What the next folder picker returns. Null is a cancelled picker. */
+  picks: (string | null)[] = ["D:\\Documents", "C:\\Users\\Asha\\Downloads", "E:\\Backup"];
+  /** Every open and reveal, in order. */
+  asked: string[] = [];
+  readonly #filesPerRoot: number;
+  readonly #speed: number;
+  readonly #now: number;
+  #ids = 100;
+  #cancelled = 0;
+
+  constructor({ folders = [], files = 40, settings, speed = 40, scanned = true, now = Date.now() }: SampleOptions = {}) {
+    this.settings = { ...(settings ?? allSettings()) };
+    this.#filesPerRoot = files;
+    this.#speed = speed;
+    this.#now = now;
+    for (const folder of folders) {
+      const root = this.#add(folder);
+      if (scanned) this.#finish(this.#begin(root));
+    }
+  }
+
+  #add(displayPath: string): Root {
+    this.#ids += 1;
+    const root: Root = { id: this.#ids, displayPath, status: "ready", lastScanMs: null, files: 0 };
+    this.roots.push(root);
+    return root;
+  }
+
+  #begin(root: Root): ScanJob {
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      rootId: root.id,
+      state: "running",
+      filesSeen: 0,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: null,
+      currentFolder: "",
+    };
+    this.jobs.unshift(job);
+    root.status = "scanning";
+    return job;
+  }
+
+  #finish(job: ScanJob): void {
+    const root = this.#root(job.rootId);
+    this.#read(job, this.#filesPerRoot);
+    const isFirst = this.roots[0] === root;
+    const errors = isFirst ? [] : SKIPPED.map(([path, reason], id) => ({ id, path, reason }));
+    this.errors.set(job.id, errors);
+    Object.assign(job, {
+      state: "completed",
+      errors: errors.length,
+      finishedMs: this.#now,
+      currentFolder: null,
+    });
+    Object.assign(root, { status: "ready", lastScanMs: this.#now });
+  }
+
+  /** Adds files until the scan has seen `count` of them. */
+  #read(job: ScanJob, count: number): void {
+    const root = this.#root(job.rootId);
+    for (; job.filesSeen < count; job.filesSeen += 1) {
+      const index = job.filesSeen;
+      if (index < root.files) continue;
+      const base = NAMES[index % NAMES.length] ?? "file";
+      const round = Math.floor(index / NAMES.length);
+      const dot = base.lastIndexOf(".");
+      const [stem, extension] = dot > 0 ? [base.slice(0, dot), base.slice(dot + 1)] : [base, ""];
+      const inside = FOLDERS[index % FOLDERS.length] ?? "";
+      const modifiedMs = this.#now - index * 9 * 3_600_000;
+      this.#ids += 1;
+      this.files.push({
+        id: this.#ids,
+        name: `${stem}${round ? `-${round}` : ""}${extension && `.${extension}`}`,
+        displayFolder: inside ? `${root.displayPath}\\${inside.replaceAll("/", "\\")}` : root.displayPath,
+        extension,
+        size: ((index * 7919) % 5000) ** 2,
+        modifiedMs,
+        createdMs: modifiedMs - 60_000,
+        missing: root.status === "unavailable",
+        cloudOnly: false,
+        openable: extension !== "exe",
+      });
+      root.files += 1;
+    }
+    job.currentFolder = FOLDERS[job.filesSeen % FOLDERS.length] ?? "";
+  }
+
+  #root(id: number): Root {
+    const root = this.roots.find((each) => each.id === id);
+    if (!root) throw fail("NOT_FOUND", "That folder is not in Nearfold.");
+    return root;
+  }
+
+  #job(id: number): ScanJob {
+    const job = this.jobs.find((each) => each.id === id);
+    if (!job) throw fail("NOT_FOUND", "That scan is no longer listed.");
+    return job;
+  }
+
+  /** Marks a folder as unreachable, as a disconnected drive would be. */
+  disconnect(path: string): void {
+    const root = this.roots.find((each) => each.displayPath === path);
+    if (root) root.status = "unavailable";
+    for (const file of this.files) if (file.displayFolder.startsWith(path)) file.missing = true;
+  }
+
+  addRoot = async () => {
+    const path = this.picks.shift();
+    if (!path) return null;
+    if (this.roots.some((root) => root.displayPath === path)) {
+      throw fail("NOT_ALLOWED", `That folder is already covered by ${path}.`);
+    }
+    return { ...this.#add(path) };
+  };
+  listRoots = async () => this.roots.map((root) => ({ ...root }));
+  removeRoot = async (rootId: number) => {
+    const { displayPath } = this.#root(rootId);
+    if (this.jobs.some((job) => job.rootId === rootId && job.finishedMs === null)) {
+      throw fail("ALREADY_RUNNING", "This folder is being scanned. Cancel the scan first.");
+    }
+    this.roots = this.roots.filter((root) => root.id !== rootId);
+    this.jobs = this.jobs.filter((job) => job.rootId !== rootId);
+    this.files = this.files.filter((file) => !file.displayFolder.startsWith(displayPath));
+  };
+  listExclusions = async () => [...this.exclusions];
+  addExclusion: Core["addExclusion"] = async (rootId, kind, pattern) => {
+    if (/[/\\*?]/.test(pattern)) throw fail("INVALID_INPUT", "Enter a plain name, without a path or wildcards.");
+    this.#ids += 1;
+    const rule = { id: this.#ids, rootId, kind, pattern };
+    this.exclusions.push(rule);
+    return rule;
+  };
+  removeExclusion = async (id: number) => {
+    this.exclusions = this.exclusions.filter((rule) => rule.id !== id);
+  };
+  startScan = async (rootId: number) => {
+    const root = this.#root(rootId);
+    if (this.jobs.some((job) => job.state === "running" || job.state === "paused")) {
+      throw fail("ALREADY_RUNNING", "Another scan is running.");
+    }
+    return { ...this.#begin(root) };
+  };
+  pauseScan = async (id: number) => this.#ask(id, "paused");
+  resumeScan = async (id: number) => this.#ask(id, "running");
+  cancelScan = async (id: number) => this.#ask(id, "cancelled");
+  #ask(id: number, state: "paused" | "running" | "cancelled"): ScanJob {
+    const job = this.#job(id);
+    if (job.finishedMs === null) {
+      // As in the real core, a cancelled scan counts as running until the next look at the list.
+      if (state === "cancelled") this.#cancelled = id;
+      else if (this.#cancelled !== id) job.state = state;
+    }
+    return { ...job };
+  }
+  /** Each look at the list moves a running scan on, so tests decide how fast it goes. */
+  listScanJobs = async (cursor?: string) => {
+    const stopped = this.jobs.find((each) => each.id === this.#cancelled && each.finishedMs === null);
+    if (stopped) {
+      Object.assign(stopped, { state: "cancelled", finishedMs: this.#now, currentFolder: null });
+      this.#root(stopped.rootId).status = "ready";
+    }
+    const job = this.jobs.find((each) => each.state === "running");
+    if (job) {
+      const next = job.filesSeen + this.#speed;
+      if (next >= this.#filesPerRoot) this.#finish(job);
+      else this.#read(job, next);
+    }
+    const start = Number(cursor ?? 0);
+    const items = this.jobs.slice(start, start + PAGE).map((each) => ({ ...each }));
+    return { items, nextCursor: this.jobs.length > start + PAGE ? String(start + PAGE) : null };
+  };
+  listScanErrors = async (jobId: number) => ({ items: this.errors.get(jobId) ?? [], nextCursor: null });
+
+  searchFiles: Core["searchFiles"] = async (query: SearchQuery) => {
+    const words = query.text.toLowerCase().split(/\s+/).filter(Boolean);
+    const folder = query.rootId === undefined ? "" : this.#root(query.rootId).displayPath;
+    const found = this.files.filter(
+      (file) =>
+        words.every((word) => `${file.name}\n${file.displayFolder}`.toLowerCase().includes(word)) &&
+        (!query.extensions || query.extensions.includes(file.extension)) &&
+        within(file.size, query.minSize, query.maxSize) &&
+        within(file.modifiedMs ?? 0, query.modifiedAfterMs, query.modifiedBeforeMs) &&
+        file.displayFolder.startsWith(folder),
+    );
+    const order = {
+      relevance: () => 0,
+      name: (a: FileDetails, b: FileDetails) => (a.name < b.name ? -1 : 1),
+      size: (a: FileDetails, b: FileDetails) => a.size - b.size,
+      modified: (a: FileDetails, b: FileDetails) => (a.modifiedMs ?? 0) - (b.modifiedMs ?? 0),
+    }[query.sort];
+    found.sort(order);
+    if (query.descending) found.reverse();
+    const start = Number(query.cursor ?? 0);
+    const end = start + (query.limit ?? PAGE);
+    return { items: found.slice(start, end), nextCursor: found.length > end ? String(end) : null };
+  };
+  #file(id: number): FileDetails {
+    const file = this.files.find((each) => each.id === id);
+    if (!file) throw fail("NOT_FOUND", "That file is no longer in the index.");
+    return file;
+  }
+  getFile = async (id: number) => this.#file(id);
+  openFile = async (id: number) => {
+    const file = this.#file(id);
+    if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Nearfold.");
+    this.asked.push(`open ${file.name}`);
+  };
+  revealFile = async (id: number) => {
+    this.asked.push(`reveal ${this.#file(id).name}`);
+  };
+  getSettings = async () => ({ ...this.settings });
+  setSetting = async (key: string, value: string) => {
+    if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");
+    this.settings[key] = value;
+    return { ...this.settings };
+  };
+  getPrivacyStatus = async () => ({
+    indexPath: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\index.db",
+    indexBytes: 63_963_136,
+    logPath: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\logs\\nearfold.log",
+    encrypted: false,
+    networkFeatures: [],
+  });
+  resetIndex = async () => {
+    this.roots = [];
+    this.jobs = [];
+    this.files = [];
+    this.settings = allSettings();
+  };
+}

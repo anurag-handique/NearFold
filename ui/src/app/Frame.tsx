@@ -1,0 +1,139 @@
+import {
+  Activity,
+  CircleCheck,
+  Files,
+  LayoutDashboard,
+  Lock,
+  Search,
+  Settings,
+  Shield,
+  TriangleAlert,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, type Ref } from "react";
+import { Button } from "../shared/controls";
+import { formatCount, formatWhen } from "../shared/format";
+import { lastPart } from "../shared/paths";
+import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
+import { isActive } from "./store";
+
+/** Only screens that work. Storage joins them in stage 1c. */
+const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
+  ["overview", "Overview", LayoutDashboard],
+  ["files", "Files", Files],
+  ["activity", "Activity", Activity],
+  ["privacy", "Privacy", Shield],
+  ["settings", "Settings", Settings],
+];
+
+export function Rail({ screen }: { screen: Screen }) {
+  const { go } = useApp();
+  const iconsOnly = useSetting("appearance.sidebar").value === "icons";
+  return (
+    <nav className="rail" aria-label="Screens">
+      {SCREENS.map(([id, name, Icon]) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={id === screen ? "page" : undefined}
+          title={iconsOnly ? name : undefined}
+          onClick={() => go(id)}
+        >
+          <Icon className="icon" aria-hidden />
+          <span className={iconsOnly ? "hidden" : undefined}>{name}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+type SearchBoxProps = {
+  ref: Ref<HTMLInputElement>;
+  text: string;
+  onText(text: string): void;
+  /** Down moves from the box into the results. */
+  onDown(): void;
+};
+
+export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
+  return (
+    <search className="search-box">
+      <Search className="icon" aria-hidden />
+      <input
+        ref={ref}
+        type="text"
+        aria-label="Search files by name or folder"
+        placeholder="Search files by name or folder"
+        spellCheck={false}
+        autoComplete="off"
+        maxLength={256}
+        value={text}
+        onChange={(event) => onText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "Enter") return;
+          event.preventDefault();
+          onDown();
+        }}
+      />
+      {text ? (
+        <Button look="icon" icon={X} aria-label="Clear the search" onClick={() => onText("")} />
+      ) : (
+        <kbd aria-hidden>Ctrl+K</kbd>
+      )}
+    </search>
+  );
+}
+
+export function StatusBar() {
+  const { roots, jobs } = useAppState();
+  const formats = useFormats();
+  const files = roots.reduce((total, root) => total + root.files, 0);
+  const last = Math.max(0, ...roots.map((root) => root.lastScanMs ?? 0));
+  const job = jobs.find(isActive);
+  const folder = roots.find((root) => root.id === job?.rootId);
+  return (
+    <footer className="status-bar">
+      <span>{formatCount(files, "file")} indexed</span>
+      {job ? (
+        <span className="status-busy">
+          {job.state === "paused" ? "Scan paused" : `Scanning ${folder ? lastPart(folder.displayPath) : ""}`}
+        </span>
+      ) : (
+        last > 0 && <span>Last scan {formatWhen(last, formats)}</span>
+      )}
+      <span className="status-end with-icon">
+        <Lock className="icon" aria-hidden />
+        Index stored on this PC
+      </span>
+    </footer>
+  );
+}
+
+const INFO_MS = 5000;
+
+/** Problems stay until they are closed. Confirmations leave by themselves. */
+export function NoticeBar() {
+  const { store } = useApp();
+  const { notice } = useAppState();
+  useEffect(() => {
+    if (notice?.kind !== "info") return;
+    const timer = setTimeout(store.dismiss, INFO_MS);
+    return () => clearTimeout(timer);
+  }, [notice, store]);
+  return (
+    <div className="notices" role={notice?.kind === "error" ? "alert" : "status"}>
+      {notice && (
+        <div key={notice.id} className={`notice notice-${notice.kind}`}>
+          {notice.kind === "error" ? (
+            <TriangleAlert className="icon" aria-hidden />
+          ) : (
+            <CircleCheck className="icon" aria-hidden />
+          )}
+          <span>{notice.text}</span>
+          <Button look="icon" icon={X} aria-label="Close this message" onClick={store.dismiss} />
+        </div>
+      )}
+    </div>
+  );
+}

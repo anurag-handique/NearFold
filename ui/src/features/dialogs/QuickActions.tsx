@@ -1,0 +1,122 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- a list driven from a text box has no HTML element of its own */
+import {
+  Activity,
+  CircleSlash,
+  Files,
+  FolderPlus,
+  LayoutDashboard,
+  Pause,
+  Play,
+  Scan,
+  Search,
+  Settings,
+  Shield,
+  SunMoon,
+  type LucideIcon,
+} from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { useTheme } from "../../app/appearance";
+import { useApp, useAppState, useSetting } from "../../app/context";
+import { isActive } from "../../app/store";
+import { Dialog } from "../../shared/Dialog";
+import { useAddFolder } from "../use-add-folder";
+
+type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
+
+/** Everything the app can do right now, found by typing. */
+export function QuickActions({ onClose }: { onClose(): void }) {
+  const { store, go } = useApp();
+  const { roots, jobs } = useAppState();
+  const theme = useSetting("appearance.theme");
+  const dark = useTheme() === "dark";
+  const addFolder = useAddFolder();
+  const [text, setText] = useState("");
+  const [at, setAt] = useState(0);
+  const job = jobs.find(isActive);
+
+  const actions: (Action | false)[] = [
+    roots.length > 0 && {
+      label: "Scan all folders now",
+      icon: Scan,
+      run: () => void store.scan(roots.map((root) => root.id)),
+    },
+    job !== undefined && {
+      label: job.state === "paused" ? "Resume scanning" : "Pause scanning",
+      icon: job.state === "paused" ? Play : Pause,
+      keys: "Ctrl+Shift+P",
+      run: () => void store.pauseOrResume(),
+    },
+    job !== undefined && { label: "Cancel the scan", icon: CircleSlash, run: () => void store.cancel() },
+    {
+      label: dark ? "Switch to light theme" : "Switch to dark theme",
+      icon: SunMoon,
+      run: () => theme.set(dark ? "light" : "dark"),
+    },
+    { label: "Add a folder", icon: FolderPlus, run: addFolder },
+    { label: "Go to Overview", icon: LayoutDashboard, keys: "Ctrl+1", run: () => go("overview") },
+    { label: "Go to Files", icon: Files, keys: "Ctrl+2", run: () => go("files") },
+    { label: "Go to Activity", icon: Activity, keys: "Ctrl+4", run: () => go("activity") },
+    { label: "Go to Privacy", icon: Shield, keys: "Ctrl+5", run: () => go("privacy") },
+    { label: "Open Settings", icon: Settings, keys: "Ctrl+,", run: () => go("settings") },
+  ];
+  const words = text.toLowerCase().split(/\s+/);
+  const shown = actions.filter(
+    (action): action is Action =>
+      action !== false && words.every((word) => action.label.toLowerCase().includes(word)),
+  );
+  const chosen = Math.min(at, shown.length - 1);
+
+  const run = (action: Action | undefined) => {
+    if (!action) return;
+    onClose();
+    action.run();
+  };
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "ArrowDown") setAt((chosen + 1) % shown.length || 0);
+    else if (event.key === "ArrowUp") setAt((chosen - 1 + shown.length) % shown.length || 0);
+    else if (event.key === "Enter") run(shown[chosen]);
+    else return;
+    event.preventDefault();
+  }
+
+  return (
+    <Dialog bare title="Quick actions" onClose={onClose}>
+      <div className="search-box">
+        <Search className="icon" aria-hidden />
+        <input
+          role="combobox"
+          aria-label="Find an action"
+          aria-expanded
+          aria-controls="actions"
+          aria-activedescendant={shown[chosen] && `action-${chosen}`}
+          placeholder="Find an action"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setAt(0);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
+      <div id="actions" className="actions" role="listbox" aria-label="Actions">
+        {shown.map((action, index) => (
+          // Focus stays in the box above, which handles the keyboard.
+          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
+          <div
+            key={action.label}
+            id={`action-${index}`}
+            role="option"
+            tabIndex={-1}
+            aria-selected={index === chosen}
+            onClick={() => run(action)}
+          >
+            <action.icon className="icon" aria-hidden />
+            <span>{action.label}</span>
+            {action.keys && <span className="menu-keys">{action.keys}</span>}
+          </div>
+        ))}
+        {shown.length === 0 && <p className="muted">No action matches.</p>}
+      </div>
+    </Dialog>
+  );
+}

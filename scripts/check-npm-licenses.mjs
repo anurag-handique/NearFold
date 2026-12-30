@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 /** Fine to ship inside the app. */
 const SHIPPED = new Set(["MIT", "Apache-2.0", "ISC", "BSD-3-Clause"]);
 /** Also fine for build and test tools, which are never shipped. */
-const TOOLS = new Set([...SHIPPED, "MPL-2.0"]);
+const TOOLS = new Set([...SHIPPED, "MPL-2.0", "BSD-2-Clause"]);
 
 /** Understands plain "A OR B" and "A AND B". Anything more complex is refused for a person to read. */
 function isAllowed(expression, allowed) {

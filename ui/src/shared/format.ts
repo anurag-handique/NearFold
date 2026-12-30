@@ -1,42 +1,59 @@
-const number = new Intl.NumberFormat();
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+export type Formats = "system" | "fixed";
 
-export const formatDate = (ms: number) => date.format(ms);
-export const formatDateTime = (ms: number) => dateTime.format(ms);
+const whole = new Intl.NumberFormat();
+const oneDecimal = new Intl.NumberFormat(undefined, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 
-export function count(value: number, one: string, many = `${one}s`): string {
-  return `${number.format(value)} ${value === 1 ? one : many}`;
+export function formatCount(count: number, one: string, many = `${one}s`): string {
+  return `${whole.format(count)} ${count === 1 ? one : many}`;
 }
 
-/** Counts in steps of 1,024, as File Explorer does. */
+/** 1 KB is 1,024 bytes, as in Windows. */
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return count(bytes, "byte");
-  let size = bytes / 1024;
-  let unit = "KB";
-  for (const next of ["MB", "GB", "TB"]) {
-    if (size < 1000) break;
-    size /= 1024;
-    unit = next;
+  if (bytes < 1024) return formatCount(bytes, "byte");
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  // 1,023.95 would be shown as 1,024.0, so it moves up a unit.
+  while (value >= 1023.95 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
   }
-  return `${size < 10 ? size.toFixed(1) : number.format(Math.round(size))} ${unit}`;
+  return `${unit === 0 ? whole.format(Math.round(value)) : oneDecimal.format(value)} ${units[unit]}`;
 }
 
-/** Shortens a path in the middle, so that both the drive and the last folder stay readable. */
-export function shortenPath(path: string, length: number): string {
-  if (path.length <= length) return path;
-  const start = Math.floor((length - 1) / 3);
-  return `${path.slice(0, start)}…${path.slice(start + 1 - length)}`;
-}
-
-const REASONS: Record<string, string> = {
-  permission_denied: "Windows did not allow Nearfold to look inside",
-  not_found: "It disappeared during the scan",
-  in_use: "Another program was using it",
-  cloud_only: "Its contents are only in the cloud, so it was not downloaded",
-  link_skipped: "It is a link to another place, and links are not followed",
-  root_unavailable: "The folder or its drive is not connected",
-  root_replaced: "A different drive or folder is now in its place",
+const dateFormats = {
+  system: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }),
+  fixed: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+};
+const timeFormats = {
+  system: new Intl.DateTimeFormat(undefined, { timeStyle: "short" }),
+  fixed: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }),
 };
 
-export const reasonText = (reason: string) => REASONS[reason] ?? "It could not be read";
+export function formatDate(ms: number | null, formats: Formats): string {
+  return ms === null ? "Not known" : dateFormats[formats].format(ms);
+}
+
+export function formatTime(ms: number, formats: Formats): string {
+  return timeFormats[formats].format(ms);
+}
+
+export function formatDateTime(ms: number | null, formats: Formats): string {
+  return ms === null ? "Not known" : `${formatDate(ms, formats)}, ${formatTime(ms, formats)}`;
+}
+
+/** "today at 19:12", "yesterday at 08:30" or "14 Nov 2025". */
+export function formatWhen(ms: number, formats: Formats, now = new Date()): string {
+  const day = new Date(ms).toDateString();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (day === now.toDateString()) return `today at ${formatTime(ms, formats)}`;
+  if (day === yesterday.toDateString()) return `yesterday at ${formatTime(ms, formats)}`;
+  return formatDate(ms, formats);
+}
+
+export function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
