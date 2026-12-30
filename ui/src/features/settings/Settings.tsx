@@ -342,7 +342,7 @@ function FoldersAndScans() {
 const MODES: Record<string, string> = {
   eco: "Reads one file or folder at a time and rests in between. Best on battery or an older PC.",
   balanced: "Gives way when you or other apps need the PC.",
-  performance: "Uses more of the PC to finish sooner. Fans may get louder.",
+  performance: "Does not give way, so jobs finish sooner while other apps are busy. Fans may get louder.",
 };
 
 function Performance() {

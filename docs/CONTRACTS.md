@@ -15,8 +15,8 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `list_exclusions` | none | `Exclusion[]` | |
 | `add_exclusion` | `rootId` or `null`, `kind`, `pattern` | `Exclusion` | Returns the new rule. `null` applies everywhere. A rule that is already there is refused. Takes effect at the next scan |
 | `remove_exclusion` | `exclusionId` | nothing | The files come back at the next scan |
-| `start_scan` | `rootId` | `ScanJob` | Returns at once. One scan runs at a time for all folders and none is queued: `ALREADY_RUNNING` if one is active |
-| `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Safe to call twice |
+| `start_scan` | `rootId` | `ScanJob` | Returns at once. Joins the queue. Asking again while the folder's scan waits or runs returns that job |
+| `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Safe to call twice. A job that waits can be cancelled, not paused |
 | `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Newest first. A running job carries live numbers |
 | `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | |
 | `search_files` | `SearchQuery` | `Page<FileRow>` | 100 rows a page by default, 500 at most |
@@ -28,11 +28,23 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
-| `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Refused with `ALREADY_RUNNING` while a scan or another check runs, and with `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
+| `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Joins the queue like a scan. `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
 | `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
 | `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
 | `list_copies` | `fileId`, `cursor?` | `Page<CopyRow>` | The files with the same contents as this one, itself included |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
+
+One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
+longest waiting first. A paused job keeps its turn, so the others wait for it. When the app is closed, the
+running job goes back to the queue and goes on at the next start, and a paused one stays paused. After a
+crash the job that ran is `interrupted` and is not started by itself, because it may be the cause; the
+others go on. A new kind of job, such as reading text, needs a `JobKind` and a task in
+`crates/core/src/jobs.rs`; its word is stored without a migration.
+
+`performance.mode` decides how hard a job works. Eco: one thread at the lowest priority that rests as long
+as it works. Balanced: four threads below normal priority. Performance: four to eight threads at normal
+priority. A change reaches a running job at once, except for the number of threads. On Linux, where an app
+may lower its priority but not raise it again, a faster mode reaches full speed with the next job.
 
 A check for copies is listed with the scans and has `kind: "copies"`. A check that was stopped goes on
 from where it was, because the results are stored as they come. If skip rules were lost in a rebuild, the
@@ -40,14 +52,13 @@ interface must not start a scan by itself: it could read what the person had lef
 
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
-`general.rememberWindow`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
+`general.rememberWindow`, `performance.mode`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
 `privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone` and
 `general.lastScreen` are remembered and not shown.
 
 ## Progress
 
-There are no events. While a scan is active the interface calls `list_scan_jobs` twice a second and
-reads the first job. This needs no event permission, and nothing is missed after a reload. A drive
+There are no events. While a job runs or waits the interface calls `list_scan_jobs` twice a second. This needs no event permission, and nothing is missed after a reload. A drive
 that appears or disappears is noticed at the next scan.
 
 ## Main types
@@ -65,7 +76,7 @@ type Root = {
 type ScanJob = {
   id: number; kind: "scan" | "copies";
   rootId: number;              // 0 for a check for copies
-  state: "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
+  state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
   filesTotal: number | null;   // files to compare; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;

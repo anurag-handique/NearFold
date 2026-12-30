@@ -84,7 +84,7 @@ for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 - [ ] **DOC-06 Source code and configuration files** (should, DOCS). Searchable; never executed. Needs DOC-02.
 - [ ] **DOC-07 Quick preview of text and pages** (should, UI). Shows no active content from the file. Needs SRC-05.
 - [ ] **ARC-01 List ZIP contents without extracting** (should, DOCS). Oversized, nested and hostile archives are refused safely. Needs DOC-01.
-- [ ] **RES-01 Job queue with Eco, Balanced and Performance modes** (should, CORE). Measured load differs by mode; the window stays responsive. Needs IDX-06.
+- [x] **RES-01 Job queue with Eco, Balanced and Performance modes** (should, CORE). Measured load differs by mode; the window stays responsive. Needs IDX-06.
 
 ## Stage 3: Local AI
 

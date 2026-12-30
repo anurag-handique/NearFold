@@ -142,6 +142,25 @@ One and two letter searches took 77 ms at 100,000 files in stage 1a. They now st
 of matches. Repeat with
 `cargo run --release -p nearfold-core --example measure -- <folder made by nearfold-corpus>`.
 
+Measured in stage 2 on the same machine: 30,000 generated files, read shortly before, two runs of each mode.
+A search ran twenty times a second meanwhile. "Another busy program" keeps all twelve threads of the
+processor working, and the share is how much of its speed it keeps while copies are being found.
+
+| | Eco | Balanced | Performance |
+|---|---|---|---|
+| Processor use while scanning | 0.5 cores | 1.0 to 1.1 cores | 1.1 cores |
+| Processor use while finding copies | 0.5 cores | 2.1 cores | 2.5 cores |
+| First scan | 4.2 to 4.3 s | 1.8 s | 1.9 to 2.0 s |
+| Finding copies | 18 s | 4.9 to 5.4 s | 4.8 to 5.1 s |
+| Search meanwhile, median (slowest) | 2 to 6 ms (25) | 2 to 12 ms (28) | 2 to 11 ms (51) |
+| Another busy program keeps | all | 97 to 100% | 66 to 77% |
+| First scan next to a busy program, one run | not measured | over 45 s, when that program stopped | 6 s |
+
+On a PC with nothing else to do, Performance was not faster than Balanced here. It helps when other
+programs are busy: Balanced then waits for them almost completely. Repeat with
+`cargo run --release -p nearfold-core --example load -- <folder> <mode>`; processor use was read from outside.
+The load on Linux and on battery has not been measured.
+
 ## 8. Decisions still open
 
 None of these blocks milestone 1; each has a default. Options and trade-offs are in

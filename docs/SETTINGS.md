@@ -85,8 +85,9 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Memory for background work | Set by mode, or a fixed limit | Set by mode | 6 | `performance.memoryLimit` |
 | Read one drive at a time | On, off | On | 2 | `performance.oneDrive` |
 
-The number of tasks and the memory limit in each mode will be set from the benchmarks (QLT-02), not
-guessed here.
+What each mode does is in [CONTRACTS.md](CONTRACTS.md), and its measured load is in
+[PLAN.md](PLAN.md). "Read one drive at a time" is not built and not shown: one job runs at a time already,
+but a check for copies can still read files on two drives together.
 
 ## Notifications
 
