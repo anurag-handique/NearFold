@@ -1800,6 +1800,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-hostile-corpus"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "tempfile",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
