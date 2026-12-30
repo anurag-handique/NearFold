@@ -13,7 +13,7 @@ use crate::scanner::{Pace, Wish, lock};
 use crate::search;
 use crate::settings;
 use crate::storage;
-use crate::texts;
+use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
     ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow,
@@ -274,6 +274,10 @@ impl Index {
         self.add_job(JobKind::Texts, None)
     }
 
+    pub(crate) fn documents(&self) -> Option<&Arc<dyn DocumentReader>> {
+        self.queue.shared.reader.as_ref()
+    }
+
     fn reads_documents(&self) -> Result<()> {
         match self.queue.shared.reader {
             Some(_) => Ok(()),
@@ -368,7 +372,11 @@ impl Index {
     }
 
     pub fn get_file(&self, id: i64) -> Result<FileDetails> {
-        search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)
+        let mut details = search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)?;
+        details.archive = self
+            .documents()
+            .is_some_and(|reader| reader.lists(&details.file.name));
+        Ok(details)
     }
 
     /// Finds text inside documents, one result for each place.

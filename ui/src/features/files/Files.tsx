@@ -15,6 +15,7 @@ import { Button, Message } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Menu } from "../../shared/Menu";
 import { useAddFolder } from "../use-add-folder";
+import { Archive } from "./Archive";
 import { Details } from "./Details";
 import { FileTable } from "./FileTable";
 import { Filters, SortMenu, WhereToSearch } from "./Filters";
@@ -34,6 +35,7 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts } = useAppState();
+  const [archive, setArchive] = useState<{ file: FileRow; search: FileSearch } | null>(null);
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (
@@ -44,10 +46,21 @@ export function Files(props: FilesProps) {
       </Message>
     );
   }
-  return texts && props.search.inside ? <Inside {...props} /> : <Names {...props} />;
+  // Another search leaves the archive.
+  if (archive?.search === props.search) {
+    return <Archive key={archive.file.id} file={archive.file} onClose={() => setArchive(null)} />;
+  }
+  const lookInside = (file: FileRow) => setArchive({ file, search: props.search });
+  return texts && props.search.inside ? (
+    <Inside {...props} onLookInside={lookInside} />
+  ) : (
+    <Names {...props} onLookInside={lookInside} />
+  );
 }
 
-function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
+export type ListProps = FilesProps & { onLookInside(file: FileRow): void };
+
+function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside }: ListProps) {
   const { store } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
@@ -114,7 +127,12 @@ function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
         )}
       </div>
       {showPane && selected && (
-        <Details key={selected.id} file={selected} onClose={narrow ? () => onOverlay(false) : undefined} />
+        <Details
+          key={selected.id}
+          file={selected}
+          onLookInside={onLookInside}
+          onClose={narrow ? () => onOverlay(false) : undefined}
+        />
       )}
       {menu && (
         <Menu

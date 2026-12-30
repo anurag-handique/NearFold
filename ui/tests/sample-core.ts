@@ -1,6 +1,8 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AppError,
+  ArchivePage,
+  ArchiveRow,
   ContentHit,
   DuplicateGroup,
   ErrorCode,
@@ -72,6 +74,11 @@ const sum = (files: readonly FileDetails[]) => ({
   files: files.length,
   bytes: files.reduce((total, file) => total + file.size, 0),
 });
+
+function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
+  const extension = row.folder ? "" : name.slice(name.lastIndexOf(".") + 1);
+  return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
+}
 
 export class SampleCore implements Core {
   roots: Root[] = [];
@@ -161,6 +168,28 @@ export class SampleCore implements Core {
       hasLater: to < all.length,
     };
   };
+  /** What a ZIP file holds, by folder. A problem stands for the whole file. */
+  archives = new Map<string, ArchiveRow[]>([
+    [
+      "",
+      [
+        archiveRow("Harbour walk", { folder: true, size: 412_000_000, files: 3 }),
+        archiveRow("older.zip", { size: 88_000_000, note: "nested" }),
+        archiveRow("notes.txt", { size: 2048 }),
+      ],
+    ],
+    ["Harbour walk", [archiveRow("IMG_0412.jpg", { size: 4_100_000 }), archiveRow("..\u{fffd}", { note: "unsafe_name" })]],
+  ]);
+  archiveProblem: string | null = null;
+  listArchive = async (_: number, folder: string): Promise<ArchivePage> => ({
+    problem: this.archiveProblem,
+    items: this.archiveProblem ? [] : (this.archives.get(folder) ?? []),
+    nextCursor: null,
+    files: 5,
+    size: 500_000_000,
+    nested: true,
+    complete: true,
+  });
   readDocuments = async () => {
     this.#ids += 1;
     const job: ScanJob = {
@@ -253,6 +282,7 @@ export class SampleCore implements Core {
         openable: extension !== "exe",
         copies: 0,
         text: null,
+        archive: extension === "zip",
       });
       root.files += 1;
     }

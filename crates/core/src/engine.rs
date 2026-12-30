@@ -1,5 +1,6 @@
 //! Owns the data folder: opens the index, keeps a second copy of the app out, and resets.
 
+use crate::archive::{self, Listing};
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::Index;
 use crate::log::{Event, Log};
@@ -11,7 +12,7 @@ use crate::rebuild;
 use crate::scanner::lock;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
-use crate::types::{ImportPreview, RebuildResult, StorageSummary};
+use crate::types::{ArchivePage, ImportPreview, RebuildResult, StorageSummary};
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -37,6 +38,8 @@ pub struct Engine {
     index: RwLock<Result<Index>>,
     /// The number and contents of the last file with settings that was read, until it is used.
     import: Mutex<(i64, Option<Import>)>,
+    /// The archive that was listed last.
+    archive: Mutex<Option<Listing>>,
 }
 
 impl Engine {
@@ -68,6 +71,7 @@ impl Engine {
             _only_copy: only_copy,
             index: RwLock::new(index),
             import: Mutex::new((0, None)),
+            archive: Mutex::new(None),
         })
     }
 
@@ -134,6 +138,21 @@ impl Engine {
         };
         self.with(|index| index.store_type(&peek, id, found))?;
         Ok(peek.surprise(Some(found)))
+    }
+
+    /// What one folder inside an archive holds. Reads the archive's own list and unpacks nothing.
+    pub fn list_archive(&self, id: i64, folder: &str, cursor: Option<&str>) -> Result<ArchivePage> {
+        // Taken first, so that asking twice at once reads the archive only once.
+        let mut last = lock(&self.archive);
+        let (peek, reader) = self.with(|index| {
+            let reader = index
+                .documents()
+                .filter(|_| index.get_file(id).is_ok_and(|file| file.archive))
+                .ok_or_else(|| Error::invalid("What is inside this file cannot be listed."))?;
+            Ok((index.peek(id)?, Arc::clone(reader)))
+        })?;
+        // The index is free while the archive is read.
+        archive::list(&mut last, &*reader, &peek, id, folder, cursor)
     }
 
     /// Saves the settings in a file. The path comes from the system's dialog, never from the interface.

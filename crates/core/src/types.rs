@@ -174,6 +174,58 @@ pub struct FileDetails {
     pub copies: i64,
     /// `None` when its text was not read.
     pub text: Option<DocumentText>,
+    /// What is inside it can be listed.
+    pub archive: bool,
+}
+
+/// One item of an archive, as the archive describes it. The name comes from the archive: never use it as
+/// a path.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ArchiveItem {
+    /// With `/` between folders.
+    pub name: String,
+    pub folder: bool,
+    pub size: i64,
+    /// Such as `2026-05-20T16:30:00`: the time where it was packed, because no time zone is stored.
+    pub modified: Option<String>,
+    /// Another archive, which is never opened.
+    pub nested: bool,
+    pub encrypted: bool,
+    pub link: bool,
+    /// The name leads out of the folder or could not be a file name.
+    pub unsafe_name: bool,
+}
+
+/// A file or folder inside an archive. Only ever shown.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchiveRow {
+    pub name: String,
+    pub extension: String,
+    pub folder: bool,
+    /// Unpacked, as the archive claims. For a folder, everything below it.
+    pub size: i64,
+    /// Files below a folder; 1 for a file.
+    pub files: i64,
+    pub modified: Option<String>,
+    /// `nested`, `password`, `link` or `unsafe_name`.
+    pub note: Option<&'static str>,
+}
+
+/// One folder of an archive.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchivePage {
+    /// Why it could not be listed: a fixed word such as `hostile`. Everything else is empty then.
+    pub problem: Option<String>,
+    pub items: Vec<ArchiveRow>,
+    pub next_cursor: Option<String>,
+    /// In the whole archive.
+    pub files: i64,
+    pub size: i64,
+    /// Some archives inside this one were not opened.
+    pub nested: bool,
+    pub complete: bool,
 }
 
 /// What became of a document whose text was looked at.

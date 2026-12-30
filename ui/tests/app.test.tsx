@@ -433,6 +433,34 @@ test("details tell of copies and of contents that do not fit the name", async ()
   await screen.findByText(/groups of exact copies/);
 });
 
+test("what is inside a ZIP file is listed by folder, and nothing in it can be opened", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}invoices-2024.zip");
+  await user.click(await screen.findByRole("button", { name: "See what is inside" }));
+  await screen.findByRole("heading", { name: "invoices-2024.zip" });
+  await screen.findByText(/^5 files, 476\.8 MB unpacked/);
+  screen.getByText("Not opened");
+  screen.getByText(/Nested archives are not opened/);
+  await expectAccessible();
+  await user.click(button("Harbour walk"));
+  await screen.findByText("IMG_0412.jpg");
+  screen.getByText("Unsafe name");
+  await expectAccessible();
+  await user.click(button("invoices-2024.zip"));
+  await screen.findByText("notes.txt");
+  await user.click(button("Back to the files"));
+  await screen.findByRole("grid");
+  expect(core.asked).toEqual([]);
+
+  core.archiveProblem = "suspicious_compression";
+  await user.click(await screen.findByRole("button", { name: "See what is inside" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("could overload the PC");
+  // A new search leaves it.
+  await user.keyboard("{Control>}k{/Control}{Control>}a{/Control}notes");
+  await screen.findByRole("grid");
+});
+
 test("text is found inside documents, shown at its place and can be switched off", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.write("Invoice-0412-Harbour-Print.pdf", "First page.", "Pay within thirty days.", "<b>Late</b> payment.", "Last page.");

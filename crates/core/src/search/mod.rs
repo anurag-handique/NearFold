@@ -206,6 +206,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
             openable: opening::is_openable(&file.name),
             copies: 0,
             text: None,
+            archive: false,
             file,
         })
     });

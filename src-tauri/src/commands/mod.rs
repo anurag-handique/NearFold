@@ -2,9 +2,9 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
-    FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result, Root,
-    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
+    ArchivePage, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion,
+    ExclusionKind, FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result,
+    Root, ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -119,6 +119,18 @@ pub fn read_text(
 ) -> Result<TextPage> {
     app.engine()?
         .with(|index| index.read_text(file_id, &text, at, backwards))
+}
+
+/// `folder` is a place inside the archive, only used to choose what to show.
+#[command(async)]
+pub fn list_archive(
+    app: State<'_, App>,
+    file_id: i64,
+    folder: String,
+    cursor: Option<String>,
+) -> Result<ArchivePage> {
+    app.engine()?
+        .list_archive(file_id, &folder, cursor.as_deref())
 }
 
 #[command(async)]

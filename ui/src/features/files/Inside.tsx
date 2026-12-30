@@ -1,7 +1,7 @@
 // The list is one control with places in it, which <select> cannot show.
 /* oxlint-disable jsx-a11y/prefer-tag-over-role */
 import { FileSearch as FileSearchIcon, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
-import { useCallback, useMemo, useState, type KeyboardEvent, type Ref } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { useNarrow } from "../../app/appearance";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { ContentHit } from "../../bridge/types";
@@ -9,25 +9,18 @@ import { Button, Message } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
 import { formatCount } from "../../shared/format";
 import { Details } from "./Details";
+import type { ListProps } from "./Files";
 import { Filters, WhereToSearch } from "./Filters";
 import { MarkedText } from "./MarkedText";
 import { placeName } from "./places";
-import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
+import { NO_FILTERS, hasFilters, toQuery } from "./query";
 import { useFileActions } from "./use-file-actions";
 import { useResults } from "./use-results";
-
-type InsideProps = {
-  search: FileSearch;
-  onChange(change: Partial<FileSearch>): void;
-  overlay: boolean;
-  onOverlay(open: boolean): void;
-  tableRef: Ref<HTMLDivElement>;
-};
 
 const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 
 /** Places inside documents where the text was found, the best match first. */
-export function Inside({ search, onChange, overlay, onOverlay, tableRef }: InsideProps) {
+export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookInside }: ListProps) {
   const { store } = useApp();
   const { jobs, texts } = useAppState();
   const pane = useSetting("appearance.detailsPane");
@@ -158,6 +151,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
           key={selected.id}
           file={selected.file}
           found={{ text, passageId: selected.id }}
+          onLookInside={onLookInside}
           onClose={narrow ? () => onOverlay(false) : undefined}
         />
       )}

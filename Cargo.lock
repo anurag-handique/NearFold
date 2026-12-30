@@ -2262,6 +2262,7 @@ version = "0.1.0"
 dependencies = [
  "nearfold-core",
  "nearfold-extract-worker",
+ "nearfold-hostile-corpus",
  "serde_json",
  "tauri",
  "tauri-build",

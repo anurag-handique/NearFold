@@ -82,15 +82,19 @@ of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
 - [x] **APP-11 Settings screen with sections, reset, export and import** (should, UI). Only working settings appear; an imported file is validated. Needs APP-10.
 - [x] **APP-13 Notification choices** (could, UI). File names never appear; folder names only if allowed. Needs APP-11.
 - [x] **SRC-05 Full-text search inside documents** (MVP, must, DOCS). A phrase inside a PDF finds the file, page and snippet. Needs DOC-01, SRC-01.
-- [ ] **DOC-01 Isolated extraction worker with limits** (MVP, must, DOCS). A crashing document does not stop the others. Needs IDX-07.
-- [ ] **DOC-02 Text, Markdown and CSV** (MVP, must, DOCS). Common encodings are read correctly. Needs DOC-01.
-- [ ] **DOC-03 PDF text with page numbers** (MVP, must, DOCS). Each result names its page. Needs DOC-01.
-- [ ] **DOC-04 Word, Excel and PowerPoint** (MVP, must, DOCS). Each result names its section, sheet or slide. Needs DOC-01.
+- [x] **DOC-01 Isolated extraction worker with limits** (MVP, must, DOCS). A crashing document does not stop the others. Needs IDX-07.
+- [x] **DOC-02 Text, Markdown and CSV** (MVP, must, DOCS). Common encodings are read correctly. Needs DOC-01.
+- [x] **DOC-03 PDF text with page numbers** (MVP, must, DOCS). Each result names its page. Needs DOC-01.
+- [x] **DOC-04 Word, Excel and PowerPoint** (MVP, must, DOCS). Each result names its section, sheet or slide. Needs DOC-01.
 - [ ] **DOC-05 OCR for images and scanned PDFs** (optional in MVP, should, DOCS). Confidence is stored and shown. Needs DOC-03.
-- [ ] **DOC-06 Source code and configuration files** (should, DOCS). Searchable; never executed. Needs DOC-02.
+- [x] **DOC-06 Source code and configuration files** (should, DOCS). Searchable; never executed. Needs DOC-02.
 - [x] **DOC-07 Quick preview of text and pages** (should, UI). Shows no active content from the file. Needs SRC-05. Text only: pages are not drawn.
-- [ ] **ARC-01 List ZIP contents without extracting** (should, DOCS). Oversized, nested and hostile archives are refused safely. Needs DOC-01.
+- [x] **ARC-01 List ZIP contents without extracting** (should, DOCS). Oversized, nested and hostile archives are refused safely. Needs DOC-01.
 - [x] **RES-01 Job queue with Eco, Balanced and Performance modes** (should, CORE). Measured load differs by mode; the window stays responsive. Needs IDX-06.
+
+DOC-01 to DOC-04, DOC-06 and ARC-01 were shown on Windows 11 with the made-up files of `nearfold-hostile-corpus`,
+through the real worker, the index and a search: every file that must be readable was found, every one that must be
+refused was refused, and nothing was written beside the index. ARC-01 lists `.zip` files only.
 
 ## Stage 3: Local AI
 
@@ -206,7 +210,7 @@ of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
 
 ### MVP additions (handover section 14, missing from section 22)
 
-- [ ] PDF, text, Markdown, CSV, Word, Excel and PowerPoint text can be searched (DOC-02, DOC-03, DOC-04, SRC-05)
+- [x] PDF, text, Markdown, CSV, Word, Excel and PowerPoint text can be searched (DOC-02, DOC-03, DOC-04, SRC-05)
 - [ ] Storage overview and large-file view work (STO-01, STO-02, STO-03)
 - [ ] Logs contain no document content (IDX-11)
 - [ ] Privacy settings are clear and visible (PRV-01)

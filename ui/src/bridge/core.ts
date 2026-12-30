@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
+  ArchivePage,
   ContentHit,
   CopyRow,
   DuplicateGroup,
@@ -66,6 +67,8 @@ export type Core = {
   /** Text around `at`, or from the beginning. `text` is what to mark in it. */
   readText(fileId: number, text: string, at: number | undefined, backwards: boolean): Promise<TextPage>;
   readDocuments(): Promise<ScanJob>;
+  /** What one folder inside an archive holds. `folder` only chooses what to show. */
+  listArchive(fileId: number, folder: string, cursor?: string): Promise<ArchivePage>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -105,6 +108,7 @@ export const tauriCore: Core = {
   getTextSummary: () => invoke("get_text_summary"),
   readText: (fileId, text, at, backwards) => invoke("read_text", { fileId, text, at, backwards }),
   readDocuments: () => invoke("read_documents"),
+  listArchive: (fileId, folder, cursor) => invoke("list_archive", { fileId, folder, cursor }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

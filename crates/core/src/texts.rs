@@ -12,8 +12,8 @@ use crate::platform;
 use crate::search::{self, Binds};
 use crate::settings;
 use crate::types::{
-    ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind, SearchQuery, TextPage,
-    TextPart, TextSummary,
+    ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
+    SearchQuery, TextPage, TextPart, TextSummary,
 };
 use rusqlite::{
     Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params_from_iter,
@@ -53,6 +53,20 @@ pub trait DocumentReader: Send + Sync {
     ) -> std::result::Result<bool, &'static str>;
     /// Nothing more to read for now.
     fn rest(&self) {}
+    /// Whether the contents of files with this name can be listed.
+    fn lists(&self, _name: &str) -> bool {
+        false
+    }
+    /// Hands over what an archive says is inside it and unpacks nothing. Answers as `read` does. Can be
+    /// asked while a document is read.
+    fn list(
+        &self,
+        _file: &File,
+        _cancel: &AtomicBool,
+        _sink: &mut dyn FnMut(ArchiveItem),
+    ) -> std::result::Result<bool, &'static str> {
+        Err(NOT_AVAILABLE)
+    }
 }
 
 /// The reader itself cannot be used, which says nothing about a document.

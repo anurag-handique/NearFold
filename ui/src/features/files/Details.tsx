@@ -17,10 +17,12 @@ type DetailsProps = {
   file: FileRow;
   /** What was searched for inside files, and the place that was chosen. */
   found?: { text: string; passageId: number };
+  /** Shows what is inside an archive. */
+  onLookInside(file: FileRow): void;
   onClose: (() => void) | undefined;
 };
 
-export function Details({ file, found, onClose }: DetailsProps) {
+export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
   const { store, openStorage } = useApp();
   const { texts } = useAppState();
   const formats = useFormats();
@@ -67,6 +69,7 @@ export function Details({ file, found, onClose }: DetailsProps) {
           Show in folder
         </Button>
       </div>
+      {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its drive is not connected, so it can’t be opened.</p>}
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}

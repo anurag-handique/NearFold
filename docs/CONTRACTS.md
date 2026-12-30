@@ -39,6 +39,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `search_contents` | `SearchQuery` | `Page<ContentHit>` | One row for each place inside a document, best match first; `sort` and `descending` do not apply. Words may stand anywhere in the same passage, a "phrase in quotation marks" must match as it is, and the last word may be unfinished from three letters on |
 | `get_text_summary` | none | `TextSummary` or `null` | `null` when the programs that read documents are not there. The interface then shows nothing about document text |
 | `read_text` | `fileId`, `text`, `at?`, `backwards` | `TextPage` | The stored text from the passage `at` on, or before it, with matches of `text` marked. The file is not opened |
+| `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
 | `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 
@@ -128,6 +129,22 @@ type FileDetails = FileRow & {
   openable: boolean;           // false for programs, scripts and unclear types
   copies: number;
   text: { problem: string | null; partial: boolean } | null;  // null when its text was not read
+  archive: boolean;            // `list_archive` can list it
+};
+
+type ArchiveRow = {
+  name: string; extension: string; folder: boolean;
+  size: number;                // unpacked, as the ZIP claims; for a folder, everything below it
+  files: number;
+  modified: string | null;     // local time where it was packed; a ZIP stores no time zone
+  note: "nested" | "password" | "link" | "unsafe_name" | null;
+};
+type ArchivePage = {
+  problem: string | null;      // why the ZIP was refused; everything else is empty then
+  items: ArchiveRow[]; nextCursor: string | null;
+  files: number; size: number; // in the whole ZIP
+  nested: boolean;             // it holds other archives, which are never opened
+  complete: boolean;
 };
 
 type Place = {

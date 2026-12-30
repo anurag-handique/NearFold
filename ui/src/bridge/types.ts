@@ -89,6 +89,34 @@ export type FileDetails = FileRow & {
   copies: number;
   /** Null when its text was not read. */
   text: { problem: string | null; partial: boolean } | null;
+  /** What is inside it can be listed. */
+  archive: boolean;
+};
+
+/** A file or folder inside an archive. The names come from the archive. */
+export type ArchiveRow = {
+  name: string;
+  extension: string;
+  folder: boolean;
+  /** Unpacked, as the archive claims. For a folder, everything below it. */
+  size: number;
+  files: number;
+  /** Local time where it was packed, without a time zone. */
+  modified: string | null;
+  note: "nested" | "password" | "link" | "unsafe_name" | null;
+};
+
+export type ArchivePage = {
+  /** Why it could not be listed. Everything else is empty then. */
+  problem: string | null;
+  items: ArchiveRow[];
+  nextCursor: string | null;
+  /** In the whole archive. */
+  files: number;
+  size: number;
+  /** It holds other archives, which were not opened. */
+  nested: boolean;
+  complete: boolean;
 };
 
 /** Where something is in a document. The label comes from the document. */

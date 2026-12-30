@@ -36,6 +36,7 @@ fn main() {
         "get_text_summary",
         "read_text",
         "read_documents",
+        "list_archive",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
