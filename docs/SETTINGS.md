@@ -143,6 +143,18 @@ Every shortcut is listed. Enter and Esc cannot be changed. New keys need Ctrl, a
 or text editing uses are refused with the reason. The value names only what was changed, such as
 `search:ctrl+j`. Shortcuts work only while Nearfold is in front.
 
+## Voice (stage 5)
+
+| Setting | Choices | Default | Key |
+|---|---|---|---|
+| Talk to Nearfold | On, off; needs a speech model | Off | `voice.on` |
+| Language you speak | English, Hindi; one at a time | English | `voice.language` |
+| Read answers aloud | On, off; uses a voice of this PC | Off | `voice.read` |
+
+The microphone and speaker are the ones the system uses by default. Talking starts with the Talk button or Ctrl+Space,
+only while Nearfold is in front, and that shortcut cannot be changed. Downloading a speech model is not a setting: each
+download is asked for, like other models.
+
 ## Assistant (stage 3)
 
 | Setting | Choices | Default | Key |

@@ -4,9 +4,11 @@
 pub mod automatic;
 pub mod documents;
 pub mod vault;
+pub mod voice;
 
 use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Task, WorkView};
 use crate::hardware::ThisPc;
+use crate::voice::Voice;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
     DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, ExportChoices,
@@ -305,6 +307,7 @@ pub fn get_settings(app: State<'_, App>) -> Result<Settings> {
 pub fn set_setting(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
     key: String,
     value: String,
 ) -> Result<Settings> {
@@ -312,6 +315,7 @@ pub fn set_setting(
         .engine()?
         .with(|index| index.set_setting(&key, &value))?;
     ai.follow(&settings);
+    voice.follow(&settings);
     Ok(settings)
 }
 
@@ -359,11 +363,13 @@ pub fn choose_import(app: State<'_, App>, window: WebviewWindow) -> Result<Optio
 pub fn apply_import(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
     import_id: i64,
     allow_weaker: bool,
 ) -> Result<Settings> {
     let settings = app.engine()?.apply_import(import_id, allow_weaker)?;
     ai.follow(&settings);
+    voice.follow(&settings);
     Ok(settings)
 }
 
@@ -371,6 +377,7 @@ pub fn apply_import(
 pub fn reset_settings(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
     confirm: bool,
 ) -> Result<Settings> {
     if !confirm {
@@ -381,6 +388,7 @@ pub fn reset_settings(
     }
     let settings = app.engine()?.with(|index| index.reset_settings())?;
     ai.follow(&settings);
+    voice.follow(&settings);
     Ok(settings)
 }
 

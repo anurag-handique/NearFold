@@ -132,6 +132,16 @@ export const SETTINGS = {
       ["ask", "Ask first"],
     ],
   },
+  "voice.on": { title: "Use voice", fallback: "off", choices: ON_OFF },
+  "voice.language": {
+    title: "I speak",
+    fallback: "en",
+    choices: [
+      ["en", "English"],
+      ["hi", "Hindi"],
+    ],
+  },
+  "voice.read": { title: "Read answers aloud", fallback: "off", choices: ON_OFF },
   "scan.ocr": {
     title: "Read scanned pages",
     fallback: "off",

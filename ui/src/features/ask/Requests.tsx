@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../../app/context";
 import type { MovePlan, RuleFolder } from "../../bridge/types";
 import { Button, Select } from "../../shared/controls";
@@ -13,16 +13,32 @@ const NOTHING: Record<string, string> = {
 };
 const NO_FIT = "Nearfold can’t do that. It can find files, answer, summarise, and suggest new names or a folder.";
 
-type RequestsProps = { head: ReactNode; onAsk(question: string): void };
+type RequestsProps = { head: ReactNode; /** Said aloud, so it starts at once. */ spoken: string | null; onAsk(question: string): void };
 
 /** A request in the person's own words. It leads to a search, a text, or a plan to approve. */
-export function Requests({ head, onAsk }: RequestsProps) {
+export function Requests({ head, spoken, onAsk }: RequestsProps) {
   const { store, openSearch } = useApp();
   const { suggests } = useAssistant();
   const { work, problem, busy, start, drop } = useWork();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(spoken ?? "");
+  const onAskNow = useRef(onAsk);
+  useEffect(() => {
+    onAskNow.current = onAsk;
+  });
   const [started, setStarted] = useState<number | null>(null);
   const result = work?.result;
+  useEffect(() => {
+    if (spoken) void start({ kind: "request", text: spoken });
+  }, [spoken, start]);
+  // Someone who speaks has no hand at the button. Searching and answering change nothing.
+  useEffect(() => {
+    if (!spoken || !result) return;
+    if (result.kind === "findFiles" || result.kind === "findText") {
+      openSearch({ text: result.text, inside: result.kind === "findText" });
+    } else if (result.kind === "ask") {
+      onAskNow.current(result.question);
+    }
+  }, [spoken, result, openSearch]);
 
   if (started !== null) {
     return (

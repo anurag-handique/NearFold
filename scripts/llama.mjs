@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { copyRuntime } from "./msvc-runtime.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64") throw new Error("Only the Windows installer comes with AI so far.");
 
@@ -16,8 +17,6 @@ const ADDRESS = `https://github.com/ggml-org/llama.cpp/releases/download/${BUILD
 const SUM = "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f";
 /** What llama-server.exe loads. The other tools, and the part that uses other computers, are left out. */
 const PARTS = /^(llama-server\.exe|llama-server-impl\.dll|llama-common\.dll|llama\.dll|mtmd\.dll|ggml\.dll|ggml-base\.dll|ggml-cpu-\w+\.dll|libomp\.dll|LICENSE.*)$/;
-/** Microsoft's C++ runtime, which the official build needs and does not bring. */
-const RUNTIME = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"];
 
 const work = resolve(process.env.CARGO_TARGET_DIR ?? "target", "llama");
 mkdirSync(work, { recursive: true });
@@ -37,18 +36,6 @@ mkdirSync(unpacked);
 // Windows has a tar of its own that reads ZIP files.
 execFileSync(join(process.env.SystemRoot, "System32/tar.exe"), ["-xf", archive, "-C", unpacked], { stdio: "inherit" });
 
-/** Visual Studio's build tools keep it in a folder with their version in its name. */
-function findRuntime() {
-  const installer = join(process.env["ProgramFiles(x86)"] ?? "", "Microsoft Visual Studio/Installer/vswhere.exe");
-  const where = ["-latest", "-products", "*", "-find", "VC/Redist/MSVC/**/x64/Microsoft.VC*.CRT/vcruntime140.dll"];
-  const found = execFileSync(installer, where, { encoding: "utf8" })
-    .split(/\r?\n/)
-    .filter((path) => path && !path.includes("onecore"));
-  const newest = found.at(-1);
-  if (!newest) throw new Error("Microsoft's C++ runtime was not found in the build tools.");
-  return resolve(newest, "..");
-}
-
 const [folder] = process.argv.slice(2);
 const to = folder ?? "target/readers";
 // The program may read everything in this folder, so nothing else may ever be in it.
@@ -56,8 +43,7 @@ const llama = join(to, "llama");
 rmSync(llama, { recursive: true, force: true });
 mkdirSync(llama, { recursive: true });
 for (const name of readdirSync(unpacked).filter((file) => PARTS.test(file))) copyFileSync(join(unpacked, name), join(llama, name));
-const runtime = findRuntime();
-for (const name of RUNTIME) copyFileSync(join(runtime, name), join(llama, name));
+copyRuntime(llama);
 
 const env = { ...process.env, PATH: `${process.env.PATH ?? process.env.Path}${delimiter}${join(homedir(), ".cargo", "bin")}` };
 const cargo = ["build", "--release", "--locked", "-p", "nearfold-model-runner", "--bins"];

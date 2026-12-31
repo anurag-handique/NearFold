@@ -6,6 +6,7 @@ mod commands;
 mod documents;
 mod hardware;
 mod vault;
+mod voice;
 #[cfg(windows)]
 mod web;
 mod window;
@@ -168,6 +169,14 @@ fn main() {
             commands::vault::read_vault_text,
             commands::vault::save_vault_copy,
             commands::vault::remove_from_vault,
+            commands::voice::get_voice,
+            commands::voice::start_listening,
+            commands::voice::finish_listening,
+            commands::voice::stop_voice,
+            commands::voice::read_aloud,
+            commands::voice::download_voice_model,
+            commands::voice::cancel_voice_download,
+            commands::voice::remove_voice_model,
         ])))
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -202,6 +211,11 @@ fn main() {
                 },
             )));
             app.manage(ai);
+            app.manage(Arc::new(voice::Voice::beside(
+                std::env::current_exe().ok().as_deref(),
+                app.path().resource_dir().ok().as_deref(),
+                &data,
+            )));
             let vaults = vault::Vaults::new(&data);
             vaults.watch();
             app.manage(vaults);
@@ -322,7 +336,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 148);
+        assert_eq!(permissions.len(), 156);
         assert!(capability.get("remote").is_none());
     }
 
@@ -358,7 +372,8 @@ mod tests {
         let (all, usual) = (all.as_array().unwrap(), usual.as_array().unwrap());
         // A list in the second file takes the place of the first one, so it has to name them all again.
         assert!(usual.iter().all(|program| all.contains(program)));
-        assert_eq!(all.len(), usual.len() + 1);
+        // The programs that hold the answers model and the speech models.
+        assert_eq!(all.len(), usual.len() + 2);
     }
 
     #[test]

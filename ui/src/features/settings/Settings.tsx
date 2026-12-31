@@ -1,4 +1,4 @@
-import { Bell, Bot, FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { Bell, Bot, FolderSync, Gauge, Keyboard, Mic, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
@@ -12,6 +12,7 @@ import { AiSection } from "./AiSection";
 import { Schedule, useWatching } from "./Schedule";
 import { Shortcuts } from "./Shortcuts";
 import { ThisPc } from "./ThisPc";
+import { VoiceSection } from "./VoiceSection";
 
 type Section = {
   id: SettingsSection;
@@ -19,8 +20,8 @@ type Section = {
   icon: LucideIcon;
   /** The section is listed when the core supports any of these. Without keys it is always listed. */
   keys?: readonly SettingKey[];
-  /** Listed only in a version that comes with AI. */
-  ai?: boolean;
+  /** Listed only in a version that comes with this. */
+  part?: "ai" | "voice";
   body: () => ReactNode;
 };
 
@@ -60,7 +61,8 @@ const SECTIONS: readonly Section[] = [
     keys: ["search.sort", "search.includeOffline"],
     body: SearchSection,
   },
-  { id: "ai", label: "AI", icon: Bot, ai: true, body: AiSection },
+  { id: "ai", label: "AI", icon: Bot, part: "ai", body: AiSection },
+  { id: "voice", label: "Voice", icon: Mic, part: "voice", body: VoiceSection },
   { id: "folders", label: "Folders and scans", icon: FolderSync, body: FoldersAndScans },
   { id: "performance", label: "Performance", icon: Gauge, keys: ["performance.mode"], body: Performance },
   {
@@ -77,8 +79,9 @@ const SECTIONS: readonly Section[] = [
 type SettingsProps = { section: SettingsSection; onSection(section: SettingsSection): void };
 
 export function Settings({ section, onSection }: SettingsProps) {
-  const { settings, ai } = useAppState();
-  const listed = SECTIONS.filter((each) => !each.ai || ai).filter(({ keys }) => !keys || keys.some((key) => isSupported(settings, key)));
+  const state = useAppState();
+  const { settings } = state;
+  const listed = SECTIONS.filter(({ part }) => !part || state[part]).filter(({ keys }) => !keys || keys.some((key) => isSupported(settings, key)));
   const open = listed.find(({ id }) => id === section) ?? listed[0];
   if (!open) return null;
   return (

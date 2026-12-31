@@ -106,3 +106,19 @@ shrunk Whisper sizes, the Parakeet file size, and the sizes of the sherpa-onnx a
 4. **Is non-commercial acceptable for any model?** Suggested: no, because the app is MIT/Apache.
 5. **Hindi in the first voice version,** or English first and Hindi once measured.
 6. **Wake word:** leave out (suggested) or English only.
+
+## Measured on 1 January 2027
+
+Recorded sentences of the FLEURS development sets, two processor threads, sherpa-onnx, on a cloud machine with Linux. WER is the
+share of words that are wrong, CER of letters. This is clear reading, so ordinary speech will do worse.
+
+| Model | Recordings | WER | CER | Time for the sound | Memory |
+|---|---|---|---|---|---|
+| IndicConformer, Hindi | 40 | 11.9 % | 5.0 % | 32 s for 463 s | 562 MB |
+| Whisper base.en | 30 | 7.6 % | 3.7 % | 35 s for 271 s | 498 MB |
+| Whisper small.en | 30 | 6.1 % | 3.1 % | 91 s for 271 s | 1167 MB |
+
+- In the locked-down program, opening a model takes about 3 seconds with its checksum. Then 9.1 s of English became text in
+  1.2 s and 10.6 s of Hindi in 0.7 s.
+- A Whisper model for mixed Hindi and English wrote Hindi in Roman letters, so it is not used.
+- Not measured: noise, accents, mixed languages, a real microphone, Windows.

@@ -41,7 +41,7 @@ export function Shortcuts() {
         ))}
         {shown.length === 0 && <Line title="No shortcut matches." />}
       </Panel>
-      <p className="small muted">Shortcuts work only while Nearfold is in front. Enter and Esc can’t be changed.</p>
+      <p className="small muted">Shortcuts work only while Nearfold is in front. Enter, Esc and Ctrl+Space can’t be changed. Talking needs Voice to be on.</p>
       {changing && (
         <ChangeShortcut
           id={changing}

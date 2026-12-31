@@ -53,7 +53,7 @@ import type {
 } from "../src/bridge/types";
 import { highlight } from "../src/shared/highlight";
 import { SETTINGS } from "../src/shared/settings";
-import { SampleVault } from "./sample-vault";
+import { SampleVoice } from "./sample-voice";
 
 /**
  * A stand-in for the Rust core, with made-up files. For tests and the development page only: the app
@@ -120,7 +120,7 @@ function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
   return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
 }
 
-export class SampleCore extends SampleVault implements Core {
+export class SampleCore extends SampleVoice implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
   changesPage = 50;

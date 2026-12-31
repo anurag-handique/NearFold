@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
-// ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
-// ?vault for a vault, with &locked for the lock screen, or
+// ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import,
+// ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
 // documents whose text can be searched, ?ai for AI models and a question, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
@@ -42,6 +42,10 @@ if (options.has("ai")) {
           sources: [{ number: 1, passageId: 1, file, place, quote: "Payment is due within thirty days of the date above." }],
         };
   }
+}
+if (options.has("voice")) {
+  core.addVoice();
+  core.settings["voice.on"] = "on";
 }
 if (options.has("vault")) {
   core.vault = {

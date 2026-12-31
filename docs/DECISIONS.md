@@ -210,3 +210,19 @@ Chosen while building, 1 January 2027, within what D-17 says. Anurag asked for t
 - **Unlock again:** A new password or recovery key needs the old secret, although the vault is open, so that somebody at an unlocked PC cannot take it over.
 - **Only files from the index** can go in for now, because the program knows and checks them already.
 - **Format:** Written down in `crates/vault/README.md`, so that others can read it and check it.
+
+## D-21 How voice is built (VOI-01 to VOI-06)
+
+Chosen while building, 1 January 2027, within D-18. Anurag said not to wait for him, also for the test downloads. The measurements are in `research/voice/README.md`.
+
+- **Engine:** The official sherpa-onnx 2.0.4 without its speech synthesis, loaded only by our own small program, which is locked down like the program that reads documents.
+- **English:** Whisper base.en: 7.6 % of words wrong in our test, 498 MB of memory. small.en made 6.1 % but took almost three times as long and 1167 MB.
+- **Hindi is in:** AI4Bharat's IndicConformer had 11.9 % of words wrong and was fast. That is good enough to search and ask with, and what was heard is always shown. It is not good enough to act on without a look.
+- **One language at a time,** chosen in Settings. Mixed Hindi and English was not measured.
+- **Talk:** The button, or Ctrl+Space held down, only while Nearfold is in front. A shortcut for the whole PC would listen while the person works in something else.
+- **What words do:** With an answer model they go to Ask as a request. Without one they are a file search.
+- **Microphone and speaker:** The system's default ones. A choice of devices can come later.
+- **Replies:** The voices of Windows; on Linux eSpeak NG when it is installed. None is shipped.
+- **No wake word** (VOI-06), as D-18 says.
+- **Licence:** ISC is now allowed in `deny.toml`. It is as permissive as MIT.
+- **Not on Linux packages yet:** They come without AI and voice.

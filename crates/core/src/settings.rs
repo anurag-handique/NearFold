@@ -24,6 +24,8 @@ const SUGGEST_CHANGES: &str = "assistant.suggestChanges";
 /// The person's own words about how answers should sound.
 const PREFERENCES: &str = "assistant.preferences";
 const MOST_PREFERENCES: usize = 2000;
+/// Whether requests can be spoken. Only the app applies it and the next two.
+const VOICE: &str = "voice.on";
 /// The languages in which scanned pages are read, by Tesseract's codes, or "off".
 pub const SCANS: &str = "scan.ocr";
 /// Whether photos and other pictures are read too, in the same languages.
@@ -86,6 +88,9 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("assistant.style", &["normal", "short", "detailed"]),
     (PREFERENCES, &[""]),
     (SUGGEST_CHANGES, &["never", "ask"]),
+    (VOICE, OFF),
+    ("voice.language", &["en", "hi"]),
+    ("voice.read", OFF),
     ("scan.onOpen", ON),
     (SCANS, &["off", "eng", "eng+hin"]),
     (PHOTOS, OFF),
@@ -130,6 +135,7 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
             CONTENTS,
             MEANING,
             ASSISTANT,
+            VOICE,
             PHOTOS,
             REMEMBER_OPENED,
             REMEMBER_MOVED,

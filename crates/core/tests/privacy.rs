@@ -236,6 +236,8 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
             "scan.ocr",
             "scan.photos",
             "assistant.on",
+            "voice.on",
+            "voice.read",
             "search.meaning",
             "scan.schedule",
             "scan.scheduleIdle",
@@ -246,7 +248,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 43 } else { 41 });
+    assert_eq!(settings.len(), if cfg!(windows) { 46 } else { 44 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))

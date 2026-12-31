@@ -16,7 +16,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, type Ref } from "react";
+import { useEffect, type ReactNode, type Ref } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
@@ -97,7 +97,7 @@ export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
   );
 }
 
-export function StatusBar() {
+export function StatusBar({ children }: { children?: ReactNode }) {
   const { roots, jobs } = useAppState();
   const formats = useFormats();
   const files = roots.reduce((total, root) => total + root.files, 0);
@@ -116,7 +116,8 @@ export function StatusBar() {
       ) : (
         last > 0 && <span>Last scan {formatWhen(last, formats)}</span>
       )}
-      <span className="status-end with-icon">
+      <span className="status-end">{children}</span>
+      <span className="with-icon">
         <Lock className="icon" aria-hidden />
         Index stored on this PC
       </span>

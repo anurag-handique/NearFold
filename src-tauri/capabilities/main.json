@@ -153,6 +153,14 @@
     "allow-remove-original",
     "allow-read-vault-text",
     "allow-save-vault-copy",
-    "allow-remove-from-vault"
+    "allow-remove-from-vault",
+    "allow-get-voice",
+    "allow-start-listening",
+    "allow-finish-listening",
+    "allow-stop-voice",
+    "allow-read-aloud",
+    "allow-download-voice-model",
+    "allow-cancel-voice-download",
+    "allow-remove-voice-model"
   ]
 }

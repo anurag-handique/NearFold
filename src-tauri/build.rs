@@ -149,6 +149,14 @@ fn main() {
         "read_vault_text",
         "save_vault_copy",
         "remove_from_vault",
+        "get_voice",
+        "start_listening",
+        "finish_listening",
+        "stop_voice",
+        "read_aloud",
+        "download_voice_model",
+        "cancel_voice_download",
+        "remove_voice_model",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
