@@ -227,9 +227,9 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
 }
 
 function Result({ jobId, onDone }: { jobId: number; onDone(): void }) {
-  const { store, go } = useApp();
+  const { store, openActivity } = useApp();
   const { jobs } = useAppState();
-  const changes = useChanges();
+  const { changes } = useChanges();
   const job = jobs.find((each) => each.id === jobId);
   if (job && isOpen(job)) {
     const total = job.filesTotal;
@@ -259,7 +259,7 @@ function Result({ jobId, onDone }: { jobId: number; onDone(): void }) {
         {change.moved > 0 && (
           <Button
             onClick={async () => {
-              if (await store.undoChange(change.id)) go("activity");
+              if (await store.undoChange(change.id)) openActivity("changes");
             }}
           >
             Undo

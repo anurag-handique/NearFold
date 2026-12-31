@@ -693,7 +693,7 @@ fn a_document_keeps_its_text_and_tags_when_it_is_moved_and_moved_back() {
     idle();
     holds("Documents");
 
-    let change = engine.list_changes().unwrap()[0].id;
+    let change = engine.list_changes(None).unwrap().items[0].id;
     let back = engine.undo_change(change).unwrap();
     assert_eq!(wait(engine, back.id).files_seen, 3);
     idle();

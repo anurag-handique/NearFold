@@ -436,8 +436,8 @@ pub fn undo_change(app: State<'_, App>, change_id: i64) -> Result<ScanJob> {
 }
 
 #[command(async)]
-pub fn list_changes(app: State<'_, App>) -> Result<Vec<Change>> {
-    organiser(&app)?.list_changes()
+pub fn list_changes(app: State<'_, App>, cursor: Option<String>) -> Result<Page<Change>> {
+    organiser(&app)?.list_changes(cursor.as_deref())
 }
 
 #[command(async)]

@@ -8,6 +8,7 @@ import type { State, Store } from "./store";
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "old";
+export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
   | { name: "actions" }
   | { name: "manage"; rootId: number }
@@ -25,6 +26,7 @@ export type AppContext = {
   go(screen: Screen): void;
   openSettings(section: SettingsSection): void;
   openStorage(view: StorageView): void;
+  openActivity(view: ActivityView): void;
   showDialog(dialog: DialogName | null): void;
 };
 

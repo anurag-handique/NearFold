@@ -281,6 +281,50 @@ test("skipped items have a plain reason and something to do", async () => {
   expect(row?.textContent).toBe("Tax-2023Windows denied accessCheck the folder permissions");
 });
 
+test("Alerts lists what needs the person, with the one thing that helps", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  const scan = core.jobs.find((job) => job.rootId === core.roots[1]?.id);
+  if (scan) scan.state = "interrupted";
+  core.disconnect(DOCUMENTS);
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await user.click(screen.getByRole("radio", { name: "Alerts (2)" }));
+  screen.getByText(`${DOCUMENTS} can’t be reached`);
+  screen.getByText(`The last scan of ${DOWNLOADS} did not finish`);
+  await expectAccessible();
+  await user.click(button(`Scan ${DOWNLOADS} again`));
+  await screen.findByRole("radio", { name: "Alerts (1)" }, { timeout: 5000 });
+  expect(screen.queryByText(`The last scan of ${DOWNLOADS} did not finish`)).toBeNull();
+});
+
+test("a scan that the person cancelled is not an alert", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  for (const job of core.jobs) job.state = "cancelled";
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await user.click(screen.getByRole("radio", { name: "Alerts" }));
+  screen.getByText("Nothing needs your attention");
+});
+
+test("every change can be reached, however many there are", async () => {
+  const core = new SampleCore({ folders: [DOWNLOADS], settings: quiet });
+  core.organise = true;
+  core.changesPage = 2;
+  core.changes = [5, 4, 3, 2, 1].map((id) => ({
+    id, by: "type", folder: `D:\\Sorted ${id}`, createdMs: Date.now(), state: "ended", moved: 1, kept: 0, returned: 0,
+  }));
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await user.click(screen.getByRole("radio", { name: "Changes" }));
+  for (const shown of [2, 4, 5]) {
+    // oxlint-disable-next-line no-await-in-loop -- each page follows the one before
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Undo in/ })).toHaveLength(shown));
+    // oxlint-disable-next-line no-await-in-loop
+    if (shown < 5) await user.click(button("Show older changes"));
+  }
+  expect(screen.queryByRole("button", { name: "Show older changes" })).toBeNull();
+});
+
 test("a disconnected drive keeps its entries but its files cannot be opened", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.disconnect(DOCUMENTS);
@@ -898,6 +942,7 @@ test("nothing moves before it is approved, taken names are left out, and moves c
   expect(items.map((item) => item.from)).not.toContain(taken);
 
   await user.click(rail().getByRole("button", { name: "Activity" }));
+  await user.click(screen.getByRole("radio", { name: "Changes" }));
   await user.click(await screen.findByRole("button", { name: `Files of ${DOWNLOADS}` }));
   await expectAccessible();
   await user.click(button(`Undo in ${DOWNLOADS}`));
@@ -910,5 +955,5 @@ test("without the organiser nothing about it is shown", async () => {
   expect(rail().queryByRole("button", { name: "Organise" })).toBeNull();
   screen.getByRole("heading", { name: "Overview" });
   await user.click(rail().getByRole("button", { name: "Activity" }));
-  expect(screen.queryByText("Moved files")).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Changes" })).toBeNull();
 });

@@ -92,6 +92,7 @@ function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
 export class SampleCore implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
+  changesPage = 50;
   errors = new Map<number, ScanError[]>();
   files: FileDetails[] = [];
   settings: Record<string, string>;
@@ -620,7 +621,11 @@ export class SampleCore implements Core {
     this.#moved.set(changeId, (this.#moved.get(changeId) ?? []).map((item) => ({ ...item, state: "returned" })));
     return this.#didMove(change.folder, files);
   };
-  listChanges = async () => this.changes.map((change) => ({ ...change }));
+  listChanges = async (cursor?: string) => {
+    const older = this.changes.filter((change) => !cursor || change.id < Number(cursor));
+    const items = older.slice(0, this.changesPage).map((change) => ({ ...change }));
+    return { items, nextCursor: older.length > items.length ? String(items.at(-1)?.id) : null };
+  };
   listChangeItems = async (changeId: number) => ({ items: this.#moved.get(changeId) ?? [], nextCursor: null });
   #didMove(folder: string, files: number): ScanJob {
     this.#ids += 1;

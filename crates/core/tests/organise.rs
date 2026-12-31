@@ -161,7 +161,7 @@ fn a_plan_changes_nothing_and_only_approved_files_move() {
     assert_eq!(snapshot(&setup.files), before);
     assert_eq!(folders(&setup.files), made);
     assert!(!setup.temp.path().join("data/changes.db").exists());
-    assert!(setup.engine.list_changes().unwrap().is_empty());
+    assert!(setup.engine.list_changes(None).unwrap().items.is_empty());
 
     // Nothing, an unknown number, and a plan that is not the last one.
     for (id, numbers) in [(plan.id, vec![]), (plan.id, vec![99]), (plan.id, vec![-1])] {
@@ -202,7 +202,7 @@ fn a_plan_changes_nothing_and_only_approved_files_move() {
     wait_for_scans(&setup.engine);
     assert_eq!(indexed(&setup.engine), on_disk(&setup.files));
 
-    let change = &setup.engine.list_changes().unwrap()[0];
+    let change = &setup.engine.list_changes(None).unwrap().items[0];
     assert_eq!(
         (change.state, change.moved, change.kept, change.returned),
         (ChangeState::Ended, 2, 0, 0)
@@ -238,7 +238,7 @@ fn files_can_be_sorted_by_month() {
     let before = snapshot(&setup.files);
     run(&setup.engine, &plan, &all(&plan));
     assert!(setup.files.join("2024-03/report.pdf").exists());
-    let change = setup.engine.list_changes().unwrap()[0].id;
+    let change = setup.engine.list_changes(None).unwrap().items[0].id;
     undo(&setup.engine, change);
     assert_eq!(snapshot(&setup.files), before);
 }
@@ -268,7 +268,7 @@ fn a_taken_name_is_never_replaced() {
     assert_eq!(fs::read(&other).unwrap(), b"another report");
     assert_eq!(fs::read(&late).unwrap(), b"came later");
     assert!(setup.files.join("report.pdf").exists());
-    let change = setup.engine.list_changes().unwrap()[0].id;
+    let change = setup.engine.list_changes(None).unwrap().items[0].id;
     let why = reasons(&setup.engine, change);
     assert_eq!(why["report.pdf"], "name_taken");
     assert_eq!(why["photo.JPG"], "name_taken");
@@ -285,7 +285,7 @@ fn undoing_never_replaces_a_file_either() {
     let setup = setup();
     let plan = plan(&setup.engine, SortBy::Type);
     run(&setup.engine, &plan, &all(&plan));
-    let change = setup.engine.list_changes().unwrap()[0].id;
+    let change = setup.engine.list_changes(None).unwrap().items[0].id;
     let newer = setup.write("report.pdf", "a new one with the old name");
     // Edited and deleted since.
     let edited = setup.write("Documents/Notes äöü 語.txt", "edited after the move");
@@ -320,7 +320,7 @@ fn a_file_that_changed_since_the_plan_stays() {
     fs::remove_file(setup.files.join("song.mp3")).unwrap();
     let job = run(&setup.engine, &plan, &all(&plan));
     assert_eq!((job.files_seen, job.errors), (3, 2));
-    let change = setup.engine.list_changes().unwrap()[0].id;
+    let change = setup.engine.list_changes(None).unwrap().items[0].id;
     let why = reasons(&setup.engine, change);
     assert_eq!(why["report.pdf"], "changed");
     assert_eq!(why["song.mp3"], "not_found");
@@ -339,7 +339,7 @@ fn links_are_not_followed_to_another_place() {
     let job = run(&setup.engine, &plan, &all(&plan));
     assert_eq!((job.files_seen, job.errors), (2, 3));
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
-    let change = setup.engine.list_changes().unwrap()[0].id;
+    let change = setup.engine.list_changes(None).unwrap().items[0].id;
     let why = reasons(&setup.engine, change);
     assert_eq!(why["report.pdf"], "link_skipped");
     assert_eq!(why["song.mp3"], "no_folder");
@@ -364,7 +364,7 @@ fn a_file_in_use_stays_and_the_others_move() {
         .unwrap();
     let job = run(&setup.engine, &plan, &all(&plan));
     assert_eq!((job.files_seen, job.errors), (4, 1));
-    let change = setup.engine.list_changes().unwrap()[0].id;
+    let change = setup.engine.list_changes(None).unwrap().items[0].id;
     assert_eq!(reasons(&setup.engine, change)["report.pdf"], "in_use");
     drop(open);
 }
@@ -404,7 +404,7 @@ fn a_stop_at_any_step_loses_nothing_and_can_be_undone() {
         // An empty journal, so that the rule is there from the first move on.
         let first = plan(&setup.engine, SortBy::Type);
         run(&setup.engine, &first, &all(&first));
-        let change = setup.engine.list_changes().unwrap()[0].id;
+        let change = setup.engine.list_changes(None).unwrap().items[0].id;
         if undoing {
             journal(&setup).execute_batch(&refuse).unwrap();
             assert_eq!(
@@ -430,7 +430,7 @@ fn a_stop_at_any_step_loses_nothing_and_can_be_undone() {
         journal(&setup)
             .execute_batch("DROP TRIGGER refuse")
             .unwrap();
-        let last = setup.engine.list_changes().unwrap()[0].clone();
+        let last = setup.engine.list_changes(None).unwrap().items[0].clone();
         assert_eq!(last.state, ChangeState::Ended);
         if last.moved > 0 {
             let job = undo(&setup.engine, last.id);
@@ -450,7 +450,7 @@ fn worker_moves() {
         return;
     };
     let engine = open(&folder);
-    let last = engine.list_changes().unwrap().into_iter().next();
+    let last = engine.list_changes(None).unwrap().items.into_iter().next();
     fs::write(folder.join("begun"), "").unwrap();
     let job = match last.filter(|change| change.moved > 0) {
         Some(change) => engine.undo_change(change.id).unwrap(),
@@ -523,13 +523,13 @@ fn a_killed_process_leaves_every_file_and_can_be_undone() {
         wait_for_scans(&engine);
         assert_eq!(indexed(&engine), on_disk(&files), "round {round}");
         assert_eq!(names_in_tag(&engine).len(), 150, "round {round}");
-        for change in engine.list_changes().unwrap() {
+        for change in engine.list_changes(None).unwrap().items {
             assert_eq!(change.state, ChangeState::Ended);
             partial += i32::from(change.moved > 0 && change.moved < 150);
         }
         // Some rounds end with everything back, the others go on from where the stop left them.
         if round % 3 == 2 {
-            for change in engine.list_changes().unwrap() {
+            for change in engine.list_changes(None).unwrap().items {
                 if change.moved > 0 {
                     let job = undo(&engine, change.id);
                     assert_eq!((job.state, job.errors), (JobState::Completed, 0));
@@ -561,7 +561,7 @@ fn a_stopped_move_does_not_go_on_by_itself() {
     let engine = open(temp.path());
     wait_for_scans(&engine);
     assert_eq!(snapshot(&files), at_close);
-    let change = engine.list_changes().unwrap()[0].clone();
+    let change = engine.list_changes(None).unwrap().items[0].clone();
     assert_eq!(
         (change.state, change.moved + change.kept),
         (ChangeState::Ended, 5)
@@ -650,10 +650,41 @@ fn moves_can_be_undone_after_the_index_was_rebuilt() {
     let scan = engine.with(|index| index.start_scan(root)).unwrap();
     wait(&engine, scan.id);
     assert_eq!(names_in_tag(&engine), names);
-    let change = engine.list_changes().unwrap()[0].id;
+    let change = engine.list_changes(None).unwrap().items[0].id;
     assert_eq!(undo(&engine, change).state, JobState::Completed);
     wait_for_scans(&engine);
     assert_eq!(snapshot(&files), before);
     assert_eq!(indexed(&engine), on_disk(&files));
     assert_eq!(names_in_tag(&engine), names);
+}
+
+#[test]
+fn every_change_is_listed_newest_first_page_by_page() {
+    let setup = setup();
+    let plan = plan(&setup.engine, SortBy::Type);
+    run(&setup.engine, &plan, &all(&plan));
+    wait_for_scans(&setup.engine);
+    let connection = journal(&setup);
+    for _ in 0..104 {
+        connection
+            .execute_batch(
+                "INSERT INTO changes (kind, root, folder, created_ns) SELECT kind, root, folder, created_ns FROM changes LIMIT 1;
+                 INSERT INTO items (change_id, from_path, to_path, size, state) VALUES (last_insert_rowid(), 'a', 'b/a', 1, 'returned');",
+            )
+            .unwrap();
+    }
+    drop(connection);
+    let (mut ids, mut cursor, mut pages) = (Vec::new(), None::<String>, 0);
+    loop {
+        let page = setup.engine.list_changes(cursor.as_deref()).unwrap();
+        ids.extend(page.items.iter().map(|change| change.id));
+        pages += 1;
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!((ids, pages), ((1..=105).rev().collect(), 3));
+    let error = setup.engine.list_changes(Some("x")).unwrap_err();
+    assert_eq!(error.code, ErrorCode::InvalidInput);
 }

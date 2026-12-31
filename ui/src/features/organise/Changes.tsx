@@ -2,7 +2,7 @@ import { FolderTree, LoaderCircle, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApp, useFormats } from "../../app/context";
 import type { Change, ChangeItem } from "../../bridge/types";
-import { Button, Line, Panel } from "../../shared/controls";
+import { Button, Line, Message, Panel } from "../../shared/controls";
 import { capitalise, formatCount, formatWhen } from "../../shared/format";
 import { useChanges } from "./use-changes";
 import { SORTED, inStyle, moveReason } from "./words";
@@ -11,13 +11,19 @@ import { SORTED, inStyle, moveReason } from "./words";
 export function Changes() {
   const { store } = useApp();
   const formats = useFormats();
-  const changes = useChanges();
+  const { changes, more } = useChanges();
   const [open, setOpen] = useState<number | null>(null);
-  if (!changes || changes.length === 0) return null;
+  if (!changes) return null;
+  if (changes.length === 0) {
+    return (
+      <Panel>
+        <Message icon={FolderTree} title="Nothing moved yet" text="Files that Nearfold moves are listed here, with a way back." />
+      </Panel>
+    );
+  }
   const busy = changes.some((change) => change.state !== "ended");
   return (
-    <section className="group" aria-labelledby="changes">
-      <h2 id="changes">Moved files</h2>
+    <section aria-label="Moved files">
       <Panel>
         {changes.map((change) => (
           <div key={change.id}>
@@ -48,6 +54,13 @@ export function Changes() {
             {open === change.id && <Items key={`${change.moved} ${change.returned}`} change={change} />}
           </div>
         ))}
+        {more && (
+          <div className="line">
+            <Button small onClick={() => void more()}>
+              Show older changes
+            </Button>
+          </div>
+        )}
       </Panel>
     </section>
   );

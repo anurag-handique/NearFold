@@ -2,13 +2,15 @@ import { Activity as ActivityIcon, CircleCheck, CircleSlash, Clock, LoaderCircle
 import { Fragment, useEffect, useState } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanError, ScanJob } from "../../bridge/types";
-import { useApp, useAppState, useFormats, useSetting } from "../../app/context";
+import { useApp, useAppState, useFormats, useSetting, type ActivityView } from "../../app/context";
 import { isActive, isOpen, openJobs } from "../../app/store";
-import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
+import { Button, Line, Message, Panel, Progress, Segments, Status } from "../../shared/controls";
 import { capitalise, formatCount, formatNumber, formatWhen } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
 import { Changes } from "../organise/Changes";
 import { skipReason } from "../scan-text";
+import { Alerts } from "./Alerts";
+import { findAlerts } from "./find-alerts";
 
 /** A job in the list. Moves have a list of their own. */
 type Finished = ScanJob & { kind: Exclude<ScanJob["kind"], "moves"> };
@@ -58,27 +60,50 @@ const SKIPPED = {
   texts: "The text of these files can’t be searched. Their names still can.",
 };
 
-export function Activity() {
+type ActivityProps = { view: ActivityView; onView(view: ActivityView): void };
+
+export function Activity({ view, onView }: ActivityProps) {
+  const { roots, jobs, organise } = useAppState();
+  const open = openJobs(jobs);
+  const alerts = findAlerts(roots, jobs);
+  const pathOf = (job: ScanJob) =>
+    roots.find((root) => root.id === job.rootId)?.displayPath ?? "a folder that was removed";
+  const views: [ActivityView, string][] = [
+    ["history", "History"],
+    ["alerts", alerts.length > 0 ? `Alerts (${formatNumber(alerts.length)})` : "Alerts"],
+  ];
+  if (organise) views.splice(1, 0, ["changes", "Changes"]);
+  return (
+    <div className="page">
+      <div className="spread">
+        <h1>Activity</h1>
+        <Segments label="Activity view" value={view} choices={views} onChange={(next) => onView(next as ActivityView)} />
+      </div>
+      {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
+      {view === "history" && <History pathOf={pathOf} />}
+      {view === "changes" && <Changes />}
+      {view === "alerts" && <Alerts alerts={alerts} />}
+    </div>
+  );
+}
+
+/** Finished jobs, and what the chosen one skipped. */
+function History({ pathOf }: { pathOf(job: ScanJob): string }) {
   const { store } = useApp();
-  const { roots, jobs: every, olderJobs, organise } = useAppState();
+  const { jobs: every, olderJobs } = useAppState();
   // Finished moves are listed with their files and a way back.
   const jobs = every.filter((job): job is Finished => !isOpen(job) && job.kind !== "moves");
-  const open = openJobs(every);
+  const busy = every.some(isOpen);
   const formats = useFormats();
   const [chosen, setChosen] = useState<number | null>(null);
   // Until the person picks a scan, show the newest one that skipped something.
   const selected = jobs.find((job) => job.id === chosen) ?? jobs.find((job) => job.errors > 0) ?? jobs[0];
-  const pathOf = (job: ScanJob) =>
-    roots.find((root) => root.id === job.rootId)?.displayPath ?? "a folder that was removed";
 
   return (
-    <div className="page">
-      <h1>Activity</h1>
-      {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
-      {organise && <Changes />}
-      {open.length > 0 && selected && <h2>Finished</h2>}
+    <>
+      {busy && selected && <h2>Finished</h2>}
       {!selected ? (
-        open.length === 0 && <Panel>
+        !busy && <Panel>
           <Message icon={ActivityIcon} title="No scans yet" text="Scans and anything they skipped are listed here." />
         </Panel>
       ) : (
@@ -121,7 +146,7 @@ export function Activity() {
           <Skipped key={selected.id} job={selected} path={pathOf(selected)} />
         </>
       )}
-    </div>
+    </>
   );
 }
 

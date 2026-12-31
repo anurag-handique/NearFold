@@ -25,6 +25,7 @@ import {
   type DialogName,
   type Screen,
   type SettingsSection,
+  type ActivityView,
   type StorageView,
 } from "./context";
 import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
@@ -60,7 +61,7 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -77,7 +78,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -117,6 +118,7 @@ function Ready({ store }: { store: Store }) {
   const [screen, setScreen] = useState(() => firstScreen(store.getState()));
   const [section, setSection] = useState<SettingsSection>("general");
   const [storageView, setStorageView] = useState<StorageView>("types");
+  const [activityView, setActivityView] = useState<ActivityView>("history");
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const [search, setSearch] = useState(NEW_SEARCH);
   const [overlay, setOverlay] = useState(false);
@@ -135,6 +137,10 @@ function Ready({ store }: { store: Store }) {
       openStorage: (next) => {
         setStorageView(next);
         go("storage");
+      },
+      openActivity: (next) => {
+        setActivityView(next);
+        go("activity");
       },
       showDialog,
     };
@@ -166,6 +172,7 @@ function Ready({ store }: { store: Store }) {
         >
           {screen === "settings" && <Settings section={section} onSection={setSection} />}
           {screen === "storage" && <Storage view={storageView} onView={setStorageView} />}
+          {screen === "activity" && <Activity view={activityView} onView={setActivityView} />}
         </Frame>
       )}
       <Dialogs dialog={dialog} />
@@ -271,7 +278,6 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
           <Files search={search} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
         )}
         {screen === "organise" && <Organise />}
-        {screen === "activity" && <Activity />}
         {screen === "privacy" && <Privacy />}
         {screen === "collections" && <Collections />}
         {children}

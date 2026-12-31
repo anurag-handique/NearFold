@@ -61,7 +61,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `plan_moves` | `folderId`, `by` | `MovePlan` | Changes nothing. At most 1,000 files. Only the last plan can be approved |
 | `approve_moves` | `planId`, `numbers` | `ScanJob` | Moves the files with these numbers and no others. Works once for each plan. A scan of the folder follows by itself |
 | `undo_change` | `changeId` | `ScanJob` | Moves files back, unless the old name is taken by now |
-| `list_changes` | none | `Change[]` | The last 50, newest first. Finds out first how far a stopped move got |
+| `list_changes` | `cursor?` | `Page<Change>` | Every change, newest first, 50 at a time. Finds out first how far a stopped move got |
 | `list_change_items` | `changeId`, `cursor?` | `Page<ChangeItem>` | Every file of a change, and why one was not moved |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 

@@ -108,7 +108,7 @@ export type Core = {
   /** Moves the files with these numbers and no others. */
   approveMoves(planId: number, numbers: number[]): Promise<ScanJob>;
   undoChange(changeId: number): Promise<ScanJob>;
-  listChanges(): Promise<Change[]>;
+  listChanges(cursor?: string): Promise<Page<Change>>;
   listChangeItems(changeId: number, cursor?: string): Promise<Page<ChangeItem>>;
 };
 
@@ -170,7 +170,7 @@ export const tauriCore: Core = {
   planMoves: (folderId, by) => invoke("plan_moves", { folderId, by }),
   approveMoves: (planId, numbers) => invoke("approve_moves", { planId, numbers }),
   undoChange: (changeId) => invoke("undo_change", { changeId }),
-  listChanges: () => invoke("list_changes"),
+  listChanges: (cursor) => invoke("list_changes", { cursor }),
   listChangeItems: (changeId, cursor) => invoke("list_change_items", { changeId, cursor }),
 };
 

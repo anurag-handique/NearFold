@@ -10,6 +10,19 @@ pub struct Page<T> {
     pub next_cursor: Option<String>,
 }
 
+impl<T> Page<T> {
+    /// From one item more than the page holds, if there are that many. The last id shown leads on.
+    pub(crate) fn of(mut items: Vec<T>, size: i64, id: impl Fn(&T) -> i64) -> Self {
+        let more = items.len() as i64 > size;
+        items.truncate(size as usize);
+        let next_cursor = items
+            .last()
+            .filter(|_| more)
+            .map(|item| id(item).to_string());
+        Self { items, next_cursor }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RootStatus {

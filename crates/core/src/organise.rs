@@ -386,18 +386,18 @@ pub fn settle(data: &Path) -> Result<()> {
 }
 
 /// Newest first.
-pub fn list(data: &Path) -> Result<Vec<Change>> {
+pub fn list(data: &Path, before: i64) -> Result<Page<Change>> {
     let Some(journal) = open(data, false)? else {
-        return Ok(Vec::new());
+        return Ok(Page::of(Vec::new(), SHOWN_CHANGES, |_| 0));
     };
     let mut select = journal.prepare(
         "SELECT c.id, c.kind, c.folder, c.created_ns, c.task,
                 sum(i.state IN ('moved','moving','returning')), sum(i.state IN ('kept','waiting')),
                 sum(i.state = 'returned')
-         FROM changes c JOIN items i ON i.change_id = c.id
-         GROUP BY c.id ORDER BY c.id DESC LIMIT ?1",
+         FROM changes c JOIN items i ON i.change_id = c.id WHERE c.id < ?1
+         GROUP BY c.id ORDER BY c.id DESC LIMIT ?2",
     )?;
-    let rows = select.query_map([SHOWN_CHANGES], |row| {
+    let rows = select.query_map((before, SHOWN_CHANGES + 1), |row| {
         Ok(Change {
             id: row.get(0)?,
             by: SortBy::parse(&row.get::<_, String>(1)?),
@@ -413,7 +413,8 @@ pub fn list(data: &Path) -> Result<Vec<Change>> {
             returned: row.get(7)?,
         })
     })?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let changes = rows.collect::<rusqlite::Result<_>>()?;
+    Ok(Page::of(changes, SHOWN_CHANGES, |change| change.id))
 }
 
 pub fn list_items(data: &Path, change: i64, after: i64) -> Result<Page<ChangeItem>> {
@@ -435,15 +436,7 @@ pub fn list_items(data: &Path, change: i64, after: i64) -> Result<Page<ChangeIte
             })?
             .collect::<rusqlite::Result<_>>()?;
     }
-    let more = items.len() as i64 > PAGE;
-    items.truncate(PAGE as usize);
-    Ok(Page {
-        next_cursor: items
-            .last()
-            .filter(|_| more)
-            .map(|item| item.id.to_string()),
-        items,
-    })
+    Ok(Page::of(items, PAGE, |item| item.id))
 }
 
 // The job

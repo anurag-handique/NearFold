@@ -393,7 +393,7 @@ impl Index {
             .query_map((before, PAGE + 1), read_job)?
             .map(|job| job.map(|job| with_progress(job, live)))
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(page(jobs, |job| job.id))
+        Ok(Page::of(jobs, PAGE, |job| job.id))
     }
 
     /// What a scan left out, and why, in the order it was met.
@@ -412,7 +412,7 @@ impl Index {
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(page(errors, |error| error.id))
+        Ok(Page::of(errors, PAGE, |error| error.id))
     }
 
     // Search, settings and privacy
@@ -712,7 +712,7 @@ fn with_progress(mut job: ScanJob, live: Option<&Active>) -> ScanJob {
     job
 }
 
-fn parse_cursor(cursor: Option<&str>) -> Result<Option<i64>> {
+pub(crate) fn parse_cursor(cursor: Option<&str>) -> Result<Option<i64>> {
     cursor
         .map(|cursor| {
             cursor
@@ -720,18 +720,4 @@ fn parse_cursor(cursor: Option<&str>) -> Result<Option<i64>> {
                 .map_err(|_| Error::invalid("The next page could not be found."))
         })
         .transpose()
-}
-
-/// Expects one item more than a page when there is another page.
-fn page<T>(mut items: Vec<T>, id: impl Fn(&T) -> i64) -> Page<T> {
-    let more = items.len() as i64 > PAGE;
-    items.truncate(PAGE as usize);
-    Page {
-        next_cursor: if more {
-            items.last().map(|item| id(item).to_string())
-        } else {
-            None
-        },
-        items,
-    }
 }

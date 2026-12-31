@@ -4,7 +4,7 @@ use crate::archive::{self, Listing};
 use crate::compare;
 use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
-use crate::index::Index;
+use crate::index::{Index, parse_cursor};
 use crate::log::{Event, Log};
 use crate::notices::Notify;
 use crate::opening::Launcher;
@@ -264,18 +264,15 @@ impl Engine {
         self.start_moves(&root)
     }
 
-    pub fn list_changes(&self) -> Result<Vec<Change>> {
+    pub fn list_changes(&self, cursor: Option<&str>) -> Result<Page<Change>> {
+        let before = parse_cursor(cursor)?.unwrap_or(i64::MAX);
         let _only = lock(&self.draft);
         self.settle_changes()?;
-        organise::list(&self.data)
+        organise::list(&self.data, before)
     }
 
     pub fn list_change_items(&self, change: i64, cursor: Option<&str>) -> Result<Page<ChangeItem>> {
-        let after = cursor.map_or(Ok(0), |cursor| {
-            cursor
-                .parse()
-                .map_err(|_| Error::invalid("The next page could not be found."))
-        })?;
+        let after = parse_cursor(cursor)?.unwrap_or(0);
         organise::list_items(&self.data, change, after)
     }
 
