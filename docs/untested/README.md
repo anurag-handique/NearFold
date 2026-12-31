@@ -9,6 +9,8 @@ ordinary PC, or where a known test is missing. Automated tests are not enough to
 
 Each merge into `main` adds its lines here. What a feature must do is in [FEATURES.md](../FEATURES.md).
 
+Testing with an AI agent? Start with [the hand-over](00-antigravity-handover.md).
+
 ## Get the app on Windows
 
     git pull
@@ -28,12 +30,13 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Tables](06-tables.md) | 2 |
 | [ZIP files](07-zip-files.md) | 6 |
 | [Versions](08-versions.md) | 2 |
-| [Names, dates and links](09-names-dates-links.md) | 7 |
-| [AI on Windows](10-ai.md) | 4 |
-| [Installer](11-installer.md) | 6 |
+| [Names, dates and links](09-names-dates-links.md) | 8 |
+| [AI on Windows](10-ai.md) | 5 |
+| [Installer](11-installer.md) | 7 |
 | [Organiser](12-organiser.md) | 1 |
 | [Linux](13-linux.md) | 1 |
 | [Details pane](14-details-pane.md) | 1 |
+| [Error and waiting screens](15-error-screens.md) | 5 |
 
 ## Merged on 31 December 2026 without a trial build
 

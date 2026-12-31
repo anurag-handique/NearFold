@@ -6,6 +6,7 @@
 - [ ] Updating while the app is open keeps the index.
 - [ ] The uninstaller shows the Nearfold logo in its title bar and at the top right, not a red "no entry" sign.
 - [ ] Removing with the box off keeps the index. With the box on, the data folder goes and scanned files stay.
+- [ ] With Nearfold running, nothing is sent over the network. Follow [NETWORK.md](../NETWORK.md).
 
 ## What happened
 
