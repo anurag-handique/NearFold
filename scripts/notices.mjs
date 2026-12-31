@@ -122,9 +122,10 @@ for (const one of all) {
     groups.get(key).names.push(`${one.name} ${one.version}`);
   }
 }
+const list = (file, pattern) => [...readFileSync(file, "utf8").matchAll(pattern)].map(([, ...found]) => found);
+
 /** The models are not inside Nearfold. They are read from the lists the app offers, so that none is forgotten. */
 function models() {
-  const list = (file, pattern) => [...readFileSync(file, "utf8").matchAll(pattern)].map(([, first, second, licence]) => [first, second, licence]);
   const speech = list("crates/speech/src/models.rs", /name: "([^"]+)",\s*language: "[^"]+",\s*maker: "([^"]+)",\s*licence: "([^"]+)"/g);
   const answers = list("src-tauri/src/ai.rs", /maker: "([^"]+)",\s*file: "([^"]+)",\s*licence: "([^"]+)"/g).map(([maker, file, licence]) => [file, maker, licence]);
   if (speech.length < 2 || answers.length < 4) throw new Error("The lists of models were not found in the source.");

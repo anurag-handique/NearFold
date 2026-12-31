@@ -62,7 +62,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 
 ### Not in the app yet
 
-- AI in the Linux packages.
+- AI and voice in the Linux packages.
 
 ### Known problems and limits
 

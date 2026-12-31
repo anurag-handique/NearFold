@@ -3,8 +3,8 @@
 This is the target layout, planned before the code; what exists today is in section 5 of
 [PLAN.md](PLAN.md). Built differently: inside `core`, copies, storage, the job queue and the organiser are single files
 rather than folders, the readers for documents are crates of their own (`extract-office`, `extract-pdf`,
-`media-info`), so are the parts for AI, search by meaning, tables, ZIP files, links, rules and watched folders (most
-not connected yet, see [HANDOVER.md](HANDOVER.md)), and there is no `CODEOWNERS` or `NOTICE` file. A folder is created when its first real file is written, so the repository
+`media-info`), so are the parts for AI, search by meaning, tables, ZIP files, links, rules, watched folders, code, the vault, speech
+and reports (all connected, see [HANDOVER.md](HANDOVER.md)), and there is no `CODEOWNERS` or `NOTICE` file. A folder is created when its first real file is written, so the repository
 never contains empty placeholders.
 
 ```
@@ -35,7 +35,9 @@ filepilot/
     assistant/ answer-check/    stage 3: retrieval, citations, tools     AI, reviewed by SAFE
     model-runner/               stage 3: separate process                AI
     model-store/ vector-search/ stage 3: model files, vectors            AI
-    model-download/             stage 3: the only code that uses the network  AI, reviewed by SAFE
+    speech/                     speech to text, in a process of its own  AI, reviewed by SAFE
+    vault/                      the encrypted copies                     SAFE
+    model-download/             the only code that uses the network  AI, reviewed by SAFE
     corpus/                     generates test folders; never shipped    QA
   src-tauri/
     src/commands/               thin, validated, one file per area       SAFE

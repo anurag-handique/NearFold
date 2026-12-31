@@ -1,6 +1,6 @@
 # Handover
 
-Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATURES.md) says what is proven, and
+Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURES.md) says what is proven, and
 [PLAN.md](PLAN.md) section 8 lists the open decisions.
 
 ## What is in `main`
@@ -14,10 +14,10 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   `src-tauri/src/ai.rs` and `ui/src/features/ask`. Tried with the real models on Linux only.
 - The space map, storage history, suggestions, export of data and reports, from `storage-insights`, `export` and `reports`,
   joined to the index in `crates/core/src/insights.rs` and `export.rs`. Tried on Linux with made-up files only. The history
-  is in `history.db`, not in the index, so it needed no migration. PDF reports are not built.
+  is in `history.db`, not in the index, so it needed no migration. Reports as PDF, with Hindi, are made by `crates/reports/src/pdf.rs` (D-25).
 - Recent files and scheduled scans, from `recent` and `schedule`, joined in `crates/core/src/recent.rs` and `automatic.rs`.
   Tried on Linux with made-up files and times only: not real sleep, a clock change, a battery or Windows' idle time.
-- Tables, search inside ZIP files and extracting them, versions, and the Knowledge screen with names, dates, a timeline,
+- Tables, also from PDFs (D-23), search inside ZIP files, also in the PDFs there (D-24), and extracting them, versions, and the Knowledge screen with names, dates, a timeline,
   reminders and checks, from `tables`, `zip-read`, `versions`, `fields` and `knowledge`. Checked on Linux with made-up
   files only.
 - Watched folders, "Where did my file go?" and file rules, from `watch` and `rules`, joined in `crates/core/src/automatic.rs`,
@@ -32,13 +32,20 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   The format is in `crates/vault/README.md`. **An outside review has to come before a release** (D-17).
 - Voice, from `crates/speech` and `src-tauri/src/voice/`: hold Ctrl+Space or press Talk. The speech library runs in
   `nearfold-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need three variables, see
-  `crates/speech/tests/real.rs`, and are skipped without them. Recordings and videos are transcribed there too, from `voice/transcribe.rs` and
-  `crates/core/src/transcript.rs` (D-26). **No real microphone or Windows voice was tried** (D-21).
+  `crates/speech/tests/real.rs`, and are skipped without them. Recordings and videos are transcribed there too, from
+  `voice/transcribe.rs` and `crates/core/src/transcript.rs` (D-26). **No real microphone or Windows voice was tried** (D-21).
+- RAR files are listed by a reader of our own, `crates/extract-office/src/rar.rs`, and never unpacked (D-22).
+- Settings, About: the licences of all parts, and a check for a newer version, off by default (D-28). The workflow
+  `packages` builds the installers on GitHub by hand, and on Windows tests an update.
 
-## Next: try AI on Windows, then connect the other parts
+Everything that nobody tried by hand is in [untested/](untested/README.md). The checks can be run on GitHub's Windows
+machine with the workflow `checks`, started by hand for any branch.
 
-1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
-   never paths. Summaries (AI-05) are not in the report dialog yet.
+## Next: try it all on Windows, then release
+
+
+1. New screens and commands keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs, never paths. Every crate is connected
+   now. Summaries (AI-05) are not in the report dialog yet.
 2. The index is at version 15. A change to it needs a new migration in `crates/core/migrations`. Never change a migration
    that is in `main`.
 3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.

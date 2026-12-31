@@ -13,9 +13,10 @@ finds music and videos by title, artist, length and format. If you switch it on,
 text in JPG and PNG pictures, which can contain mistakes. You can save searches, give files tags, notes and
 bookmarks, and compare similar documents.
 
-It can also show the tables in Word, Excel and CSV files, search inside ZIP files and extract them, group likely
-versions of a document, list names and dates it finds, map your storage, scan at set times, and export reports. These
-are new and have not been tried by hand on Windows: see [docs/untested](docs/untested/README.md).
+It can also show the tables in Word, Excel, CSV and PDF files, search inside ZIP files and extract them, group likely
+versions of a document, list names and dates it finds, map your storage, scan at set times, and export reports. It watches
+folders, suggests names and folders, searches code, keeps encrypted copies in a vault, listens to spoken requests and
+transcribes recordings. These are new and have not been tried by hand on Windows: see [docs/untested](docs/untested/README.md).
 
 Search by meaning and answers to questions about your documents are built, but tried on Linux only. They are off
 until you switch them on and add a model file yourself; everything else works without them. Answers show their sources
@@ -33,8 +34,8 @@ The app offers this only when two more programs are next to it. After `npm run b
 
 ## Network
 
-Nearfold uses the network for one thing only, and only when you ask: **Download** beside an AI model, in the
-version with AI. Everything else, AI included, works offline. What was measured, and how to repeat it, is in
+Nearfold uses the network for two things only, and only when you ask: **Download** beside an AI or speech model, and
+**Check now** for a newer version, which you can also switch on for each start. Everything else, AI included, works offline. What was measured, and how to repeat it, is in
 [docs/NETWORK.md](docs/NETWORK.md).
 
 ## Build it on Windows

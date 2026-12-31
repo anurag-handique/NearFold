@@ -28,6 +28,7 @@ for (const list of readdirSync("/var/lib/dpkg/info").filter((name) => name.endsW
   }
 }
 
+const isFull = (path) => existsSync(path) && statSync(path).size > 0;
 const OURS = /^(nearfold|AppRun)/;
 const packages = new Map();
 const unknown = [];
@@ -36,13 +37,12 @@ for (const file of files) {
   if (OURS.test(name)) continue;
   // The library is copied under the name of its link, such as libfoo.so.0, and the package holds libfoo.so.0.1.2.
   let owners = installed.get(name) ?? [];
-  const size = (path) => (existsSync(path) ? readFileSync(path).length : -1);
   const real = owners.find(({ path }) => existsSync(path) && statSync(path).isFile());
   if (real) {
     const target = basename(realpathSync(real.path));
     owners = installed.get(target) ?? owners;
   }
-  const owner = owners.find(({ path }) => size(path) > 0)?.owner;
+  const owner = owners.find(({ path }) => isFull(path))?.owner;
   if (!owner) unknown.push(name);
   else packages.set(owner, [...(packages.get(owner) ?? []), name]);
 }
@@ -52,16 +52,16 @@ if (packages.size === 0) throw new Error("No system library was found in the App
 const field = (owner, format) => execFileSync("dpkg-query", ["-W", "-f", format, owner], { encoding: "utf8" });
 const texts = new Map();
 const lines = [];
-for (const [owner, names] of [...packages].sort(([a], [b]) => a.localeCompare(b, "en"))) {
+for (const [owner, names] of [...packages].toSorted(([a], [b]) => a.localeCompare(b, "en"))) {
   const [name, version, source, sourceVersion] = field(owner, "${Package}\n${Version}\n${source:Package}\n${source:Version}").split("\n");
   const text = readFileSync(join("/usr/share/doc", name, "copyright"), "utf8").trim();
-  lines.push(`  ${name} ${version}, from the source package ${source} ${sourceVersion}: ${[...new Set(names)].sort().join(", ")}`);
+  lines.push(`  ${name} ${version}, from the source package ${source} ${sourceVersion}: ${[...new Set(names)].toSorted().join(", ")}`);
   texts.set(text, [...(texts.get(text) ?? []), name]);
 }
 // These texts name the common licences by their place on the system, which other systems do not have.
 const common = [...new Set([...texts.keys()].flatMap((text) => [...text.matchAll(/\/usr\/share\/common-licenses\/([A-Za-z]+(?:-[\d.]*\d)?)/g)].map(([, name]) => name)))]
   .filter((name) => existsSync(`/usr/share/common-licenses/${name}`))
-  .sort();
+  .toSorted();
 const system = /PRETTY_NAME="(.+)"/.exec(readFileSync("/etc/os-release", "utf8"))?.[1] ?? "a Debian system";
 const line = "=".repeat(78);
 const report = [
