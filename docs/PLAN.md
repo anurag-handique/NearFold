@@ -178,6 +178,11 @@ One and two letter searches took 77 ms at 100,000 files in stage 1a. They now st
 of matches. Repeat with
 `cargo run --release -p nearfold-core --example measure -- <folder made by nearfold-corpus>`.
 
+Measured again on 1 January 2027, on Linux in a cloud container with 30,000 generated files, two runs each: the app before
+and after the parts of that night (watching, rules, code, vault, voice, transcripts, PDF tables). First scan 1.0 to
+1.1 s with both, a word 3.7 ms with both, finding copies 0.7 s with both. A rescan with nothing changed took 64 to 84 ms
+before and 70 to 108 ms after, close to the spread between runs. Reading text was not part of this.
+
 Measured in stage 2 on the same machine: 30,000 generated files, read shortly before, two runs of each mode.
 A search ran twenty times a second meanwhile. "Another busy program" keeps all twelve threads of the
 processor working, and the share is how much of its speed it keeps while copies are being found.
@@ -211,10 +216,10 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Vector search | settled 31 December 2026 | sqlite-vec with exact search, next to FTS5 (D-05). Built and measured on a Windows server; an ordinary PC is still to be measured |
 | PDF and OCR | settled 30 December 2026 | pdf_oxide for text, hayro for page images, Tesseract for OCR (D-06, D-07). Speed and memory for scanned pages on Windows are in D-07; PDF text is still to be measured there |
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
-| Background monitoring | on or off by default | Off |
-| Model download | in-app, or user-supplied files | User-supplied first, which is built; in-app later |
+| Background monitoring | on or off by default | Off, switched on for each folder (D-13) |
+| Model download | in-app, or user-supplied files | Both are built; a download only after consent (D-19) |
 | Archives | settled 31 December 2026 | ZIP only for the first release (D-10). RAR files are listed, not unpacked (D-22) |
-| Transcription | in the first release, or later | Stage 6 (D-11) |
+| Transcription | settled 1 January 2027 | Not part of the first release; built, on request for each file (D-26) |
 | macOS | later or never | Later; keep platform code isolated |
 | Model runtime | settled 31 December 2026 | llama.cpp with GGUF, as a separate process. First models: Gemma 4 E2B, with Qwen3.5 4B as an option (D-08) |
 | Speech output | settled 31 December 2026 | The voices already on the PC (D-15, D-18) |
