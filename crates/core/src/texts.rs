@@ -42,12 +42,18 @@ pub trait DocumentReader: Send + Sync {
     fn version(&self) -> i64;
     /// Whether text is read from files with this name.
     fn reads(&self, name: &str) -> bool;
+    /// Whether pages that are only pictures can be read too.
+    fn reads_scans(&self) -> bool {
+        false
+    }
     /// Hands over the passages in reading order. Must stop soon after `cancel` is set. The answer says
     /// whether all of the text was handed over, or why the document could not be read: a fixed word.
+    /// Pages that are only pictures are read in these `languages`, and left out when there are none.
     fn read(
         &self,
         file: &File,
         name: &str,
+        languages: &[String],
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> std::result::Result<bool, &'static str>;
@@ -57,6 +63,10 @@ pub trait DocumentReader: Send + Sync {
 
 /// The reader itself cannot be used, which says nothing about a document.
 pub const NOT_AVAILABLE: &str = "not_available";
+/// Stopped on request, so nothing is known about the document.
+pub const CANCELLED: &str = "cancelled";
+/// Older than every version of a reader.
+const READ_AGAIN: i64 = -1;
 /// Reasons that may be over at the next try, so they are not remembered.
 const PASSING: &[&str] = &[
     "changed",
@@ -102,6 +112,23 @@ pub fn run(job: &Background, reader: &dyn DocumentReader) {
 /// as it was read, so a job that was stopped goes on where it was.
 fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
     let connection = db::connect(&job.index)?;
+    loop {
+        let languages = settings::scan_languages(&connection)?;
+        if !read_listed(job, reader, &connection)? {
+            return Ok(false);
+        }
+        // Changed on the way, so some documents may have to be read once more.
+        if languages == settings::scan_languages(&connection)? {
+            return Ok(true);
+        }
+    }
+}
+
+fn read_listed(
+    job: &Background,
+    reader: &dyn DocumentReader,
+    connection: &Connection,
+) -> Result<bool> {
     let files: Vec<(i64, String)> = connection
         .prepare(&unread())?
         .query_map([reader.version()], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -111,16 +138,29 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
         })
         .collect::<rusqlite::Result<_>>()?;
     let control = &job.control;
-    control.total.store(files.len() as i64, Ordering::Relaxed);
+    let version = reader.version();
+    control.total.store(
+        control.files.load(Ordering::Relaxed) + files.len() as i64,
+        Ordering::Relaxed,
+    );
     for (id, name) in files {
-        if !control.may_continue() {
-            return Ok(false);
-        }
         // Gone since the list was made.
-        let Some(place) = Peek::load(&connection, id)? else {
+        let Some(place) = Peek::load(connection, id)? else {
             continue;
         };
-        let (found, passages) = read_one(job, reader, &place, &name);
+        // A long scan can take minutes, so a pause does not wait for its end. It is read again afterwards.
+        let (languages, found, passages) = loop {
+            let pauses = control.pauses.load(Ordering::Relaxed);
+            if !control.may_continue() {
+                return Ok(false);
+            }
+            let languages = settings::scan_languages(connection)?;
+            let (found, passages) = read_one(job, reader, &place, &name, &languages);
+            let paused = control.pauses.load(Ordering::Relaxed) > pauses;
+            if found != Err(CANCELLED) || !paused || control.stop.load(Ordering::Acquire) {
+                break (languages, found, passages);
+            }
+        };
         if control.stop.load(Ordering::Acquire) {
             return Ok(false);
         }
@@ -131,10 +171,12 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
             ));
         }
         if let Err(reason) = found {
-            job.note(&connection, &place.shown_path(), reason)?;
+            job.note(connection, &place.shown_path(), reason)?;
         }
         if !matches!(found, Err(reason) if PASSING.contains(&reason))
-            && !store(&connection, id, &place, reader.version(), found, &passages)?
+            && !store(
+                connection, id, &place, version, &languages, found, &passages,
+            )?
         {
             return Ok(false);
         }
@@ -154,6 +196,7 @@ fn read_one(
     reader: &dyn DocumentReader,
     place: &Peek,
     name: &str,
+    languages: &[String],
 ) -> (Found, Vec<Passage>) {
     let file = match place.open() {
         Ok(file) => file,
@@ -175,10 +218,17 @@ fn read_one(
                 let label = clean(&label).replace(char::is_whitespace, " ");
                 label.chars().take(MAX_LABEL).collect()
             });
+            // Reading a picture is hard work, so the mode counts here too.
+            if place.confidence.is_some()
+                && let Some(rest) = job.control.pace.rest()
+            {
+                std::thread::sleep(rest);
+                job.control.pace.rested();
+            }
             passages.push(Passage { place, text });
         }
     };
-    let found = reader.read(&file, name, &job.control.stop, &mut keep);
+    let found = reader.read(&file, name, languages, &job.control.hold, &mut keep);
     match found {
         // What was read may be a mix of two versions.
         Ok(_) if !place.unchanged(&file) => (Err("changed"), Vec::new()),
@@ -200,6 +250,7 @@ fn store(
     file: i64,
     place: &Peek,
     version: i64,
+    languages: &[String],
     found: Found,
     passages: &[Passage],
 ) -> Result<bool> {
@@ -208,6 +259,13 @@ fn store(
     if !settings::is_on(&transaction, settings::CONTENTS)? {
         return Ok(false);
     }
+    // Read with an older choice of languages: kept for now, and read again if that can matter.
+    let version =
+        if languages == settings::scan_languages(&transaction)? || !depends(found, passages) {
+            version
+        } else {
+            READ_AGAIN
+        };
     transaction.execute("DELETE FROM documents WHERE file_id = ?1", [file])?;
     let added = transaction.execute(
         "INSERT INTO documents (file_id, problem, partial, reader)
@@ -242,6 +300,25 @@ fn store(
     Ok(true)
 }
 
+/// Whether another choice of languages for scanned pages could give another text.
+fn depends(found: Found, passages: &[Passage]) -> bool {
+    found == Ok(false)
+        || passages
+            .iter()
+            .any(|passage| passage.place.confidence.is_some())
+}
+
+/// After another choice of languages, documents with scanned pages or missing text are read once more.
+/// Until then the text found before stays.
+pub fn read_scans_again(transaction: &Connection) -> Result<()> {
+    transaction.execute(
+        "UPDATE documents SET reader = ?1 WHERE problem IS NULL AND (partial OR EXISTS (
+             SELECT 1 FROM passages p WHERE p.file_id = documents.file_id AND p.confidence IS NOT NULL))",
+        [READ_AGAIN],
+    )?;
+    Ok(())
+}
+
 /// Removes all document text. Much faster than row by row.
 pub fn forget_all(transaction: &Connection) -> Result<()> {
     let trigger: String = transaction.query_row(
@@ -259,7 +336,7 @@ pub fn forget_all(transaction: &Connection) -> Result<()> {
     Ok(())
 }
 
-pub fn summary(connection: &Connection) -> Result<TextSummary> {
+pub fn summary(connection: &Connection, scans: bool) -> Result<TextSummary> {
     Ok(connection.query_row(
         "SELECT count(*) FILTER (WHERE problem IS NULL),
                 count(*) FILTER (WHERE problem IS NULL AND partial),
@@ -270,6 +347,7 @@ pub fn summary(connection: &Connection) -> Result<TextSummary> {
                 read: row.get(0)?,
                 partial: row.get(1)?,
                 problems: row.get(2)?,
+                scans,
             })
         },
     )?)

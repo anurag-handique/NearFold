@@ -149,7 +149,8 @@ export class SampleCore implements Core {
     );
     return { items, nextCursor: null };
   };
-  getTextSummary = async () => this.documents && { read: this.documents.size, partial: 0, problems: 0 };
+  scans = true;
+  getTextSummary = async () => this.documents && { read: this.documents.size, partial: 0, problems: 0, scans: this.scans };
   readText: Core["readText"] = async (fileId, text, at, backwards) => {
     const all = this.#passages(fileId);
     const start = at === undefined ? 0 : all.findIndex((each) => each.id >= at);

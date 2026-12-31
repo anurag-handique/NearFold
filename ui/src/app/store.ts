@@ -215,6 +215,12 @@ export class Store {
     await this.attempt(() => this.#readRoots());
   }
 
+  /** Another choice reads documents with scanned pages again. Text that was found before stays until then. */
+  async setScans(languages: string): Promise<void> {
+    await this.setSetting("scan.ocr", languages);
+    if (languages !== "off") await this.readDocuments();
+  }
+
   async pauseOrResume(): Promise<void> {
     const job = this.activeJob;
     if (!job) return;

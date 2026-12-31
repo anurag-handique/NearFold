@@ -50,6 +50,9 @@ pub struct Control {
     pub finished: AtomicBool,
     /// Set when the job should end, for code that cannot ask.
     pub stop: AtomicBool,
+    /// Like `stop`, and also set during a pause, for work that is better started again than waited for.
+    pub hold: AtomicBool,
+    pub pauses: AtomicI64,
 }
 
 impl Control {
@@ -65,6 +68,8 @@ impl Control {
             folder: Mutex::new(String::new()),
             finished: AtomicBool::new(false),
             stop: AtomicBool::new(false),
+            hold: AtomicBool::new(false),
+            pauses: AtomicI64::new(0),
         }
     }
 
@@ -81,6 +86,10 @@ impl Control {
         if matches!(*current, Wish::Cancel | Wish::Interrupt) {
             self.stop.store(true, Ordering::Release);
         }
+        if *current == Wish::Pause {
+            self.pauses.fetch_add(1, Ordering::Relaxed);
+        }
+        self.hold.store(*current != Wish::Run, Ordering::Release);
         self.changed.notify_all();
     }
 

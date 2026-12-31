@@ -14,6 +14,8 @@ pub const REDACT_LOGS: &str = "privacy.redactLogs";
 pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
 /// Whether the text inside documents is read, kept in the index and searched.
 pub const CONTENTS: &str = "search.contents";
+/// The languages in which scanned pages are read, by Tesseract's codes, or "off".
+pub const SCANS: &str = "scan.ocr";
 /// How hard background work may push.
 pub const MODE: &str = "performance.mode";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
@@ -47,6 +49,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (INCLUDE_OFFLINE, ON),
     (CONTENTS, ON),
     ("scan.onOpen", ON),
+    (SCANS, &["off", "eng", "eng+hin"]),
     (SKIP_SYSTEM, ON),
     (SKIP_HIDDEN, ON),
     (REDACT_LOGS, ON),
@@ -72,6 +75,7 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
     let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
     guards.contains(&key) && value == "off"
         || [NOTIFY_NAMES, CONTENTS].contains(&key) && value == "on"
+        || key == SCANS && value != "off"
 }
 
 /// Puts every choice back to its default. What the app remembers for itself stays.
@@ -119,6 +123,14 @@ pub fn all(connection: &Connection) -> Result<BTreeMap<&'static str, String>> {
 
 pub fn mode(connection: &Connection) -> Result<Mode> {
     Ok(Mode::parse(&read(connection, MODE)?.unwrap_or_default()))
+}
+
+/// The languages for scanned pages, the most likely first. Empty when those are not read.
+pub fn scan_languages(connection: &Connection) -> Result<Vec<String>> {
+    Ok(read(connection, SCANS)?
+        .filter(|value| value != "off" && is_valid(SCANS, value))
+        .map(|value| value.split('+').map(str::to_owned).collect())
+        .unwrap_or_default())
 }
 
 /// For the on or off settings named above.

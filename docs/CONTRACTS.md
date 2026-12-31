@@ -142,7 +142,7 @@ type TextPage = {
   items: { id: number; place: Place; text: TextPart[] }[];
   hasEarlier: boolean; hasLater: boolean;
 };
-type TextSummary = { read: number; partial: number; problems: number };
+type TextSummary = { read: number; partial: number; problems: number; scans: boolean };  // scans: can read them
 
 type DuplicateSummary = {
   checkedMs: number | null;    // the last check that finished

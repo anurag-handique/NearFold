@@ -263,6 +263,7 @@ function SearchSection() {
   const { texts } = useAppState();
   const { value } = useSetting("search.contents");
   const { title } = SETTINGS["search.contents"];
+  const scans = useSetting("scan.ocr");
   return (
     <>
       <Group
@@ -283,6 +284,19 @@ function SearchSection() {
                 onChange={(next) => void store.setContents(next === "on")}
               />
             </Line>
+            {value === "on" && texts.scans && (
+              <Line
+                title={SETTINGS["scan.ocr"].title}
+                detail="Finds words in PDFs that are pictures of pages. Slower, and some words may be wrong."
+              >
+                <Select
+                  label={SETTINGS["scan.ocr"].title}
+                  value={scans.value}
+                  choices={scans.choices}
+                  onChange={(next) => void store.setScans(next)}
+                />
+              </Line>
+            )}
             {value === "on" && (
               <Line
                 title={`${formatCount(texts.read, "document")} can be searched`}

@@ -477,6 +477,27 @@ test("text is found inside documents, shown at its place and can be switched off
   await screen.findByText("Read new and changed documents");
 });
 
+test("scanned pages are read in the languages chosen, and only offered when that can work", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("Invoice-0412-Harbour-Print.pdf", "First page.");
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Search"));
+  const choice = screen.getByRole("combobox", { name: "Read scanned pages" });
+  expect(choice).toHaveProperty("value", "off");
+  await user.selectOptions(choice, "English and Hindi");
+  await waitFor(() => expect(core.jobs[0]?.kind).toBe("texts"));
+  expect(core.settings["scan.ocr"]).toBe("eng+hin");
+  await expectAccessible();
+  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  await waitFor(() => expect(screen.queryByRole("combobox", { name: "Read scanned pages" })).toBeNull());
+
+  core.scans = false;
+  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  await waitFor(() => expect(core.settings["search.contents"]).toBe("on"));
+  await waitFor(() => expect(screen.queryByRole("combobox", { name: "Read scanned pages" })).toBeNull());
+});
+
 test("nothing about document text is shown while documents are not read", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS], settings: quiet }));
   await user.click(rail().getByRole("button", { name: "Files" }));

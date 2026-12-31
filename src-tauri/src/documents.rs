@@ -1,9 +1,9 @@
 //! Lets the core read documents through the worker program, which is a separate process. This file only
 //! translates between the two; nothing in the app itself ever parses a document.
 
-use nearfold_core::{DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind};
+use nearfold_core::{CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind};
 use nearfold_extract_worker::protocol::{
-    self as worker, Failure, Item, Kind, Limits, NoteKind, PdfLimits,
+    self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits,
 };
 use nearfold_extract_worker::{Extractor, kind_of};
 use std::env::consts::EXE_SUFFIX;
@@ -18,13 +18,27 @@ const VERSION: i64 = 1;
 
 pub struct Worker {
     program: PathBuf,
-    extractor: Mutex<Extractor>,
+    /// Reads scanned pages. The languages are filled in for each document.
+    scans: Option<Ocr>,
+    current: Mutex<Current>,
+}
+
+/// A worker process is set up once, so other languages need another one.
+struct Current {
+    languages: Vec<String>,
+    extractor: Extractor,
 }
 
 impl Worker {
     /// The programs are next to the app and never searched for anywhere else. Without both of them, the app
-    /// offers nothing about document text.
-    pub fn beside(app: &Path) -> Option<Arc<dyn DocumentReader>> {
+    /// offers nothing about document text. Without the third, Tesseract, and its language data next to the app
+    /// or in `resources`, it does not offer to read scanned pages. `temporary` is a private folder for pages
+    /// that are being read; what is in it is deleted after each document.
+    pub fn beside(
+        app: &Path,
+        resources: Option<&Path>,
+        temporary: PathBuf,
+    ) -> Option<Arc<dyn DocumentReader>> {
         let program = |name: &str| app.with_file_name(format!("{name}{EXE_SUFFIX}"));
         let (reader, pdf) = (
             program("nearfold-extract-worker"),
@@ -33,31 +47,55 @@ impl Worker {
         if !reader.is_file() || !pdf.is_file() {
             return None;
         }
+        let tesseract = program("nearfold-tesseract");
+        let data = [app.parent(), resources]
+            .into_iter()
+            .flatten()
+            .map(|folder| folder.join("tessdata"))
+            .find(|data| LANGUAGES.iter().all(|name| data.join(name).is_file()));
+        let scans = data.filter(|_| tesseract.is_file()).map(|data| Ocr {
+            program: tesseract,
+            data,
+            temporary,
+            languages: Vec::new(),
+        });
+        let extractor = Extractor::new(reader.clone(), limits(), None);
         Some(Arc::new(Self {
-            extractor: Mutex::new(new_extractor(&reader)),
             program: reader,
+            scans,
+            current: Mutex::new(Current {
+                languages: Vec::new(),
+                extractor,
+            }),
         }))
     }
 
-    fn extractor(&self) -> MutexGuard<'_, Extractor> {
-        self.extractor
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    fn current(&self) -> MutexGuard<'_, Current> {
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Starts nothing yet.
+    fn new_extractor(&self, languages: &[String]) -> Extractor {
+        let ocr = self.scans.as_ref().filter(|_| !languages.is_empty());
+        let ocr = ocr.map(|scans| Ocr {
+            languages: languages.to_vec(),
+            ..scans.clone()
+        });
+        Extractor::new(self.program.clone(), limits(), ocr)
     }
 }
 
-/// Starts nothing yet. Scanned pages are not recognised: that needs Tesseract, which is not part of the app.
-fn new_extractor(program: &Path) -> Extractor {
-    Extractor::new(program.to_owned(), limits(), None)
-}
+/// Everything that the choices in Settings need. The last one finds out which way up a page is.
+const LANGUAGES: [&str; 3] = ["eng.traineddata", "hin.traineddata", "osd.traineddata"];
 
-/// Other work waits while one document is read, so a single one may not take an hour.
+/// Other work waits while one document is read, so a single one may not take an hour. A clean scanned page
+/// takes a second or two, and what was read in this time is kept.
 fn limits() -> Limits {
     Limits {
         // A little more than the core keeps, so that it notices when some is left out.
         output_bytes: 9 << 20,
         pdf: PdfLimits {
-            total_time: Duration::from_secs(10 * 60),
+            total_time: Duration::from_secs(20 * 60),
             ..PdfLimits::default()
         },
         ..Limits::default()
@@ -74,17 +112,31 @@ impl DocumentReader for Worker {
         kind_of(name).is_some_and(|kind| kind != Kind::Zip)
     }
 
+    fn reads_scans(&self) -> bool {
+        self.scans.is_some()
+    }
+
     fn read(
         &self,
         file: &File,
         name: &str,
+        languages: &[String],
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> Result<bool, &'static str> {
         let kind = kind_of(name).ok_or(Failure::Unsupported.code())?;
-        self.extractor()
+        let mut current = self.current();
+        if current.languages != languages {
+            // Dropping the old one ends its process.
+            current.extractor = self.new_extractor(languages);
+            current.languages = languages.to_vec();
+        }
+        let mut pages = false;
+        current
+            .extractor
             .extract(file, kind, cancel, |item| {
                 if let Item::Text(part) = item {
+                    pages |= !part.text.is_empty();
                     sink(Passage {
                         place: place(part.place),
                         text: part.text,
@@ -92,16 +144,19 @@ impl DocumentReader for Worker {
                 }
             })
             .map(|summary| !summary.truncated && summary.incomplete == 0)
-            .map_err(|failure| match failure {
-                Failure::NotAvailable => NOT_AVAILABLE,
-                other => other.code(),
+            .or_else(|failure| match failure {
+                Failure::NotAvailable => Err(NOT_AVAILABLE),
+                Failure::Cancelled => Err(CANCELLED),
+                // Hundreds of scanned pages can take longer. The ones that were read are good.
+                Failure::TimedOut if kind == Kind::Pdf && pages => Ok(false),
+                other => Err(other.code()),
             })
     }
 
     /// The worker is not kept in memory while there is nothing to read.
     fn rest(&self) {
-        // Dropping the old one ends its process.
-        *self.extractor() = new_extractor(&self.program);
+        let mut current = self.current();
+        current.extractor = self.new_extractor(&current.languages);
     }
 }
 
@@ -160,7 +215,7 @@ mod tests {
     #[test]
     fn without_its_programs_there_is_no_reader() {
         let empty = tempfile::tempdir().unwrap();
-        assert!(Worker::beside(&empty.path().join("nearfold")).is_none());
+        assert!(Worker::beside(&empty.path().join("nearfold"), None, PathBuf::new()).is_none());
     }
 
     #[test]
@@ -183,14 +238,14 @@ mod tests {
     #[test]
     #[ignore = "needs the worker programs, see scripts/check.mjs"]
     fn real_documents_are_read_and_found() {
+        let temp = tempfile::tempdir().unwrap();
         let test = std::env::current_exe().unwrap();
         // Cargo puts tests some folders below the programs.
         let reader = test
             .ancestors()
             .skip(1)
-            .find_map(Worker::beside)
+            .find_map(|app| Worker::beside(app, None, temp.path().join("pages")))
             .expect("build the worker programs first");
-        let temp = tempfile::tempdir().unwrap();
         let files = temp.path().join("files");
         fs::create_dir(&files).unwrap();
         fs::write(
@@ -242,6 +297,52 @@ mod tests {
                 ("plants.csv".to_owned(), PlaceKind::Row, Some(2)),
             ]
         );
+    }
+
+    /// Pictures of pages, in English, in Hindi, and one that lies on its side.
+    #[test]
+    #[ignore = "needs the worker programs and Tesseract, see scripts/check.mjs"]
+    fn real_scanned_pages_are_read_and_found() {
+        let temp = tempfile::tempdir().unwrap();
+        let pages = temp.path().join("pages");
+        let test = std::env::current_exe().unwrap();
+        let reader = test
+            .ancestors()
+            .skip(1)
+            .find_map(|app| Worker::beside(app, None, pages.clone()))
+            .expect("build the worker programs first");
+        assert!(reader.reads_scans(), "build Tesseract first");
+        let scan = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-pdf/tests/fixtures/scan.pdf"
+        );
+        let file = File::open(scan).unwrap();
+        let read = |languages: &[&str]| {
+            let languages: Vec<String> = languages.iter().map(|&code| code.into()).collect();
+            let mut found = Vec::new();
+            let result = reader.read(
+                &file,
+                "scan.pdf",
+                &languages,
+                &AtomicBool::new(false),
+                &mut |passage| found.push(passage),
+            );
+            (result, found)
+        };
+        let (result, found) = read(&[]);
+        assert_eq!(result, Ok(false));
+        assert!(found.iter().all(|passage| passage.text.is_empty()));
+        let (result, found) = read(&["eng", "hin"]);
+        assert_eq!((result, found.len()), (Ok(true), 4));
+        assert!(found[0].text.contains("Payment of 4,250 rupees"));
+        assert!(found[1].text.contains("किराया"));
+        assert!(
+            found
+                .iter()
+                .all(|passage| passage.place.confidence > Some(80.0))
+        );
+        reader.rest();
+        assert_eq!(fs::read_dir(pages).unwrap().count(), 0);
     }
 
     /// The smallest PDF with one line of text.

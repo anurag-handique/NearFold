@@ -24,6 +24,13 @@ type InsideProps = {
   tableRef: Ref<HTMLDivElement>;
 };
 
+/** What is not looked at, by the choice for scanned pages. */
+const NOT_READ = {
+  none: "Pictures of text are not read.",
+  off: "Scanned pages are not read. You can switch that on in Settings, under Search.",
+  on: "Photos are not read, only scanned pages in PDFs.",
+};
+
 const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 
 /** Places inside documents where the text was found, the best match first. */
@@ -32,6 +39,8 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
   const { jobs, texts } = useAppState();
   const pane = useSetting("appearance.detailsPane");
   const on = useSetting("search.contents").value === "on";
+  const languages = useSetting("scan.ocr").value;
+  const scans = !texts?.scans ? "none" : languages === "off" ? "off" : "on";
   const narrow = useNarrow();
   const actions = useFileActions();
   const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
@@ -135,7 +144,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
             text={
               reading
                 ? "Documents are still being read, so it may appear later."
-                : "Put words in quotation marks to find them next to each other. Pictures of text are not read."
+                : `Put words in quotation marks to find them next to each other. ${NOT_READ[scans]}`
             }
           >
             {hasFilters(search) && <Button onClick={() => onChange(NO_FILTERS)}>Clear filters</Button>}
