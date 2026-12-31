@@ -2352,6 +2352,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-fields"
+version = "0.1.0"
+
+[[package]]
 name = "nearfold-hardware"
 version = "0.1.0"
 dependencies = [
