@@ -15,6 +15,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
+use std::time::Duration;
 use windows_sys::Win32::Foundation::{
     HANDLE, HANDLE_FLAG_INHERIT, LocalFree, SetHandleInformation, WAIT_TIMEOUT,
 };
@@ -481,6 +482,9 @@ impl Drop for Process {
 
 pub type Socket = TcpStream;
 
+/// Enough for a program on the same PC that listens. One that is still starting is asked again.
+const TRY: Duration = Duration::from_millis(250);
+
 /// A port of this PC. Windows lets only programs of the same AppContainer reach it, and lets those
 /// reach nothing else, so nobody can take the port and be sent the key.
 pub struct Address(u16);
@@ -501,6 +505,12 @@ impl Address {
 
     pub fn connect(&self) -> io::Result<Socket> {
         TcpStream::connect((Ipv4Addr::LOCALHOST, self.0))
+    }
+
+    /// For as long as llama-server may not listen yet. In an AppContainer, Windows does not say that nobody
+    /// listens: it keeps trying for about 21 seconds.
+    pub fn try_connect(&self) -> io::Result<Socket> {
+        TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, self.0).into(), TRY)
     }
 }
 

@@ -65,6 +65,8 @@ pub enum JobKind {
     Copies,
     /// Reads the text of new and changed documents in every folder. Its `root_id` is 0.
     Texts,
+    /// Makes vectors for search by meaning, from the text in the index. Its `root_id` is 0.
+    Meaning,
     /// Moves the files a person approved, or moves them back.
     Moves,
 }
@@ -76,14 +78,21 @@ impl JobKind {
             Self::Scan => "scan",
             Self::Copies => "copies",
             Self::Texts => "texts",
+            Self::Meaning => "meaning",
             Self::Moves => "moves",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        [Self::Scan, Self::Copies, Self::Texts, Self::Moves]
-            .into_iter()
-            .find(|kind| kind.as_str() == text)
+        [
+            Self::Scan,
+            Self::Copies,
+            Self::Texts,
+            Self::Meaning,
+            Self::Moves,
+        ]
+        .into_iter()
+        .find(|kind| kind.as_str() == text)
     }
 }
 
@@ -753,4 +762,30 @@ pub struct ChangeItem {
     pub state: String,
     /// A fixed word that says why the last step was not done.
     pub reason: Option<String>,
+}
+
+/// How far search by meaning is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeaningSummary {
+    /// Switched on, together with the search inside documents.
+    pub on: bool,
+    /// A model file that can be used is there.
+    pub model: bool,
+    /// Documents with text.
+    pub documents: i64,
+    /// Those that can be found by meaning.
+    pub ready: i64,
+}
+
+/// Text from a document that may answer a question. It never goes to the interface as it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FoundText {
+    /// The passage it begins in.
+    pub id: i64,
+    pub file: FileRow,
+    pub place: Place,
+    /// The heading of the document, or else the name of the file.
+    pub title: String,
+    pub text: String,
 }

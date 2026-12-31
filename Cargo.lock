@@ -2345,6 +2345,7 @@ dependencies = [
  "crossbeam-channel",
  "infer",
  "nearfold-corpus",
+ "nearfold-vector-search",
  "rusqlite",
  "serde",
  "serde_json",

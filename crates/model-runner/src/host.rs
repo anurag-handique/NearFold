@@ -133,7 +133,11 @@ impl Server {
                 return Err(Failure::ModelNotLoaded);
             }
             // Refused before it listens, and answered with "503" while the model is being opened.
-            if let Ok((200, _)) = self.get("/health", None) {
+            let healthy = self.address.try_connect().is_ok_and(|socket| {
+                let reply = http::request_over(socket, "GET", "/health", None, b"", || false);
+                matches!(reply, Ok((200, _)))
+            });
+            if healthy {
                 return Ok(());
             }
             thread::sleep(PAUSE);

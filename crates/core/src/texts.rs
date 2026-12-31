@@ -8,6 +8,7 @@ use crate::copies::Peek;
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::jobs::Background;
+use crate::meaning;
 use crate::platform;
 use crate::search::{self, Binds};
 use crate::settings;
@@ -394,6 +395,7 @@ pub fn read_scans_again(
 
 /// Removes all document text. Much faster than row by row.
 pub fn forget_all(transaction: &Connection) -> Result<()> {
+    meaning::forget_all(transaction)?;
     let trigger: String = transaction.query_row(
         "SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'passages_ad'",
         [],

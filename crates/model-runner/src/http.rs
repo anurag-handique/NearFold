@@ -25,8 +25,20 @@ pub fn request<C: Fn() -> bool>(
     body: &[u8],
     cancelled: C,
 ) -> Result<(u16, Body<C>), Error> {
+    let socket = address.connect().map_err(|_| Error::Broken)?;
+    request_over(socket, method, path, key, body, cancelled)
+}
+
+/// The same over a connection that is already open.
+pub fn request_over<C: Fn() -> bool>(
+    mut socket: Socket,
+    method: &str,
+    path: &str,
+    key: Option<&str>,
+    body: &[u8],
+    cancelled: C,
+) -> Result<(u16, Body<C>), Error> {
     let broken = |_| Error::Broken;
-    let mut socket = address.connect().map_err(broken)?;
     socket.set_read_timeout(Some(TICK)).map_err(broken)?;
     let mut head = format!(
         "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\

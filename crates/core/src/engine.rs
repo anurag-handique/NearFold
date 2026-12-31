@@ -6,6 +6,7 @@ use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::{Index, parse_cursor};
 use crate::log::{Event, Log};
+use crate::meaning::{self, MeaningModel};
 use crate::notices::Notify;
 use crate::opening::Launcher;
 use crate::organise::{self, Draft};
@@ -17,13 +18,14 @@ use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
 use crate::types::{
-    ArchivePage, Change, ChangeItem, Comparison, EmptyFolder, ImportPreview, LooseFolder, Page,
-    Plan, RebuildResult, ScanJob, SimilarGroup, SortBy, StorageSummary,
+    ArchivePage, Change, ChangeItem, Comparison, ContentHit, EmptyFolder, FoundText, ImportPreview,
+    LooseFolder, Page, Plan, RebuildResult, ScanJob, SearchQuery, SimilarGroup, SortBy,
+    StorageSummary,
 };
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 /// What the app adds to the core.
@@ -33,6 +35,8 @@ pub struct Parts {
     pub notify: Option<Notify>,
     /// Without it, nothing inside documents is read or offered.
     pub reader: Option<Arc<dyn DocumentReader>>,
+    /// Without it, nothing about search by meaning is offered.
+    pub meaning: Option<Arc<dyn MeaningModel>>,
     /// Without it, background work does not notice the battery, the clock or a full-screen app.
     pub look: Option<LookAround>,
 }
@@ -195,6 +199,40 @@ impl Engine {
         })?;
         // The index is free while the archive is read.
         archive::list(&mut last, &*reader, &peek, id, folder, cursor)
+    }
+
+    /// Places in documents that are close in meaning to what was typed, the closest first.
+    pub fn search_meaning(&self, query: &SearchQuery) -> Result<Page<ContentHit>> {
+        let model = self.with(|index| index.meaning())?;
+        // The index is free while the model works.
+        let go = AtomicBool::new(false);
+        match meaning::vector_for(&*model, &query.text, &go)? {
+            Some(vector) => self.with(|index| index.search_meaning(&*model, &vector, query)),
+            None => Ok(Page {
+                items: Vec::new(),
+                next_cursor: None,
+            }),
+        }
+    }
+
+    /// Text that may answer a question, by words and, if that is ready, by meaning. `expression` is in
+    /// SQLite's search language and must be made by the app, never by the person or a model.
+    pub fn text_for_question(
+        &self,
+        question: &str,
+        expression: Option<&str>,
+        root: Option<i64>,
+        limit: usize,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<FoundText>> {
+        let model = self.with(|index| index.meaning_if_ready())?;
+        let vector = match &model {
+            // Without it, the words still find something.
+            Some(model) => meaning::vector_for(&**model, question, cancel).unwrap_or_default(),
+            None => None,
+        };
+        let by_meaning = model.as_deref().zip(vector.as_deref());
+        self.with(|index| index.text_for_question(expression, by_meaning, root, limit))
     }
 
     /// Saves the settings in a file. The path comes from the system's dialog, never from the interface.
