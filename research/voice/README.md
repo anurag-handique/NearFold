@@ -2,7 +2,8 @@
 
 Written 31 December 2026 from public sources, for English and Hindi on an ordinary PC without internet. **Nothing
 was downloaded, run or measured here.** Sizes and accuracy are what the sources report. "Not confirmed" means no
-reliable source was found or read. Licence notes are not legal advice.
+reliable source was found or read. Licence notes are not legal advice. The claims were checked again later that day
+(see "What was checked again"). The owner's decisions are D-18 in [DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Recommendation
 
@@ -30,11 +31,11 @@ language in settings, as the design shows, so the engine never has to guess it.
 | Whisper tiny, base | yes | unusable: [107 to 109% word error](https://github.com/pulkitsachdeva508-ops/hinglish-asr-bench), wrong script | 75, 142 MiB | about 273, 388 MB | MIT ([whisper.cpp files](https://huggingface.co/ggerganov/whisper.cpp)) |
 | Whisper small | yes | weak: 54% ([40 clips](https://github.com/pulkitsachdeva508-ops/hinglish-asr-bench)), 57 to 74% ([another test](https://github.com/LekhNayak/indic-whisper)) | 466 MiB; 181 MiB shrunk | about 852 MB | MIT |
 | Whisper large-v3-turbo | yes | fair: 30 to 35% (same two tests); slower than real time on a laptop CPU in the first | 1.5 GiB; 547 MiB shrunk | not confirmed | MIT |
-| [Fine-tuned Whisper small](https://huggingface.co/LekhNayak/indic-whisper-small) | not confirmed | 19 to 20%, by its own author | not confirmed | not confirmed | Apache-2.0 per its page; one person's model |
-| [IndicConformer](https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large) | no | 14.4% for the 600M model in [an independent test](https://sthanika.ai/research/what-it-actually-said) | Hindi model 523 MB; a [third-party ONNX copy](https://huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx) 198 MB | not confirmed | MIT; the maker's page asks for sign-in |
+| [Fine-tuned Whisper small](https://huggingface.co/LekhNayak/indic-whisper-small) | unusable: 99% word error, its author | 19 to 20%, [by its own author](https://github.com/LekhNayak/indic-whisper) | 0.2B parameters; file size not confirmed | not confirmed | Apache-2.0 per its page; one person's model |
+| [IndicConformer](https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large) | no | 14.4% for the 600M model in [an independent test](https://sthanika.ai/research/what-it-actually-said) | Hindi model about 120M parameters (523 MB not confirmed); a [third-party ONNX copy](https://huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx) about 190 MB | not confirmed | MIT; the maker's page asks for sign-in |
 | [Vosk small](https://alphacephei.com/vosk/models) | 9.9% (US), 49% (Indian English) | 21 to 25% | 36 to 42 MB | not confirmed | Apache-2.0 |
 | Vosk large | 5.7% (US), 36% (Indian English) | 13 to 15% | 1 to 1.8 GB | not confirmed | Apache-2.0 |
-| [Moonshine](https://github.com/moonshine-ai/moonshine) | yes | no Hindi listed | not confirmed | not confirmed | MIT for streaming and English models |
+| [Moonshine](https://github.com/moonshine-ai/moonshine) | yes | no Hindi listed | not confirmed | not confirmed | MIT, except older non-streaming models for other languages (non-commercial) |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | yes | no | 714 MB (q8 GGUF) | not confirmed | CC-BY-4.0 |
 
 **The error rates come from different test sets and cannot be compared across rows.** Vosk's figures are its
@@ -42,8 +43,8 @@ maker's own. Vosk small is the light choice for a weak PC and is worth including
 
 Weak points of the recommendation:
 
-- The 14.4% is for the 600M multilingual model, not the small Hindi-only one. No figure was found for the 198 MB
-  copy, which uses only one of the model's two decoders.
+- The 14.4% is for the 600M multilingual model, not the small Hindi-only one. No figure was found for the Hindi
+  model or its 190 MB copy, which uses only one of the model's two decoders.
 - That copy is one person's conversion. We should convert from the official model ourselves and put its SHA-256 on
   the list of allowed files, as for other models.
 - Mixed Hindi and English in one sentence is common and was not assessed.
@@ -59,13 +60,14 @@ never does today: that is a new parser for hostile input, in the separate proces
 | Windows voices | [Hemant and Kalpana](https://support.microsoft.com/en-us/accessibility/windows/narrator/appendix-a-supported-languages-and-voices) | Part of Windows | The person may have to add the voice; offline use not confirmed |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | yes (not listened to) | GPL-3.0 | Only as the system's own program on Linux; sounds robotic |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) | 4 voices, graded C | Apache-2.0 | Its usual Hindi pronunciation step is eSpeak NG |
-| [Moonshine voice](https://github.com/moonshine-ai/moonshine) | yes | Code MIT; voice and word-list files have their own terms (the Hindi list is CC BY-SA) | Needs a licence review |
-| [Piper](https://github.com/OHF-Voice/piper1-gpl) | 3 voices | Program GPL-3.0 | [pratham](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/pratham/medium/MODEL_CARD) and priyamvada are non-commercial; [rohan](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/rohan/medium/MODEL_CARD) has its own licence, not read |
+| [Moonshine voice](https://github.com/moonshine-ai/moonshine) | yes | Code and most models MIT; the Hindi pronunciation list and word ranking are CC BY-SA | Needs a licence review |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) | 3 voices | Program GPL-3.0 | [pratham](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/pratham/medium/MODEL_CARD) and priyamvada are non-commercial; [rohan](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/rohan/medium/MODEL_CARD) points to the [IIT Madras licence](https://www.iitm.ac.in/donlab/indictts/downloads/license.pdf), which appears to allow commercial use with its notice kept |
 | [MMS Hindi](https://huggingface.co/facebook/mms-tts-hin) | yes | CC-BY-NC-4.0 | Non-commercial |
 | [Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) | yes | Apache-2.0 | 3.8 GB; too heavy |
 
 sherpa-onnx [removed eSpeak NG in 2.0.0](https://github.com/k2-fsa/sherpa-onnx/blob/master/CHANGELOG.md), which keeps
-it clear of GPL; whether it can then speak Hindi with Kokoro is not confirmed.
+it clear of GPL. Kokoro in it now needs a pronunciation list supplied to it. No Hindi list was found, so treat Hindi
+replies through sherpa-onnx as not available.
 
 ## The rest
 
@@ -78,12 +80,23 @@ it clear of GPL; whether it can then speak Hindi with Kokoro is not confirmed.
 
 ## Platforms and cost
 
+- Latest sherpa-onnx checked: 2.0.4 (December 2026), Apache-2.0. cpal 0.18.2, Apache-2.0.
+
 - sherpa-onnx, whisper.cpp, Vosk and cpal state Windows and Linux support. None was built here.
 - Memory beside the answer model matters: that already takes 2.7 GiB
   ([D-08](../../docs/DECISIONS.md)). Unload speech models when idle and do not keep both loaded on an 8 GB PC.
 - The size of the sherpa-onnx and ONNX Runtime programs was not confirmed.
 - The Rust binding `whisper-rs` was not checked against `deny.toml`; run whisper.cpp as a separate program, like
   Tesseract, and none is needed.
+
+## What was checked again
+
+31 December 2026, from the linked pages (some through the search tool's stored copies). Confirmed: the Whisper, Vosk,
+IndicConformer 600M and fine-tuned error rates; the whisper.cpp unshrunk sizes and memory; the licences of
+sherpa-onnx, cpal, IndicConformer (sign-in required), pratham and priyamvada (non-commercial), MMS (non-commercial),
+Indic Parler-TTS, Parakeet, Silero, eSpeak NG and openWakeWord's models; Windows' Hindi voices Hemant and Kalpana,
+which must be downloaded first. Not confirmed: that those voices speak offline or can be used by another app, the
+shrunk Whisper sizes, the Parakeet file size, and the sizes of the sherpa-onnx and ONNX Runtime programs.
 
 ## Choices for the owner
 
