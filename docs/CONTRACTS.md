@@ -91,6 +91,19 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |
 | `cancel_export` | none | nothing | Stops the export that runs, if there is one |
 | `export_report` | `groupId`, `files`, `notes`, `format` | `boolean` | The files and notes of a tag or collection, as `word` or `markdown`. Saved like `export_data` |
+| `list_tables` | `fileId` | `TableList` | The tables of a Word, Excel or CSV file, read in the worker |
+| `export_table` | `fileId`, `number` | `TableExport` or `null` | CSV. Rust opens the save dialog. Cells that start like a formula are guarded |
+| `plan_extract` | `fileId`, `chosen` | `ExtractPlan` or `null` | Rust opens the folder picker. Writes nothing. `chosen` are paths as shown inside the ZIP; none means all |
+| `approve_extract` | `planId` | `ExtractReport` | Writes into a new folder and never replaces a file. Each plan works once |
+| `cancel_extract`, `get_extract_progress`, `reveal_extracted` | none | nothing, `ExtractProgress` or `null`, nothing | |
+| `list_versions` | `cursor?` | `Page<VersionGroup>` | Likely versions, each file with its reason. No file is called the right one |
+| `set_versions_apart` | `fileId`, `others`, `apart` | nothing | `apart: false` takes it back |
+| `knowledge_entities`, `knowledge_entity` | `kind`; `kind`, `key` | `Entities`, `Evidence[]` | People, organisations and topics, each with the line it is in. Found from stored text and kept in memory only; at most 20,000 documents, the newest first |
+| `knowledge_timeline` | `all` | `TimelineList` | Dates of birth only with `all`. Unclear dates are listed apart |
+| `knowledge_deadlines` | none | `Deadlines` | Reminders that are due and coming deadlines |
+| `correct_date`, `set_reminder` | `fileId`, `key`, `day` and `clear`, or `daysBefore` | nothing | `key` is a large number sent as text |
+| `check_documents` | `items` | `CheckResult[]` | A list of 1 to 50 lines, not stored. Help, not legal or financial advice |
+| `get_file_facts` | `fileId` | `FileFacts` | Dates, amounts and organisations of one document, and related files |
 
 One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
 longest waiting first. A paused job keeps its turn, so the others wait for it. When the app is closed, the
