@@ -2322,6 +2322,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-assistant"
+version = "0.1.0"
+dependencies = [
+ "nearfold-answer-check",
+ "nearfold-answer-eval",
+ "nearfold-model-runner",
+ "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nearfold-code-map"
 version = "0.1.0"
 
