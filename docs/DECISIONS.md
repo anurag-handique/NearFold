@@ -49,7 +49,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Decided:** sqlite-vec with exact search, next to FTS5, on 31 December 2026, after a benchmark.
 - **Why:** For reworded English searches it put the right passage in the first three 21 times out of 21, against 7 to 10 for FTS5. It missed none of the closest matches.
 - **Cost:** It was the slowest engine tested: 54 ms for 100,000 passages and 211 ms for 500,000, which is over the 50 ms target. Keep it behind one small interface, and refuse "not a number" values before they reach it.
-- **Not known yet:** The benchmark ran on Linux only. The Windows build, speed and memory are unmeasured. The model that turns text into numbers is not chosen.
+- **Not known yet:** The benchmark ran on Linux only. On 31 December 2026 it was also built and measured on GitHub's Windows machine: 52 to 70 ms for 100,000 passages of 256 numbers (`crates/vector-search/README.md`). No ordinary PC was measured. The model that turns text into numbers is not chosen.
 - **Evidence:** `research/local-ai/README.md`.
 
 ## D-06 PDF engine
