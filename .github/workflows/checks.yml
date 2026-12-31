@@ -15,6 +15,12 @@ on:
       - "CLAUDE.md"
   pull_request:
     paths-ignore: *documents
+  # By hand, for a branch or for commits that skipped the checks: on Windows only, unless asked otherwise.
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: Which systems, as a list
+        default: '["windows-latest"]'
 
 permissions:
   contents: read
@@ -34,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: ${{ fromJSON(inputs.systems || '["windows-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps: &steps
