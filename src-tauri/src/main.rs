@@ -9,6 +9,7 @@ mod web;
 mod window;
 
 use nearfold_core::{Engine, Parts, SystemFolders};
+use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Manager, RunEvent, Url, WebviewWindowBuilder};
 
@@ -80,7 +81,10 @@ fn main() {
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
-            let data = app.path().app_local_data_dir()?;
+            let data = match trial_folder("index") {
+                Some(data) => data,
+                None => app.path().app_local_data_dir()?,
+            };
             let handle = app.handle().clone();
             app.manage(commands::App(Engine::open_with(
                 &data,
@@ -96,6 +100,7 @@ fn main() {
                         )
                     }),
                     look: Some(Arc::new(nearfold_core::surroundings)),
+                    only: trial_folder(MADE_UP_FILES),
                 },
             )));
 
@@ -115,7 +120,11 @@ fn main() {
                 }
             };
             let window = window
-                .title(nearfold_core::PRODUCT_NAME)
+                .title(if cfg!(feature = "organise-trial") {
+                    "Nearfold, organiser test"
+                } else {
+                    nearfold_core::PRODUCT_NAME
+                })
                 .on_navigation(|url| is_app_page(url, tauri::is_dev()))
                 // Hidden until it is in place, so that it does not jump.
                 .visible(false)
@@ -138,6 +147,17 @@ fn main() {
                 engine.close();
             }
         });
+}
+
+const MADE_UP_FILES: &str = "Made-up files";
+
+/// A folder beside the program, in the version for reviewing the organiser. It shares nothing with the usual app.
+fn trial_folder(name: &str) -> Option<PathBuf> {
+    if !cfg!(feature = "organise-trial") {
+        return None;
+    }
+    let program = std::env::current_exe().expect("a program knows where it is");
+    Some(program.with_file_name(name))
 }
 
 /// The window may only show the app's own bundled pages, or the local dev server while developing.

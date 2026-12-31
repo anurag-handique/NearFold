@@ -140,7 +140,8 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **ORG-04 Operation log and undo** (must, SAFE). Undo restores the corpus, including after a forced stop. Needs ORG-03.
 
 ORG-01 to ORG-04 are built and tested with made-up files on Windows, and stay unticked and switched off until
-the owner has reviewed them. Build with `npm run build -- --features organise` to try them. Tests cover taken
+the owner has reviewed them. `node scripts/organiser-trial.mjs` makes a version for that review, which refuses every
+folder except its own folder of made-up files. Tests cover taken
 names, links, files in use, changed and deleted files, a journal that cannot be written at each step, and a
 process killed while moving and while undoing. Not tried: a drive that is really full, a second drive, a
 drive that is not NTFS, the real window, and Linux.

@@ -120,6 +120,7 @@ impl Index {
                 .query_map([], |row| row.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             let approved = policy::approve_root(chosen, &existing, &shared.system, &shared.data)?;
+            policy::check_only(&approved, shared.only.as_deref())?;
             if approved.to_str().is_none() {
                 return Err(Error::invalid(
                     "That folder's name has characters Nearfold cannot use.",
@@ -335,6 +336,10 @@ impl Index {
                     "That folder is not in Nearfold any more. Add it again first.",
                 )
             })?;
+        policy::check_only(
+            Path::new(&root.display_path),
+            self.queue.shared.only.as_deref(),
+        )?;
         self.add_job(JobKind::Moves, Some(root.id))
     }
 
