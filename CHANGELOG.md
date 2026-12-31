@@ -40,6 +40,9 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - With a model, summarise a file or a folder, ask in one folder only, and say in your own words what to find, rename or
   move. Get suggested names, tags, folders and rules. Nothing changes until you approve it. This has not been tried with
   a real model yet.
+- See how documents, names, dates, tags and collections are connected, each connection with the line it comes from.
+- Find projects among your code, with their settings files, and search functions, types and comments in Rust, TypeScript,
+  JavaScript and Python. With a model, have a project explained. Code is never run.
 - Show the tables of Word, Excel and CSV files and save one as CSV. Search the text of documents inside ZIP
   files, and extract a ZIP file into a new folder after seeing the plan.
 - See likely versions of a document, with the reason for each, and the names, dates and amounts in your documents,

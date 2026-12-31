@@ -51,6 +51,10 @@ pub enum Task {
     SummariseFolder {
         folder_id: i64,
     },
+    /// What the code in a folder is for.
+    Explain {
+        folder_id: i64,
+    },
     /// A request in the person's own words, such as "find the lease".
     Request {
         text: String,
@@ -447,6 +451,11 @@ fn run(
             let of = TextOf::Folder(*folder_id);
             summary(engine, &of, Some(title), wishes, model, cancel, progress)?
         }
+        Task::Explain { folder_id } => {
+            let title = engine.folder_name(*folder_id)?;
+            let of = TextOf::Code(*folder_id);
+            summary(engine, &of, Some(title), wishes, model, cancel, progress)?
+        }
         Task::Request { text } => return request(engine, text, wishes, model, cancel, progress),
         Task::Rule { text } => rule(engine, text, model, cancel)?,
     };
@@ -650,8 +659,13 @@ fn summary(
         count => format!("{count} files"),
     });
     let passages: Vec<_> = found.iter().map(passage).collect();
-    let summary = assistant::summarise(model, &passages, &wishes.preferences, cancel, progress)
-        .map_err(broken)?;
+    let wishes = &wishes.preferences;
+    let summary = if matches!(of, TextOf::Code(_)) {
+        assistant::explain(model, &passages, wishes, cancel, progress)
+    } else {
+        assistant::summarise(model, &passages, wishes, cancel, progress)
+    }
+    .map_err(broken)?;
     // A point is never shown without its source.
     let sources = summary
         .sources

@@ -2,6 +2,7 @@
 //! them only in pieces with a limit, and what comes back becomes a plan like every other one: nothing moves
 //! before the person approves it.
 
+use crate::code;
 use crate::error::{Error, ErrorCode, Result};
 use crate::meaning;
 use crate::organise::{self, Draft, Move};
@@ -42,6 +43,8 @@ impl std::fmt::Debug for ReadFile {
 pub enum TextOf {
     Files(Vec<i64>),
     Folder(i64),
+    /// Code in a folder and below it, what says most about it first.
+    Code(i64),
 }
 
 /// Where a file would go.
@@ -140,6 +143,7 @@ pub fn passages(connection: &Connection, of: &TextOf) -> Result<(Vec<FoundText>,
             files.iter().copied().take(FILES as usize).collect(),
             files.len() > FILES as usize,
         ),
+        TextOf::Code(id) => code::to_explain(&moment, *id)?,
         TextOf::Folder(id) => {
             let mut files: Vec<i64> = moment
                 .prepare_cached(

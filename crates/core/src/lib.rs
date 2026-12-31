@@ -13,6 +13,7 @@
 mod archive;
 mod assist;
 mod automatic;
+mod code;
 mod compare;
 mod content;
 mod copies;
@@ -51,13 +52,15 @@ mod versions;
 
 pub use assist::{Place as NewPlace, ReadFile, TextOf};
 pub use automatic::{Clock, IdleTime};
+pub use code::{CodeHit, CodeMap, CodeProject, CodeSearch, ConfigFile};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
 pub use extract::{ExtractPlan, ExtractProgress, ExtractReport, SkippedItem, Unpacked};
 pub use index::Index;
 pub use knowledge::{
     CheckItem, CheckResult, DateRow, DeadlineRow, Deadlines, Entities, EntityRow, Evidence,
-    FactValue, FileFacts, NoticeRow, OpenDate, RelatedFile, TimelineList,
+    FactValue, FileFacts, GraphEdge, GraphNode, GraphPoint, GraphView, NoticeRow, OpenDate,
+    RelatedFile, TimelineList,
 };
 pub use meaning::{MeaningModel, TOO_LONG};
 pub use nearfold_rules::MODEL_EXAMPLE as MODEL_RULE_EXAMPLE;

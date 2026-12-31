@@ -157,7 +157,7 @@ folder except its own folder of made-up files.
 - [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
 - [x] **KNW-03 Bookmarks and notes on files** (could, UI). Notes are searchable and stay local. Needs KNW-01.
 - [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05. In the app for a tag or a collection: files and notes, as Word or Markdown. Summaries are not in it yet. There is no PDF. Not tried on Windows or in Microsoft Word yet.
-- [ ] **DEV-01 Group code by project and find configuration** (could, DOCS). Projects are found on the code corpus. Needs DOC-06. Built as a separate part (`crates/code-map`). Not connected to the app.
+- [ ] **DEV-01 Group code by project and find configuration** (could, DOCS). Projects are found on the code corpus. Needs DOC-06. In the app under Knowledge, Code: Rust, JavaScript/TypeScript and Python projects with their settings files, from the names in the index. Java and others are not known. Checked on Linux with made-up projects. Not tried on Windows or by hand.
 
 ## Stage 5: Voice
 
@@ -176,11 +176,11 @@ folder except its own folder of made-up files.
 - [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. In the app: Organise, Rules. A rule is off until its matches were previewed, and only suggests a plan that the person approves. Tested on Linux with made-up files; not tried on Windows yet.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. In the app: Knowledge, and related files for a file. Not tried on Windows or on real documents.
-- [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. The connections are built (`crates/knowledge`). There is no screen.
+- [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. In the app under Knowledge, Graph: files, names, dates, tags and collections in two steps around a middle, at most 18 boxes, and beside it the line behind each connection. Groups of versions are not in it. Checked on Linux with made-up documents. Not tried on Windows or by hand.
 - [ ] **KNW-06 Timeline of documents and events** (could, UI). Wrong dates can be corrected. Needs DOC-09. In the app: Knowledge, Timeline. Not tried on Windows or on real documents.
 - [ ] **KNW-07 Deadlines and local reminders** (could, AI). Off by default; shows the source text. Needs DOC-09. In the app: Knowledge, Reminders. Shown only in the app, with no system notification. Not tried on Windows or on real documents.
-- [ ] **DEV-02 Symbol and comment search** (could, DOCS). Finds definitions in the supported languages. Needs DOC-06. Built as a separate part (`crates/code-map`). Not connected to the app.
-- [ ] **DEV-03 Explain and summarise source folders** (could, AI). Available only with a suitable model. Needs DEV-01, AI-05.
+- [ ] **DEV-02 Symbol and comment search** (could, DOCS). Finds definitions in the supported languages. Needs DOC-06. In the app under Knowledge, Code, for Rust, TypeScript, JavaScript and Python, in all code or one project. Made from the text in the index after documents are read, without installed packages. 60,000 names were searched in about 0.1 seconds on Linux. Not tried on Windows or by hand.
+- [ ] **DEV-03 Explain and summarise source folders** (could, AI). Available only with a suitable model. Needs DEV-01, AI-05. In the app: "Explain" beside a project, with a source for each point; points the code does not clearly support are left out. Files that may hold passwords are never given to the model. Checked with made-up model answers only: no real model has done this yet.
 - [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04.
 - [ ] **ADV-01 Watch chosen folders for changes** (should, CORE). Off by default; can be paused; misses nothing after a restart. Needs IDX-07, RES-01. In the app: "Watch for changes" for each folder. Tested on Linux with made-up files (`crates/watch`); not tried on Windows, with an ejected drive or on a network drive.
 - [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. In the app: from Recent and from a search without results. It knows only what scans noticed since this version. Not tried on Windows yet.

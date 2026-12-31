@@ -37,6 +37,8 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Watched folders and former places](15-watched-folders.md) | 6 |
 | [File rules](16-file-rules.md) | 6 |
 | [Suggestions, summaries and requests](17-suggestions-and-summaries.md) | 10 |
+| [Code](18-code.md) | 6 |
+| [Knowledge graph](19-graph.md) | 6 |
 
 ## Merged on 31 December 2026 without a trial build
 
@@ -47,10 +49,6 @@ checks were skipped for both.
   as passed on the branch.
 - Second: tables, ZIP files, versions, and names and dates. Linux checks were reported as passed. **No test of these ran
   on Windows**, and none on real documents.
-
-## Built but not connected to the app
-
-Nobody can try these in the app yet: `code-map`, and the graph of connections (KNW-05). Add a file here when one is connected.
 
 ## Tried by hand
 

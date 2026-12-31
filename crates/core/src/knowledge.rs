@@ -13,9 +13,9 @@ use crate::search;
 use crate::types::FileRow;
 use nearfold_fields as fields;
 use nearfold_knowledge::{
-    DateCorrection, DateFix, Day, Document, Facts, FoundDate, Item, Kind, Library, Limits, Meaning,
-    Passage, Reminder, Source, SourceState, State, Value, When, check, deadlines, due, look,
-    timeline,
+    Because, DateCorrection, DateFix, Day, Document, Facts, FoundDate, Group, Item, Kind, Library,
+    Limits, Meaning, Node, Passage, Reminder, Source, SourceState, State, Value, When, check,
+    deadlines, due, look, timeline,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,8 @@ use std::sync::{Arc, Mutex};
 
 /// The most documents looked at, the newest first. The result says when there are more.
 const DOCUMENTS: usize = 20_000;
+/// The most boxes of the graph. More cannot be told apart.
+const NODES: usize = 18;
 /// The most entries of one list.
 const LISTED: usize = 500;
 /// The most of a line of a document that is shown.
@@ -179,7 +181,106 @@ pub struct FileFacts {
     pub related: Vec<RelatedFile>,
 }
 
+/// Something that the graph can show in its middle.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum GraphPoint {
+    File {
+        file_id: i64,
+    },
+    /// `of` is `organisation`, `person` or `topic`.
+    Name {
+        of: String,
+        key: String,
+    },
+    Date {
+        file_id: i64,
+        key: String,
+    },
+    /// A tag or a collection.
+    Group {
+        group_id: i64,
+    },
+}
+
+/// Leaves the name out.
+impl std::fmt::Debug for GraphPoint {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::File { .. } => "File",
+            Self::Name { .. } => "Name",
+            Self::Date { .. } => "Date",
+            Self::Group { .. } => "Group",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphNode {
+    pub point: GraphPoint,
+    /// A file's or group's name, a name in a document, or a day as in the other lists.
+    pub label: String,
+    /// How many connections it is away from the middle.
+    pub step: usize,
+}
+
+/// A connection, with the line of the document that it comes from. Without one, the file is in the group.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphEdge {
+    pub one: usize,
+    pub other: usize,
+    pub evidence: Option<Evidence>,
+    pub sure: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphView {
+    /// The middle is the first one.
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+    /// There is more than is shown, or not every document was looked at.
+    pub cut: bool,
+}
+
 impl Engine {
+    /// What is around a file, name, date, tag or collection, in up to two steps.
+    pub fn knowledge_graph(&self, middle: &GraphPoint) -> Result<GraphView> {
+        let start = match middle {
+            GraphPoint::File { file_id } => Node::File(*file_id),
+            GraphPoint::Name { of, key } => Node::Name {
+                kind: kind_of(of)?,
+                key: key.clone(),
+            },
+            GraphPoint::Date { file_id, key } => Node::Date {
+                file: *file_id,
+                key: parse_key(key)?,
+            },
+            GraphPoint::Group { group_id } => Node::Group(*group_id),
+        };
+        let (facts, cut) = self.facts()?;
+        self.with(|index| {
+            index.read_with(|connection| {
+                let (dates, groups) = (corrections(connection)?, marked_groups(connection)?);
+                let library = Library::new(facts.iter().map(Arc::as_ref), &[], &dates, &groups);
+                show_graph(
+                    connection,
+                    &library,
+                    &facts,
+                    &library.graph(start, 2, NODES),
+                    cut,
+                )
+            })
+        })
+    }
+
     pub fn knowledge_entities(&self, kind: &str) -> Result<Entities> {
         let kind = kind_of(kind)?;
         let (facts, cut) = self.facts()?;
@@ -613,6 +714,125 @@ impl Engine {
         *cache = kept;
         Ok((all, cut))
     }
+}
+
+/// The files in each tag and collection, as far as they are there.
+fn marked_groups(connection: &Connection) -> Result<Vec<Group>> {
+    let mut groups: Vec<Group> = Vec::new();
+    let mut select = connection.prepare_cached(
+        "SELECT g.group_id, m.file_id FROM group_files g JOIN marked_files m ON m.id = g.marked_id
+         JOIN files f ON f.id = m.file_id WHERE f.missing_ns IS NULL ORDER BY g.group_id, m.file_id",
+    )?;
+    let mut rows = select.query([])?;
+    while let Some(row) = rows.next()? {
+        let (id, file) = (row.get(0)?, row.get(1)?);
+        match groups.last_mut().filter(|last| last.id == id) {
+            Some(last) => last.files.push(file),
+            None => groups.push(Group {
+                id,
+                files: vec![file],
+            }),
+        }
+    }
+    Ok(groups)
+}
+
+/// The graph in words. What is gone from the index since the facts were read is left out.
+fn show_graph(
+    connection: &Connection,
+    library: &Library<'_>,
+    facts: &[Arc<Facts>],
+    graph: &nearfold_knowledge::Graph,
+    cut: bool,
+) -> Result<GraphView> {
+    let mut steps = vec![usize::MAX; graph.nodes.len()];
+    if let Some(first) = steps.first_mut() {
+        *first = 0;
+    }
+    // Nearer nodes come first, so one pass finds every distance.
+    for edge in &graph.edges {
+        let step = steps[edge.one].min(steps[edge.other]).saturating_add(1);
+        steps[edge.one] = steps[edge.one].min(step);
+        steps[edge.other] = steps[edge.other].min(step);
+    }
+    let mut places = vec![None; graph.nodes.len()];
+    let mut nodes = Vec::new();
+    for (at, node) in graph.nodes.iter().enumerate() {
+        let found = match node {
+            Node::File(id) => {
+                row(connection, *id).map(|file| (GraphPoint::File { file_id: *id }, file.name))
+            }
+            Node::Name { kind, key } => library.entity(*kind, key).map(|entity| {
+                let of = match kind {
+                    Kind::Organisation => "organisation",
+                    Kind::Person => "person",
+                    Kind::Topic => "topic",
+                };
+                let key = key.clone();
+                (
+                    GraphPoint::Name {
+                        of: of.to_owned(),
+                        key,
+                    },
+                    entity.name().to_owned(),
+                )
+            }),
+            Node::Date { file, key } => facts
+                .iter()
+                .find(|one| one.file == *file)
+                .and_then(|one| one.dates.iter().find(|date| date.key == *key))
+                .map(|date| {
+                    let point = GraphPoint::Date {
+                        file_id: *file,
+                        key: key.to_string(),
+                    };
+                    let label = readings(&date.value).join(" / ");
+                    let label = match date.meaning {
+                        Some(what) => format!("{label} {}", meaning(what)),
+                        None => label,
+                    };
+                    (point, label)
+                }),
+            Node::Group(id) => connection
+                .query_row("SELECT name FROM file_groups WHERE id = ?1", [id], |row| {
+                    row.get(0)
+                })
+                .optional()?
+                .map(|name| (GraphPoint::Group { group_id: *id }, name)),
+        };
+        if let Some((point, label)) = found {
+            places[at] = Some(nodes.len());
+            nodes.push(GraphNode {
+                point,
+                label,
+                step: steps[at],
+            });
+        } else if at == 0 {
+            // Nothing can be around what is gone.
+            break;
+        }
+    }
+    let edges = graph
+        .edges
+        .iter()
+        .filter_map(|edge| {
+            let (evidence, sure) = match edge.because {
+                Because::Text { source, sure } => (Some(evidence(connection, source)?), sure),
+                Because::InGroup => (None, true),
+            };
+            Some(GraphEdge {
+                one: places[edge.one]?,
+                other: places[edge.other]?,
+                evidence,
+                sure,
+            })
+        })
+        .collect();
+    Ok(GraphView {
+        nodes,
+        edges,
+        cut: cut || graph.cut,
+    })
 }
 
 /// The text of a document itself, not of what is inside a ZIP file.

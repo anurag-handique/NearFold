@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { AiModel, ChosenModel, FileGroup, FileRow, ImportPreview } from "../bridge/types";
-import type { ExtractPlan } from "../bridge/documents";
+import type { ExtractPlan, GraphPoint } from "../bridge/documents";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
@@ -40,6 +40,8 @@ export type AppContext = {
   openActivity(view: ActivityView): void;
   /** Shows Files with this search. */
   openSearch(search: { text: string; inside: boolean }): void;
+  /** Shows what is connected to something. */
+  openGraph(middle: GraphPoint): void;
   showDialog(dialog: DialogName | null): void;
 };
 

@@ -15,6 +15,7 @@ import { Settings } from "../features/settings/Settings";
 import { Storage } from "../features/storage/Storage";
 import { Button, Message } from "../shared/controls";
 import { settingValue } from "../shared/settings";
+import type { GraphPoint } from "../bridge/documents";
 import { useAppearance, useNarrow } from "./appearance";
 import {
   AppContextValue,
@@ -63,7 +64,7 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -80,7 +81,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, openGraph: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -124,6 +125,7 @@ function Ready({ store }: { store: Store }) {
   const [activityView, setActivityView] = useState<ActivityView>("history");
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const [search, setSearch] = useState(NEW_SEARCH);
+  const [middle, setMiddle] = useState<GraphPoint | null>(null);
   const [overlay, setOverlay] = useState(false);
   const app = useMemo<AppContext>(() => {
     const go = (next: Screen) => {
@@ -144,6 +146,11 @@ function Ready({ store }: { store: Store }) {
       openActivity: (next) => {
         setActivityView(next);
         go("activity");
+      },
+      openGraph: (next) => {
+        setMiddle(next);
+        showDialog(null);
+        go("knowledge");
       },
       openSearch: (next) => {
         setSearch({ ...NEW_SEARCH, ...next });
@@ -177,6 +184,7 @@ function Ready({ store }: { store: Store }) {
           onOverlay={setOverlay}
           dialogOpen={dialog !== null}
         >
+          {screen === "knowledge" && <Knowledge middle={middle} onMiddle={setMiddle} />}
           {screen === "settings" && <Settings section={section} onSection={setSection} />}
           {screen === "storage" && <Storage view={storageView} onView={setStorageView} />}
           {screen === "activity" && <Activity view={activityView} onView={setActivityView} />}
@@ -288,7 +296,6 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
         {screen === "organise" && <Organise />}
         {screen === "privacy" && <Privacy />}
         {screen === "collections" && <Collections />}
-        {screen === "knowledge" && <Knowledge />}
         {children}
       </main>
       <StatusBar />

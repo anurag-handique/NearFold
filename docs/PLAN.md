@@ -102,7 +102,7 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
-      migrations/             0001_init.sql to 0014_watching.sql
+      migrations/             0001_init.sql to 0015_code.sql
       tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
     protocol/                 messages between the app and the reading process
     extract-worker/           the separate process that reads documents
@@ -113,7 +113,7 @@ filepilot/
     schedule/ recent/          when a scan is due, and what is recent
     tables/ zip-read/ versions/ fields/ knowledge/   tables, ZIP files, versions, names and dates
     suggest/                                         names, tags and folders that a model suggests
-    code-map/                                        built, not used by the app yet
+    code-map/                                        projects, definitions and comments of code files
     rules/ watch/                                    file rules, and folders that are watched
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json

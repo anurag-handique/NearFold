@@ -346,6 +346,7 @@ export type AiTask =
   | { kind: "folders"; folderId: number; request: string; read: boolean }
   | { kind: "summariseFiles"; fileIds: number[] }
   | { kind: "summariseFolder"; folderId: number }
+  | { kind: "explain"; folderId: number }
   | { kind: "request"; text: string }
   | { kind: "rule"; text: string };
 export type SuggestedFolder = { number: number; name: string; path: string; exists: boolean; files: number };
