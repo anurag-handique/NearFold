@@ -99,6 +99,8 @@
     "allow-approve-extract",
     "allow-cancel-extract",
     "allow-get-extract-progress",
-    "allow-reveal-extracted"
+    "allow-reveal-extracted",
+    "allow-list-versions",
+    "allow-set-versions-apart"
   ]
 }

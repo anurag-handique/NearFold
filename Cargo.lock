@@ -2358,6 +2358,7 @@ dependencies = [
  "nearfold-storage-insights",
  "nearfold-tables",
  "nearfold-vector-search",
+ "nearfold-versions",
  "nearfold-zip-read",
  "rusqlite",
  "serde",

@@ -95,6 +95,8 @@ fn main() {
         "cancel_extract",
         "get_extract_progress",
         "reveal_extracted",
+        "list_versions",
+        "set_versions_apart",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

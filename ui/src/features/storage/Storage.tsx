@@ -16,6 +16,7 @@ import { Duplicates } from "./Duplicates";
 import { History } from "./History";
 import { OldAndEmpty } from "./OldAndEmpty";
 import { Similar } from "./Similar";
+import { Versions } from "./Versions";
 import { SpaceMap } from "./SpaceMap";
 import { Suggestions } from "./Suggestions";
 import { byFolder, byType } from "./uses";
@@ -26,6 +27,7 @@ const VIEWS = [
   ["largest", "Largest files"],
   ["duplicates", "Duplicates"],
   ["similar", "Similar"],
+  ["versions", "Versions"],
   ["old", "Old and empty"],
   ["suggestions", "Suggestions"],
   ["history", "History"],
@@ -37,7 +39,7 @@ export function Storage({ view, onView }: StorageProps) {
   const { roots } = useAppState();
   const addFolder = useAddFolder();
   const [pair, setPair] = useState<Pair | null>(null);
-  if (view === "similar" && pair) {
+  if ((view === "similar" || view === "versions") && pair) {
     return <Compare key={`${pair.left} ${pair.right}`} pair={pair} onClose={() => setPair(null)} />;
   }
   return (
@@ -61,6 +63,7 @@ export function Storage({ view, onView }: StorageProps) {
           {view === "largest" && <Largest />}
           {view === "duplicates" && <Duplicates />}
           {view === "similar" && <Similar onCompare={setPair} />}
+          {view === "versions" && <Versions onCompare={setPair} />}
           {view === "old" && <OldAndEmpty />}
           {view === "suggestions" && <Suggestions />}
           {view === "history" && <History />}

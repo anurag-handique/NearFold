@@ -265,6 +265,8 @@ export const tauriCore: Core = {
   cancelExtract: () => invoke("cancel_extract"),
   getExtractProgress: () => invoke("get_extract_progress"),
   revealExtracted: () => invoke("reveal_extracted"),
+  listVersions: (cursor) => invoke("list_versions", { cursor }),
+  setVersionsApart: (fileId, others, apart) => invoke("set_versions_apart", { fileId, others, apart }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

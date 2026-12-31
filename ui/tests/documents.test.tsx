@@ -1,3 +1,4 @@
+import type { FileRow } from "../src/bridge/types";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -73,4 +74,34 @@ test("chosen items of a ZIP are extracted only after the plan is approved", asyn
   expect(core.approved).toEqual([1]);
   await user.click(button("Show folder"));
   expect(core.revealed).toBe(1);
+});
+
+function versionFile(id: number, name: string): FileRow {
+  return { id, name, extension: "docx", size: 10, modifiedMs: 0, displayFolder: "D:/Work", cloudOnly: false } as FileRow;
+}
+
+function version(file: FileRow, marks: string[], other: number) {
+  return { file, marks, with: other, percent: 90, sameText: false, sameTitle: true, byPerson: false };
+}
+
+test("versions are shown with reasons, and one can be kept out and taken back", async () => {
+  const sample = new SampleCore({ folders: ["D:\\Documents"], settings: quiet });
+  sample.documents = new Map([[1, ["Text."]]]);
+  const { core, user } = await open(sample);
+  const [one, two] = [versionFile(1, "plan v1.docx"), versionFile(2, "plan final.docx")];
+  core.versions = {
+    items: [{ members: [version(one, ["v1"], two.id), version(two, ["final"], one.id)], more: 0, notes: [{ kind: "severalFinal" }] }],
+    nextCursor: null,
+  };
+  await user.click(button("Storage"));
+  await user.click(await screen.findByRole("radio", { name: "Versions" }));
+  await screen.findByText("More than one is named as final.");
+  screen.getByText(`About 90% of the wording of ${two.name}, same title`);
+  await expectAccessible();
+  await user.click(button(`${one.name} is not a version`));
+  await user.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(core.apart).toEqual([
+    [one.id, [two.id], true],
+    [one.id, [two.id], false],
+  ]);
 });

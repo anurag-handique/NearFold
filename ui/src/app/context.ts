@@ -8,7 +8,7 @@ import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "ask" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "ai" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
-export type StorageView = "types" | "largest" | "duplicates" | "similar" | "old" | "map" | "suggestions" | "history";
+export type StorageView = "types" | "largest" | "duplicates" | "similar" | "versions" | "old" | "map" | "suggestions" | "history";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
   | { name: "actions" }

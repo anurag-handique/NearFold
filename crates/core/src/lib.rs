@@ -44,6 +44,7 @@ mod tables;
 mod texts;
 mod transfer;
 mod types;
+mod versions;
 
 pub use automatic::{Clock, IdleTime};
 pub use engine::{Engine, Parts};
@@ -65,6 +66,7 @@ pub use scanner::{LookAround, Surroundings};
 pub use tables::{TableExport, TableList, TablePart, TableView};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
 pub use types::*;
+pub use versions::{VersionGroup, VersionMember, VersionNote};
 
 /// The name shown to people. The one place in the Rust code where it is written.
 pub const PRODUCT_NAME: &str = "Nearfold";

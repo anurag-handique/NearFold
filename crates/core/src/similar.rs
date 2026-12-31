@@ -139,6 +139,7 @@ pub fn add_missing(connection: &Connection, may_continue: impl Fn() -> bool) -> 
 pub struct Known {
     file: i64,
     name: String,
+    modified_ms: Option<i64>,
     text_hash: Vec<u8>,
     sketch: Vec<u64>,
 }
@@ -146,7 +147,7 @@ pub struct Known {
 /// Every document with enough text, the oldest first. Exact copies count once: Duplicates lists them.
 pub fn load(connection: &Connection) -> Result<Vec<Known>> {
     let mut select = connection.prepare_cached(
-        "SELECT f.id, f.name, p.text_hash, p.sketch, f.full_hash
+        "SELECT f.id, f.name, p.text_hash, p.sketch, f.full_hash, f.modified_ns / 1000000
          FROM document_prints p JOIN files f ON f.id = p.file_id
          WHERE p.words >= ?1 AND f.missing_ns IS NULL ORDER BY f.modified_ns, f.id",
     )?;
@@ -162,6 +163,7 @@ pub fn load(connection: &Connection) -> Result<Vec<Known>> {
         all.push(Known {
             file: row.get(0)?,
             name: row.get(1)?,
+            modified_ms: row.get(5)?,
             text_hash: row.get(2)?,
             sketch: sketch
                 .iter()
@@ -196,6 +198,49 @@ fn in_common(one: &[u64], other: &[u64]) -> usize {
         // Counted twice, because it is in both.
         200 * both / (seen + both)
     }
+}
+
+impl Known {
+    pub fn file(&self) -> nearfold_versions::File<'_> {
+        nearfold_versions::File {
+            id: self.file,
+            name: &self.name,
+            modified_ms: self.modified_ms,
+        }
+    }
+}
+
+/// Every two documents with enough in common, of those that share one of their smallest hashes.
+pub fn pairs(all: &[Known]) -> Vec<nearfold_versions::Pair> {
+    let mut by_hash: HashMap<u64, Vec<usize>> = HashMap::new();
+    let mut pairs = Vec::new();
+    for (at, document) in all.iter().enumerate() {
+        let smallest = &document.sketch[..document.sketch.len().min(LOOK_UP)];
+        let near: BTreeSet<usize> = smallest
+            .iter()
+            .filter_map(|hash| by_hash.get(hash))
+            .flatten()
+            .copied()
+            .collect();
+        for other in near {
+            let share = in_common(&all[other].sketch, &document.sketch);
+            if share >= LIKELY {
+                pairs.push(nearfold_versions::Pair {
+                    one: all[other].file,
+                    other: document.file,
+                    percent: ((share + 2) / 5 * 5).min(95) as u8,
+                    same_text: all[other].text_hash == document.text_hash,
+                });
+            }
+        }
+        for hash in smallest {
+            let known = by_hash.entry(*hash).or_default();
+            if known.len() < CROWD {
+                known.push(at);
+            }
+        }
+    }
+    pairs
 }
 
 pub struct Group {
@@ -395,6 +440,7 @@ mod tests {
             .map(|at: usize| Known {
                 file: at as i64,
                 name: String::new(),
+                modified_ms: None,
                 text_hash: at.to_le_bytes().to_vec(),
                 sketch: sketch(&(words(0..20) + &words(at / 2 * 1000..at / 2 * 1000 + 300))),
             })

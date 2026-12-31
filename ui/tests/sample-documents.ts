@@ -1,4 +1,5 @@
-import type { DocumentsCore, ExtractPlan, ExtractReport, TableList } from "../src/bridge/documents";
+import type { Page } from "../src/bridge/types";
+import type { DocumentsCore, ExtractPlan, ExtractReport, TableList, VersionGroup } from "../src/bridge/documents";
 
 /** The part of the made-up core that answers about single documents. */
 export class SampleDocuments implements DocumentsCore {
@@ -64,6 +65,12 @@ export class SampleDocuments implements DocumentsCore {
   getExtractProgress = async () => null;
   revealExtracted = async () => {
     this.revealed += 1;
+  };
+  versions: Page<VersionGroup> = { items: [], nextCursor: null };
+  apart: [number, number[], boolean][] = [];
+  listVersions = async () => this.versions;
+  setVersionsApart = async (fileId: number, others: number[], apart: boolean) => {
+    this.apart.push([fileId, others, apart]);
   };
   listTables = async () => this.tables;
   exportTable = async (_: number, number: number) => {

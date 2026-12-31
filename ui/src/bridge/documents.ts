@@ -1,3 +1,5 @@
+import type { FileRow, Page } from "./types";
+
 /** The start of one table. Everything in it is plain text from the document. */
 export type TableView = {
   /** Counted from 1 in the file. */
@@ -37,7 +39,27 @@ export type DocumentsCore = {
   /** Null when nothing is being extracted. */
   getExtractProgress(): Promise<{ bytes: number; total: number } | null>;
   revealExtracted(): Promise<void>;
+  listVersions(cursor?: string): Promise<Page<VersionGroup>>;
+  /** `apart` false takes it back. */
+  setVersionsApart(fileId: number, others: number[], apart: boolean): Promise<void>;
 };
+
+export type VersionMember = {
+  file: FileRow;
+  /** What the name says, such as "v2" or "final". */
+  marks: string[];
+  with: number;
+  /** Null when only the person's decision joined them. */
+  percent: number | null;
+  sameText: boolean;
+  sameTitle: boolean;
+  byPerson: boolean;
+};
+export type VersionNote =
+  | { kind: "numberAndDate"; highest: number; newest: number }
+  | { kind: "changedAfterFinal"; last: number; newer: number }
+  | { kind: "severalFinal" };
+export type VersionGroup = { members: VersionMember[]; more: number; notes: VersionNote[] };
 
 export type SkippedItem = {
   name: string;

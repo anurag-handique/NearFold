@@ -19,6 +19,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0009_meaning.sql"),
     include_str!("../../migrations/0010_automatic.sql"),
     include_str!("../../migrations/0011_inside_zip.sql"),
+    include_str!("../../migrations/0012_versions.sql"),
 ];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.

@@ -19,6 +19,7 @@ nearfold-schedule = { path = "../schedule" }
 nearfold-storage-insights = { path = "../storage-insights" }
 nearfold-tables = { path = "../tables" }
 nearfold-vector-search = { path = "../vector-search" }
+nearfold-versions = { path = "../versions" }
 nearfold-zip-read = { path = "../zip-read" }
 rusqlite = { version = "0.44.0", features = ["bundled", "functions"] }
 serde = { version = "1.0.230", features = ["derive"] }

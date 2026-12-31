@@ -2,7 +2,8 @@
 
 use super::{App, on_this_pc};
 use nearfold_core::{
-    ExtractPlan, ExtractProgress, ExtractReport, Result, SystemLauncher, TableExport, TableList,
+    ExtractPlan, ExtractProgress, ExtractReport, Page, Result, SystemLauncher, TableExport,
+    TableList, VersionGroup,
 };
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;
@@ -79,4 +80,19 @@ pub fn get_extract_progress(app: State<'_, App>) -> Result<Option<ExtractProgres
 #[command(async)]
 pub fn reveal_extracted(app: State<'_, App>) -> Result<()> {
     app.engine()?.reveal_extracted(&SystemLauncher)
+}
+
+#[command(async)]
+pub fn list_versions(app: State<'_, App>, cursor: Option<String>) -> Result<Page<VersionGroup>> {
+    app.engine()?.list_versions(cursor.as_deref())
+}
+
+#[command(async)]
+pub fn set_versions_apart(
+    app: State<'_, App>,
+    file_id: i64,
+    others: Vec<i64>,
+    apart: bool,
+) -> Result<()> {
+    app.engine()?.set_versions_apart(file_id, &others, apart)
 }

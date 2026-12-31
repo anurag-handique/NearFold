@@ -49,6 +49,8 @@ struct Saved {
     links: (Vec<(i64, i64, i64)>, bool),
     notes: (Vec<Note>, bool),
     private: (Vec<String>, bool),
+    /// Two marked files and whether they belong together.
+    versions: (Vec<(i64, i64, bool)>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -136,6 +138,13 @@ fn read(path: &Path) -> Result<Saved> {
                 &old,
                 "SELECT id, bookmarked_ns, note, noted_ns FROM marked_files",
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        }),
+        versions: since(12, version, || {
+            rows(
+                &old,
+                "SELECT one_id, other_id, together FROM version_decisions",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
         }),
         private: since(10, version, || {
@@ -260,6 +269,14 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
             *link,
         )?;
     }
+    for decision in &saved.versions.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO version_decisions (one_id, other_id, together)
+             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM marked_files WHERE id = ?1)
+                 AND EXISTS (SELECT 1 FROM marked_files WHERE id = ?2)",
+            *decision,
+        )?;
+    }
     transaction.execute(
         "INSERT OR IGNORE INTO app_settings VALUES ('index.ready', 'yes')",
         [],
@@ -277,6 +294,7 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
             && saved.groups.1
             && saved.marked.1
             && saved.links.1
-            && saved.notes.1,
+            && saved.notes.1
+            && saved.versions.1,
     })
 }
