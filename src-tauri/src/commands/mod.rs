@@ -3,6 +3,7 @@
 
 pub mod automatic;
 pub mod documents;
+pub mod vault;
 
 use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Task, WorkView};
 use crate::hardware::ThisPc;

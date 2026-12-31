@@ -186,7 +186,7 @@ folder except its own folder of made-up files.
 - [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. In the app: from Recent and from a search without results. It knows only what scans noticed since this version. Not tried on Windows yet.
 - [ ] **ADV-03 Document health checks** (could, AI). Worded as checks, not legal or financial advice. Needs DOC-09. In the app: Knowledge, Health checks. The list is not saved. Not tried on Windows or on real documents.
 - [ ] **ADV-04 Plain-language automation rules** (could, AI). Visible, editable and previewable before activation. Needs ORG-06, ADV-01. In the app: the model only fills in the form for a new rule and says what it was unsure of. The person checks, previews and saves it, turned off. Checked on Linux with made-up model answers only: no real model has done this yet, and nobody has tried it on Windows.
-- [ ] **ADV-05 Encrypted vault, app lock and encrypted backup** (could, SAFE). Has its own threat model and recovery-key flow first. Needs PRV-02.
+- [ ] **ADV-05 Encrypted vault, app lock and encrypted backup** (could, SAFE). Has its own threat model and recovery-key flow first. Needs PRV-02. In the app: the vault under Privacy, with a password and a recovery key shown once, text preview, saving a copy, and deleting the original only after the copy was checked and with a second approval; and a lock screen that opens with the vault's password. Stopped at every step in tests on Linux, no file was lost. Missing: the encrypted backup of the index, and the outside review that D-17 asks for before a release. Not tried on Windows or by hand.
 
 ## Stage 7: Public release
 

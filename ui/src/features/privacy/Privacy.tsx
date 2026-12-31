@@ -2,6 +2,7 @@ import { FileDown, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toAppError } from "../../bridge/core";
 import type { PrivacyStatus } from "../../bridge/types";
+import { Vault } from "./Vault";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import { Button, Line, Message, Panel, Status } from "../../shared/controls";
 import { formatCount, formatSize } from "../../shared/format";
@@ -52,6 +53,7 @@ export function Privacy() {
           </Message>
         </Panel>
       )}
+      <Vault />
       <div className="columns">
         {status && (
           <>

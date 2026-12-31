@@ -39,6 +39,7 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Suggestions, summaries and requests](17-suggestions-and-summaries.md) | 10 |
 | [Code](18-code.md) | 6 |
 | [Knowledge graph](19-graph.md) | 6 |
+| [Vault and lock screen](20-vault.md) | 12 |
 
 ## Merged on 31 December 2026 without a trial build
 

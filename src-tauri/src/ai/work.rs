@@ -890,7 +890,8 @@ mod tests {
                 .unwrap()
                 .items;
             // The text is read in a job of its own, a moment after the scan.
-            let read = files.is_empty() || jobs.iter().any(|job| job.kind == JobKind::Texts);
+            let read = files.iter().all(|(name, _)| !name.ends_with(".txt"))
+                || jobs.iter().any(|job| job.kind == JobKind::Texts);
             (read && jobs.iter().all(|job| job.state == JobState::Completed)).then_some(())
         });
         engine

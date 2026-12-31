@@ -167,6 +167,20 @@ pub fn move_held(file: &File, from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Opens a file to read it once more and then delete it. Here another program can still change it meanwhile.
+pub fn take_to_delete(path: &Path) -> io::Result<(File, PathBuf)> {
+    open_to_read(path)
+}
+
+/// Deletes a file from `take_to_delete`, for good. The name is checked against the open file right before, but
+/// Linux leaves a short gap between the two.
+pub fn delete_held(file: File, path: &Path) -> io::Result<()> {
+    if file_id(&fs::symlink_metadata(path)?) != file_id(&file.metadata()?) {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    fs::remove_file(path)
+}
+
 /// Opens a file for reading only. Also gives its true path. Refuses a link and anything that is not an
 /// ordinary file.
 pub fn open_to_read(path: &Path) -> io::Result<(File, PathBuf)> {

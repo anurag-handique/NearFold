@@ -11,6 +11,7 @@ import { Grouping } from "../collections/Grouping";
 import { Extract } from "../documents/Extract";
 import { Facts } from "../knowledge/Facts";
 import { Tables } from "../documents/Tables";
+import { VaultDialog } from "../privacy/VaultDialogs";
 import { Confirm } from "./Confirm";
 import { ExportData, ExportReport } from "./Export";
 import { QuickActions } from "./QuickActions";
@@ -66,6 +67,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <Suggest file={dialog.file} onClose={close} />;
     case "summary":
       return <SummaryDialog file={dialog.file} onClose={close} />;
+    case "vault":
+      return <VaultDialog step={dialog.step} onClose={close} />;
     case "extract":
       return <Extract plan={dialog.plan} onClose={close} />;
   }

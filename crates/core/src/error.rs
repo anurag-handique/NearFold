@@ -17,6 +17,8 @@ pub enum ErrorCode {
     NotOpenable,
     IndexDamaged,
     IndexTooNew,
+    /// The window is locked. Nothing can be shown until the person unlocks it.
+    Locked,
     Internal,
 }
 

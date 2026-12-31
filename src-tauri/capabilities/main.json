@@ -132,6 +132,27 @@
     "allow-turn-rule-on",
     "allow-turn-rule-off",
     "allow-get-rule-suggestions",
-    "allow-dismiss-rule-files"
+    "allow-dismiss-rule-files",
+    "allow-get-lock",
+    "allow-unlock-app",
+    "allow-lock-app",
+    "allow-set-app-lock",
+    "allow-still-here",
+    "allow-get-vault",
+    "allow-create-vault",
+    "allow-choose-vault",
+    "allow-forget-vault",
+    "allow-confirm-recovery",
+    "allow-unlock-vault",
+    "allow-lock-vault",
+    "allow-set-vault-idle",
+    "allow-change-vault-password",
+    "allow-new-recovery-key",
+    "allow-add-to-vault",
+    "allow-cancel-vault-work",
+    "allow-remove-original",
+    "allow-read-vault-text",
+    "allow-save-vault-copy",
+    "allow-remove-from-vault"
   ]
 }
