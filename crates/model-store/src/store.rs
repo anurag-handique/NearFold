@@ -22,12 +22,19 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const MODEL: &str = "model.gguf";
 const RECORD: &str = "record.json";
 /// Left free after an import, because a full system disk makes a PC unusable.
-const RESERVE: u64 = 1 << 30;
+pub const RESERVE: u64 = 1 << 30;
 const CHUNK: usize = 1 << 20;
 /// Written data goes to the disk this often, so that cancelling never waits for gigabytes.
 const FLUSH_EVERY: u64 = 256 << 20;
 /// More folders than this are not looked at.
 const MAX_LISTED: usize = 10_000;
+
+fn now() -> Option<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|time| u64::try_from(time.as_millis()).ok())
+}
 
 /// Disk space, in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +178,11 @@ impl Store {
         Ok(store)
     }
 
+    /// Bytes free where the models are, or `None` if the system does not say.
+    pub fn free_space(&self) -> Option<u64> {
+        nearfold_hardware::disk(&self.models).free
+    }
+
     /// Reads the start of the chosen file and compares its size with the free space. Changes nothing.
     pub fn examine(&self, file: &Path) -> Result<Preview> {
         let source = std::path::absolute(file).map_err(|_| Error::NotFound)?;
@@ -237,8 +249,7 @@ impl Store {
             return Err(Error::Changed);
         }
         drop(copy);
-
-        let mut model = Model {
+        let model = Model {
             id,
             file_name: preview.file_name.clone(),
             title: header.title,
@@ -248,15 +259,66 @@ impl Store {
                 Some(_) => ChecksumStatus::Matched,
                 None => ChecksumStatus::Unknown,
             },
-            imported_at: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .ok()
-                .and_then(|time| u64::try_from(time.as_millis()).ok()),
+            imported_at: now(),
         };
+        self.place(staged, model, cancelled, progress)
+    }
+
+    /// Takes a file that Nearfold itself downloaded into its own folder, on the same disk as the
+    /// store, so that it is moved and no second copy is needed. It is read and compared with
+    /// `expected` first. A file that does not match is deleted. A cancelled check leaves it in place.
+    pub fn adopt(
+        &self,
+        file: &Path,
+        name: &str,
+        expected: Checksum,
+        cancelled: &dyn Fn() -> bool,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<Imported> {
+        self.check_folders()?;
+        let _lock = self.lock()?;
+        self.clean_up();
+        let (mut source, version) = source::open(file)?;
+        let found = checksum(&mut source, version.size, cancelled, progress)?;
+        if found != Some(expected) {
+            drop(source);
+            fs::remove_file(file).map_err(store_failed)?;
+            return Err(Error::ChecksumMismatch);
+        }
+        source.rewind().map_err(store_failed)?;
+        let header = gguf::read(&mut source)?;
+        if Version::of(&source)? != version {
+            return Err(Error::Changed);
+        }
+        drop(source);
+        let staged = Staged::new(&self.incoming)?;
+        rename(file, &staged.folder.join(MODEL))?;
+        let model = Model {
+            id: expected,
+            file_name: gguf::clean(name).unwrap_or_else(|| "unknown".to_owned()),
+            title: header.title,
+            size: version.size,
+            licence: header.licence,
+            expected_checksum: ChecksumStatus::Matched,
+            imported_at: now(),
+        };
+        self.place(staged, model, cancelled, progress)
+    }
+
+    /// Puts a staged and checked model into the list.
+    fn place(
+        &self,
+        staged: Staged,
+        mut model: Model,
+        cancelled: &dyn Fn() -> bool,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<Imported> {
+        let id = model.id;
+        let matched = model.expected_checksum == ChecksumStatus::Matched;
         let place = self.folder_of(id);
         if fs::symlink_metadata(&place).is_ok() {
             if let Some(mut found) = self.intact(id, cancelled, progress)? {
-                if expected.is_some() && found.expected_checksum == ChecksumStatus::Unknown {
+                if matched && found.expected_checksum == ChecksumStatus::Unknown {
                     found.expected_checksum = ChecksumStatus::Matched;
                     write_record(&staged.folder, &found)?;
                     rename(&staged.folder.join(RECORD), &place.join(RECORD))?;

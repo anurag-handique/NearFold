@@ -136,6 +136,9 @@ export type Core = DocumentsCore & {
   /** Copies the chosen file in the background; `getAiStatus` says how far it is. */
   addModel(chosenId: number): Promise<void>;
   cancelAddingModel(): Promise<void>;
+  /** Uses the network. Downloads one model of the list in the background, or goes on with it. */
+  downloadModel(modelId: string): Promise<void>;
+  discardDownload(modelId: string): Promise<void>;
   /** Deletes Nearfold's own copy, never the file it came from. */
   removeModel(modelId: string): Promise<void>;
   /** Null when this version cannot search by meaning. */
@@ -235,6 +238,8 @@ export const tauriCore: Core = {
   chooseModel: () => invoke("choose_model"),
   addModel: (chosenId) => invoke("add_model", { chosenId }),
   cancelAddingModel: () => invoke("cancel_adding_model"),
+  downloadModel: (modelId) => invoke("download_model", { modelId }),
+  discardDownload: (modelId) => invoke("discard_download", { modelId }),
   removeModel: (modelId) => invoke("remove_model", { modelId, confirm: true }),
   getMeaningSummary: () => invoke("get_meaning_summary"),
   prepareMeaning: () => invoke("prepare_meaning"),

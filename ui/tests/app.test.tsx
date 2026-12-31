@@ -1138,16 +1138,16 @@ test("a model file is added after the person saw what it is, and search by meani
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Settings" }));
   await user.click(button("AI"));
-  expect(screen.getAllByText("Not added")).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: /^Download / })).toHaveLength(3);
   await user.click(screen.getByRole("switch", { name: "Search by meaning" }));
   await screen.findByText("A model for search is missing");
   await expectAccessible();
-  await user.click(button("Add a model file…"));
+  await user.click(button("Add a file you already have…"));
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("ai-models");
   expect(core.ai?.adding).toBeNull();
   await user.click(button("Add model"));
-  await screen.findByText(/^Copying nomic/);
+  await screen.findByRole("progressbar", { name: "Copying nomic-embed-text-v2-moe" });
   await screen.findByText("1 of 1 document ready", undefined, { timeout: 5000 });
   expect(screen.getAllByText("Added")).toHaveLength(1);
   await user.type(screen.getByRole("textbox", { name: "Search files by name or folder" }), "elevator");
@@ -1161,6 +1161,25 @@ test("a model file is added after the person saw what it is, and search by meani
   await waitFor(() => expect(core.ai?.models.some((model) => model.here)).toBe(false));
   await user.click(rail().getByRole("button", { name: "Files" }));
   await screen.findByText("Search by meaning is not ready");
+});
+
+test("a model is downloaded only after the person agreed, and a stopped download goes on", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  await expectAccessible();
+  await user.click(button("Download Gemma 4 E2B"));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("Hugging Face");
+  expect(dialog.textContent).toContain("Apache-2.0");
+  expect(core.ai?.adding).toBeNull();
+  await user.click(button("Download"));
+  await user.click(await screen.findByRole("button", { name: "Stop Gemma 4 E2B" }));
+  await user.click(await screen.findByRole("button", { name: "Resume Gemma 4 E2B" }));
+  await user.click(button("Download"));
+  await screen.findByText("Added", undefined, { timeout: 5000 });
 });
 
 function withQuestions(...models: string[]) {
@@ -1223,7 +1242,7 @@ test("asking needs a model for answers, not one for search", async () => {
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Ask" }));
   await user.click(button("Open AI settings"));
-  screen.getByRole("heading", { name: "Model files" });
+  screen.getByRole("heading", { name: "Models" });
 });
 
 const map = () => within(screen.getByRole("group", { name: "Space map, largest first" }));

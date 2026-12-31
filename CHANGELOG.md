@@ -32,7 +32,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
   undo it. Files never move to another drive.
 - If you switch it on and add a model file yourself, search documents by meaning, and ask questions about them. The
   model runs on your computer without internet access. Each answer shows its sources and is held back when they do not
-  support it, but it can still be wrong. Nothing is downloaded, and everything else works without a model.
+  support it, but it can still be wrong. A model is downloaded only when you press Download and agree, and everything else works without a model.
 - Show the tables of Word, Excel and CSV files and save one as CSV. Search the text of documents inside ZIP
   files, and extract a ZIP file into a new folder after seeing the plan.
 - See likely versions of a document, with the reason for each, and the names, dates and amounts in your documents,

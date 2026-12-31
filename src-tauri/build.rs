@@ -64,6 +64,8 @@ fn main() {
         "get_ai_status",
         "choose_model",
         "add_model",
+        "download_model",
+        "discard_download",
         "cancel_adding_model",
         "remove_model",
         "get_meaning_summary",

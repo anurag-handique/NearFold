@@ -64,8 +64,20 @@ index file, such as an old backup of it, can then read that text, even after the
 
 ## Network
 
-The app's own code opens no connections and has no update check or telemetry. The AI programs talk to each other
+The app has no update check and no telemetry. Its own code opens a connection for one thing: downloading an AI
+model after the person pressed **Download** and agreed (`crates/model-download`, D-19). Nothing else starts it, not
+the start of the app, not switching AI on, not a document or a question. The AI programs talk to each other
 over a local connection with an access key: a socket file on Linux, `127.0.0.1` inside the AppContainer on Windows. The web component that shows the
 window did contact Microsoft by itself on Windows, until it was started with its network use switched off. The
 measurements, before and after, are in [NETWORK.md](NETWORK.md). The switches are Chromium's and not promised to
 last, so the check has to be repeated for each release and after larger WebView2 updates.
+
+### Downloading a model
+
+| Threat | Control |
+|---|---|
+| A wrong, changed or harmful file | The SHA-256 is compared with the shipped list before the file is used; a file that does not match is deleted. The runner checks it again each time it opens it |
+| Another address, chosen by a document, the interface or a redirect | The addresses are fixed in the program and the interface gives only a model's ID. Redirects are followed only over HTTPS to `huggingface.co` and `hf.co` hosts |
+| Something about the person is sent | The request names the model file only. No account, cookie or identifier, and the program name is not sent. The site sees the PC's internet address and the time, as with any download, and which model was asked for |
+| A connection is read or changed on the way | HTTPS with the system's TLS and certificates |
+| A server that sends too much, too little or nothing | Stopped above the model's size; given up after a minute of silence; the free disk space is looked at first |

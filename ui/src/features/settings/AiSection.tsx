@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Download } from "lucide-react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { AiModel } from "../../bridge/types";
 import { Button, Line, Panel, Progress, Status, Switch } from "../../shared/controls";
@@ -6,7 +6,7 @@ import { formatCount, formatNumber, formatSize } from "../../shared/format";
 import { SETTINGS } from "../../shared/settings";
 import { SettingLine } from "./Settings";
 
-/** Everything here is off until the person switches it on and adds a model file. */
+/** Everything here is off until the person switches it on and gets a model file. */
 export function AiSection() {
   const { store, go } = useApp();
   const { ai, meaning } = useAppState();
@@ -39,7 +39,7 @@ export function AiSection() {
                   detail={meaning.ready < meaning.documents ? "This goes on in the background. See Activity." : undefined}
                 />
               ) : (
-                <Line title="A model for search is missing" detail="Add one below" />
+                <Line title="A model for search is missing" detail="Download one below" />
               ))}
           </Panel>
           <p className="small muted">Switching it off removes what was prepared from the index at once.</p>
@@ -55,7 +55,7 @@ export function AiSection() {
           />
           {asking.value === "on" && (
             <>
-              {answers.length === 0 && <Line title="A model for answers is missing" detail="Add one below" />}
+              {answers.length === 0 && <Line title="A model for answers is missing" detail="Download one below" />}
               {answers.length > 1 && <SettingLine setting="assistant.model" control="select" />}
               <SettingLine setting="assistant.style" control="segments" />
               {answers.length > 0 && (
@@ -74,6 +74,11 @@ export function AiSection() {
   );
 }
 
+const GROUPS = [
+  ["answers", "For answers"],
+  ["search", "For search by meaning"],
+] as const;
+
 function Models({ models }: { models: readonly AiModel[] }) {
   const { store, showDialog } = useApp();
   const { ai } = useAppState();
@@ -86,62 +91,88 @@ function Models({ models }: { models: readonly AiModel[] }) {
   return (
     <section className="group">
       <div className="spread">
-        <h2>Model files</h2>
-        <Button small icon={Plus} disabled={Boolean(adding)} onClick={choose}>
-          Add a model file…
+        <h2>Models</h2>
+        <Button look="link" disabled={Boolean(adding)} onClick={choose}>
+          Add a file you already have…
         </Button>
       </div>
-      <Panel>
-        {adding && (
-          <>
-            <Line
-              title={`${adding.checking ? "Checking" : "Copying"} ${adding.name}`}
-              detail={`${formatSize(adding.done)} of ${formatSize(adding.total)}`}
-            >
-              <Button small onClick={() => void store.cancelAddingModel()}>
-                Cancel
-              </Button>
-            </Line>
-            <Progress label={`Adding ${adding.name}`} paused={false} share={adding.done / adding.total} />
-          </>
-        )}
-        {ai?.problem && (
+      {ai?.problem && (
+        <Panel>
           <Line title={<Status tone="warning">The model was not added</Status>} detail={ai.problem} />
-        )}
-        {models.map((model) => (
-          <Line
-            key={model.id}
-            title={model.name}
-            detail={
-              <>
-                {`For ${model.purpose === "search" ? "search by meaning" : "answers"}. ${formatSize(model.size)}, ${model.licence}, ${model.maker}. File: `}
-                <span className="path">{model.file}</span>
-              </>
-            }
-          >
-            {model.broken ? (
-              <Status tone="warning">Damaged</Status>
-            ) : model.here ? (
-              <Status tone="good">Added</Status>
-            ) : (
-              <span className="muted">Not added</span>
-            )}
-            {(model.here || model.broken) && (
-              <Button
-                small
-                aria-label={`Remove ${model.name}`}
-                onClick={() => showDialog({ name: "removeModel", model })}
-              >
-                Remove…
-              </Button>
-            )}
-          </Line>
-        ))}
-      </Panel>
+        </Panel>
+      )}
+      {GROUPS.map(([purpose, title]) => (
+        <Panel key={purpose} title={title}>
+          {models
+            .filter((model) => model.purpose === purpose)
+            .map((model) => (
+              <Model key={model.id} model={model} />
+            ))}
+        </Panel>
+      ))}
       <p className="small muted">
-        Nearfold never downloads a model. Get one of these files yourself, then add it here. Any other file is refused,
-        because a model file can be made to do harm.
+        Nearfold uses the network only when you press Download here. Every file is compared with the tested one before
+        use, and any other file is refused, because a model file can be made to do harm.
       </p>
     </section>
+  );
+}
+
+const STAGES = { downloading: "Downloading", copying: "Copying", checking: "Checking" } as const;
+
+function Model({ model }: { model: AiModel }) {
+  const { store, showDialog } = useApp();
+  const { ai } = useAppState();
+  const now = ai?.adding?.name === model.name ? ai.adding : null;
+  const busy = Boolean(ai?.adding);
+  const stopped = !model.here && model.partial > 0;
+  const about = `${formatSize(model.size)} · ${model.licence} · ${model.maker}`;
+  let detail = about;
+  if (now) detail = `${STAGES[now.stage]}, ${formatSize(now.done)} of ${formatSize(now.total)}`;
+  else if (stopped) detail = `${about} · ${formatSize(model.partial)} downloaded`;
+  else if (!model.here && !model.site) detail = `${about} · add the file yourself: ${model.file}`;
+  return (
+    <>
+      <Line title={model.name} detail={detail}>
+        {now ? (
+          <Button small aria-label={`Stop ${model.name}`} onClick={() => void store.cancelAddingModel()}>
+            {now.stage === "downloading" ? "Pause" : "Cancel"}
+          </Button>
+        ) : model.broken ? (
+          <Status tone="warning">Damaged</Status>
+        ) : model.here ? (
+          <Status tone="good">Added</Status>
+        ) : null}
+        {!now && !model.here && model.site && (
+          <Button
+            small
+            look="main"
+            icon={Download}
+            disabled={busy}
+            aria-label={`${stopped ? "Resume" : "Download"} ${model.name}`}
+            onClick={() => showDialog({ name: "downloadModel", model })}
+          >
+            {stopped ? "Resume" : "Download"}
+          </Button>
+        )}
+        {!now && !model.here && !model.site && !model.broken && <span className="muted">Not added</span>}
+        {!now && stopped && (
+          <Button
+            small
+            disabled={busy}
+            aria-label={`Discard the download of ${model.name}`}
+            onClick={() => void store.discardDownload(model.id)}
+          >
+            Discard
+          </Button>
+        )}
+        {!now && (model.here || model.broken) && (
+          <Button small aria-label={`Remove ${model.name}`} onClick={() => showDialog({ name: "removeModel", model })}>
+            Remove…
+          </Button>
+        )}
+      </Line>
+      {now && <Progress label={`${STAGES[now.stage]} ${model.name}`} paused={false} share={now.done / now.total} />}
+    </>
   );
 }

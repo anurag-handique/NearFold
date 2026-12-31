@@ -82,6 +82,8 @@ fn main() {
             commands::get_ai_status,
             commands::choose_model,
             commands::add_model,
+            commands::download_model,
+            commands::discard_download,
             commands::cancel_adding_model,
             commands::remove_model,
             commands::get_meaning_summary,
@@ -256,7 +258,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 104);
+        assert_eq!(permissions.len(), 106);
         assert!(capability.get("remote").is_none());
     }
 

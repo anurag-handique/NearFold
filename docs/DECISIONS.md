@@ -110,7 +110,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Trade-offs:** User-supplied means no network code. In-app is much easier for ordinary users.
 - **Licence, platform and speed:** In-app download must be off by default, resumable and checksum-verified.
 - **Recommendation:** User-supplied first, then in-app within the same stage.
-- **Built so far:** The person picks a file that is on the shipped list. There is no download in the app.
+- **Built so far:** Both. The person picks a file that is on the shipped list, or downloads it (D-19).
 - **Needed by:** Stage 3.
 
 ## D-10 Archive formats
@@ -188,3 +188,12 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - [Current Piper repository](https://github.com/OHF-Voice/piper1-gpl)
 - [openWakeWord licence section](https://github.com/dscripka/openWakeWord#license)
 - [ocrs](https://github.com/robertknight/ocrs)
+
+## D-19 Downloading models inside the app
+
+- **Chosen:** By the owner, 31 December 2026: each model on the list has a Download button. Adding a file by hand stays.
+- **Cost:** This is the first time the app's own code uses the network.
+- **How it stays private:** Nothing is fetched until the person presses Download and agrees to the dialog, which shows the size, licence and site. There is no setting that allows downloads in advance, and no automatic download or update.
+- **Where from:** Fixed addresses in the program: the publisher's repository on Hugging Face at one fixed version (Unsloth for Gemma 4 E2B and Qwen3.5 4B, Nomic AI for the search model). The sizes and SHA-256 of all four files were compared with the shipped list on 31 December 2026 and match.
+- **Not tried:** The 8-bit search model has never been run by us, and the 0.3 threshold of search by meaning was set with the 16-bit file.
+- **Built with:** `ureq` with the system's TLS, in `crates/model-download`.
