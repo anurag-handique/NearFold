@@ -285,6 +285,11 @@ pub fn pause(record: &mut Record, time: Time, seconds: Option<i64>) {
     };
 }
 
+/// Whether the person's pause still lasts.
+pub fn is_paused(record: &Record, time: Time) -> bool {
+    paused(record.pause, time.utc)
+}
+
 pub fn resume(record: &mut Record) {
     record.pause = Pause::Not;
 }

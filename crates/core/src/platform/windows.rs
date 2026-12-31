@@ -698,6 +698,21 @@ pub fn surroundings() -> Surroundings {
     }
 }
 
+/// Seconds since the last key press or mouse move in this session.
+#[allow(unsafe_code)]
+pub fn idle_seconds() -> Option<i64> {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: the call only writes to `last`, which says how large it is. The other one takes nothing.
+    let (known, now) = unsafe { (GetLastInputInfo(&mut last) != 0, GetTickCount()) };
+    // Both count milliseconds and begin again at zero every 49 days.
+    known.then(|| i64::from(now.wrapping_sub(last.dwTime) / 1000))
+}
+
 /// Lowers the priority of this thread. Windows gives a busy app in front its turn first.
 pub fn set_priority(mode: Mode) {
     use windows_sys::Win32::System::Threading::{

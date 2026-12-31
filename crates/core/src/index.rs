@@ -1,20 +1,23 @@
 //! One open index: folders, scans, search and settings.
 
+use crate::automatic;
 use crate::compare;
 use crate::copies::{self, Peek};
 use crate::db;
 use crate::empty;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
+use crate::file_rules;
 use crate::groups;
 use crate::insights;
-use crate::jobs::{Active, Queue, running};
+use crate::jobs::{Active, Origin, Queue, running};
 use crate::log::{Event, Log};
 use crate::meaning::{self, MeaningModel};
 use crate::opening;
 use crate::organise::{self, Draft};
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
+use crate::recent;
 use crate::saved;
 use crate::scanner::{Pace, Wish, lock};
 use crate::search;
@@ -24,18 +27,19 @@ use crate::storage;
 use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
-    Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails,
-    FileGroup, FileRow, FoundText, GroupFile, GroupKind, ImportPreview, JobKind, JobState,
-    LooseFolder, MeaningSummary, Page, PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch,
-    ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageHistory, SuggestionEntry,
-    TextPage, TextSummary, WindowPlace,
+    AutomaticStatus, Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion,
+    FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText, GroupFile, GroupKind,
+    ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page, PrivacyStatus,
+    RecentFiles, Root, RootStatus, RuleChoices, RuleFolder, SavedChoices, SavedSearch, ScanError,
+    ScanJob, SearchQuery, SimilarGroup, SortBy, StorageHistory, SuggestionEntry, TextPage,
+    TextSummary, WindowPlace,
 };
 use nearfold_storage_insights::cleanup::{Kind as SuggestionKind, Suggestion};
 use nearfold_storage_insights::map::{Level as SpaceLevel, SpaceMap};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 const PAGE: i64 = 100;
@@ -102,15 +106,7 @@ impl Index {
 
     /// Runs a change, asking a running scan to make room for it.
     fn change<T>(&self, action: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        struct Waiting<'a>(&'a AtomicUsize);
-        impl Drop for Waiting<'_> {
-            fn drop(&mut self) {
-                self.0.fetch_sub(1, Ordering::Release);
-            }
-        }
-        let waiting = &self.queue.shared.waiting;
-        waiting.fetch_add(1, Ordering::Release);
-        let _waiting = Waiting(waiting);
+        let _room = self.queue.shared.make_room();
         action(&lock(&self.main))
     }
 
@@ -159,7 +155,7 @@ impl Index {
         let mut select = connection.prepare_cached(
             "SELECT r.id, r.path, r.status, r.last_scan_ns,
                     (SELECT count(*) FROM directories d JOIN files f ON f.dir_id = d.id
-                     WHERE d.root_id = r.id AND f.missing_ns IS NULL)
+                     WHERE d.root_id = r.id AND f.missing_ns IS NULL), r.watched
              FROM scan_roots r ORDER BY r.path COLLATE NOCASE",
         )?;
         let rows = select.query_map([], |row| {
@@ -174,6 +170,7 @@ impl Index {
                 },
                 last_scan_ms: row.get::<_, Option<i64>>(3)?.map(to_ms),
                 files: row.get(4)?,
+                watched: row.get(5)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -223,6 +220,7 @@ impl Index {
         // Its measurements go at once, not only after the next scan.
         self.queue.shared.record_history(&lock(&self.reader));
         self.log.write(Event::RootRemoved { root: id });
+        self.queue.shared.automatic.reload();
         Ok(())
     }
 
@@ -253,13 +251,17 @@ impl Index {
                 "INSERT INTO exclusions (root_id, kind, pattern) VALUES (?1, ?2, ?3)",
                 (root, kind.as_str(), &pattern),
             )?;
+            let id = connection.last_insert_rowid();
+            // The lists of recent and former places must not go on naming what is skipped now.
+            recent::forget_hidden(connection, &self.queue.shared.system)?;
             Ok(Exclusion {
-                id: connection.last_insert_rowid(),
+                id,
                 root_id: root,
                 kind,
                 pattern,
             })
         })
+        .inspect(|_| self.queue.shared.automatic.reload())
     }
 
     pub fn remove_exclusion(&self, id: i64) -> Result<()> {
@@ -272,6 +274,107 @@ impl Index {
                 _ => Ok(()),
             }
         })
+        .inspect(|()| self.queue.shared.automatic.reload())
+    }
+
+    // Scans that start by themselves, and what comes from them
+
+    /// Has a folder scanned by itself when something in it changes.
+    pub fn set_watched(&self, id: i64, on: bool) -> Result<Root> {
+        self.change(|connection| {
+            connection.execute("UPDATE scan_roots SET watched = ?2 WHERE id = ?1", (id, on))?;
+            Ok(())
+        })?;
+        self.queue.shared.automatic.reload();
+        self.root(id)
+    }
+
+    pub fn automatic_status(&self) -> Result<AutomaticStatus> {
+        Ok(self.queue.shared.automatic.status())
+    }
+
+    /// No scan starts by itself for this many minutes, or until the person ends it when there is no number.
+    /// One that runs is stopped.
+    pub fn pause_automatic(&self, minutes: Option<u32>) -> Result<()> {
+        if minutes.is_some_and(|minutes| !(1..=7 * 24 * 60).contains(&minutes)) {
+            return Err(Error::invalid("Choose how long to pause."));
+        }
+        self.change_pause(|record, time| {
+            nearfold_schedule::pause(record, time, minutes.map(|minutes| i64::from(minutes) * 60));
+        })
+    }
+
+    pub fn resume_automatic(&self) -> Result<()> {
+        self.change_pause(|record, _| nearfold_schedule::resume(record))
+    }
+
+    fn change_pause(
+        &self,
+        change: impl Fn(&mut nearfold_schedule::Record, nearfold_schedule::Time),
+    ) -> Result<()> {
+        let automatic = &self.queue.shared.automatic;
+        self.change(|connection| {
+            let time = automatic.time(connection)?;
+            automatic::change_record(connection, |record| change(record, time))
+        })?;
+        automatic.ring();
+        Ok(())
+    }
+
+    pub fn recent_files(&self) -> Result<RecentFiles> {
+        recent::list(&self.own_reader()?, &self.queue.shared.system)
+    }
+
+    pub(crate) fn opened(&self, file: i64) -> Result<()> {
+        self.change(|connection| recent::opened(connection, file))
+    }
+
+    pub fn forget_opened_files(&self) -> Result<()> {
+        self.change(recent::forget_opened)
+    }
+
+    /// Where files with such a name were, and where they may be now.
+    pub fn where_is(&self, text: &str) -> Result<Vec<FormerPlace>> {
+        if text.trim().is_empty() || text.chars().count() > 200 {
+            return Err(Error::invalid("Enter a part of the file's name."));
+        }
+        recent::where_is(&self.own_reader()?, text)
+    }
+
+    pub fn forget_former_places(&self) -> Result<()> {
+        self.change(recent::forget_trail)
+    }
+
+    // File rules
+
+    pub fn list_rules(&self) -> Result<FileRules> {
+        file_rules::list(&lock(&self.reader))
+    }
+
+    pub fn rule_folders(&self) -> Result<Vec<RuleFolder>> {
+        file_rules::folders(&self.own_reader()?)
+    }
+
+    /// A new rule, or a changed one, is off.
+    pub fn save_rule(&self, id: Option<i64>, choices: &RuleChoices) -> Result<i64> {
+        self.change(|connection| file_rules::keep(connection, id, choices))
+    }
+
+    pub fn delete_rule(&self, id: i64) -> Result<()> {
+        self.change(|connection| file_rules::delete(connection, id))
+    }
+
+    pub fn turn_rule_off(&self, id: i64) -> Result<()> {
+        self.change(|connection| file_rules::turn_off(connection, id))
+    }
+
+    pub(crate) fn turn_rule_on(&self, id: i64, preview: &nearfold_rules::Preview) -> Result<()> {
+        self.change(|connection| file_rules::turn_on(connection, id, preview))
+    }
+
+    /// Stops the rules from speaking of these files until they change again.
+    pub fn dismiss_rule_files(&self, files: &[i64]) -> Result<()> {
+        self.change(|connection| file_rules::dismiss(connection, files))
     }
 
     // Scans
@@ -432,7 +535,10 @@ impl Index {
     fn add_job(&self, kind: JobKind, root: Option<i64>) -> Result<ScanJob> {
         let id = {
             let mut active = lock(self.active());
-            self.change(|connection| self.queue.add(&mut active, connection, kind, root))?
+            let shared = &self.queue.shared;
+            self.change(|connection| {
+                shared.add(&mut active, connection, kind, root, Origin::Person)
+            })?
         };
         self.scan_job(id)
     }
@@ -459,6 +565,7 @@ impl Index {
                 active.control.ask(wish);
             } else if wish == Wish::Cancel {
                 self.change(|connection| Queue::cancel_waiting(connection, job))?;
+                self.queue.shared.automatic.ring();
             }
         }
         self.scan_job(job)
@@ -746,7 +853,23 @@ impl Index {
             let meant = settings::is_on(&transaction, settings::MEANING)?;
             let languages = settings::scan_languages(&transaction)?;
             let memory = settings::memory_limit(&transaction)?;
+            let frequency = settings::schedule(&transaction)?.frequency;
             action(&transaction)?;
+            let schedule = settings::schedule(&transaction)?;
+            if schedule.frequency != frequency {
+                // The first scan comes at the next time, not at once.
+                let time = self.queue.shared.automatic.time(&transaction)?;
+                automatic::change_record(&transaction, |record| {
+                    nearfold_schedule::switched_on(&schedule, record, time);
+                })?;
+            }
+            // Switched off means that nothing of it is kept.
+            if !settings::is_on(&transaction, settings::REMEMBER_OPENED)? {
+                recent::forget_opened(&transaction)?;
+            }
+            if !settings::is_on(&transaction, settings::REMEMBER_MOVED)? {
+                recent::forget_trail(&transaction)?;
+            }
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
                 texts::forget_all(&transaction)?;
@@ -772,6 +895,8 @@ impl Index {
         })?;
         self.log.set_redact(redact);
         self.queue.shared.pace.set(limits);
+        // Skip rules and settings can both come in with a file.
+        self.queue.shared.automatic.reload();
         self.prepare_meaning_if_needed_and_possible();
         self.get_settings()
     }
@@ -844,6 +969,7 @@ fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
         finished_ms: row.get::<_, Option<i64>>("finished_ns")?.map(to_ms),
         current_folder: None,
         held: None,
+        automatic: row.get::<_, String>("origin")? != "person",
     })
 }
 

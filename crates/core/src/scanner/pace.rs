@@ -147,6 +147,11 @@ impl Pace {
         now
     }
 
+    /// How the PC is doing now, if that can be told.
+    pub fn around(&self) -> Option<Surroundings> {
+        self.look.as_ref().map(|look| look())
+    }
+
     pub fn mode(&self) -> Mode {
         self.now().mode
     }

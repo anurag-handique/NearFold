@@ -11,6 +11,7 @@
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
+mod automatic;
 mod compare;
 mod content;
 mod copies;
@@ -19,6 +20,7 @@ mod empty;
 mod engine;
 mod error;
 mod export;
+mod file_rules;
 mod groups;
 mod index;
 mod insights;
@@ -31,6 +33,7 @@ mod organise;
 mod platform;
 mod policy;
 mod rebuild;
+mod recent;
 mod saved;
 mod scanner;
 mod search;
@@ -41,18 +44,21 @@ mod texts;
 mod transfer;
 mod types;
 
+pub use automatic::{Clock, IdleTime};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
 pub use index::Index;
 pub use meaning::{MeaningModel, TOO_LONG};
+pub use nearfold_schedule::Time;
 pub use nearfold_storage_insights::{
     Category,
     cleanup::{Kind as SuggestionKind, Suggestion},
     map::{Level as SpaceLevel, SpaceMap},
 };
+pub use nearfold_watch::Timing as WatchTiming;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
-pub use platform::surroundings;
+pub use platform::{idle_seconds, surroundings};
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
