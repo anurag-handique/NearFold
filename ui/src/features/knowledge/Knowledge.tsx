@@ -23,7 +23,7 @@ export function Knowledge() {
   const on = useSetting("search.contents").value === "on";
   const [view, setView] = useState<View>("names");
   return (
-    <div className="page">
+    <div className="page knowledge">
       <div className="spread storage-head">
         <h1>Knowledge</h1>
         {texts && on && <Segments label="Knowledge view" value={view} choices={VIEWS} onChange={(next) => setView(next as View)} />}

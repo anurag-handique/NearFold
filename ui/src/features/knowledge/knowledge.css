@@ -1,6 +1,33 @@
+/* A panel has no padding of its own, so what this tab puts in one is inset here. */
+.knowledge .panel {
+  padding-bottom: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.knowledge .panel > :not(.panel-header) {
+  margin-inline: var(--space-4);
+}
+
+/* Long names wrap inside the card instead of pushing out of it. */
+.knowledge .button-link,
+.knowledge-source .button-link {
+  flex: 0 1 auto;
+  white-space: normal;
+}
+
+.knowledge-source .cell-name .cut {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A choice is as wide as its words, not as the page. */
+.knowledge > .segments {
+  justify-self: start;
+}
+
 .knowledge-columns {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) 2fr;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
   gap: 1rem;
   align-items: start;
 }

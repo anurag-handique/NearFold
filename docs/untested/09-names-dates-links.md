@@ -9,6 +9,7 @@ Features: DOC-09, KNW-04, KNW-06, KNW-07, ADV-03.
 - [ ] Health checks on real documents. The list is not saved.
 - [ ] Documents in Hindi, and the speed with many documents.
 - [ ] After closing and opening the app, a corrected date and a reminder are still there.
+- [ ] Knowledge, all four views: text stays inside its card, also in a narrow window and with long names.
 
 How to try: pick a document and open **Names and dates**. Then open **Knowledge**.
 
