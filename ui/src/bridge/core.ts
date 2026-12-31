@@ -1,17 +1,26 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
+  ContentHit,
+  CopyRow,
+  DuplicateGroup,
+  DuplicateSummary,
   Exclusion,
   ExclusionKind,
   FileDetails,
   FileRow,
+  ImportPreview,
   Page,
   PrivacyStatus,
+  RebuildResult,
   Root,
   ScanError,
   ScanJob,
   SearchQuery,
   Settings,
+  StorageSummary,
+  TextPage,
+  TextSummary,
 } from "./types";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
@@ -34,8 +43,29 @@ export type Core = {
   revealFile(fileId: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: string): Promise<Settings>;
+  /** Rust opens the system's dialogs, so no path comes here. False or null means cancelled. */
+  exportSettings(withRules: boolean): Promise<boolean>;
+  chooseImport(): Promise<ImportPreview | null>;
+  applyImport(importId: number, allowWeaker: boolean): Promise<Settings>;
+  resetSettings(): Promise<Settings>;
   getPrivacyStatus(): Promise<PrivacyStatus>;
   resetIndex(): Promise<void>;
+  /** Works only while the index is damaged. */
+  rebuildIndex(): Promise<RebuildResult>;
+  getStorageSummary(): Promise<StorageSummary>;
+  findDuplicates(): Promise<ScanJob>;
+  getDuplicateSummary(): Promise<DuplicateSummary>;
+  listDuplicateGroups(cursor?: string): Promise<Page<DuplicateGroup>>;
+  listCopies(fileId: number, cursor?: string): Promise<Page<CopyRow>>;
+  /** The usual extension of what the contents are, when the name says something else. */
+  getUnexpectedType(fileId: number): Promise<string | null>;
+  /** One result for each place inside a document. */
+  searchContents(query: SearchQuery): Promise<Page<ContentHit>>;
+  /** Null when this version does not read documents. */
+  getTextSummary(): Promise<TextSummary | null>;
+  /** Text around `at`, or from the beginning. `text` is what to mark in it. */
+  readText(fileId: number, text: string, at: number | undefined, backwards: boolean): Promise<TextPage>;
+  readDocuments(): Promise<ScanJob>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -58,8 +88,23 @@ export const tauriCore: Core = {
   revealFile: (fileId) => invoke("reveal_file", { fileId }),
   getSettings: () => invoke("get_settings"),
   setSetting: (key, value) => invoke("set_setting", { key, value }),
+  exportSettings: (withRules) => invoke("export_settings", { withRules }),
+  chooseImport: () => invoke("choose_import"),
+  applyImport: (importId, allowWeaker) => invoke("apply_import", { importId, allowWeaker }),
+  resetSettings: () => invoke("reset_settings", { confirm: true }),
   getPrivacyStatus: () => invoke("get_privacy_status"),
   resetIndex: () => invoke("reset_index", { confirm: true }),
+  rebuildIndex: () => invoke("rebuild_index", { confirm: true }),
+  getStorageSummary: () => invoke("get_storage_summary"),
+  findDuplicates: () => invoke("find_duplicates"),
+  getDuplicateSummary: () => invoke("get_duplicate_summary"),
+  listDuplicateGroups: (cursor) => invoke("list_duplicate_groups", { cursor }),
+  listCopies: (fileId, cursor) => invoke("list_copies", { fileId, cursor }),
+  getUnexpectedType: (fileId) => invoke("get_unexpected_type", { fileId }),
+  searchContents: (query) => invoke("search_contents", { query }),
+  getTextSummary: () => invoke("get_text_summary"),
+  readText: (fileId, text, at, backwards) => invoke("read_text", { fileId, text, at, backwards }),
+  readDocuments: () => invoke("read_documents"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

@@ -1,0 +1,551 @@
+//! The queue of background work. One job runs at a time, whatever its kind, so that two of them never
+//! compete for a drive. The others wait as rows in the index, which is why the queue survives a restart.
+//!
+//! A new kind of job needs a `JobKind`, a `Task` and a way to prepare it in `claim`; waiting, pausing,
+//! cancelling and pace then work as for the others.
+
+use crate::copies;
+use crate::db;
+use crate::engine::Parts;
+use crate::error::{Error, ErrorCode, Result};
+use crate::log::{Event, Log};
+use crate::notices::{self, Ended, Notify};
+use crate::platform;
+use crate::policy::{Policy, SystemFolders};
+use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
+use crate::settings;
+use crate::texts::{self, DocumentReader};
+use crate::types::JobKind;
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// Reasons kept for skipped items; the count stays exact beyond that.
+const MAX_REASONS: i64 = 10_000;
+/// Skipped items written to the log for each job.
+const MAX_LOGGED: i64 = 100;
+/// Old jobs kept for the history, for each kind that is about every folder.
+const KEPT_JOBS: i64 = 20;
+
+/// The job that has its turn.
+pub struct Active {
+    pub job: i64,
+    pub kind: JobKind,
+    /// `None` when the job is about every folder.
+    pub root: Option<i64>,
+    pub control: Arc<Control>,
+    /// Taken by the worker when it begins.
+    task: Option<Task>,
+}
+
+enum Task {
+    Scan(Box<Scan>),
+    Copies(Box<Background>),
+    Texts(Box<Background>, Arc<dyn DocumentReader>),
+}
+
+/// A job about every folder, and what it needs. A scan has more of its own.
+pub struct Background {
+    pub index: PathBuf,
+    pub job: i64,
+    pub kind: JobKind,
+    pub control: Arc<Control>,
+    pub waiting: Arc<AtomicUsize>,
+    pub damaged: Arc<AtomicBool>,
+    pub log: Arc<Log>,
+}
+
+impl Background {
+    /// Runs `work` to its end and records the result. It answers whether everything was done, or it was
+    /// asked to stop. Errors end the job, never the app.
+    pub fn run(&self, work: impl FnOnce() -> Result<bool>) {
+        let (kind, job) = (self.kind, self.job);
+        let started = Instant::now();
+        self.log.write(Event::WorkStarted { kind, job });
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| {
+                Err(Error::new(
+                    ErrorCode::Internal,
+                    "The job stopped because of a fault in Nearfold.",
+                ))
+            });
+        let state = match (&result, self.control.wish()) {
+            (Ok(true), _) => "completed",
+            (Ok(false), Wish::Interrupt) => "interrupted",
+            (Ok(false), _) => "cancelled",
+            (Err(_), _) => "failed",
+        };
+        for error in [result.err(), self.record_end(state).err()]
+            .into_iter()
+            .flatten()
+        {
+            if error.code == ErrorCode::IndexDamaged {
+                self.damaged.store(true, Ordering::Release);
+            }
+            self.log.write(Event::Failed { code: error.code });
+        }
+        self.log.write(Event::WorkEnded {
+            kind,
+            job,
+            state,
+            files: self.control.files.load(Ordering::Relaxed),
+            skipped: self.control.skipped.load(Ordering::Relaxed),
+            ms: started.elapsed().as_millis(),
+        });
+        self.control.finished.store(true, Ordering::Release);
+    }
+
+    fn record_end(&self, state: &str) -> Result<()> {
+        let connection = db::connect(&self.index)?;
+        let control = &self.control;
+        connection.execute(
+            "UPDATE scan_jobs SET state = ?2, files_seen = ?3, bytes_seen = ?4, errors = ?5,
+                 finished_ns = ?6 WHERE id = ?1",
+            (
+                self.job,
+                state,
+                control.files.load(Ordering::Relaxed),
+                control.bytes.load(Ordering::Relaxed),
+                control.skipped.load(Ordering::Relaxed),
+                platform::now_ns(),
+            ),
+        )?;
+        connection.execute(
+            "DELETE FROM scan_jobs WHERE kind = ?1 AND id NOT IN (
+                 SELECT id FROM scan_jobs WHERE kind = ?1 ORDER BY id DESC LIMIT ?2)",
+            (self.kind.as_str(), KEPT_JOBS),
+        )?;
+        Ok(())
+    }
+
+    /// Records why a file was left out.
+    pub fn note(&self, connection: &Connection, path: &str, reason: &'static str) -> Result<()> {
+        let count = self.control.skipped.fetch_add(1, Ordering::Relaxed);
+        if count < MAX_REASONS {
+            connection
+                .prepare_cached(
+                    "INSERT INTO scan_errors (job_id, path, reason) VALUES (?1, ?2, ?3)",
+                )?
+                .execute((self.job, path, reason))?;
+        }
+        if count < MAX_LOGGED {
+            let job = self.job;
+            self.log.write(Event::Skipped { job, reason, path });
+        }
+        Ok(())
+    }
+
+    /// Lets others write first. Call it between two changes to the index.
+    pub fn give_way(&self) {
+        let since = Instant::now();
+        while self.waiting.load(Ordering::Acquire) > 0 && since.elapsed() < Duration::from_secs(1) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+/// What the jobs and the index both need.
+pub struct Shared {
+    pub path: PathBuf,
+    pub data: PathBuf,
+    pub system: SystemFolders,
+    pub active: Mutex<Option<Active>>,
+    changed: Condvar,
+    closing: AtomicBool,
+    /// Other threads waiting to write; a job gives way to them.
+    pub waiting: Arc<AtomicUsize>,
+    /// Damage found while the index was in use.
+    pub damaged: Arc<AtomicBool>,
+    pub pace: Arc<Pace>,
+    pub notify: Option<Notify>,
+    pub reader: Option<Arc<dyn DocumentReader>>,
+    pub log: Arc<Log>,
+}
+
+pub fn running(active: &Option<Active>) -> Option<&Active> {
+    active
+        .as_ref()
+        .filter(|active| !active.control.finished.load(Ordering::Acquire))
+}
+
+pub struct Queue {
+    pub shared: Arc<Shared>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl Queue {
+    /// Goes on with whatever waited when the app was closed.
+    pub fn open(
+        connection: &Connection,
+        path: PathBuf,
+        data: PathBuf,
+        system: SystemFolders,
+        pace: Pace,
+        parts: Parts,
+        log: Arc<Log>,
+    ) -> Result<Self> {
+        // A job that still says it runs did not end in an orderly way. It is not started again by itself,
+        // because it may be the reason why the app stopped.
+        connection.execute_batch(
+            "UPDATE scan_jobs SET state = 'interrupted' WHERE state = 'running';
+             UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
+        )?;
+        let shared = Arc::new(Shared {
+            path,
+            data,
+            system,
+            active: Mutex::new(None),
+            changed: Condvar::new(),
+            closing: AtomicBool::new(false),
+            waiting: Arc::default(),
+            damaged: Arc::default(),
+            pace: Arc::new(pace),
+            notify: parts.notify,
+            reader: parts.reader,
+            log,
+        });
+        let worker = Arc::clone(&shared);
+        let connection = db::connect(&shared.path)?;
+        Ok(Self {
+            shared,
+            worker: Some(
+                std::thread::Builder::new()
+                    .name("jobs".into())
+                    .spawn(move || worker.work(&connection))?,
+            ),
+        })
+    }
+
+    /// Adds a job, and starts it if nothing else runs. The same job is never there twice: asking again
+    /// gives the one that waits or runs. Call it with `active` locked.
+    pub fn add(
+        &self,
+        active: &mut Option<Active>,
+        connection: &Connection,
+        kind: JobKind,
+        root: Option<i64>,
+    ) -> Result<i64> {
+        let live = running(active);
+        if let Some(live) = live.filter(|live| {
+            (live.kind, live.root) == (kind, root) && live.control.wish() != Wish::Cancel
+        }) {
+            return Ok(live.job);
+        }
+        let place = match root {
+            Some(root) => connection
+                .query_row("SELECT id FROM scan_roots WHERE id = ?1", [root], |row| {
+                    row.get(0)
+                })
+                .optional()?
+                .ok_or_else(|| {
+                    Error::new(ErrorCode::NotFound, "That folder is not in Nearfold.")
+                })?,
+            None => connection
+                .query_row("SELECT min(id) FROM scan_roots", [], |row| {
+                    row.get::<_, Option<i64>>(0)
+                })?
+                .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a folder first."))?,
+        };
+        let waiting = connection
+            .query_row(
+                "SELECT id FROM scan_jobs
+                 WHERE state = 'queued' AND kind = ?1 AND (?2 OR root_id = ?3)",
+                (kind.as_str(), root.is_none(), place),
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(waiting) = waiting {
+            return Ok(waiting);
+        }
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute(
+            "INSERT INTO scan_jobs (root_id, kind, state, started_ns) VALUES (?1, ?2, 'queued', ?3)",
+            (place, kind.as_str(), platform::now_ns()),
+        )?;
+        let job = transaction.last_insert_rowid();
+        // Usually nothing else waits, and then the answer already says that it runs.
+        let first: bool = transaction.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM scan_jobs
+                 WHERE state IN ('queued', 'paused') AND id <> ?1)",
+            [job],
+            |row| row.get(0),
+        )?;
+        let claimed = match live {
+            None if first => Some(self.shared.claim(&transaction, job, false)?),
+            _ => None,
+        };
+        transaction.commit()?;
+        if claimed.is_some() {
+            *active = claimed;
+        }
+        self.shared.changed.notify_all();
+        Ok(job)
+    }
+
+    /// Stops a job at the next safe point, or takes it out of the queue.
+    pub fn cancel_waiting(connection: &Connection, job: i64) -> Result<()> {
+        connection.execute(
+            "UPDATE scan_jobs SET state = 'cancelled', finished_ns = ?2
+             WHERE id = ?1 AND state = 'queued'",
+            (job, platform::now_ns()),
+        )?;
+        Ok(())
+    }
+}
+
+impl Drop for Queue {
+    /// Closing the app stops the job at the next safe point. It goes on at the next start: a scan by
+    /// looking again, finding copies from where it was. A paused job is still paused then.
+    fn drop(&mut self) {
+        let mut stopped = None;
+        {
+            let active = lock(&self.shared.active);
+            self.shared.closing.store(true, Ordering::Release);
+            if let Some(active) = running(&active) {
+                stopped = Some((active.job, active.control.wish()));
+                active.control.ask(Wish::Interrupt);
+            }
+        }
+        self.shared.changed.notify_all();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+        if let Some((job, wish)) = stopped {
+            let state = match wish {
+                Wish::Pause => "paused",
+                _ => "queued",
+            };
+            // If this fails the job stays interrupted, and the person can start it again.
+            let _ = db::connect(&self.shared.path).and_then(|connection| {
+                Ok(connection.execute(
+                    "UPDATE scan_jobs SET state = ?2, finished_ns = NULL
+                     WHERE id = ?1 AND state IN ('interrupted', 'running')",
+                    (job, state),
+                )?)
+            });
+        }
+    }
+}
+
+impl Shared {
+    fn work(&self, connection: &Connection) {
+        let mut ended = Vec::new();
+        let mut active = lock(&self.active);
+        while !self.closing.load(Ordering::Acquire) {
+            if let Some((job, task)) = active
+                .as_mut()
+                .and_then(|active| Some((active.job, active.task.take()?)))
+            {
+                drop(active);
+                let started = Instant::now();
+                self.run(connection, job, task);
+                let done = Ended::load(connection, job, started.elapsed()).ok();
+                if done.as_ref().is_some_and(Ended::is_finished_scan)
+                    && let Err(error) = self.read_new_texts(connection)
+                {
+                    self.log.write(Event::Failed { code: error.code });
+                }
+                ended.extend(done);
+                active = lock(&self.active);
+                // Another job may have taken its place already.
+                if active.as_ref().is_some_and(|active| active.job == job) {
+                    *active = None;
+                }
+                continue;
+            }
+            if active.is_none() {
+                match self.next(connection) {
+                    Ok(Some(next)) => {
+                        *active = Some(next);
+                        continue;
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        if error.code == ErrorCode::IndexDamaged {
+                            self.damaged.store(true, Ordering::Release);
+                        }
+                        self.log.write(Event::Failed { code: error.code });
+                    }
+                }
+            }
+            if active.is_none() && !ended.is_empty() {
+                let damaged = self.damaged.load(Ordering::Acquire);
+                let notice = notices::make(connection, &ended, damaged);
+                if let (Some(notify), Some(notice)) = (&self.notify, notice) {
+                    notify(notice);
+                }
+                ended.clear();
+            }
+            active = self
+                .changed
+                .wait(active)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+    }
+
+    /// After a scan, the text of new and changed documents is read as a job of its own.
+    fn read_new_texts(&self, connection: &Connection) -> Result<()> {
+        let Some(reader) = &self.reader else {
+            return Ok(());
+        };
+        if settings::is_on(connection, settings::CONTENTS)?
+            && texts::anything_to_read(connection, reader.as_ref())?
+        {
+            connection.execute(
+                "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
+                 SELECT min(r.id), ?1, 'queued', ?2 FROM scan_roots r
+                 WHERE NOT EXISTS (SELECT 1 FROM scan_jobs WHERE state = 'queued' AND kind = ?1)
+                 HAVING min(r.id) IS NOT NULL",
+                (JobKind::Texts.as_str(), platform::now_ns()),
+            )?;
+        }
+        Ok(())
+    }
+
+    /// A thread for each job, because its priority goes away with it.
+    fn run(&self, connection: &Connection, job: i64, task: Task) {
+        let started = std::thread::Builder::new()
+            .name("job".into())
+            .spawn(move || match task {
+                Task::Scan(scan) => scanner::run(&scan),
+                Task::Copies(job) => copies::run(&job),
+                Task::Texts(job, reader) => texts::run(&job, reader.as_ref()),
+            });
+        match started {
+            Ok(thread) => drop(thread.join()),
+            Err(_) => self.give_up(connection, job),
+        }
+    }
+
+    fn give_up(&self, connection: &Connection, job: i64) {
+        self.log.write(Event::Failed {
+            code: ErrorCode::Internal,
+        });
+        let _ = connection.execute(
+            "UPDATE scan_jobs SET state = 'failed', finished_ns = ?2 WHERE id = ?1",
+            (job, platform::now_ns()),
+        );
+        let _ = connection.execute(
+            "UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused')",
+            [],
+        );
+    }
+
+    /// The job whose turn it is: the one that was paused when the app closed, then the longest waiting.
+    fn next(&self, connection: &Connection) -> Result<Option<Active>> {
+        while !self.damaged.load(Ordering::Acquire) {
+            let next: Option<(i64, bool)> = connection
+                .query_row(
+                    "SELECT id, state = 'paused' FROM scan_jobs WHERE state IN ('queued', 'paused')
+                     ORDER BY state = 'paused' DESC, id LIMIT 1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            let Some((job, paused)) = next else {
+                return Ok(None);
+            };
+            // Reads before it writes, so it takes its turn to write at once.
+            let transaction =
+                Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
+            match self.claim(&transaction, job, paused) {
+                Ok(active) => {
+                    transaction.commit()?;
+                    return Ok(Some(active));
+                }
+                Err(error) if error.code == ErrorCode::IndexDamaged => return Err(error),
+                Err(_) => {
+                    // One job that cannot start must not hold up the others.
+                    drop(transaction);
+                    if connection.execute(
+                        "UPDATE scan_jobs SET state = 'failed', finished_ns = ?2 WHERE id = ?1",
+                        (job, platform::now_ns()),
+                    )? == 0
+                    {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Gives a waiting job its turn and collects what it needs.
+    fn claim(&self, connection: &Connection, job: i64, paused: bool) -> Result<Active> {
+        let (kind, root, path, volume): (String, i64, String, Option<String>) = connection
+            .query_row(
+                "SELECT j.kind, r.id, r.path, r.volume_id
+                 FROM scan_jobs j JOIN scan_roots r ON r.id = j.root_id WHERE j.id = ?1",
+                [job],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )?;
+        let state = if paused { "paused" } else { "running" };
+        connection.execute(
+            "UPDATE scan_jobs SET state = ?2, started_ns = ?3, finished_ns = NULL WHERE id = ?1",
+            (job, state, platform::now_ns()),
+        )?;
+        // What an earlier try skipped is looked at again.
+        connection.execute("DELETE FROM scan_errors WHERE job_id = ?1", [job])?;
+        let control = Arc::new(Control::new(Arc::clone(&self.pace)));
+        if paused {
+            control.ask(Wish::Pause);
+        }
+        let (waiting, damaged, log) = (
+            Arc::clone(&self.waiting),
+            Arc::clone(&self.damaged),
+            Arc::clone(&self.log),
+        );
+        let kind = JobKind::parse(&kind)
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "That kind of job is not known."))?;
+        let background = |waiting, damaged, log| {
+            Box::new(Background {
+                index: self.path.clone(),
+                job,
+                kind,
+                control: Arc::clone(&control),
+                waiting,
+                damaged,
+                log,
+            })
+        };
+        let (root, task) = match kind {
+            JobKind::Scan => {
+                connection.execute(
+                    "UPDATE scan_roots SET status = ?2 WHERE id = ?1",
+                    (root, if paused { "paused" } else { "scanning" }),
+                )?;
+                let scan = Scan {
+                    index: self.path.clone(),
+                    job,
+                    root,
+                    root_path: path.into(),
+                    volume,
+                    policy: Policy::load(connection, root, &self.system, &self.data)?,
+                    control: Arc::clone(&control),
+                    waiting,
+                    damaged,
+                    log,
+                };
+                (Some(root), Task::Scan(Box::new(scan)))
+            }
+            JobKind::Copies => (None, Task::Copies(background(waiting, damaged, log))),
+            JobKind::Texts => {
+                let reader = self.reader.as_ref().ok_or_else(|| {
+                    Error::new(ErrorCode::Internal, "There is no reader for documents.")
+                })?;
+                let job = background(waiting, damaged, log);
+                (None, Task::Texts(job, Arc::clone(reader)))
+            }
+        };
+        Ok(Active {
+            job,
+            kind,
+            root,
+            control,
+            task: Some(task),
+        })
+    }
+}

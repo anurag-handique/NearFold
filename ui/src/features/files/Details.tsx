@@ -1,21 +1,33 @@
 import { X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { useApp, useFormats } from "../../app/context";
+import { useApp, useAppState, useFormats } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { FileIcon, fileTypeName } from "../../shared/file-types";
-import { formatDateTime, formatSize } from "../../shared/format";
+import { formatCount, formatDateTime, formatSize } from "../../shared/format";
 import { pathParts } from "../../shared/paths";
+import { skipReason } from "../scan-text";
+import { Preview } from "./Preview";
 import { useFileActions } from "./use-file-actions";
 
 /** Holding an arrow key passes many files. Only the one it stops on is worth asking about. */
 const SETTLE_MS = 80;
 
-export function Details({ file, onClose }: { file: FileRow; onClose: (() => void) | undefined }) {
-  const { store } = useApp();
+type DetailsProps = {
+  file: FileRow;
+  /** What was searched for inside files, and the place that was chosen. */
+  found?: { text: string; passageId: number };
+  onClose: (() => void) | undefined;
+};
+
+export function Details({ file, found, onClose }: DetailsProps) {
+  const { store, openStorage } = useApp();
+  const { texts } = useAppState();
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
+  const [inside, setInside] = useState<string | null>(null);
+  const readable = !file.missing && !file.cloudOnly;
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
@@ -24,14 +36,20 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
         (answer) => current && setDetails(answer),
         () => undefined,
       );
+      if (!readable) return;
+      store.core.getUnexpectedType(file.id).then(
+        (answer) => current && setInside(answer),
+        () => undefined,
+      );
     }, SETTLE_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [store, file.id]);
+  }, [store, file.id, readable]);
 
   const openable = details?.openable ?? true;
+  const read = texts ? details?.text : null;
   return (
     <aside className="panel details" aria-label="Details">
       <header>
@@ -54,7 +72,14 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}
       <dl>
         <dt>Type</dt>
-        <dd>{fileTypeName(file.extension)}</dd>
+        <dd>
+          {fileTypeName(file.extension)}
+          {inside && (
+            <span className="details-note">
+              {`Its contents are of another type: ${inside === "exe" ? "a program" : fileTypeName(inside)}.`}
+            </span>
+          )}
+        </dd>
         <dt>Size</dt>
         <dd>{formatSize(file.size)}</dd>
         <dt>Modified</dt>
@@ -63,6 +88,17 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
           <>
             <dt>Created</dt>
             <dd>{formatDateTime(details.createdMs, formats)}</dd>
+          </>
+        )}
+        {details && details.copies > 0 && (
+          <>
+            <dt>Copies</dt>
+            <dd>
+              {`${formatCount(details.copies, "exact copy", "exact copies")} `}
+              <Button look="link" onClick={() => openStorage("duplicates")}>
+                Show copies
+              </Button>
+            </dd>
           </>
         )}
         <dt>Folder</dt>
@@ -75,6 +111,12 @@ export function Details({ file, onClose }: { file: FileRow; onClose: (() => void
           ))}
         </dd>
       </dl>
+      {read?.problem && (
+        <p className="small muted">{`Its text can’t be searched: ${skipReason(read.problem)[0].toLowerCase()}.`}</p>
+      )}
+      {read && !read.problem && (
+        <Preview fileId={file.id} text={found?.text ?? ""} passageId={found?.passageId} partial={read.partial} />
+      )}
     </aside>
   );
 }

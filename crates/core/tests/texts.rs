@@ -1,0 +1,498 @@
+mod common;
+
+use common::*;
+use nearfold_core::{
+    ContentHit, DocumentReader, Engine, ErrorCode, JobKind, JobState, NOT_AVAILABLE, Parts,
+    Passage, Place, PlaceKind, ScanJob, SearchQuery, SystemFolders, TextPart,
+};
+use std::fs::{self, File};
+use std::io::Read;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
+
+/// Stands in for the program that reads documents. Every paragraph of a .doc file here is a "page".
+#[derive(Default)]
+struct Simple {
+    version: i64,
+    documents: AtomicUsize,
+    /// Reading hangs until it is told to stop.
+    slow: AtomicBool,
+    missing: bool,
+}
+
+impl DocumentReader for Simple {
+    fn version(&self) -> i64 {
+        self.version
+    }
+
+    fn reads(&self, name: &str) -> bool {
+        name.ends_with(".doc") || name.ends_with(".txt")
+    }
+
+    fn read(
+        &self,
+        mut file: &File,
+        name: &str,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(Passage),
+    ) -> Result<bool, &'static str> {
+        if self.missing {
+            return Err(NOT_AVAILABLE);
+        }
+        self.documents.fetch_add(1, Ordering::Relaxed);
+        while self.slow.load(Ordering::Relaxed) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("cancelled");
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let mut text = String::new();
+        file.read_to_string(&mut text).map_err(|_| "unreadable")?;
+        if text.starts_with("LOCKED") {
+            sink(passage(PlaceKind::Page, 1, "half of it"));
+            return Err("password_protected");
+        }
+        if name.ends_with(".txt") {
+            sink(passage(PlaceKind::Lines, 1, &text));
+        } else {
+            for (at, page) in text.split("\n\n").enumerate() {
+                sink(passage(PlaceKind::Page, at as i64 + 1, page));
+            }
+        }
+        Ok(!text.contains("CUT"))
+    }
+}
+
+fn passage(kind: PlaceKind, number: i64, text: &str) -> Passage {
+    Passage {
+        place: Place {
+            kind,
+            number: Some(number),
+            label: None,
+            confidence: None,
+        },
+        text: text.to_owned(),
+    }
+}
+
+fn open_with(temp: &Path, reader: Option<Arc<Simple>>) -> Engine {
+    let parts = Parts {
+        reader: reader.map(|reader| reader as Arc<dyn DocumentReader>),
+        ..Parts::default()
+    };
+    Engine::open_with(&temp.join("data"), SystemFolders::default(), parts).unwrap()
+}
+
+fn setup() -> (Setup, Arc<Simple>) {
+    let setup = Setup::new();
+    let reader = Arc::new(Simple::default());
+    (reopen(setup, Some(Arc::clone(&reader))), reader)
+}
+
+fn reopen(setup: Setup, reader: Option<Arc<Simple>>) -> Setup {
+    let Setup {
+        engine,
+        temp,
+        files,
+    } = setup;
+    drop(engine);
+    Setup {
+        engine: open_with(temp.path(), reader),
+        temp,
+        files,
+    }
+}
+
+/// Scans, then waits for the documents that are read after it.
+fn update(setup: &Setup) -> Option<ScanJob> {
+    let root = setup
+        .engine
+        .with(|index| index.list_roots())
+        .unwrap()
+        .pop()
+        .unwrap_or_else(|| setup.add());
+    let scan = setup.scan(&root);
+    let jobs = || {
+        setup
+            .engine
+            .with(|index| index.list_scan_jobs(None))
+            .unwrap()
+    };
+    // The queue decides about the next job just after the scan has ended.
+    for _ in 0..200 {
+        let next = jobs()
+            .items
+            .into_iter()
+            .find(|job| job.kind == JobKind::Texts && job.id > scan.id);
+        if let Some(job) = next {
+            return Some(wait(&setup.engine, job.id));
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    None
+}
+
+fn hits(setup: &Setup, text: &str) -> Vec<ContentHit> {
+    let query = SearchQuery {
+        text: text.into(),
+        ..Default::default()
+    };
+    let page = setup.engine.with(|index| index.search_contents(&query));
+    page.unwrap().items
+}
+
+fn places(setup: &Setup, text: &str) -> Vec<(String, Option<i64>)> {
+    let mut places: Vec<_> = hits(setup, text)
+        .into_iter()
+        .map(|hit| (hit.file.name, hit.place.number))
+        .collect();
+    places.sort();
+    places
+}
+
+fn plain(parts: &[TextPart]) -> String {
+    parts.iter().map(|part| part.text.as_str()).collect()
+}
+
+fn index_holds(setup: &Setup, word: &str) -> bool {
+    // Closing puts everything into the one file.
+    let data = setup.temp.path().join("data");
+    ["index.db", "index.db-wal"].iter().any(|name| {
+        fs::read(data.join(name)).is_ok_and(|bytes| {
+            bytes
+                .windows(word.len())
+                .any(|part| part.eq_ignore_ascii_case(word.as_bytes()))
+        })
+    })
+}
+
+#[test]
+fn a_phrase_finds_the_file_the_page_and_the_words_around_it() {
+    let (setup, _) = setup();
+    setup.write(
+        "lease.doc",
+        "The first page.\n\nThis lease shall renew on 1 April\nfor a further term.\n\nLast page, April.",
+    );
+    setup.write("notes.txt", "one\ntwo\nApril is on the third line\n");
+    setup.write("picture.png", "shall renew on");
+    let before = snapshot(&setup.files);
+    let job = update(&setup).unwrap();
+    assert_eq!((job.state, job.errors), (JobState::Completed, 0));
+    assert_eq!((job.files_seen, job.root_id), (2, 0));
+
+    let found = hits(&setup, "\"renew on 1 april\"");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].place.kind, PlaceKind::Page);
+    assert_eq!(
+        (found[0].file.name.as_str(), found[0].place.number),
+        ("lease.doc", Some(2))
+    );
+    assert_eq!(
+        plain(&found[0].snippet),
+        "This lease shall renew on 1 April for a further term."
+    );
+    let marked: Vec<_> = found[0].snippet.iter().filter(|part| part.hit).collect();
+    assert_eq!(marked[0].text, "renew on 1 April");
+
+    // Every place counts, and a line of text is named exactly.
+    let april = [("lease.doc", 2), ("lease.doc", 3), ("notes.txt", 3)];
+    assert_eq!(
+        places(&setup, "april"),
+        april.map(|(name, at)| (name.to_owned(), Some(at)))
+    );
+    assert_eq!(places(&setup, "\"on renew\""), []);
+    assert_eq!(places(&setup, "lease term").len(), 1);
+    // The last word may be unfinished, any other may not.
+    assert_eq!(places(&setup, "furth").len(), 1);
+    assert_eq!(places(&setup, "furth term").len(), 0);
+    assert_eq!(places(&setup, "* - \""), []);
+    // The names of files are searched as before.
+    assert_eq!(setup.names("lease"), ["lease.doc"]);
+    assert!(snapshot(&setup.files) == before);
+}
+
+#[test]
+fn other_languages_and_accents_are_found() {
+    let (setup, _) = setup();
+    setup.write("a.doc", "Le résumé est prêt");
+    setup.write("b.doc", "यह किराया समझौता है");
+    update(&setup);
+    assert_eq!(places(&setup, "RESUME").len(), 1);
+    assert_eq!(places(&setup, "किराया ").len(), 1);
+    // A different vowel is a different word.
+    assert_eq!(places(&setup, "कराया ").len(), 0);
+}
+
+#[test]
+fn filters_apply_to_text_too() {
+    let (setup, _) = setup();
+    setup.write("a.doc", "shared words");
+    setup.write("b.txt", "shared words");
+    update(&setup);
+    let query = SearchQuery {
+        text: "shared".into(),
+        extensions: vec!["txt".into()],
+        limit: Some(1),
+        ..Default::default()
+    };
+    let page = setup
+        .engine
+        .with(|index| index.search_contents(&query))
+        .unwrap();
+    assert_eq!(page.items[0].file.name, "b.txt");
+    assert_eq!(page.next_cursor, None);
+    let all = SearchQuery {
+        extensions: Vec::new(),
+        ..query
+    };
+    let first = setup
+        .engine
+        .with(|index| index.search_contents(&all))
+        .unwrap();
+    let second = SearchQuery {
+        cursor: first.next_cursor.clone(),
+        ..all
+    };
+    let second = setup
+        .engine
+        .with(|index| index.search_contents(&second))
+        .unwrap();
+    assert_ne!(first.items[0].id, second.items[0].id);
+}
+
+#[test]
+fn only_new_and_changed_documents_are_read_again() {
+    let (setup, reader) = setup();
+    setup.write("a.doc", "quillfeather");
+    setup.write("b.doc", "other");
+    update(&setup);
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 2);
+    assert!(update(&setup).is_none());
+
+    setup.write("a.doc", "something new now");
+    let job = update(&setup).unwrap();
+    assert_eq!(job.files_seen, 1);
+    assert_eq!(places(&setup, "quillfeather"), []);
+    assert_eq!(places(&setup, "something").len(), 1);
+
+    // An improved reader looks at everything once more.
+    let better = Arc::new(Simple {
+        version: 1,
+        ..Simple::default()
+    });
+    let setup = reopen(setup, Some(Arc::clone(&better)));
+    update(&setup);
+    assert_eq!(better.documents.load(Ordering::Relaxed), 2);
+    assert_eq!(places(&setup, "something").len(), 1);
+}
+
+#[test]
+fn text_goes_when_its_file_goes() {
+    let (setup, _) = setup();
+    for name in ["deleted", "skipped", "stays"] {
+        setup.write(&format!("{name}.doc"), &format!("quillfeather{name}"));
+    }
+    setup.write("old name.doc", "quillfeathermoved");
+    update(&setup);
+    assert_eq!(places(&setup, "quillfeather").len(), 4);
+
+    fs::remove_file(setup.files.join("deleted.doc")).unwrap();
+    fs::rename(
+        setup.files.join("old name.doc"),
+        setup.files.join("new name.doc"),
+    )
+    .unwrap();
+    let skipped = setup.files.join("skipped.doc");
+    setup
+        .engine
+        .with(|index| {
+            index.add_exclusion(None, nearfold_core::ExclusionKind::Path, &display(&skipped))
+        })
+        .unwrap();
+    update(&setup);
+    let left: Vec<_> = places(&setup, "quillfeather")
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(left, ["new name.doc", "stays.doc"]);
+
+    let root = setup.engine.with(|index| index.list_roots()).unwrap()[0].id;
+    setup.engine.with(|index| index.remove_root(root)).unwrap();
+    let setup = reopen(setup, None);
+    drop_engine_and_check(setup, "quillfeather");
+}
+
+fn drop_engine_and_check(setup: Setup, word: &str) {
+    setup.engine.close();
+    assert!(!index_holds(&setup, word), "the index still holds the text");
+}
+
+#[test]
+fn switching_it_off_removes_the_text_and_stops_reading() {
+    let (setup, reader) = setup();
+    setup.write("a.doc", "quillfeather");
+    update(&setup);
+    setup.write("b.doc", "another quillfeather");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = setup.engine.with(|index| index.list_roots()).unwrap()[0].clone();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) < 2 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let settings = setup
+        .engine
+        .with(|index| index.set_setting("search.contents", "off"))
+        .unwrap();
+    assert_eq!(settings["search.contents"], "off");
+    // The document that was being read arrives too late.
+    reader.slow.store(false, Ordering::Relaxed);
+    let jobs = setup
+        .engine
+        .with(|index| index.list_scan_jobs(None))
+        .unwrap();
+    assert_eq!(
+        wait(&setup.engine, jobs.items[0].id).state,
+        JobState::Cancelled
+    );
+    assert_eq!(places(&setup, "quillfeather"), []);
+    assert!(update(&setup).is_none());
+    let refused = setup.engine.with(|index| index.read_documents());
+    assert_eq!(refused.unwrap_err().code, ErrorCode::InvalidInput);
+    assert!(
+        !index_holds(&setup, "quillfeather") || {
+            // What the log of changes still holds goes when the app closes.
+            setup.engine.close();
+            !index_holds(&setup, "quillfeather")
+        }
+    );
+
+    let setup = reopen(setup, Some(reader));
+    setup
+        .engine
+        .with(|index| index.set_setting("search.contents", "on"))
+        .unwrap();
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
+    assert_eq!(places(&setup, "quillfeather").len(), 2);
+}
+
+#[test]
+fn a_document_that_cannot_be_read_costs_only_itself() {
+    let (setup, reader) = setup();
+    setup.write("locked.doc", "LOCKED quillfeather");
+    setup.write("partly.doc", "CUT here");
+    setup.write("good.doc", "fine");
+    let job = update(&setup).unwrap();
+    assert_eq!((job.state, job.errors), (JobState::Completed, 1));
+    assert_eq!(setup.reasons(&job)[0].0, "password_protected");
+    // Nothing of it is kept, and it is not tried again until it changes.
+    assert_eq!(places(&setup, "half"), []);
+    assert!(update(&setup).is_none());
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 3);
+    let summary = setup
+        .engine
+        .with(|index| index.text_summary())
+        .unwrap()
+        .unwrap();
+    assert_eq!((summary.read, summary.partial, summary.problems), (2, 1, 1));
+    let locked = setup.find("locked")[0].id;
+    let details = setup.engine.with(|index| index.get_file(locked)).unwrap();
+    assert_eq!(
+        details.text.unwrap().problem.as_deref(),
+        Some("password_protected")
+    );
+    let partly = setup.find("partly")[0].id;
+    let details = setup.engine.with(|index| index.get_file(partly)).unwrap();
+    assert!(details.text.unwrap().partial);
+}
+
+#[test]
+fn without_a_reader_nothing_is_read_or_offered() {
+    let setup = Setup::new();
+    setup.write("a.doc", "quillfeather");
+    assert!(update(&setup).is_none());
+    assert_eq!(
+        setup.engine.with(|index| index.text_summary()).unwrap(),
+        None
+    );
+    let refused = setup.engine.with(|index| index.read_documents());
+    assert_eq!(refused.unwrap_err().code, ErrorCode::NotFound);
+
+    // One that cannot start ends the job and blames no document.
+    let broken = Arc::new(Simple {
+        missing: true,
+        ..Simple::default()
+    });
+    let setup = reopen(setup, Some(broken));
+    let job = update(&setup).unwrap();
+    assert_eq!((job.state, job.errors), (JobState::Failed, 0));
+    let file = setup.find("a.doc")[0].id;
+    assert_eq!(
+        setup
+            .engine
+            .with(|index| index.get_file(file))
+            .unwrap()
+            .text,
+        None
+    );
+}
+
+#[test]
+fn reading_goes_on_after_the_app_was_closed() {
+    let (setup, reader) = setup();
+    for number in 0..5 {
+        setup.write(&format!("{number}.doc"), "words");
+    }
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) < 1 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let again = Arc::new(Simple::default());
+    let setup = reopen(setup, Some(again));
+    let jobs = setup
+        .engine
+        .with(|index| index.list_scan_jobs(None))
+        .unwrap();
+    assert_eq!(jobs.items[0].kind, JobKind::Texts);
+    assert_eq!(
+        wait(&setup.engine, jobs.items[0].id).state,
+        JobState::Completed
+    );
+    assert_eq!(places(&setup, "words").len(), 5);
+}
+
+#[test]
+fn a_document_is_shown_in_parts_as_plain_text() {
+    let (setup, _) = setup();
+    let pages: Vec<String> = (1..=450)
+        .map(|page| format!("page{page} \u{1}<b>bold</b>\u{2}"))
+        .collect();
+    setup.write("long.doc", &pages.join("\n\n"));
+    update(&setup);
+    let hit = hits(&setup, "page300 ").remove(0);
+    let read = |at, backwards| {
+        setup
+            .engine
+            .with(|index| index.read_text(hit.file.id, "page300 ", at, backwards))
+            .unwrap()
+    };
+    let shown = read(Some(hit.id), false);
+    assert_eq!(shown.items.len(), 151);
+    assert!(shown.has_earlier && !shown.has_later);
+    assert!(shown.items[0].text[0].hit);
+    // Control characters are gone, so nothing in a document can pose as a match.
+    assert_eq!(plain(&shown.items[0].text), "page300 <b>bold</b>");
+    assert_eq!(shown.items[1].text.len(), 1);
+
+    let earlier = read(Some(hit.id), true);
+    assert_eq!(earlier.items.len(), 200);
+    assert_eq!(earlier.items.last().unwrap().place.number, Some(299));
+    assert!(earlier.has_earlier && earlier.has_later);
+    let start = read(None, false);
+    assert_eq!(start.items[0].place.number, Some(1));
+    assert!(!start.has_earlier && start.has_later);
+}

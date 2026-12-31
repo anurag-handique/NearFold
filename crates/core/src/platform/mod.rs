@@ -1,4 +1,4 @@
-//! Everything that differs between operating systems. Nothing here opens a file's contents.
+//! Everything that differs between operating systems. Only `open_to_read` can reach a file's contents.
 
 #[cfg(unix)]
 mod linux;
@@ -89,6 +89,16 @@ pub struct OnDisk {
     pub attributes: u32,
     /// Marked as a program, on systems that have such a mark.
     pub executable: bool,
+}
+
+/// What the system says about an open file, asked through the same handle that reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Facts {
+    pub kind: Kind,
+    pub size: i64,
+    pub modified_ns: Option<i64>,
+    pub file_id: Option<Vec<u8>>,
+    pub attributes: u32,
 }
 
 /// Lists a folder with the standard library: Linux, and drives without the faster Windows call.

@@ -11,6 +11,7 @@ const light = [
   ["Interface tests", "npm run --silent test:ui"],
   ["npm licences", "npm run --silent licenses"],
   ["npm advisories", "npm audit"],
+  ["Licence texts", "node scripts/notices.mjs"],
   // The Rust app embeds the built interface, so this must finish before the Rust checks.
   ["Interface build", "npm run --silent build:ui"],
 ];
@@ -19,6 +20,8 @@ const heavy = [
   ["Rust licences and advisories", "cargo deny --locked check"],
   ["Rust lint", "cargo clippy --workspace --all-targets --locked -- -D warnings"],
   ["Rust tests", "cargo test --workspace --locked"],
+  ["Document programs", "cargo build --locked -p nearfold-extract-worker -p nearfold-extract-pdf --bins"],
+  ["Documents, end to end", "cargo test --locked -p nearfold -- --ignored"],
 ];
 
 // A terminal opened before Rust was installed does not have Cargo on its path yet.

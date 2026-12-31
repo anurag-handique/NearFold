@@ -1,7 +1,8 @@
 # Nearfold: technical plan
 
-Status, 30 December 2026: stages 0 and 1a are built and tested on Windows. Stage 1b is
-built and mostly tested in the real window. The rest is a proposal.
+Status, 31 December 2026: stages 0, 1a, 1b and 1c are built and tested on Windows, except that the
+installers have not been tried on a real PC. The rest is a proposal, apart from stage 2: text inside documents is read, searched and
+shown. Scanned pages (OCR) and the contents of ZIP files are not read yet.
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.
@@ -34,7 +35,7 @@ baseline. The P620 is an entry-level GPU, so plan for CPU inference in Phase 3.
 | Opening a found `.exe` or script | The app would execute indexed content | Offer "Show in folder" only for executable types |
 | WebView2 and Linux WebKitGTK differences | Layout and behaviour drift | Test both; no engine-specific features |
 | PDF, OCR and office parsing (Phase 2) | Crashes or memory blow-ups on bad input | Separate worker process with memory and time limits |
-| Linux cannot be tested here yet | "Cross-platform" would be unproven | Needs WSL, a VM or CI before any Linux claim |
+| Linux is tested only in a cloud container | A real desktop can behave differently | Try a virtual machine or PC before calling it supported |
 | Name "Nearfold" | Web addresses and trademark registers not checked | Check both before publishing |
 
 "99.9% accuracy" applies where it can be measured: index completeness against the disk, duplicate
@@ -82,8 +83,8 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, platform/  (no UI dependency)
-      migrations/0001_init.sql
-      tests/                  scan, rescan, search, permissions, links
+      migrations/             0001_init.sql, 0002_copies.sql
+      tests/                  scan, rescan, search, copies, recovery, permissions, links
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
   ui/src/                     app shell, features/{overview,files,storage,activity,privacy,settings}
   docs/
@@ -116,22 +117,50 @@ neutral surfaces, light and dark from shared tokens, no gradients, motion only t
 Initial targets, to be confirmed by measurement (not claims): search under 50 ms at 100k files,
 window usable within 1 s, idle memory under 200 MB including the WebView.
 
-Measured in stage 1a on the machine in section 2, 30 December 2026: release build of the core without
-a window, generated files of about 1 KB on the internal drive, files made shortly before, so Windows
-had them in its cache. A first scan after a restart will be slower and has not been measured.
+Measured in stage 1c on the machine in section 2, 31 December 2026: release build of the core without a
+window, at low priority, two runs, generated files of about 1 KB on the internal drive. Searches are the
+median of 30, with the slowest in brackets. A first scan right after a restart has not been measured.
 
-| | 10,000 files | 100,000 files |
-|---|---|---|
-| First scan | 0.6 to 0.9 s | 6.7 to 6.8 s |
-| Rescan with nothing changed | 35 to 64 ms | 0.2 to 0.4 s |
-| Search for a word, median (slowest of 30) | 2 ms (3 ms) | 11 ms (17 ms) |
-| Search for one or two letters, median (slowest of 30) | 7 ms (8 ms) | 77 ms (113 ms) |
-| Newest first, no text, median | 0.3 ms | 0.3 ms |
-| Index size | 4 to 7 MB | 38 MB |
+| | 1,000 files | 10,000 files | 100,000 files |
+|---|---|---|---|
+| First scan | 0.07 s | 0.5 to 0.6 s | 5.8 to 6.2 s |
+| Rescan with nothing changed | 20 ms | 30 to 37 ms | 0.19 to 0.20 s |
+| Search for a word | 0.8 ms (1.2) | 1.8 ms (3.5) | 11 ms (18) |
+| Search for one letter | 0.3 ms (0.7) | 0.4 ms (1.6) | 2.4 ms (15) |
+| Search for two letters | 0.3 ms (0.5) | 0.5 ms (1.1) | 4.5 ms (9.5) |
+| Newest first, no text | 0.2 ms | 0.2 ms | 0.3 ms |
+| Storage totals | 0.9 ms | 7 ms | 87 ms (113) |
+| Finding copies, files not read recently | 0.9 s | 19 s | 88 s |
+| Finding copies, files read shortly before | 0.1 s | 1.0 s | 15 s |
+| Finding copies again, nothing changed | 0.03 to 0.05 s | 0.4 s | 4.4 s |
+| Index size | 0.7 MB | 4 MB | 38 MB |
 
-One and two letter searches miss the 50 ms target at 100,000 files, because the name index only holds
-three-letter pieces. Repeat with
+The first check for copies depends mostly on how quickly Windows opens files. The virus scanner is a likely
+cause of the difference, but that was not tested. These files are small and nearly all have a file of the
+same size, so this is a hard case for the number of files and an easy one for the amount of data.
+
+One and two letter searches took 77 ms at 100,000 files in stage 1a. They now stop at the first full page
+of matches. Repeat with
 `cargo run --release -p nearfold-core --example measure -- <folder made by nearfold-corpus>`.
+
+Measured in stage 2 on the same machine: 30,000 generated files, read shortly before, two runs of each mode.
+A search ran twenty times a second meanwhile. "Another busy program" keeps all twelve threads of the
+processor working, and the share is how much of its speed it keeps while copies are being found.
+
+| | Eco | Balanced | Performance |
+|---|---|---|---|
+| Processor use while scanning | 0.5 cores | 1.0 to 1.1 cores | 1.1 cores |
+| Processor use while finding copies | 0.5 cores | 2.1 cores | 2.5 cores |
+| First scan | 4.2 to 4.3 s | 1.8 s | 1.9 to 2.0 s |
+| Finding copies | 18 s | 4.9 to 5.4 s | 4.8 to 5.1 s |
+| Search meanwhile, median (slowest) | 2 to 6 ms (25) | 2 to 12 ms (28) | 2 to 11 ms (51) |
+| Another busy program keeps | all | 97 to 100% | 66 to 77% |
+| First scan next to a busy program, one run | not measured | over 45 s, when that program stopped | 6 s |
+
+On a PC with nothing else to do, Performance was not faster than Balanced here. It helps when other
+programs are busy: Balanced then waits for them almost completely. Repeat with
+`cargo run --release -p nearfold-core --example load -- <folder> <mode>`; processor use was read from outside.
+The load on Linux and on battery has not been measured.
 
 ## 8. Decisions still open
 

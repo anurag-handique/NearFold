@@ -2,10 +2,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod documents;
+#[cfg(windows)]
+mod web;
 mod window;
 
-use nearfold_core::{Engine, SystemFolders};
-use tauri::{Manager, Url, WebviewWindowBuilder};
+use nearfold_core::{Engine, Parts, SystemFolders};
+use std::sync::Arc;
+use tauri::{Manager, RunEvent, Url, WebviewWindowBuilder};
 
 fn main() {
     tauri::Builder::default()
@@ -32,13 +36,35 @@ fn main() {
             commands::set_setting,
             commands::get_privacy_status,
             commands::reset_index,
+            commands::get_storage_summary,
+            commands::find_duplicates,
+            commands::get_duplicate_summary,
+            commands::list_duplicate_groups,
+            commands::list_copies,
+            commands::get_unexpected_type,
+            commands::rebuild_index,
+            commands::export_settings,
+            commands::choose_import,
+            commands::apply_import,
+            commands::reset_settings,
+            commands::search_contents,
+            commands::get_text_summary,
+            commands::read_text,
+            commands::read_documents,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
             let data = app.path().app_local_data_dir()?;
-            app.manage(commands::App(Engine::open(
+            let handle = app.handle().clone();
+            app.manage(commands::App(Engine::open_with(
                 &data,
                 SystemFolders::of_this_computer(),
+                Parts {
+                    notify: Some(Arc::new(move |notice| window::notify(&handle, notice))),
+                    reader: std::env::current_exe()
+                        .ok()
+                        .and_then(|app| documents::Worker::beside(&app)),
+                },
             )));
 
             let place = window::saved_place(app.handle());
@@ -47,7 +73,16 @@ fn main() {
                 let scale = window::scale_at(app.handle(), place);
                 config = window::at_place(&config, place, scale);
             }
-            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?
+            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            #[cfg(windows)]
+            let window = match web::environment(&data) {
+                Ok(environment) => window.with_environment(environment),
+                Err(_) => {
+                    web::explain_missing();
+                    std::process::exit(1);
+                }
+            };
+            let window = window
                 .title(nearfold_core::PRODUCT_NAME)
                 .on_navigation(|url| is_app_page(url, tauri::is_dev()))
                 // Hidden until it is in place, so that it does not jump.
@@ -60,8 +95,17 @@ fn main() {
             window.show()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("Nearfold could not start");
+        .build(tauri::generate_context!())
+        .expect("Nearfold could not start")
+        .run(|app, event| {
+            // The process ends without dropping anything, so the queue is told here.
+            if let RunEvent::Exit = event
+                && let Some(app) = app.try_state::<commands::App>()
+                && let Ok(engine) = app.engine()
+            {
+                engine.close();
+            }
+        });
 }
 
 /// The window may only show the app's own bundled pages, or the local dev server while developing.
@@ -106,7 +150,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 20);
+        assert_eq!(permissions.len(), 35);
         assert!(capability.get("remote").is_none());
     }
 
@@ -123,6 +167,14 @@ mod tests {
         for forbidden in ["unsafe", "http", "*", "data:"] {
             assert!(!text.contains(forbidden), "policy contains {forbidden}");
         }
+    }
+
+    #[test]
+    fn the_installer_needs_no_administrator_and_downloads_nothing() {
+        let config: Value = serde_json::from_str(include_str!("../bundle.conf.json")).unwrap();
+        let windows = &config["bundle"]["windows"];
+        assert_eq!(windows["webviewInstallMode"]["type"], "skip");
+        assert_eq!(windows["nsis"]["installMode"], "currentUser");
     }
 
     #[test]

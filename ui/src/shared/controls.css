@@ -312,6 +312,13 @@ kbd {
   animation: progress 2.4s ease-in-out infinite alternate;
 }
 
+.progress-share {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.progress[data-paused] .progress-share,
 .progress[data-paused] .progress-part {
   background: var(--control-border);
   animation-play-state: paused;

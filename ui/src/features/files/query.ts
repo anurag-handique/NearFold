@@ -6,6 +6,8 @@ export type Range = { label: string; min?: number; max?: number };
 /** What the person has typed and chosen on the Files screen. */
 export type FileSearch = {
   text: string;
+  /** Look for the text inside documents, not in names. */
+  inside: boolean;
   type: string | null;
   size: Range | null;
   date: Range | null;
@@ -15,7 +17,7 @@ export type FileSearch = {
 };
 
 export const NO_FILTERS = { type: null, size: null, date: null, rootId: null } as const;
-export const NEW_SEARCH: FileSearch = { text: "", ...NO_FILTERS, order: null };
+export const NEW_SEARCH: FileSearch = { text: "", inside: false, ...NO_FILTERS, order: null };
 
 export function hasFilters(search: FileSearch): boolean {
   return search.type !== null || search.size !== null || search.date !== null || search.rootId !== null;

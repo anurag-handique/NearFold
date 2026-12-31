@@ -1,6 +1,7 @@
 //! Linux. Not yet compiled or run by us; see APP-04 in docs/FEATURES.md.
 
-use super::{Kind, Listed, OnDisk, list_with_std};
+use super::{Facts, Kind, Listed, OnDisk, list_with_std, to_ns};
+use crate::scanner::Mode;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, Metadata};
 use std::io;
@@ -32,6 +33,9 @@ pub fn file_id(metadata: &Metadata) -> Option<Vec<u8>> {
 pub fn is_hidden(name: &OsStr, _metadata: &Metadata) -> bool {
     name.as_bytes().starts_with(b".")
 }
+
+/// No attribute says this here.
+pub const CLOUD_ONLY: u32 = 0;
 
 pub fn is_cloud_only(_attributes: u32) -> bool {
     false
@@ -117,6 +121,48 @@ pub fn inspect(path: &Path) -> io::Result<OnDisk> {
     })
 }
 
+/// Opens a file for reading only. Also gives its true path. Refuses a link and anything that is not an
+/// ordinary file.
+pub fn open_to_read(path: &Path) -> io::Result<(File, PathBuf)> {
+    let before = fs::symlink_metadata(path)?;
+    if !before.is_file() {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    let file = File::open(path)?;
+    // A link that took its place in between leads to another file.
+    if file_id(&file.metadata()?) != file_id(&before) {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    Ok((file, fs::canonicalize(path)?))
+}
+
+pub fn facts(file: &File) -> io::Result<Facts> {
+    let metadata = file.metadata()?;
+    Ok(Facts {
+        kind: if metadata.is_file() {
+            Kind::File
+        } else {
+            Kind::Other
+        },
+        size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+        modified_ns: metadata.modified().ok().and_then(to_ns),
+        file_id: file_id(&metadata),
+        attributes: 0,
+    })
+}
+
+/// The mount point that holds a folder. Its size would need another library, so it stays unknown.
+pub fn drive(path: &Path) -> (String, Option<i64>) {
+    let device = |path: &Path| fs::metadata(path).map(|metadata| metadata.dev()).ok();
+    let mut mount = path;
+    if let Some(here) = device(path) {
+        while let Some(parent) = mount.parent().filter(|parent| device(parent) == Some(here)) {
+            mount = parent;
+        }
+    }
+    (display_path(mount), None)
+}
+
 pub fn is_plain(_path: &Path) -> bool {
     true
 }
@@ -160,4 +206,44 @@ pub fn create_private_folder(path: &Path) -> io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(path)
+}
+
+/// Lowers the priority of this thread; on Linux each thread has its own. An app may not raise it again,
+/// so a change from Eco to a faster mode reaches full speed with the next job.
+#[allow(unsafe_code)]
+pub fn set_priority(mode: Mode) {
+    use std::ffi::c_int;
+    unsafe extern "C" {
+        fn setpriority(which: c_int, who: u32, priority: c_int) -> c_int;
+    }
+    const PRIO_PROCESS: c_int = 0;
+    let nice = match mode {
+        Mode::Eco => 19,
+        Mode::Balanced => 10,
+        Mode::Performance => 0,
+    };
+    // SAFETY: takes numbers only, and 0 means the calling thread. A refusal changes nothing.
+    unsafe { setpriority(PRIO_PROCESS, 0, nice) };
+}
+
+/// Asks the desktop to show a notice, with the small program that most desktops include. Without it no
+/// notice appears. The desktop does not say when it is chosen.
+pub fn show_notice(title: String, text: String, _on_click: Box<dyn FnOnce() + Send>) {
+    // The text may hold simple markup, so names are written in a way that cannot be taken for it.
+    let text = text
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let started = Command::new("notify-send")
+        .arg(format!("--app-name={}", crate::PRODUCT_NAME))
+        .args(["--", &title, &text])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    if let Ok(mut child) = started {
+        let _ = std::thread::Builder::new()
+            .name("notice".into())
+            .spawn(move || child.wait());
+    }
 }

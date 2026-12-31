@@ -1,10 +1,11 @@
-import { FolderSync, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { Bell, FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
 import { SHORTCUTS } from "../../app/shortcuts";
 import { Button, Keys, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
-import { isSupported, type SettingKey } from "../../shared/settings";
+import { formatCount, formatNumber } from "../../shared/format";
+import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 
@@ -54,6 +55,14 @@ const SECTIONS: readonly Section[] = [
     body: SearchSection,
   },
   { id: "folders", label: "Folders and scans", icon: FolderSync, body: FoldersAndScans },
+  { id: "performance", label: "Performance", icon: Gauge, keys: ["performance.mode"], body: Performance },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: Bell,
+    keys: ["notify.scanDone", "notify.problems", "notify.showNames"],
+    body: Notifications,
+  },
   { id: "privacy", label: "Privacy and data", icon: Shield, body: PrivacyAndData },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard, body: Shortcuts },
 ];
@@ -90,13 +99,13 @@ export function Settings({ section, onSection }: SettingsProps) {
 
 type SettingLineProps = {
   setting: SettingKey;
-  title: string;
   detail?: string;
   control: "switch" | "segments" | "select";
 };
 
 /** Shows nothing while the core does not support the setting. */
-function SettingLine({ setting, title, detail, control }: SettingLineProps) {
+function SettingLine({ setting, detail, control }: SettingLineProps) {
+  const { title } = SETTINGS[setting];
   const { value, supported, choices, set } = useSetting(setting);
   if (!supported) return null;
   const props = { label: title, value, choices, onChange: set };
@@ -132,8 +141,8 @@ function General() {
       <Group
         title="Startup"
         lines={[
-          { setting: "general.startScreen", title: "Open to", control: "select" },
-          { setting: "general.rememberWindow", title: "Remember window size and position", control: "switch" },
+          { setting: "general.startScreen", control: "select" },
+          { setting: "general.rememberWindow", control: "switch" },
         ]}
       />
       <Group
@@ -141,12 +150,11 @@ function General() {
         lines={[
           {
             setting: "general.doubleClick",
-            title: "Double-click a result",
             detail: "Programs and scripts are always shown in their folder, never opened",
             control: "segments",
           },
-          { setting: "general.showExtensions", title: "Show file extensions", control: "switch" },
-          { setting: "general.formats", title: "Dates and sizes", control: "select" },
+          { setting: "general.showExtensions", control: "switch" },
+          { setting: "general.formats", control: "select" },
         ]}
       />
     </>
@@ -164,19 +172,18 @@ function Appearance() {
           {isSupported(settings, "appearance.accent") && <AccentChoice />}
           <SettingLine
             setting="appearance.density"
-            title="Row spacing"
             detail="Compact fits more files on screen"
             control="segments"
           />
-          <SettingLine setting="appearance.textSize" title="Text size" control="segments" />
+          <SettingLine setting="appearance.textSize" control="segments" />
         </Panel>
       </section>
       <Group
         title="Layout"
         lines={[
-          { setting: "appearance.detailsPane", title: "Details pane", control: "switch" },
-          { setting: "appearance.sidebar", title: "Navigation", control: "segments" },
-          { setting: "appearance.reduceMotion", title: "Reduce motion", control: "select" },
+          { setting: "appearance.detailsPane", control: "switch" },
+          { setting: "appearance.sidebar", control: "segments" },
+          { setting: "appearance.reduceMotion", control: "select" },
         ]}
       />
     </>
@@ -252,14 +259,46 @@ function AccentChoice() {
 }
 
 function SearchSection() {
+  const { store } = useApp();
+  const { texts } = useAppState();
+  const { value } = useSetting("search.contents");
+  const { title } = SETTINGS["search.contents"];
   return (
-    <Group
-      title="Results"
-      lines={[
-        { setting: "search.sort", title: "Sort results by", control: "select" },
-        { setting: "search.includeOffline", title: "Include files from offline drives", control: "switch" },
-      ]}
-    />
+    <>
+      <Group
+        title="Results"
+        lines={[
+          { setting: "search.sort", control: "select" },
+          { setting: "search.includeOffline", control: "switch" },
+        ]}
+      />
+      {texts && (
+        <section className="group">
+          <h2>Documents</h2>
+          <Panel>
+            <Line title={title} detail="Keeps a copy of their text in the index, which is not encrypted">
+              <Switch
+                label={title}
+                value={value}
+                onChange={(next) => void store.setContents(next === "on")}
+              />
+            </Line>
+            {value === "on" && (
+              <Line
+                title={`${formatCount(texts.read, "document")} can be searched`}
+                detail={[
+                  texts.partial > 0 && `${formatNumber(texts.partial)} with some text missing.`,
+                  texts.problems > 0 && `${formatNumber(texts.problems)} could not be read. See Activity.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              />
+            )}
+          </Panel>
+          <p className="small muted">Switching this off removes the text from the index at once.</p>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -301,7 +340,6 @@ function FoldersAndScans() {
         lines={[
           {
             setting: "scan.onOpen",
-            title: "Check for changes when Nearfold opens",
             control: "switch",
           },
         ]}
@@ -311,11 +349,10 @@ function FoldersAndScans() {
         <Panel>
           <SettingLine
             setting="scan.skipSystem"
-            title="System, program and cache folders"
             detail="Turning this off adds many files that you did not make"
             control="switch"
           />
-          <SettingLine setting="scan.skipHidden" title="Hidden files" control="switch" />
+          <SettingLine setting="scan.skipHidden" control="switch" />
           <Line title="Folder names and file types" detail="Such as node_modules, .git and .tmp">
             <Button
               look="link"
@@ -338,16 +375,94 @@ function FoldersAndScans() {
   );
 }
 
+const MODES: Record<string, string> = {
+  eco: "Reads one file or folder at a time and rests in between. Best on battery or an older PC.",
+  balanced: "Gives way when you or other apps need the PC.",
+  performance: "Does not give way, so jobs finish sooner while other apps are busy. Fans may get louder.",
+};
+
+function Performance() {
+  const { value, choices, set } = useSetting("performance.mode");
+  return (
+    <fieldset className="group modes">
+      <legend>How hard Nearfold works in the background</legend>
+      {choices.map(([choice, label]) => (
+        <label key={choice}>
+          <input
+            type="radio"
+            name="mode"
+            className="radio"
+            aria-describedby={`mode-${choice}`}
+            checked={choice === value}
+            onChange={() => set(choice)}
+          />
+          {label}
+          <span id={`mode-${choice}`} className="small muted">
+            {MODES[choice]}
+          </span>
+        </label>
+      ))}
+      <p className="small muted">
+        This is about scanning and finding copies. A change applies at once; the number of files read together changes
+        with the next job.
+      </p>
+    </fieldset>
+  );
+}
+
+function Notifications() {
+  return (
+    <>
+      <section className="group">
+        <h2>Tell me when</h2>
+        <Panel>
+          <SettingLine setting="notify.scanDone" detail="Or a check for copies. Long means a minute or more." control="switch" />
+          <SettingLine
+            setting="notify.problems"
+            detail="Items that could not be read, unfinished jobs, a damaged index"
+            control="switch"
+          />
+        </Panel>
+        <p className="small muted">Only while Nearfold is open and you are using another window.</p>
+      </section>
+      <section className="group">
+        <h2>Privacy</h2>
+        <Panel>
+          <SettingLine setting="notify.showNames" detail="They can appear on a locked screen" control="switch" />
+        </Panel>
+      </section>
+    </>
+  );
+}
+
 function PrivacyAndData() {
-  const { go, showDialog } = useApp();
+  const { store, go, showDialog } = useApp();
+  const importSettings = () =>
+    void store.attempt(async () => {
+      const preview = await store.core.chooseImport();
+      if (preview) showDialog({ name: "importSettings", preview });
+    });
   return (
     <section className="group">
       <h2>Stored on this PC</h2>
       <Panel>
-        <SettingLine setting="privacy.redactLogs" title="Hide folder names in logs" control="switch" />
+        <SettingLine setting="privacy.redactLogs" control="switch" />
         <Line title="Where the index is, and what can use the network">
           <Button look="link" onClick={() => go("privacy")}>
             Open Privacy
+          </Button>
+        </Line>
+        <Line title="Export or import settings" detail="A small file for another PC. It does not hold your folders.">
+          <Button small aria-label="Export settings" onClick={() => showDialog({ name: "exportSettings" })}>
+            Export…
+          </Button>
+          <Button small aria-label="Import settings" onClick={importSettings}>
+            Import…
+          </Button>
+        </Line>
+        <Line title="Reset all settings" detail="Folders, skip rules and the index stay">
+          <Button small aria-label="Reset all settings" onClick={() => showDialog({ name: "resetSettings" })}>
+            Reset…
           </Button>
         </Line>
         <Line title="Delete the index" detail="Your files are not touched">

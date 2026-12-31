@@ -21,6 +21,21 @@ fn main() {
         "set_setting",
         "get_privacy_status",
         "reset_index",
+        "get_storage_summary",
+        "find_duplicates",
+        "get_duplicate_summary",
+        "list_duplicate_groups",
+        "list_copies",
+        "get_unexpected_type",
+        "rebuild_index",
+        "export_settings",
+        "choose_import",
+        "apply_import",
+        "reset_settings",
+        "search_contents",
+        "get_text_summary",
+        "read_text",
+        "read_documents",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

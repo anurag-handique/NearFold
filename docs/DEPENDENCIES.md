@@ -15,7 +15,9 @@ in `Cargo.lock` and `package-lock.json`.
 | rusqlite, `bundled` and `functions` (stage 1a) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 | Yes |
 | crossbeam-channel (stage 1a) | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue | Yes |
 | serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
-| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b); limits on Tesseract, and no crash reports (stage 2) | Yes, on Windows |
+| serde_json (stage 2, in the core) | 1.0.157 | MIT OR Apache-2.0 | Reads and writes the file with exported settings; reads the app config in tests | Yes |
+| windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b); sets the priority of background threads and shows notifications (stage 2); limits on Tesseract, and no crash reports, in the PDF reader (stage 2) | Yes, on Windows |
+| webview2-com, windows (stage 1c, already used by Tauri) | 0.39.1, 0.62.2 | MIT; MIT OR Apache-2.0 | Starts WebView2 so that it keeps off the network | Yes, on Windows |
 | @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
 | lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
 | @tanstack/react-virtual (stage 1b) | 3.15.6 | MIT | Draws only the visible rows of long lists | Yes |
@@ -45,8 +47,11 @@ shipped. Besides axe-core, two groups use MPL-2.0, which covers those
 packages' own files and not the whole app:
 
 - `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`, brought in by Tauri.
-  We use them unchanged. Their notices belong in the shipped licence list (REL-04).
+  We use them unchanged. The licence list in the installer names them with their source (RELEASE.md).
 - `lightningcss`, used by Vite while building. It is not shipped.
+
+`webview2-com-sys` contains the loader from Microsoft's WebView2 SDK, which has its own BSD-3-Clause text.
+The installer is made with NSIS 3.13 (zlib licence), which the Tauri command downloads while building.
 
 `tauri-plugin-dialog` brings in Tauri's file-system plugin for its own types. Nearfold never starts
 that plugin and gives the window no permission for either.
@@ -65,6 +70,8 @@ Packages here that are not in the table above have not been added yet.
 | rusqlite (`bundled`) | 0.44.0 | MIT (SQLite: public domain) | Database with FTS5 |
 | serde | 1.0.230 | MIT OR Apache-2.0 | Command payloads |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | Bounded scanner queue |
+| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception; used under Apache-2.0 | Hashes for exact copies. Brings in arrayvec 0.7.9 (MIT OR Apache-2.0) and constant_time_eq 0.6.2 (CC0-1.0 OR MIT-0 OR Apache-2.0) |
+| infer | 0.22.0 | MIT | File type from the first bytes. Tauri already used it |
 | react, react-dom | 19.3.1 | MIT | UI |
 | vite, @vitejs/plugin-react | 8.4.6, 6.4.0 | MIT | Build |
 | typescript | 7.1.2 | Apache-2.0 | Type checking |
@@ -85,8 +92,6 @@ an async database layer, and any telemetry, analytics or web font.
 
 | Package | Version | Licence | Stage |
 |---|---|---|---|
-| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 (with LLVM exception option) | 1c |
-| infer | 0.22.0 | MIT | 1c |
 | calamine | 0.41.0 | MIT | 2 |
 | quick-xml, zip | 0.43.0, 9.10.1 | MIT | 2 |
 | notify | 9.0.1 | CC0-1.0 (no patent grant) | 6 |

@@ -1,0 +1,147 @@
+//! Replaces a damaged index with a new one that keeps the folders, skip rules and settings that can
+//! still be read. The list of files is not kept: scanning makes it again from the files themselves.
+
+use crate::db;
+use crate::error::Result;
+use crate::policy::{self, ExclusionKind};
+use crate::settings;
+use crate::types::RebuildResult;
+use rusqlite::{Connection, OpenFlags, Row};
+use std::fs;
+use std::io;
+use std::path::Path;
+
+/// Where the new index is prepared. One left behind by a stop part of the way is thrown away.
+const NEW: &str = "index-new.db";
+pub const FILES: &[&str] = &["index.db-wal", "index.db-shm", "index.db"];
+const NEW_FILES: &[&str] = &["index-new.db-wal", "index-new.db-shm", NEW];
+
+type Folder = (i64, String, Option<String>, i64);
+type Rule = (Option<i64>, String, String);
+
+#[derive(Default)]
+struct Saved {
+    /// `None` when that part could not be read to its end.
+    folders: (Vec<Folder>, bool),
+    rules: (Vec<Rule>, bool),
+    settings: (Vec<(String, String)>, bool),
+}
+
+/// The old index stays in place until the new one is complete.
+pub fn rebuild(data: &Path) -> Result<RebuildResult> {
+    remove(data, NEW_FILES)?;
+    let saved = read(&data.join("index.db")).unwrap_or_default();
+    let result = write(&data.join(NEW), &saved)?;
+    // The old log must go first: beside the new index it would not belong to it.
+    remove(data, &FILES[..2])?;
+    fs::rename(data.join(NEW), data.join("index.db"))?;
+    Ok(result)
+}
+
+pub fn remove(data: &Path, names: &[&str]) -> io::Result<()> {
+    names
+        .iter()
+        .try_for_each(|name| match fs::remove_file(data.join(name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        })
+}
+
+fn read(path: &Path) -> Result<Saved> {
+    // Cannot create or change anything, whatever state the file is in.
+    let old = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let ours: i32 = old.pragma_query_value(None, "application_id", |row| row.get(0))?;
+    if ours != db::APPLICATION_ID {
+        return Ok(Saved::default());
+    }
+    Ok(Saved {
+        folders: rows(
+            &old,
+            "SELECT id, path, volume_id, added_ns FROM scan_roots",
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        ),
+        rules: rows(
+            &old,
+            "SELECT root_id, kind, pattern FROM exclusions",
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        ),
+        settings: rows(&old, "SELECT key, value FROM app_settings", |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        }),
+    })
+}
+
+/// Every row up to the first that cannot be read, and whether that was all of them.
+fn rows<T>(
+    old: &Connection,
+    sql: &str,
+    read: impl Fn(&Row<'_>) -> rusqlite::Result<T>,
+) -> (Vec<T>, bool) {
+    let mut kept = Vec::new();
+    let all: rusqlite::Result<()> = (|| {
+        let mut select = old.prepare(sql)?;
+        let mut rows = select.query([])?;
+        while let Some(row) = rows.next()? {
+            kept.push(read(row)?);
+        }
+        Ok(())
+    })();
+    (kept, all.is_ok())
+}
+
+/// Everything kept is checked again, because damage can also change what is stored.
+fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
+    let new = db::open(path)?;
+    let transaction = new.unchecked_transaction()?;
+    let (mut folders, mut rules_kept) = (0, saved.rules.1);
+    for (id, path, volume, added) in &saved.folders.0 {
+        if *id > 0 && Path::new(path).is_absolute() && !path.contains('\0') {
+            folders += transaction.execute(
+                "INSERT OR IGNORE INTO scan_roots (id, path, volume_id, added_ns)
+                 VALUES (?1, ?2, ?3, ?4)",
+                (id, path, volume, added),
+            )?;
+        }
+    }
+    for (root, kind, pattern) in &saved.rules.0 {
+        let kind = match kind.as_str() {
+            "path" => ExclusionKind::Path,
+            "dir_name" => ExclusionKind::DirName,
+            "extension" => ExclusionKind::Extension,
+            _ => {
+                rules_kept = false;
+                continue;
+            }
+        };
+        let Ok(pattern) = policy::clean_pattern(kind, pattern) else {
+            rules_kept = false;
+            continue;
+        };
+        transaction.execute(
+            "INSERT INTO exclusions (root_id, kind, pattern)
+             SELECT ?1, ?2, ?3 WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM scan_roots WHERE id = ?1)",
+            (root, kind.as_str(), &pattern),
+        )?;
+    }
+    if !rules_kept {
+        // Skipping too much is safer than reading what the person had left out.
+        policy::add_missing_defaults(&transaction)?;
+    }
+    for (key, value) in &saved.settings.0 {
+        settings::restore(&transaction, key, value)?;
+    }
+    transaction.execute(
+        "INSERT OR IGNORE INTO app_settings VALUES ('index.ready', 'yes')",
+        [],
+    )?;
+    transaction.commit()?;
+    // Everything into the one file, which is about to be renamed.
+    new.pragma_update(None, "journal_mode", "DELETE")?;
+    new.close().map_err(|(_, error)| error)?;
+    Ok(RebuildResult {
+        folders: folders as i64,
+        folders_kept: saved.folders.1,
+        rules_kept,
+        settings_kept: saved.settings.1,
+    })
+}

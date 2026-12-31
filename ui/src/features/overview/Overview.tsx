@@ -1,11 +1,19 @@
 import { Folder, FolderOpen, Pause, Play, Plus, RefreshCw, Unplug } from "lucide-react";
 import { useApp, useAppState, useFormats } from "../../app/context";
-import { isActive } from "../../app/store";
+import type { Core } from "../../bridge/core";
+import type { StorageSummary } from "../../bridge/types";
+import { openJobs } from "../../app/store";
 import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
-import { formatCount, formatWhen } from "../../shared/format";
+import { formatCount, formatSize, formatWhen } from "../../shared/format";
 import { joinPath, lastPart } from "../../shared/paths";
-import { folderDetail, folderStatus } from "../scan-text";
+import { JOB_NAMES, folderDetail, folderStatus } from "../scan-text";
+import { Bars } from "../storage/Bars";
+import { byType } from "../storage/uses";
 import { useAddFolder } from "../use-add-folder";
+import { useAnswer } from "../use-answer";
+
+const askStorage = (core: Core) => core.getStorageSummary();
+const TYPES_SHOWN = 5;
 
 export function Overview() {
   const { roots } = useAppState();
@@ -24,18 +32,47 @@ export function Overview() {
       ) : (
         <>
           <ScanPanel />
-          <Folders onAdd={addFolder} />
+          <Contents onAdd={addFolder} />
         </>
       )}
     </div>
   );
 }
 
+/** The two panels share one answer about storage. Without it, the folders are still shown. */
+function Contents({ onAdd }: { onAdd(): void }) {
+  const { answer } = useAnswer(askStorage);
+  return (
+    <>
+      {answer && answer.files > 0 && <Space storage={answer} />}
+      <Folders onAdd={onAdd} storage={answer} />
+    </>
+  );
+}
+
+function Space({ storage }: { storage: StorageSummary }) {
+  const { openStorage } = useApp();
+  return (
+    <Panel
+      title="What uses space"
+      action={
+        <Button look="link" onClick={() => openStorage("types")}>
+          Open Storage
+        </Button>
+      }
+    >
+      <p className="panel-text muted">{`${formatSize(storage.bytes)} in your folders`}</p>
+      <Bars uses={byType(storage).slice(0, TYPES_SHOWN)} />
+    </Panel>
+  );
+}
+
 function ScanPanel() {
   const { store } = useApp();
-  const { roots, jobs, waiting } = useAppState();
+  const { roots, jobs } = useAppState();
   const formats = useFormats();
-  const job = jobs.find(isActive);
+  const open = openJobs(jobs);
+  const job = open[0];
 
   if (!job) {
     const last = Math.max(...roots.map((root) => root.lastScanMs ?? 0));
@@ -59,14 +96,16 @@ function ScanPanel() {
   const folder = roots.find((root) => root.id === job.rootId);
   const name = folder ? lastPart(folder.displayPath) : "folder";
   const paused = job.state === "paused";
+  const scan = job.kind === "scan";
+  const doing = scan ? `Scanning ${name}` : JOB_NAMES[job.kind].doing;
   return (
     <Panel>
       <div className="scan">
         <div>
-          <h2>{paused ? `Paused while scanning ${name}` : `Scanning ${name}`}</h2>
+          <h2>{!paused ? doing : scan ? `Paused while scanning ${name}` : JOB_NAMES[job.kind].paused}</h2>
           <p className="muted">
             {formatCount(job.filesSeen, "file")} checked. {job.errors > 0 && `${formatCount(job.errors, "item")} skipped. `}
-            {waiting.length > 0 && `${formatCount(waiting.length, "more folder")} waiting. `}
+            {open.length > 1 && `${formatCount(open.length - 1, "more job")} waiting. `}
             You can keep searching while this runs.
           </p>
         </div>
@@ -74,18 +113,18 @@ function ScanPanel() {
           <Button icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>
             {paused ? "Resume" : "Pause"}
           </Button>
-          <Button onClick={() => void store.cancel()}>Cancel</Button>
+          <Button onClick={() => void store.cancel(open)}>{open.length > 1 ? "Cancel all" : "Cancel"}</Button>
         </div>
       </div>
-      <Progress label={`Scanning ${name}`} paused={paused} />
+      <Progress label={doing} paused={paused} share={job.filesTotal ? job.filesSeen / job.filesTotal : undefined} />
       <p className="scan-folder small muted">{folder && (job.currentFolder ? joinPath(folder.displayPath, job.currentFolder) : folder.displayPath)}</p>
     </Panel>
   );
 }
 
-function Folders({ onAdd }: { onAdd(): void }) {
+function Folders({ onAdd, storage }: { onAdd(): void; storage: StorageSummary | null }) {
   const { showDialog } = useApp();
-  const { roots, jobs, waiting } = useAppState();
+  const { roots, jobs } = useAppState();
   const formats = useFormats();
   return (
     <Panel
@@ -97,13 +136,13 @@ function Folders({ onAdd }: { onAdd(): void }) {
       }
     >
       {roots.map((root) => {
-        const status = folderStatus(root, jobs, waiting);
+        const status = folderStatus(root, jobs);
         return (
           <Line
             key={root.id}
             icon={root.status === "unavailable" ? Unplug : Folder}
             title={<span className="path">{root.displayPath}</span>}
-            detail={folderDetail(root, formats)}
+            detail={folderDetail(root, formats, storage?.byRoot.find((use) => use.rootId === root.id)?.bytes)}
           >
             <Status tone={status.tone}>{status.text}</Status>
             <Button

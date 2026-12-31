@@ -4,12 +4,12 @@ import { toAppError } from "../../bridge/core";
 import type { PrivacyStatus } from "../../bridge/types";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import { Button, Line, Message, Panel, Status } from "../../shared/controls";
-import { formatSize } from "../../shared/format";
+import { formatCount, formatSize } from "../../shared/format";
 import { PRODUCT_NAME } from "../../shared/product";
 
 export function Privacy() {
   const { store, openSettings, showDialog } = useApp();
-  const { roots, revision } = useAppState();
+  const { roots, revision, texts } = useAppState();
   const skipSystem = useSetting("scan.skipSystem").value === "on";
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,8 +62,8 @@ export function Privacy() {
                 <strong>{status.networkFeatures.join(", ") || "None"}</strong>
               </Line>
               <Line
-                title="Windows web component (WebView2)"
-                detail={`Made by Microsoft. It has its own updates and may connect. ${PRODUCT_NAME} does not control that.`}
+                title="Web component that shows this window"
+                detail="WebView2 on Windows, WebKitGTK on Linux. It made no requests in our last test, but a system update could change that."
               />
             </Panel>
             <Panel title="Stored on this PC">
@@ -71,6 +71,16 @@ export function Privacy() {
                 title="Index of names, sizes and dates"
                 detail={<span className="path">{`${status.indexPath}, ${formatSize(status.indexBytes)}`}</span>}
               />
+              {texts && (
+                <Line
+                  title="Text of documents"
+                  detail={
+                    texts.read > 0
+                      ? `The index also holds the text of ${formatCount(texts.read, "document")}`
+                      : "None is stored"
+                  }
+                />
+              )}
               <Line title="Log" detail={<span className="path">{status.logPath}</span>} />
               <Line
                 title="Encryption"

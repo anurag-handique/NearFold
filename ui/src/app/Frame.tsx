@@ -2,6 +2,7 @@ import {
   Activity,
   CircleCheck,
   Files,
+  HardDrive,
   LayoutDashboard,
   Lock,
   Search,
@@ -15,13 +16,14 @@ import { useEffect, type Ref } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
+import { JOB_NAMES } from "../features/scan-text";
 import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
-import { isActive } from "./store";
+import { openJobs } from "./store";
 
-/** Only screens that work. Storage joins them in stage 1c. */
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
+  ["storage", "Storage", HardDrive],
   ["activity", "Activity", Activity],
   ["privacy", "Privacy", Shield],
   ["settings", "Settings", Settings],
@@ -90,14 +92,16 @@ export function StatusBar() {
   const formats = useFormats();
   const files = roots.reduce((total, root) => total + root.files, 0);
   const last = Math.max(0, ...roots.map((root) => root.lastScanMs ?? 0));
-  const job = jobs.find(isActive);
+  const job = openJobs(jobs)[0];
   const folder = roots.find((root) => root.id === job?.rootId);
   return (
     <footer className="status-bar">
       <span>{formatCount(files, "file")} indexed</span>
       {job ? (
         <span className="status-busy">
-          {job.state === "paused" ? "Scan paused" : `Scanning ${folder ? lastPart(folder.displayPath) : ""}`}
+          {job.state === "paused"
+            ? JOB_NAMES[job.kind].paused
+            : `${JOB_NAMES[job.kind].doing} ${folder ? lastPart(folder.displayPath) : ""}`.trim()}
         </span>
       ) : (
         last > 0 && <span>Last scan {formatWhen(last, formats)}</span>

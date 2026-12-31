@@ -1,47 +1,77 @@
 # Contract between the interface and the core
 
-Commands marked "Built" exist since stage 1a or 1b; the others are still a proposal. The Rust types in
+Every command here is built. The Rust types in
 `crates/core/src/types.rs` are the source. `ui/src/bridge/types.ts` is written by hand to match, so
-change both together: a generator would be a dependency for about ten small types. IDs are integers and times are Unix milliseconds in this
+change both together: a generator would be a dependency for about fifteen small types. IDs are integers and times are Unix milliseconds in this
 contract. The database stores nanoseconds, which are too large to be exact in JavaScript.
 
 ## Commands
 
 | Command | Input | Returns | Notes |
 |---|---|---|---|
-| `add_root` | none | `Root` or `null` | Built. Rust opens the system folder picker. `null` means cancelled. A folder inside, or around, one already listed is refused |
-| `list_roots` | none | `Root[]` | Built |
-| `remove_root` | `rootId` | nothing | Built. Removes index entries only. Refused during a scan. Confirm in the interface |
-| `list_exclusions` | none | `Exclusion[]` | Built |
-| `add_exclusion` | `rootId` or `null`, `kind`, `pattern` | `Exclusion` | Built. Returns the new rule. `null` applies everywhere. A rule that is already there is refused. Takes effect at the next scan |
-| `remove_exclusion` | `exclusionId` | nothing | Built. The files come back at the next scan |
-| `start_scan` | `rootId` | `ScanJob` | Built. Returns at once. One scan runs at a time for all folders and none is queued: `ALREADY_RUNNING` if one is active |
-| `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Built. Safe to call twice |
-| `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Built. Newest first. A running job carries live numbers |
-| `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | Built |
-| `search_files` | `SearchQuery` | `Page<FileRow>` | Built. 100 rows a page by default, 500 at most |
-| `get_file` | `fileId` | `FileDetails` | Built. From the index; the disk is not touched |
-| `open_file` | `fileId` | nothing | Built. Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
-| `reveal_file` | `fileId` | nothing | Built. The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
-| `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Built. Unknown keys and values are refused |
-| `get_privacy_status` | none | `PrivacyStatus` | Built. Storage paths, index size, network features, encryption |
-| `reset_index` | `confirm: true` | nothing | Built. Deletes the index, never user files. Stops a running scan first |
-| `get_storage_summary` | `rootId?` | `StorageSummary` | Stage 1c |
-| `find_duplicates`, `list_duplicate_groups` | `rootId?`; `cursor?` | `ScanJob`; `Page<DuplicateGroup>` | Stage 1c. Runs as a job |
+| `add_root` | none | `Root` or `null` | Rust opens the system folder picker. `null` means cancelled. A folder inside, or around, one already listed is refused |
+| `list_roots` | none | `Root[]` | |
+| `remove_root` | `rootId` | nothing | Removes index entries only. Refused during a scan. Confirm in the interface |
+| `list_exclusions` | none | `Exclusion[]` | |
+| `add_exclusion` | `rootId` or `null`, `kind`, `pattern` | `Exclusion` | Returns the new rule. `null` applies everywhere. A rule that is already there is refused. Takes effect at the next scan |
+| `remove_exclusion` | `exclusionId` | nothing | The files come back at the next scan |
+| `start_scan` | `rootId` | `ScanJob` | Returns at once. Joins the queue. Asking again while the folder's scan waits or runs returns that job |
+| `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Safe to call twice. A job that waits can be cancelled, not paused |
+| `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Newest first. A running job carries live numbers |
+| `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | |
+| `search_files` | `SearchQuery` | `Page<FileRow>` | 100 rows a page by default, 500 at most |
+| `get_file` | `fileId` | `FileDetails` | From the index; the disk is not touched. `copies` counts the other files known to have the same contents |
+| `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
+| `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
+| `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
+| `export_settings` | `withRules` | `true`, or `false` when cancelled | Rust opens the system's save dialog, which asks before a file is replaced. Only a `.json` file outside Nearfold's own folder. Approved folders are never in the file; skip rules that apply everywhere are, only when `withRules` is true |
+| `choose_import` | none | `ImportPreview` or `null` | Rust opens the system's dialog and reads at most 256 KiB. Every part is checked, and one wrong part refuses the whole file. Changes nothing |
+| `apply_import` | `importId`, `allowWeaker` | `Settings` | All in one transaction. Works once for each preview. Never adds a folder and never removes a skip rule. Changes marked `weaker` are left out unless `allowWeaker` is true |
+| `reset_settings` | `confirm: true` | `Settings` | Every choice goes back to its default. Folders, skip rules and the index stay |
+| `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
+| `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
+| `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
+| `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Joins the queue like a scan. `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
+| `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
+| `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
+| `list_copies` | `fileId`, `cursor?` | `Page<CopyRow>` | The files with the same contents as this one, itself included |
+| `search_contents` | `SearchQuery` | `Page<ContentHit>` | One row for each place inside a document, best match first; `sort` and `descending` do not apply. Words may stand anywhere in the same passage, a "phrase in quotation marks" must match as it is, and the last word may be unfinished from three letters on |
+| `get_text_summary` | none | `TextSummary` or `null` | `null` when the programs that read documents are not there. The interface then shows nothing about document text |
+| `read_text` | `fileId`, `text`, `at?`, `backwards` | `TextPage` | The stored text from the passage `at` on, or before it, with matches of `text` marked. The file is not opened |
+| `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
+| `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 
-`find_duplicates` returns the job shape used by scans. Schema version 1 has no job type column, so
-stage 1c needs a migration for it.
+One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
+longest waiting first. A paused job keeps its turn, so the others wait for it. When the app is closed, the
+running job goes back to the queue and goes on at the next start, and a paused one stays paused. After a
+crash the job that ran is `interrupted` and is not started by itself, because it may be the cause; the
+others go on. A new kind of job, such as reading text, needs a `JobKind` and a task in
+`crates/core/src/jobs.rs`; its word is stored without a migration.
+
+`performance.mode` decides how hard a job works. Eco: one thread at the lowest priority that rests as long
+as it works. Balanced: four threads below normal priority. Performance: four to eight threads at normal
+priority. A change reaches a running job at once, except for the number of threads. On Linux, where an app
+may lower its priority but not raise it again, a faster mode reaches full speed with the next job.
+
+When the queue runs empty, the core decides whether that is worth a notification and hands it to the app,
+which shows it unless its window is in front (`crates/core/src/notices.rs`). No command sends one, and the
+interface cannot. Windows shows it from an icon near the clock that goes away with it; choosing it brings
+the window to the front. On Linux it goes through `notify-send`, if the desktop has it.
+
+A check for copies is listed with the scans and has `kind: "copies"`. A check that was stopped goes on
+from where it was, because the results are stored as they come. If skip rules were lost in a rebuild, the
+interface must not start a scan by itself: it could read what the person had left out.
 
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
-`general.rememberWindow`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
+`general.rememberWindow`, `performance.mode`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
 `privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone` and
 `general.lastScreen` are remembered and not shown.
 
 ## Progress
 
-There are no events. While a scan is active the interface calls `list_scan_jobs` twice a second and
-reads the first job. This needs no event permission, and nothing is missed after a reload. A drive
+There are no events. While a job runs or waits the interface calls `list_scan_jobs` twice a second. This needs no event permission, and nothing is missed after a reload. A drive
 that appears or disappears is noticed at the next scan.
 
 ## Main types
@@ -57,11 +87,19 @@ type Root = {
 };
 
 type ScanJob = {
-  id: number; rootId: number;
-  state: "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
+  id: number; kind: "scan" | "copies" | "texts";
+  rootId: number;              // 0 for a check for copies and for reading documents
+  state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
+  filesTotal: number | null;   // files to compare or read; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
-  currentFolder: string | null;  // inside the chosen folder, only while active; "" is the folder itself
+  currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
+};
+
+type ImportPreview = {
+  id: number;
+  changes: { key: string; from: string; to: string; weaker: boolean }[];  // weaker: hides or skips less
+  rules: { kind: "path" | "dir_name" | "extension"; pattern: string }[];  // would be added
 };
 
 type ScanError = { id: number; path: string; reason: string };
@@ -88,6 +126,51 @@ type FileRow = {
 type FileDetails = FileRow & {
   createdMs: number | null;
   openable: boolean;           // false for programs, scripts and unclear types
+  copies: number;
+  text: { problem: string | null; partial: boolean } | null;  // null when its text was not read
+};
+
+type Place = {
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
+  number: number | null;       // from 1: the page, slide, row, paragraph or first line
+  label: string | null;        // name of the sheet or heading, taken from the document
+  confidence: number | null;   // 0 to 100, for text recognised from a picture
+};
+type TextPart = { text: string; hit: boolean };
+type ContentHit = { id: number; file: FileRow; place: Place; snippet: TextPart[] };
+type TextPage = {
+  items: { id: number; place: Place; text: TextPart[] }[];
+  hasEarlier: boolean; hasLater: boolean;
+};
+type TextSummary = { read: number; partial: number; problems: number };
+
+type DuplicateSummary = {
+  checkedMs: number | null;    // the last check that finished
+  outdated: boolean;           // files were added or changed since
+  groups: number; extraBytes: number;
+  notConnected: number;        // folders whose files are left out
+};
+
+type DuplicateGroup = {
+  fileId: number; name: string; extension: string;  // one of the files
+  size: number; copies: number; extraBytes: number;
+};
+
+type CopyRow = {
+  id: number; name: string; displayFolder: string; modifiedMs: number | null;
+  sameFile: boolean;           // another name (hard link) of a file listed before it
+};
+
+type StorageSummary = {
+  files: number; bytes: number; cloudBytes: number;
+  byExtension: { extension: string; files: number; bytes: number }[];
+  byFolder: { displayPath: string; loose: boolean; files: number; bytes: number }[];  // the 50 largest
+  byDrive: { name: string; capacity: number | null; connected: boolean; files: number; bytes: number }[];
+  byRoot: { rootId: number; bytes: number }[];
+};
+
+type RebuildResult = {
+  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean;
 };
 
 type Exclusion = {
@@ -106,6 +189,12 @@ type ErrorCode =
 - `reason` is one of `permission_denied`, `not_found`, `in_use`, `unreadable`, `cloud_only` (a folder
   whose list is only in the cloud) and `link_skipped`. A failed scan has `root_unavailable`, or
   `root_replaced` when a different drive or a link is now in the folder's place.
+- A check for copies adds `changed` (not the file that was scanned, or changed while it was read) and
+  `same_file` (another name of a file already compared). Its `path` is the full path; a scan gives the path
+  inside the folder.
+- Reading documents adds `password_protected`, `damaged`, `wrong_type`, `not_text`, `unsupported`, `too_large`,
+  `too_many_entries`, `suspicious_compression`, `hostile`, `timed_out`, `crashed` and `internal`. Such a file is not
+  tried again until it changes.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.
@@ -120,9 +209,13 @@ type ErrorCode =
 - A long task returns a job at once and can be cancelled.
 - The interface discards results from an older search when a newer one has been sent.
 
-## Worker messages (stage 2 outline)
+## The document worker
 
-One JSON message per line over standard input and output. The core sends `extract` with a request ID, a
-path it has already approved, a type and limits. The worker replies with `part` messages (text and
-source position), then `done` or `failed` with a reason. The core kills and restarts a worker that
-exceeds its time or memory limit. DOCS and CORE settle the details before stage 2.
+The core never parses a document. It asks a `DocumentReader` (`crates/core/src/texts.rs`), which the app supplies in
+`src-tauri/src/documents.rs`: that starts `nearfold-extract-worker`, which in turn starts `nearfold-extract-pdf` for
+a PDF. Both programs must be next to the app; without them the feature is hidden. The core checks and opens the
+file, and only the open file and its type go to the worker, never its name or path. The messages are in
+`crates/protocol`. Limits, a crash or a hang cost only the document that caused them.
+
+The core keeps at most 8 MiB of text for each document and removes control characters. Text goes when the file
+changes, is deleted or skipped, when its folder is removed, and at once when `search.contents` is switched off.

@@ -1,14 +1,21 @@
 import type { Root, ScanJob } from "../bridge/types";
-import { formatCount, formatWhen, type Formats } from "../shared/format";
+import { formatCount, formatSize, formatWhen, type Formats } from "../shared/format";
 
 export type FolderStatus = { tone: "good" | "warning" | "busy" | "plain"; text: string };
 
-export function folderStatus(root: Root, jobs: readonly ScanJob[], waiting: readonly number[]): FolderStatus {
+/** What a job does, for a sentence, a title and a command. A scan is followed by the name of its folder. */
+export const JOB_NAMES: Record<ScanJob["kind"], { doing: string; paused: string; short: string }> = {
+  scan: { doing: "Scanning", paused: "Scan paused", short: "scanning" },
+  copies: { doing: "Finding exact copies", paused: "Finding copies is paused", short: "finding copies" },
+  texts: { doing: "Reading documents", paused: "Reading documents is paused", short: "reading documents" },
+};
+
+export function folderStatus(root: Root, jobs: readonly ScanJob[]): FolderStatus {
   // The scan itself knows first: the folder's own status can be a moment behind it.
   const last = jobs.find((job) => job.rootId === root.id);
   if (last?.state === "running") return { tone: "busy", text: "Scanning" };
   if (last?.state === "paused") return { tone: "busy", text: "Paused" };
-  if (waiting.includes(root.id)) return { tone: "plain", text: "Waiting" };
+  if (last?.state === "queued") return { tone: "plain", text: "Waiting" };
   if (root.status === "unavailable") return { tone: "warning", text: "Unavailable" };
   if (last && last.state !== "completed") return { tone: "warning", text: "Scan not finished" };
   return root.lastScanMs === null
@@ -16,9 +23,10 @@ export function folderStatus(root: Root, jobs: readonly ScanJob[], waiting: read
     : { tone: "good", text: "Up to date" };
 }
 
-export function folderDetail(root: Root, formats: Formats): string {
+export function folderDetail(root: Root, formats: Formats, bytes?: number): string {
   if (root.status === "unavailable") return "Not connected, or can’t be read. Its index is kept.";
-  const files = formatCount(root.files, "file");
+  const size = bytes === undefined ? "" : `, ${formatSize(bytes)}`;
+  const files = formatCount(root.files, "file") + size;
   if (root.lastScanMs === null) return root.files === 0 ? "No files yet" : `${files} so far`;
   return `${files}. Scanned ${formatWhen(root.lastScanMs, formats)}`;
 }
@@ -31,6 +39,20 @@ const REASONS: Record<string, [reason: string, advice: string]> = {
   not_found: ["Gone before it could be read", "Scan again if it should be there"],
   root_unavailable: ["The folder can’t be reached", "Connect its drive, then scan again"],
   root_replaced: ["A different drive or a link is there now", "Check the drive, or remove this folder and add it again"],
+  changed: ["Changed since the last scan", "Scan the folder, then check for copies again"],
+  same_file: ["Another name of a file already compared", "Nothing: it uses no extra space"],
+  password_protected: ["Protected with a password", "Its name can still be found. Nearfold never asks for the password"],
+  damaged: ["Damaged, or not a complete document", "Open it to see whether it still works"],
+  wrong_type: ["Its contents do not fit its name", "Check where the file came from"],
+  not_text: ["Has no readable text", "Its name can still be found"],
+  unsupported: ["A kind of document that can’t be read yet", "Its name can still be found"],
+  too_large: ["Too large to read safely", "Its name can still be found"],
+  too_many_entries: ["Too many parts to read safely", "Its name can still be found"],
+  suspicious_compression: ["Built in a way that could overload the PC", "Check where the file came from"],
+  hostile: ["Built in a way that could harm the PC", "Check where the file came from"],
+  crashed: ["The reader stopped at this file", "Its name can still be found"],
+  timed_out: ["Took too long to read", "Its name can still be found"],
+  internal: ["The reader stopped at this file", "Its name can still be found"],
   unreadable: ["Could not be read", "Check the drive, then scan again"],
 };
 

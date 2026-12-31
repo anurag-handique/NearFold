@@ -1,5 +1,6 @@
 //! The shapes sent to the interface. Kept in step with docs/CONTRACTS.md and ui/src/bridge.
 
+use crate::policy::ExclusionKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -32,6 +33,8 @@ pub struct Root {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum JobState {
+    /// Waits for the job before it.
+    Queued,
     Running,
     Paused,
     Completed,
@@ -40,13 +43,45 @@ pub enum JobState {
     Interrupted,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum JobKind {
+    /// Lists the files of one folder.
+    Scan,
+    /// Finds exact copies in every folder. Its `root_id` is 0.
+    Copies,
+    /// Reads the text of new and changed documents in every folder. Its `root_id` is 0.
+    Texts,
+}
+
+impl JobKind {
+    /// The word stored in the index.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Scan => "scan",
+            Self::Copies => "copies",
+            Self::Texts => "texts",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        [Self::Scan, Self::Copies, Self::Texts]
+            .into_iter()
+            .find(|kind| kind.as_str() == text)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanJob {
     pub id: i64,
+    pub kind: JobKind,
     pub root_id: i64,
     pub state: JobState,
     pub files_seen: i64,
+    /// How many files there are to look at. Only while finding copies, once it is known.
+    pub files_total: Option<i64>,
+    /// The size of the files found by a scan, or how much was read to find copies.
     pub bytes_seen: i64,
     /// Everything skipped, links included.
     pub errors: i64,
@@ -135,6 +170,261 @@ pub struct FileDetails {
     pub created_ms: Option<i64>,
     /// False for programs, scripts and unclear types, which can only be shown in their folder.
     pub openable: bool,
+    /// Other files with the same contents, as far as is known.
+    pub copies: i64,
+    /// `None` when its text was not read.
+    pub text: Option<DocumentText>,
+}
+
+/// What became of a document whose text was looked at.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentText {
+    /// Why it could not be read: a fixed word such as `password_protected`.
+    pub problem: Option<String>,
+    /// Some of the text is missing.
+    pub partial: bool,
+}
+
+/// What part of a document a passage is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlaceKind {
+    /// A page of a PDF.
+    Page,
+    Slide,
+    SlideNotes,
+    /// A row of a sheet, whose name is the label.
+    Sheet,
+    /// A row of a CSV file.
+    Row,
+    /// A paragraph. The label is the heading above it.
+    Section,
+    /// Text outside the main text, such as a footnote. The label says which.
+    Note,
+    /// Lines of a text file. The label is the heading above them, if there are headings.
+    Lines,
+}
+
+impl PlaceKind {
+    const ALL: [(Self, &str); 8] = [
+        (Self::Page, "page"),
+        (Self::Slide, "slide"),
+        (Self::SlideNotes, "slide_notes"),
+        (Self::Sheet, "sheet"),
+        (Self::Row, "row"),
+        (Self::Section, "section"),
+        (Self::Note, "note"),
+        (Self::Lines, "lines"),
+    ];
+
+    pub(crate) fn as_str(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map_or("section", |(_, text)| text)
+    }
+
+    pub(crate) fn parse(text: &str) -> Self {
+        Self::ALL
+            .iter()
+            .find(|(_, known)| *known == text)
+            .map_or(Self::Section, |(kind, _)| *kind)
+    }
+}
+
+/// Where a passage is in its document.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub kind: PlaceKind,
+    /// Counted from 1.
+    pub number: Option<i64>,
+    /// Taken from the document. Only ever shown as plain text.
+    pub label: Option<String>,
+    /// From 0 to 100, for text recognised from a picture: the engine's own estimate.
+    pub confidence: Option<f64>,
+}
+
+/// A piece of a document's text, as a reader hands it over.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passage {
+    pub place: Place,
+    pub text: String,
+}
+
+/// Plain text, with the parts that match the search marked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextPart {
+    pub text: String,
+    pub hit: bool,
+}
+
+/// One place inside one file where the search text was found.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentHit {
+    /// The passage, for showing it.
+    pub id: i64,
+    pub file: FileRow,
+    pub place: Place,
+    pub snippet: Vec<TextPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PassageRow {
+    pub id: i64,
+    pub place: Place,
+    pub text: Vec<TextPart>,
+}
+
+/// Part of a document's text, in reading order.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextPage {
+    pub items: Vec<PassageRow>,
+    pub has_earlier: bool,
+    pub has_later: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextSummary {
+    /// Documents whose text can be searched.
+    pub read: i64,
+    /// Those of them with some of the text missing.
+    pub partial: i64,
+    /// Documents that could not be read.
+    pub problems: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateSummary {
+    /// When copies were last looked for to the end.
+    pub checked_ms: Option<i64>,
+    /// Files were added or changed since, so there may be more copies.
+    pub outdated: bool,
+    pub groups: i64,
+    /// What the copies use beyond one of each.
+    pub extra_bytes: i64,
+    /// Folders whose drive is not there. Their files are left out.
+    pub not_connected: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateGroup {
+    /// One of the files, which stands for the group.
+    pub file_id: i64,
+    pub name: String,
+    pub extension: String,
+    /// Of each file.
+    pub size: i64,
+    pub copies: i64,
+    pub extra_bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyRow {
+    pub id: i64,
+    pub name: String,
+    pub display_folder: String,
+    pub modified_ms: Option<i64>,
+    /// Another name (hard link) of a file listed before it, which uses no extra space.
+    pub same_file: bool,
+}
+
+/// File sizes added up, not space on the disk.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageSummary {
+    pub files: i64,
+    pub bytes: i64,
+    /// The part of `bytes` that is only in the cloud.
+    pub cloud_bytes: i64,
+    pub by_extension: Vec<ExtensionUse>,
+    /// The largest folders directly inside the approved ones.
+    pub by_folder: Vec<FolderUse>,
+    pub by_drive: Vec<DriveUse>,
+    pub by_root: Vec<RootUse>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RootUse {
+    pub root_id: i64,
+    pub bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionUse {
+    pub extension: String,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderUse {
+    pub display_path: String,
+    /// The files directly in an approved folder, not those in its folders.
+    pub loose: bool,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveUse {
+    pub name: String,
+    /// The size of the whole drive, when the system says.
+    pub capacity: Option<i64>,
+    pub connected: bool,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+/// What a rebuilt index still knows. A part counts as kept only if all of it could be read.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RebuildResult {
+    pub folders: i64,
+    pub folders_kept: bool,
+    pub rules_kept: bool,
+    pub settings_kept: bool,
+}
+
+/// A rule that applies in every folder, as it is kept in a file with settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SkipRule {
+    pub kind: ExclusionKind,
+    pub pattern: String,
+}
+
+/// What a file with settings would change. Nothing has changed yet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    pub id: i64,
+    pub changes: Vec<SettingChange>,
+    /// Skip rules that would be added. None is ever removed.
+    pub rules: Vec<SkipRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingChange {
+    pub key: &'static str,
+    pub from: String,
+    pub to: String,
+    /// It would hide or protect less than now, so the person is asked about it.
+    pub weaker: bool,
 }
 
 /// Where the window was, in physical pixels. The size is that of a window that is not maximized.

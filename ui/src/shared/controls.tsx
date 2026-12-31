@@ -4,7 +4,7 @@ import { useId, type ButtonHTMLAttributes, type ReactNode, type Ref } from "reac
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   look?: "normal" | "main" | "danger" | "link" | "icon";
   small?: boolean;
-  icon?: LucideIcon;
+  icon?: LucideIcon | undefined;
   ref?: Ref<HTMLButtonElement>;
 };
 
@@ -71,12 +71,25 @@ export function Keys({ keys }: { keys: string }) {
   );
 }
 
-/** The total is not known during a scan, so this shows that work goes on and not how much is left. */
-export function Progress({ label, paused }: { label: string; paused: boolean }) {
+type ProgressProps = { label: string; paused: boolean; share?: number | undefined };
+
+/** The total is not known during a scan. Without a share this shows only that work goes on. */
+export function Progress({ label, paused, share }: ProgressProps) {
+  const percent = share === undefined ? undefined : Math.floor(Math.min(share, 1) * 100);
   return (
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled this way
-    <div className="progress" role="progressbar" aria-label={label} data-paused={paused || undefined}>
-      <div className="progress-part" />
+    <div
+      className="progress"
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled this way
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={percent}
+      data-paused={paused || undefined}
+    >
+      {percent === undefined ? (
+        <div className="progress-part" />
+      ) : (
+        <div className="progress-share" style={{ width: `${percent}%` }} />
+      )}
     </div>
   );
 }

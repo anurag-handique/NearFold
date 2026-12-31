@@ -23,6 +23,21 @@
     "allow-get-settings",
     "allow-set-setting",
     "allow-get-privacy-status",
-    "allow-reset-index"
+    "allow-reset-index",
+    "allow-get-storage-summary",
+    "allow-find-duplicates",
+    "allow-get-duplicate-summary",
+    "allow-list-duplicate-groups",
+    "allow-list-copies",
+    "allow-get-unexpected-type",
+    "allow-rebuild-index",
+    "allow-export-settings",
+    "allow-choose-import",
+    "allow-apply-import",
+    "allow-reset-settings",
+    "allow-search-contents",
+    "allow-get-text-summary",
+    "allow-read-text",
+    "allow-read-documents"
   ]
 }

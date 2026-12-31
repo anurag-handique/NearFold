@@ -1,4 +1,4 @@
--- Nearfold schema v1. docs/schema.sql and crates/core/migrations/0001_init.sql are the same file;
+-- Nearfold schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
 -- a test compares them. Once released, never edit this: add a forward-only migration instead.
 -- The program sets user_version, WAL mode and foreign keys itself, outside these statements.
 -- All times are Unix epoch nanoseconds (UTC). Paths are stored once per directory.
@@ -97,6 +97,70 @@ CREATE TABLE app_settings (
 );
 
 -- Later migrations (not created until the feature exists):
---   v2 extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
---   v3 embeddings, model_registry        v4 operation_history, tags, collections, user_rules
---   v5+ entities, file_entities, file_relationships
+--   extracted_documents, document_parts (page/sheet/slide), content_fts, extraction_status
+--   embeddings, model_registry, operation_history, tags, collections, user_rules
+--   entities, file_entities, file_relationships
+
+-- Version 2: exact copies and types found by content. Only adds things, so nothing stored is lost.
+
+-- 'copies' compares the files of every folder. root_id cannot be empty in version 1, so such a job
+-- names the first folder there; the program ignores it.
+ALTER TABLE scan_jobs ADD COLUMN kind TEXT NOT NULL DEFAULT 'scan' CHECK (kind IN ('scan','copies'));
+
+-- NULL: not looked at yet. Empty: looked at, not recognised. Otherwise a usual extension, such as 'pdf'.
+ALTER TABLE files ADD COLUMN content_type TEXT;
+
+CREATE INDEX files_quick_hash ON files(size, quick_hash) WHERE quick_hash IS NOT NULL;
+
+-- Version 3: jobs can wait for their turn. A job is 'queued' until it starts. The two columns lose their
+-- lists of allowed words, so that a new kind of job needs no migration; the program checks the words.
+-- Copying a column is the only way to change its rule. Every job keeps its number and its skipped items.
+ALTER TABLE scan_jobs ADD COLUMN new_state TEXT NOT NULL DEFAULT 'queued';
+ALTER TABLE scan_jobs ADD COLUMN new_kind TEXT NOT NULL DEFAULT 'scan';
+UPDATE scan_jobs SET new_state = state, new_kind = kind;
+ALTER TABLE scan_jobs DROP COLUMN state;
+ALTER TABLE scan_jobs DROP COLUMN kind;
+ALTER TABLE scan_jobs RENAME COLUMN new_state TO state;
+ALTER TABLE scan_jobs RENAME COLUMN new_kind TO kind;
+CREATE INDEX scan_jobs_waiting ON scan_jobs(id) WHERE state IN ('queued', 'paused');
+
+-- Version 4: the text inside documents, which makes the index hold more than names. Only adds things.
+-- A file has a row in documents once its text was read, or could not be read. When the file changes or
+-- is no longer listed, that row is deleted and takes its text with it.
+CREATE TABLE documents (
+    file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    problem  TEXT,                          -- NULL: read. Otherwise why not, such as 'password_protected'
+    partial  INTEGER NOT NULL DEFAULT 0,    -- some of the text is missing
+    reader   INTEGER NOT NULL               -- version of the reader; an improved one reads again
+);
+
+-- One page, paragraph, slide, sheet row or group of lines, in reading order.
+CREATE TABLE passages (
+    id          INTEGER PRIMARY KEY,
+    file_id     INTEGER NOT NULL REFERENCES documents(file_id) ON DELETE CASCADE,
+    kind        TEXT    NOT NULL,           -- 'page', 'slide', 'sheet', 'section', 'lines', ...
+    number      INTEGER,                    -- counted from 1
+    label       TEXT,                       -- name of the sheet, or the heading above
+    confidence  REAL,                       -- 0 to 100, only for text recognised from a picture
+    text        TEXT    NOT NULL
+);
+CREATE INDEX passages_file ON passages(file_id);
+
+-- Whole words, whatever their case and accents. Marks count as part of a word, because Hindi and many
+-- other languages write vowels with them.
+CREATE VIRTUAL TABLE passages_fts USING fts5(
+    text, content='passages', content_rowid='id',
+    tokenize="unicode61 remove_diacritics 2 categories 'L* N* Co M*'"
+);
+-- Deleted words are really taken out, not only hidden until the next tidy-up.
+INSERT INTO passages_fts(passages_fts, rank) VALUES ('secure-delete', 1);
+
+CREATE TRIGGER passages_ai AFTER INSERT ON passages BEGIN
+    INSERT INTO passages_fts(rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER passages_ad AFTER DELETE ON passages BEGIN
+    INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.id, old.text);
+END;
+
+-- Whoever chose folders before this existed agreed to an index of names. They are asked in the app first.
+INSERT OR IGNORE INTO app_settings SELECT 'search.contents', 'off' FROM scan_roots LIMIT 1;

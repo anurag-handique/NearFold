@@ -3,27 +3,50 @@
 use crate::error::{Error, ErrorCode, Result};
 use crate::index::Index;
 use crate::log::{Event, Log};
+use crate::notices::Notify;
 use crate::opening::Launcher;
 use crate::platform;
 use crate::policy::SystemFolders;
+use crate::rebuild;
+use crate::scanner::lock;
+use crate::texts::DocumentReader;
+use crate::transfer::{self, Import};
+use crate::types::{ImportPreview, RebuildResult, StorageSummary};
+use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, RwLock};
+
+/// What the app adds to the core.
+#[derive(Clone, Default)]
+pub struct Parts {
+    /// Is told what is worth a notification.
+    pub notify: Option<Notify>,
+    /// Without it, nothing inside documents is read or offered.
+    pub reader: Option<Arc<dyn DocumentReader>>,
+}
 
 pub struct Engine {
     data: PathBuf,
     system: SystemFolders,
+    parts: Parts,
     log: Arc<Log>,
     /// Held for as long as the app runs.
     _only_copy: File,
     index: RwLock<Result<Index>>,
+    /// The number and contents of the last file with settings that was read, until it is used.
+    import: Mutex<(i64, Option<Import>)>,
 }
 
 impl Engine {
     /// Opens or creates the index in `data`. A damaged index is not an error here: every use of it
     /// reports the problem, and `reset_index` can replace it.
     pub fn open(data: &Path, system: SystemFolders) -> Result<Self> {
+        Self::open_with(data, system, Parts::default())
+    }
+
+    pub fn open_with(data: &Path, system: SystemFolders, parts: Parts) -> Result<Self> {
         let logs = data.join("logs");
         platform::create_private_folder(&logs)?;
         // One true path, so that the index's own folder is recognised during a scan.
@@ -36,14 +59,30 @@ impl Engine {
             TryLockError::Error(error) => error.into(),
         })?;
         let log = Arc::new(Log::new(data.join("logs").join("nearfold.log")));
-        let index = open_index(&data, &system, &log);
+        let index = open_index(&data, &system, &parts, &log);
         Ok(Self {
             data,
             system,
+            parts,
             log,
             _only_copy: only_copy,
             index: RwLock::new(index),
+            import: Mutex::new((0, None)),
         })
+    }
+
+    /// Stops the running job at a safe point and keeps the queue for the next start. The app calls this when
+    /// it ends, because its process then goes away without dropping anything.
+    pub fn close(&self) {
+        *self
+            .index
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            Err(Error::new(ErrorCode::Unavailable, "Nearfold is closing."));
+    }
+
+    fn open_index(&self) -> Result<Index> {
+        open_index(&self.data, &self.system, &self.parts, &self.log)
     }
 
     /// Runs `action` with the index, or explains why there is none.
@@ -52,7 +91,17 @@ impl Engine {
             .index
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let result = index.as_ref().map_err(Error::clone).and_then(action);
+        let result = index.as_ref().map_err(Error::clone).and_then(|index| {
+            if index.damaged().load(Ordering::Acquire) {
+                return Err(Error::damaged());
+            }
+            let result = action(index);
+            // Damage does not go away, so from now on every use says so.
+            if matches!(&result, Err(error) if error.code == ErrorCode::IndexDamaged) {
+                index.damaged().store(true, Ordering::Release);
+            }
+            result
+        });
         if let Err(error) = &result
             && matches!(error.code, ErrorCode::Internal | ErrorCode::IndexDamaged)
         {
@@ -70,6 +119,90 @@ impl Engine {
     /// Selects a file in the system's file manager. Works for every type.
     pub fn reveal_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
         self.with(|index| index.place_of(id))?.reveal(launcher)
+    }
+
+    /// The type a file's contents show, when its name says otherwise. Reads the first few KiB, once for
+    /// each version of the file.
+    pub fn unexpected_type(&self, id: i64) -> Result<Option<String>> {
+        let peek = self.with(|index| index.peek(id))?;
+        if let Some(known) = peek.known() {
+            return Ok(peek.surprise(Some(known)));
+        }
+        // The index is free while the disk is read.
+        let Some(found) = peek.look() else {
+            return Ok(None);
+        };
+        self.with(|index| index.store_type(&peek, id, found))?;
+        Ok(peek.surprise(Some(found)))
+    }
+
+    /// Saves the settings in a file. The path comes from the system's dialog, never from the interface.
+    pub fn export_settings(&self, path: &Path, with_rules: bool) -> Result<()> {
+        let text = self.with(|index| index.export_settings(with_rules))?;
+        transfer::save(path, &text, &self.data)
+    }
+
+    /// Reads a file with settings and says what it would change. Changes nothing.
+    pub fn read_import(&self, path: &Path) -> Result<ImportPreview> {
+        let import = transfer::read(path)?;
+        let mut last = lock(&self.import);
+        let id = last.0 + 1;
+        let preview = self.with(|index| index.preview_import(&import, id))?;
+        *last = (id, Some(import));
+        Ok(preview)
+    }
+
+    /// Takes over what `read_import` showed. Changes that protect less need `allow_weaker`.
+    pub fn apply_import(
+        &self,
+        id: i64,
+        allow_weaker: bool,
+    ) -> Result<BTreeMap<&'static str, String>> {
+        let mut last = lock(&self.import);
+        let import = last
+            .1
+            .as_ref()
+            .filter(|_| last.0 == id)
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "Choose the file again."))?;
+        let settings = self.with(|index| index.apply_import(import, allow_weaker))?;
+        last.1 = None;
+        Ok(settings)
+    }
+
+    pub fn storage_summary(&self) -> Result<StorageSummary> {
+        Ok(self.with(|index| index.storage())?.with_drives())
+    }
+
+    /// Replaces a damaged index with an empty one that keeps the folders, skip rules and settings that
+    /// can be read. The folders must be scanned again. No file outside the data folder is touched.
+    pub fn rebuild_index(&self, confirmed: bool) -> Result<RebuildResult> {
+        if !confirmed {
+            return Err(Error::invalid("Rebuilding the index must be confirmed."));
+        }
+        let mut index = self
+            .index
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let damaged = match index.as_ref() {
+            Ok(index) => index.damaged().load(Ordering::Acquire),
+            Err(error) => error.code == ErrorCode::IndexDamaged,
+        };
+        if !damaged {
+            return Err(Error::invalid("The index is not damaged."));
+        }
+        // Dropping it stops a running job and closes every connection.
+        *index = Err(Error::new(
+            ErrorCode::Unavailable,
+            "The index is being rebuilt.",
+        ));
+        let result = rebuild::rebuild(&self.data);
+        if result.is_ok() {
+            self.log.write(Event::IndexRebuilt);
+        }
+        *index = self.open_index();
+        let result = result?;
+        index.as_ref().map_err(Error::clone)?;
+        Ok(result)
     }
 
     /// Deletes the index and starts an empty one. Removes only Nearfold's own index files; the
@@ -92,16 +225,11 @@ impl Engine {
             ErrorCode::Unavailable,
             "The index is being deleted.",
         ));
-        let removed = ["index.db-wal", "index.db-shm", "index.db"]
-            .iter()
-            .try_for_each(|name| match fs::remove_file(self.data.join(name)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            });
+        let removed = rebuild::remove(&self.data, rebuild::FILES);
         if removed.is_ok() {
             self.log.write(Event::IndexDeleted);
         }
-        *index = open_index(&self.data, &self.system, &self.log);
+        *index = self.open_index();
         removed.map_err(|_| {
             Error::new(
                 ErrorCode::Unavailable,
@@ -112,8 +240,8 @@ impl Engine {
     }
 }
 
-fn open_index(data: &Path, system: &SystemFolders, log: &Arc<Log>) -> Result<Index> {
-    let index = Index::open(data, system.clone(), Arc::clone(log));
+fn open_index(data: &Path, system: &SystemFolders, parts: &Parts, log: &Arc<Log>) -> Result<Index> {
+    let index = Index::open(data, system.clone(), parts.clone(), Arc::clone(log));
     if let Err(error) = &index {
         log.write(Event::Failed { code: error.code });
     }

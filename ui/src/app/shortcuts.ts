@@ -1,9 +1,9 @@
 import type { Screen } from "./context";
 
-/** The numbers follow the full design. 3 is kept for Storage, which arrives in stage 1c. */
 export const SCREEN_KEYS: Readonly<Record<string, Screen>> = {
   "1": "overview",
   "2": "files",
+  "3": "storage",
   "4": "activity",
   "5": "privacy",
 };
@@ -19,6 +19,7 @@ export const SHORTCUTS: readonly (readonly [action: string, keys: string])[] = [
   ["Pause or resume scanning", "Ctrl+Shift+P"],
   ["Go to Overview", "Ctrl+1"],
   ["Go to Files", "Ctrl+2"],
+  ["Go to Storage", "Ctrl+3"],
   ["Go to Activity", "Ctrl+4"],
   ["Go to Privacy", "Ctrl+5"],
   ["Open Settings", "Ctrl+,"],

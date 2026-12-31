@@ -1,7 +1,8 @@
-//! Puts the window back where it was, when the person wants that and the place is still on a screen.
+//! Puts the window back where it was, when the person wants that and the place is still on a screen, and
+//! shows notifications while it is not in front.
 
 use crate::commands::App;
-use nearfold_core::WindowPlace;
+use nearfold_core::{Notice, WindowPlace};
 use std::sync::Mutex;
 use tauri::utils::config::WindowConfig;
 use tauri::{
@@ -159,6 +160,24 @@ fn place_now(window: &WebviewWindow) -> Option<WindowPlace> {
         height: size.height,
         maximized: false,
     })
+}
+
+/// Shows a notification, unless the person is looking at the window already.
+pub fn notify(app: &AppHandle, notice: Notice) {
+    let app = app.clone();
+    // Asking about the window waits for its thread, and the job queue must not wait for that.
+    std::thread::spawn(move || {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        if window.is_focused().unwrap_or(false) {
+            return;
+        }
+        nearfold_core::show_notice(notice, move || {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        });
+    });
 }
 
 #[cfg(test)]

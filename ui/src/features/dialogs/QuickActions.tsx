@@ -2,8 +2,10 @@
 import {
   Activity,
   CircleSlash,
+  Copy,
   Files,
   FolderPlus,
+  HardDrive,
   LayoutDashboard,
   Pause,
   Play,
@@ -17,15 +19,16 @@ import {
 import { useState, type KeyboardEvent } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useSetting } from "../../app/context";
-import { isActive } from "../../app/store";
+import { isActive, openJobs } from "../../app/store";
 import { Dialog } from "../../shared/Dialog";
 import { useAddFolder } from "../use-add-folder";
+import { JOB_NAMES } from "../scan-text";
 
 type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
 
 /** Everything the app can do right now, found by typing. */
 export function QuickActions({ onClose }: { onClose(): void }) {
-  const { store, go } = useApp();
+  const { store, go, openStorage } = useApp();
   const { roots, jobs } = useAppState();
   const theme = useSetting("appearance.theme");
   const dark = useTheme() === "dark";
@@ -33,6 +36,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
   const job = jobs.find(isActive);
+  const open = openJobs(jobs);
 
   const actions: (Action | false)[] = [
     roots.length > 0 && {
@@ -40,13 +44,19 @@ export function QuickActions({ onClose }: { onClose(): void }) {
       icon: Scan,
       run: () => void store.scan(roots.map((root) => root.id)),
     },
+    roots.length > 0 && { label: "Show exact copies", icon: Copy, run: () => openStorage("duplicates") },
     job !== undefined && {
-      label: job.state === "paused" ? "Resume scanning" : "Pause scanning",
+      label: `${job.state === "paused" ? "Resume" : "Pause"} ${JOB_NAMES[job.kind].short}`,
       icon: job.state === "paused" ? Play : Pause,
       keys: "Ctrl+Shift+P",
       run: () => void store.pauseOrResume(),
     },
-    job !== undefined && { label: "Cancel the scan", icon: CircleSlash, run: () => void store.cancel() },
+    open.length > 0 && {
+      label:
+        open.length > 1 ? "Cancel all jobs" : `Cancel ${JOB_NAMES[open[0]?.kind ?? "scan"].short}`,
+      icon: CircleSlash,
+      run: () => void store.cancel(open),
+    },
     {
       label: dark ? "Switch to light theme" : "Switch to dark theme",
       icon: SunMoon,
@@ -55,6 +65,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
     { label: "Add a folder", icon: FolderPlus, run: addFolder },
     { label: "Go to Overview", icon: LayoutDashboard, keys: "Ctrl+1", run: () => go("overview") },
     { label: "Go to Files", icon: Files, keys: "Ctrl+2", run: () => go("files") },
+    { label: "Go to Storage", icon: HardDrive, keys: "Ctrl+3", run: () => go("storage") },
     { label: "Go to Activity", icon: Activity, keys: "Ctrl+4", run: () => go("activity") },
     { label: "Go to Privacy", icon: Shield, keys: "Ctrl+5", run: () => go("privacy") },
     { label: "Open Settings", icon: Settings, keys: "Ctrl+,", run: () => go("settings") },

@@ -1,9 +1,11 @@
 import { useApp, useAppState, type DialogName } from "../../app/context";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toAppError } from "../../bridge/core";
-import type { Root } from "../../bridge/types";
-import { Button } from "../../shared/controls";
+import type { ImportPreview, Root } from "../../bridge/types";
+import { Button, Line, Panel, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
+import { formatCount } from "../../shared/format";
+import { settingText } from "../../shared/settings";
 import { QuickActions } from "./QuickActions";
 import { SkipRules } from "./SkipRules";
 
@@ -27,8 +29,16 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
           <DoneFooter onClose={close} />
         </Dialog>
       );
+    case "exportSettings":
+      return <ExportSettings onClose={close} />;
+    case "importSettings":
+      return <ImportSettings preview={dialog.preview} onClose={close} />;
+    case "resetSettings":
+      return <ResetSettings onClose={close} />;
     case "deleteIndex":
       return <DeleteIndex onClose={close} />;
+    case "rebuildIndex":
+      return <RebuildIndex onClose={close} />;
   }
 }
 
@@ -66,10 +76,19 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
   );
 }
 
-type ConfirmProps = { title: string; text: string; action: string; run(): Promise<unknown>; onClose(): void };
+type ConfirmProps = {
+  title: string;
+  text: string;
+  action: string;
+  look?: "danger" | "main";
+  wide?: boolean;
+  run(): Promise<unknown>;
+  onClose(): void;
+  children?: ReactNode;
+};
 
 /** The button says what will happen, and the text says what stays safe. */
-function Confirm({ title, text, action, run, onClose }: ConfirmProps) {
+function Confirm({ title, text, action, look = "danger", wide = false, run, onClose, children }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const confirm = async () => {
@@ -84,8 +103,9 @@ function Confirm({ title, text, action, run, onClose }: ConfirmProps) {
     }
   };
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog wide={wide} title={title} onClose={onClose}>
       <p className="muted">{text}</p>
+      {children}
       <p className="problem" role="alert">
         {problem}
       </p>
@@ -93,7 +113,7 @@ function Confirm({ title, text, action, run, onClose }: ConfirmProps) {
         <Button disabled={busy} onClick={onClose}>
           Cancel
         </Button>
-        <Button look="danger" disabled={busy} onClick={() => void confirm()}>
+        <Button look={look} disabled={busy} onClick={() => void confirm()}>
           {action}
         </Button>
       </div>
@@ -114,6 +134,20 @@ function RemoveFolder({ root, onClose }: { root: Root; onClose(): void }) {
   );
 }
 
+function RebuildIndex({ onClose }: { onClose(): void }) {
+  const { store } = useApp();
+  return (
+    <Confirm
+      title="Rebuild the index?"
+      text="Your files are not affected. Nearfold keeps the folders, skip rules and settings that can still be read, then scans your folders again."
+      action="Rebuild index"
+      look="main"
+      run={() => store.rebuildIndex()}
+      onClose={onClose}
+    />
+  );
+}
+
 function DeleteIndex({ onClose }: { onClose(): void }) {
   const { store } = useApp();
   return (
@@ -122,6 +156,101 @@ function DeleteIndex({ onClose }: { onClose(): void }) {
       text="Your files stay where they are. The folder list, skip rules and settings are deleted too. You will need to add folders and scan again before you can search."
       action="Delete index"
       run={() => store.resetIndex()}
+      onClose={onClose}
+    />
+  );
+}
+
+function ExportSettings({ onClose }: { onClose(): void }) {
+  const { store } = useApp();
+  const [rules, setRules] = useState("off");
+  return (
+    <Confirm
+      title="Export settings"
+      text="Saves your choices in Settings to a file. Your folders, files and searches are never in it."
+      action="Choose where to save"
+      look="main"
+      run={async () => {
+        if (await store.core.exportSettings(rules === "on")) store.notify("info", "The settings were saved.");
+      }}
+      onClose={onClose}
+    >
+      <Panel>
+        <Line
+          title="Include skip rules"
+          detail="They can hold names and locations of your folders. Anyone who gets the file can read them."
+        >
+          <Switch label="Include skip rules" value={rules} onChange={setRules} />
+        </Line>
+      </Panel>
+    </Confirm>
+  );
+}
+
+function changeLine({ key, from, to }: ImportPreview["changes"][number]) {
+  const [title, after] = settingText(key, to);
+  return <Line key={key} title={title} detail={`${settingText(key, from)[1]} now, then ${after}`} />;
+}
+
+function ImportSettings({ preview, onClose }: { preview: ImportPreview; onClose(): void }) {
+  const { store } = useApp();
+  const [weaker, setWeaker] = useState("off");
+  const { id, changes, rules } = preview;
+  const usual = changes.filter((change) => !change.weaker);
+  const asked = changes.filter((change) => change.weaker);
+  if (changes.length === 0 && rules.length === 0) {
+    return (
+      <Dialog title="Nothing to import" onClose={onClose}>
+        <p className="muted">Your settings are already the same as in that file.</p>
+        <DoneFooter onClose={onClose} />
+      </Dialog>
+    );
+  }
+  return (
+    <Confirm
+      wide
+      title="Import these settings?"
+      text="Nothing has changed yet. No folder is added and no skip rule is removed."
+      action="Import"
+      look="main"
+      run={() => store.applyImport(id, weaker === "on")}
+      onClose={onClose}
+    >
+      <div className="import-list">
+        {usual.length > 0 && <Panel>{usual.map(changeLine)}</Panel>}
+        {rules.length > 0 && (
+          <Panel>
+            <Line
+              title={`${formatCount(rules.length, "skip rule")} added`}
+              detail={
+                <span className="path">
+                  {rules.map(({ kind, pattern }) => (kind === "extension" ? `*.${pattern}` : pattern)).join(", ")}
+                </span>
+              }
+            />
+          </Panel>
+        )}
+        {asked.length > 0 && (
+          <Panel>
+            {asked.map(changeLine)}
+            <Line title="Change these too" detail="They hide or leave out less than now, so they stay as they are unless you switch this on.">
+              <Switch label="Change these too" value={weaker} onChange={setWeaker} />
+            </Line>
+          </Panel>
+        )}
+      </div>
+    </Confirm>
+  );
+}
+
+function ResetSettings({ onClose }: { onClose(): void }) {
+  const { store } = useApp();
+  return (
+    <Confirm
+      title="Reset all settings?"
+      text="Every choice in Settings goes back to how it was at first. Your folders, skip rules and index stay."
+      action="Reset settings"
+      run={() => store.resetSettings()}
       onClose={onClose}
     />
   );

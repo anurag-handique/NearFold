@@ -1,4 +1,4 @@
-//! Times a scan, a rescan and some searches on a folder made by `nearfold-corpus`.
+//! Times a scan, a rescan, some searches, storage totals and finding copies on a folder made by `nearfold-corpus`.
 //!
 //! cargo run --release -p nearfold-core --example measure -- C:\path\to\corpus
 //!
@@ -76,6 +76,41 @@ fn main() -> Result<()> {
         );
     }
 
+    let mut times = Vec::new();
+    for _ in 0..REPEATS {
+        let started = Instant::now();
+        engine.storage_summary()?;
+        times.push(started.elapsed().as_secs_f64() * 1000.0);
+    }
+    times.sort_unstable_by(f64::total_cmp);
+    println!(
+        "storage totals: median {:.1} ms, slowest {:.1} ms",
+        times[REPEATS / 2],
+        times[REPEATS - 1]
+    );
+    for name in ["finding copies", "finding copies again"] {
+        let started = Instant::now();
+        let job = engine.with(|index| index.find_duplicates())?;
+        let job = wait(&engine, job.id)?;
+        assert_eq!(job.state, JobState::Completed);
+        println!(
+            "{name}: {} files compared, {:.1} MB read, {} ms",
+            job.files_seen,
+            job.bytes_seen as f64 / 1e6,
+            started.elapsed().as_millis()
+        );
+    }
+    let started = Instant::now();
+    let summary = engine.with(|index| index.duplicate_summary())?;
+    let summed = started.elapsed().as_millis();
+    let started = Instant::now();
+    engine.with(|index| index.list_duplicate_groups(None))?;
+    println!(
+        "copies: {} groups, summary {summed} ms, first page {} ms",
+        summary.groups,
+        started.elapsed().as_millis()
+    );
+
     drop(engine);
     let started = Instant::now();
     let engine = Engine::open(data.path(), SystemFolders::default())?;
@@ -96,7 +131,10 @@ fn main() -> Result<()> {
 fn wait(engine: &Engine, job: i64) -> Result<ScanJob> {
     loop {
         let job = engine.with(|index| index.scan_job(job))?;
-        if !matches!(job.state, JobState::Running | JobState::Paused) {
+        if !matches!(
+            job.state,
+            JobState::Queued | JobState::Running | JobState::Paused
+        ) {
             return Ok(job);
         }
         std::thread::sleep(Duration::from_millis(1));

@@ -2,12 +2,14 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 use nearfold_core::{
-    Engine, Error, Exclusion, ExclusionKind, FileDetails, FileRow, Page, PrivacyStatus, Result,
-    Root, ScanError, ScanJob, SearchQuery, SystemLauncher,
+    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
+    FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result, Root,
+    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use tauri::{State, WebviewWindow, command};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// The index, or the reason the app has none, such as a second copy already being open.
 pub struct App(pub Result<Engine>);
@@ -33,13 +35,17 @@ pub fn add_root(app: State<'_, App>, window: WebviewWindow) -> Result<Option<Roo
     let Some(picked) = picked else {
         return Ok(None);
     };
-    let path = picked.into_path().map_err(|_| {
+    let path = on_this_pc(picked)?;
+    engine.with(|index| index.add_root(&path)).map(Some)
+}
+
+fn on_this_pc(picked: FilePath) -> Result<PathBuf> {
+    picked.into_path().map_err(|_| {
         Error::new(
             nearfold_core::ErrorCode::InvalidInput,
-            "That place is not a folder on this PC.",
+            "That place is not on this PC.",
         )
-    })?;
-    engine.with(|index| index.add_root(&path)).map(Some)
+    })
 }
 
 #[command(async)]
@@ -94,6 +100,33 @@ pub fn search_files(app: State<'_, App>, query: SearchQuery) -> Result<Page<File
 }
 
 #[command(async)]
+pub fn search_contents(app: State<'_, App>, query: SearchQuery) -> Result<Page<ContentHit>> {
+    app.engine()?.with(|index| index.search_contents(&query))
+}
+
+#[command(async)]
+pub fn get_text_summary(app: State<'_, App>) -> Result<Option<TextSummary>> {
+    app.engine()?.with(|index| index.text_summary())
+}
+
+#[command(async)]
+pub fn read_text(
+    app: State<'_, App>,
+    file_id: i64,
+    text: String,
+    at: Option<i64>,
+    backwards: bool,
+) -> Result<TextPage> {
+    app.engine()?
+        .with(|index| index.read_text(file_id, &text, at, backwards))
+}
+
+#[command(async)]
+pub fn read_documents(app: State<'_, App>) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.read_documents())
+}
+
+#[command(async)]
 pub fn list_exclusions(app: State<'_, App>) -> Result<Vec<Exclusion>> {
     app.engine()?.with(|index| index.list_exclusions())
 }
@@ -142,6 +175,62 @@ pub fn set_setting(app: State<'_, App>, key: String, value: String) -> Result<Se
     app.engine()?.with(|index| index.set_setting(&key, &value))
 }
 
+/// The system's dialog asks before a file is replaced. Returns false when the person cancelled.
+#[command(async)]
+pub fn export_settings(
+    app: State<'_, App>,
+    window: WebviewWindow,
+    with_rules: bool,
+) -> Result<bool> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Save settings")
+        .set_file_name(format!("{} settings.json", nearfold_core::PRODUCT_NAME))
+        .add_filter("Settings", &["json"])
+        .blocking_save_file();
+    let Some(picked) = picked else {
+        return Ok(false);
+    };
+    engine.export_settings(&on_this_pc(picked)?, with_rules)?;
+    Ok(true)
+}
+
+/// Lets the person choose a file with settings and says what it would change. Changes nothing.
+#[command(async)]
+pub fn choose_import(app: State<'_, App>, window: WebviewWindow) -> Result<Option<ImportPreview>> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose a file with settings")
+        .add_filter("Settings", &["json"])
+        .blocking_pick_file();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    engine.read_import(&on_this_pc(picked)?).map(Some)
+}
+
+#[command(async)]
+pub fn apply_import(app: State<'_, App>, import_id: i64, allow_weaker: bool) -> Result<Settings> {
+    app.engine()?.apply_import(import_id, allow_weaker)
+}
+
+#[command(async)]
+pub fn reset_settings(app: State<'_, App>, confirm: bool) -> Result<Settings> {
+    if !confirm {
+        return Err(Error::new(
+            nearfold_core::ErrorCode::InvalidInput,
+            "Resetting the settings must be confirmed.",
+        ));
+    }
+    app.engine()?.with(|index| index.reset_settings())
+}
+
 #[command(async)]
 pub fn get_privacy_status(app: State<'_, App>) -> Result<PrivacyStatus> {
     app.engine()?.with(|index| Ok(index.privacy_status()))
@@ -150,4 +239,48 @@ pub fn get_privacy_status(app: State<'_, App>) -> Result<PrivacyStatus> {
 #[command(async)]
 pub fn reset_index(app: State<'_, App>, confirm: bool) -> Result<()> {
     app.engine()?.reset_index(confirm)
+}
+
+#[command(async)]
+pub fn rebuild_index(app: State<'_, App>, confirm: bool) -> Result<RebuildResult> {
+    app.engine()?.rebuild_index(confirm)
+}
+
+#[command(async)]
+pub fn get_storage_summary(app: State<'_, App>) -> Result<StorageSummary> {
+    app.engine()?.storage_summary()
+}
+
+#[command(async)]
+pub fn find_duplicates(app: State<'_, App>) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.find_duplicates())
+}
+
+#[command(async)]
+pub fn get_duplicate_summary(app: State<'_, App>) -> Result<DuplicateSummary> {
+    app.engine()?.with(|index| index.duplicate_summary())
+}
+
+#[command(async)]
+pub fn list_duplicate_groups(
+    app: State<'_, App>,
+    cursor: Option<String>,
+) -> Result<Page<DuplicateGroup>> {
+    app.engine()?
+        .with(|index| index.list_duplicate_groups(cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn list_copies(
+    app: State<'_, App>,
+    file_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<CopyRow>> {
+    app.engine()?
+        .with(|index| index.list_copies(file_id, cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn get_unexpected_type(app: State<'_, App>, file_id: i64) -> Result<Option<String>> {
+    app.engine()?.unexpected_type(file_id)
 }

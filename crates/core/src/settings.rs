@@ -3,6 +3,7 @@
 //! name the ones that this crate applies itself.
 
 use crate::error::{Error, Result};
+use crate::scanner::Mode;
 use crate::types::WindowPlace;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::BTreeMap;
@@ -11,20 +12,29 @@ pub const SKIP_SYSTEM: &str = "scan.skipSystem";
 pub const SKIP_HIDDEN: &str = "scan.skipHidden";
 pub const REDACT_LOGS: &str = "privacy.redactLogs";
 pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
+/// Whether the text inside documents is read, kept in the index and searched.
+pub const CONTENTS: &str = "search.contents";
+/// How hard background work may push.
+pub const MODE: &str = "performance.mode";
+pub const NOTIFY_DONE: &str = "notify.scanDone";
+pub const NOTIFY_PROBLEMS: &str = "notify.problems";
+pub const NOTIFY_NAMES: &str = "notify.showNames";
 pub const REMEMBER_WINDOW: &str = "general.rememberWindow";
 /// Holds the name of a screen, which only the interface knows.
 const LAST_SCREEN: &str = "general.lastScreen";
+const WELCOME_DONE: &str = "general.welcomeDone";
 /// Not a setting: never listed, and `set` refuses it.
 const WINDOW_PLACE: &str = "window.place";
 
 const ON: &[&str] = &["on", "off"];
+const OFF: &[&str] = &["off", "on"];
 const SETTINGS: &[(&str, &[&str])] = &[
     ("general.startScreen", &["overview", "files", "last"]),
     (REMEMBER_WINDOW, ON),
     ("general.doubleClick", &["open", "reveal"]),
     ("general.showExtensions", ON),
     ("general.formats", &["system", "fixed"]),
-    ("general.welcomeDone", &["off", "on"]),
+    (WELCOME_DONE, OFF),
     (LAST_SCREEN, &["overview"]),
     ("appearance.theme", &["system", "light", "dark"]),
     ("appearance.accent", &["blue", "pine", "clay", "graphite"]),
@@ -35,11 +45,42 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("appearance.reduceMotion", &["system", "on"]),
     ("search.sort", &["relevance", "name", "size", "modified"]),
     (INCLUDE_OFFLINE, ON),
+    (CONTENTS, ON),
     ("scan.onOpen", ON),
     (SKIP_SYSTEM, ON),
     (SKIP_HIDDEN, ON),
     (REDACT_LOGS, ON),
+    (MODE, &["balanced", "eco", "performance"]),
+    (NOTIFY_DONE, OFF),
+    (NOTIFY_PROBLEMS, ON),
+    (NOTIFY_NAMES, OFF),
 ];
+
+/// Something the person chooses, unlike what the app only remembers for itself.
+pub fn is_choice(key: &str) -> bool {
+    key != LAST_SCREEN && key != WELCOME_DONE && SETTINGS.iter().any(|(known, _)| *known == key)
+}
+
+pub fn is_valid(key: &str, value: &str) -> bool {
+    SETTINGS
+        .iter()
+        .any(|(known, choices)| *known == key && allows(known, choices, value))
+}
+
+/// Whether this value hides or protects less than the usual one.
+pub fn is_weaker(key: &str, value: &str) -> bool {
+    let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
+    guards.contains(&key) && value == "off"
+        || [NOTIFY_NAMES, CONTENTS].contains(&key) && value == "on"
+}
+
+/// Puts every choice back to its default. What the app remembers for itself stays.
+pub fn reset(connection: &Connection) -> Result<()> {
+    for (key, _) in SETTINGS.iter().filter(|(key, _)| is_choice(key)) {
+        connection.execute("DELETE FROM app_settings WHERE key = ?1", [key])?;
+    }
+    Ok(())
+}
 
 fn allows(key: &str, choices: &[&str], value: &str) -> bool {
     if key == LAST_SCREEN {
@@ -76,9 +117,20 @@ pub fn all(connection: &Connection) -> Result<BTreeMap<&'static str, String>> {
         .collect()
 }
 
-/// For the on or off settings named above, which are all on by default.
+pub fn mode(connection: &Connection) -> Result<Mode> {
+    Ok(Mode::parse(&read(connection, MODE)?.unwrap_or_default()))
+}
+
+/// For the on or off settings named above.
 pub fn is_on(connection: &Connection, key: &str) -> Result<bool> {
-    Ok(read(connection, key)?.as_deref() != Some("off"))
+    let usual = SETTINGS
+        .iter()
+        .any(|(known, choices)| *known == key && choices[0] == "on");
+    Ok(match read(connection, key)?.as_deref() {
+        Some("on") => true,
+        Some("off") => false,
+        _ => usual,
+    })
 }
 
 pub fn set(connection: &Connection, key: &str, value: &str) -> Result<()> {
@@ -93,6 +145,14 @@ pub fn set(connection: &Connection, key: &str, value: &str) -> Result<()> {
         connection.execute("DELETE FROM app_settings WHERE key = ?1", [WINDOW_PLACE])?;
     }
     write(connection, key, value)
+}
+
+/// Puts back a setting read from a damaged index. Anything that is not a valid choice is dropped.
+pub fn restore(connection: &Connection, key: &str, value: &str) -> Result<()> {
+    if is_valid(key, value) {
+        write(connection, key, value)?;
+    }
+    Ok(())
 }
 
 pub fn window_place(connection: &Connection) -> Result<Option<WindowPlace>> {

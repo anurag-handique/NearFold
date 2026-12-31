@@ -57,7 +57,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 |---|---|---|---|---|
 | Sort results by | Best match, name, size, date | Best match | 1b | `search.sort` |
 | Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
-| Search inside documents | On, off | On | 2 | `search.contents` |
+| Search inside documents | On, off | On; off for an index made before this existed, until the person agrees | 2 | `search.contents` |
 | Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
 | Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
 
@@ -85,8 +85,9 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Memory for background work | Set by mode, or a fixed limit | Set by mode | 6 | `performance.memoryLimit` |
 | Read one drive at a time | On, off | On | 2 | `performance.oneDrive` |
 
-The number of tasks and the memory limit in each mode will be set from the benchmarks (QLT-02), not
-guessed here.
+What each mode does is in [CONTRACTS.md](CONTRACTS.md), and its measured load is in
+[PLAN.md](PLAN.md). "Read one drive at a time" is not built and not shown: one job runs at a time already,
+but a check for copies can still read files on two drives together.
 
 ## Notifications
 
@@ -94,10 +95,13 @@ guessed here.
 |---|---|---|---|---|
 | A long scan has finished | On, off | Off | 2 | `notify.scanDone` |
 | Something needs attention | On, off | On | 2 | `notify.problems` |
+| Show folder names in notifications | On, off | Off | 2 | `notify.showNames` |
 | Reminders from documents | On, off | Off | 6 | `notify.reminders` |
 
-Notifications never show file names unless the person allows it, because they can appear on a locked
-screen.
+Notifications name a folder only when the person allows it, because they can appear on a locked screen.
+They never hold a file name. There is at most one for each run of the queue, and none while Nearfold's
+window is in front. "Long" means the jobs took a minute or more together. "Needs attention" means items that
+could not be read and are more than at the last scan of that folder, a job that failed, or a damaged index.
 
 ## Privacy and data
 
@@ -111,6 +115,10 @@ screen.
 | Allow model downloads | Ask each time, never | Never | 3 | `privacy.modelDownloads` |
 
 Deleting the index also deletes the folder list, the skip rules and these settings.
+
+An exported file holds the choices on this page. It never holds approved folders, and skip rules only when
+the person switches that on, with a warning, because they can hold folder names. Importing shows every change
+first. Settings that would hide or skip less than now need a separate yes.
 
 The Privacy screen shows the facts. This section holds the controls, and each links to the other.
 
@@ -144,5 +152,6 @@ actions share the same keys. Shortcuts work only while Nearfold is in front.
 
 ## About
 
-Version, licences of every included part, where data is stored, and a button to reset all settings.
-Resetting keeps the folders and the index.
+Version, licences of every included part, and where data is stored. This section arrives with the licence
+list (REL-04). Until then the button to reset all settings is in Privacy and data. Resetting keeps the
+folders, the skip rules and the index.

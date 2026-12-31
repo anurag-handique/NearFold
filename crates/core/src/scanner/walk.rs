@@ -230,7 +230,7 @@ fn extension(entry: &Entry) -> String {
         .unwrap_or_default()
 }
 
-fn reason(error: &io::Error) -> &'static str {
+pub fn reason(error: &io::Error) -> &'static str {
     match error.kind() {
         io::ErrorKind::PermissionDenied => "permission_denied",
         io::ErrorKind::NotFound => "not_found",

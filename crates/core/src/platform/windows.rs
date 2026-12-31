@@ -1,7 +1,8 @@
 //! Windows: fast folder listing with file IDs, cloud-only attributes and volume identity.
 #![allow(unsafe_code)]
 
-use super::{Entry, Kind, Listed, OnDisk, list_with_std};
+use super::{Entry, Facts, Kind, Listed, OnDisk, list_with_std};
+use crate::scanner::Mode;
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -15,23 +16,36 @@ use windows_sys::Win32::Foundation::{
     ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER,
     ERROR_NO_ASSOCIATION, ERROR_NO_MORE_FILES, ERROR_NOT_SUPPORTED,
 };
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_NO_RECALL,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo,
-    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_SEQUENTIAL_SCAN, FILE_ID_BOTH_DIR_INFO,
+    FILE_LIST_DIRECTORY, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdBothDirectoryInfo,
+    FileIdBothDirectoryRestartInfo, GetDiskFreeSpaceExW, GetFileInformationByHandle,
+    GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
 };
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
 };
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
     ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR, ASSOCSTR_COMMAND, ASSOCSTR_EXECUTABLE, AssocIsDangerous,
     AssocQueryStringW, ILFree, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
     SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows_sys::Win32::UI::Shell::{
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_NONE, NIIF_RESPECT_QUIET_TIME,
+    NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT,
+    NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_MESSAGE,
+    IDI_APPLICATION, LoadIconW, MSG, PostQuitMessage, RegisterClassW, SW_SHOWNORMAL, SetTimer,
+    WM_APP, WM_TIMER, WNDCLASSW,
+};
+use windows_sys::core::PCWSTR;
 
 /// Set in the tag of links that stand for another place: symbolic links, junctions, mount points.
 /// Cloud placeholders and compressed files are reparse points too, but without this bit.
@@ -180,12 +194,11 @@ pub fn is_hidden(_name: &OsStr, metadata: &Metadata) -> bool {
 }
 
 /// The contents are not on this PC, so reading them would download them.
+pub const CLOUD_ONLY: u32 =
+    FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_OFFLINE;
+
 pub fn is_cloud_only(attributes: u32) -> bool {
-    attributes
-        & (FILE_ATTRIBUTE_RECALL_ON_OPEN
-            | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
-            | FILE_ATTRIBUTE_OFFLINE)
-        != 0
+    attributes & CLOUD_ONLY != 0
 }
 
 /// Listing this folder would ask the cloud service for its contents.
@@ -193,17 +206,90 @@ pub fn is_cloud_only_folder(attributes: u32) -> bool {
     attributes & (FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS) != 0
 }
 
-/// Identifies the drive that holds `path`, to notice a different disk under the same letter.
-pub fn volume_id(path: &Path) -> io::Result<Option<String>> {
-    let folder = open_folder(path)?;
+fn handle_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
     // SAFETY: the structure is plain data, and the handle is open while the call fills it in.
-    let info = unsafe {
+    unsafe {
         let mut info: BY_HANDLE_FILE_INFORMATION = zeroed();
-        if GetFileInformationByHandle(folder.as_raw_handle(), &mut info) == 0 {
+        if GetFileInformationByHandle(file.as_raw_handle(), &mut info) == 0 {
             return Err(io::Error::last_os_error());
         }
-        info
+        Ok(info)
+    }
+}
+
+/// Opens a file for reading only. Also gives its true path. Other programs can still read, change,
+/// rename and delete it meanwhile. Does not follow a link and does not make the cloud send the file; the
+/// caller must look at the facts before reading.
+pub fn open_to_read(path: &Path) -> io::Result<(File, PathBuf)> {
+    let open = |flags| {
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_NO_RECALL | flags)
+            .open(path)
     };
+    let file = open(FILE_FLAG_OPEN_REPARSE_POINT)?;
+    let info = handle_information(&file)?;
+    let real = final_path(&file)?;
+    if info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT == 0
+        || is_cloud_only(info.dwFileAttributes)
+        || file.metadata()?.file_type().is_symlink()
+    {
+        return Ok((file, real));
+    }
+    // Stored in a special way, such as deduplicated by Windows. Opened like this it would give the raw
+    // stored form, so it is opened again in the usual way, and must still be the same file.
+    let usual = open(0)?;
+    let again = handle_information(&usual)?;
+    let id = |info: &BY_HANDLE_FILE_INFORMATION| {
+        (
+            info.dwVolumeSerialNumber,
+            info.nFileIndexHigh,
+            info.nFileIndexLow,
+        )
+    };
+    if id(&again) != id(&info) || final_path(&usual)? != real {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    Ok((usual, real))
+}
+
+pub fn facts(file: &File) -> io::Result<Facts> {
+    let info = handle_information(file)?;
+    let join = |high: u32, low: u32| (i64::from(high) << 32) | i64::from(low);
+    let id = join(info.nFileIndexHigh, info.nFileIndexLow);
+    let modified = info.ftLastWriteTime;
+    Ok(Facts {
+        kind: if file.metadata()?.file_type().is_symlink() {
+            Kind::Link
+        } else if info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
+            Kind::Folder
+        } else {
+            Kind::File
+        },
+        size: join(info.nFileSizeHigh, info.nFileSizeLow),
+        modified_ns: ticks_to_ns(join(modified.dwHighDateTime, modified.dwLowDateTime)),
+        file_id: (id != 0 && id != -1).then(|| id.to_le_bytes().to_vec()),
+        attributes: info.dwFileAttributes,
+    })
+}
+
+/// The drive letter or network share that holds a folder, and its size when it is connected.
+pub fn drive(path: &Path) -> (String, Option<i64>) {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return (display_path(path), None);
+    };
+    let name = display_path(Path::new(prefix.as_os_str()));
+    let root = wide(OsStr::new(&format!(r"{name}\")));
+    let mut size = 0_u64;
+    // SAFETY: the path ends with zero, and the one result asked for is writable.
+    let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), null_mut(), &mut size, null_mut()) };
+    let size = (ok != 0).then(|| i64::try_from(size).unwrap_or(i64::MAX));
+    (name, size)
+}
+
+/// Identifies the drive that holds `path`, to notice a different disk under the same letter.
+pub fn volume_id(path: &Path) -> io::Result<Option<String>> {
+    let info = handle_information(&open_folder(path)?)?;
     Ok(Some(format!("{:08x}", info.dwVolumeSerialNumber)))
 }
 
@@ -534,6 +620,153 @@ pub fn is_in_use(error: &io::Error) -> bool {
 /// The per-user application data folder already belongs to this account only.
 pub fn create_private_folder(path: &Path) -> io::Result<()> {
     std::fs::create_dir_all(path)
+}
+
+/// Lowers the priority of this thread. Windows gives a busy app in front its turn first.
+pub fn set_priority(mode: Mode) {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_LOWEST,
+        THREAD_PRIORITY_NORMAL,
+    };
+    let priority = match mode {
+        Mode::Eco => THREAD_PRIORITY_LOWEST,
+        Mode::Balanced => THREAD_PRIORITY_BELOW_NORMAL,
+        Mode::Performance => THREAD_PRIORITY_NORMAL,
+    };
+    // SAFETY: the handle stands for this thread and needs no closing. A refusal only leaves the thread
+    // at its old priority.
+    unsafe { SetThreadPriority(GetCurrentThread(), priority) };
+}
+
+thread_local! {
+    /// Whether the notice of this thread was chosen.
+    static CHOSEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Shows a notice from an icon near the clock, which goes away with it. This works without an installer;
+/// Windows shows the program's own name and icon with the notice.
+pub fn show_notice(title: String, text: String, on_click: Box<dyn FnOnce() + Send>) {
+    let _ = std::thread::Builder::new()
+        .name("notice".into())
+        .spawn(move || {
+            // SAFETY: everything the call needs lives in this thread until it returns.
+            if unsafe { notice_until_gone(&title, &text) } {
+                on_click();
+            }
+        });
+}
+
+/// Messages from the icon carry this number.
+const NOTICE: u32 = WM_APP + 1;
+
+unsafe extern "system" fn notice_window(
+    window: HWND,
+    message: u32,
+    wide: WPARAM,
+    long: LPARAM,
+) -> LRESULT {
+    let event = (long as u32) & 0xFFFF;
+    let over = match message {
+        WM_TIMER => true,
+        NOTICE if matches!(event, NIN_BALLOONUSERCLICK | NIN_SELECT) => {
+            CHOSEN.set(true);
+            true
+        }
+        NOTICE => matches!(event, NIN_BALLOONTIMEOUT | NIN_BALLOONHIDE),
+        // SAFETY: passes on what Windows gave.
+        _ => return unsafe { DefWindowProcW(window, message, wide, long) },
+    };
+    if over {
+        // SAFETY: only ends this thread's own message loop.
+        unsafe { PostQuitMessage(0) };
+    }
+    0
+}
+
+/// Returns whether the person chose the notice.
+///
+/// # Safety
+/// Must run on a thread without other windows.
+unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
+    /// If Windows never says that the notice is gone, such as while the PC is locked.
+    const LONGEST_MS: u32 = 60_000;
+    // The icon that the build puts in the program.
+    const OWN_ICON: PCWSTR = 32512 as PCWSTR;
+    fn put(into: &mut [u16], text: &str) {
+        let last = into.len() - 1;
+        let mut at = 0;
+        for letter in text.chars() {
+            let mut units = [0; 2];
+            let units = letter.encode_utf16(&mut units);
+            if at + units.len() > last {
+                break;
+            }
+            into[at..at + units.len()].copy_from_slice(units);
+            at += units.len();
+        }
+    }
+    // SAFETY: the class name and the structures outlive every call that reads them, the window belongs to
+    // this thread, and the icon is removed before the window goes.
+    unsafe {
+        let class: Vec<u16> = "Nearfold.Notice\0".encode_utf16().collect();
+        let program = GetModuleHandleW(null());
+        let mut kind: WNDCLASSW = zeroed();
+        kind.lpfnWndProc = Some(notice_window);
+        kind.hInstance = program;
+        kind.lpszClassName = class.as_ptr();
+        // Fails when an earlier notice registered it, which is fine.
+        RegisterClassW(&kind);
+        let window = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            class.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            HWND_MESSAGE,
+            null_mut(),
+            program,
+            null(),
+        );
+        if window.is_null() {
+            return false;
+        }
+        let mut icon: NOTIFYICONDATAW = zeroed();
+        icon.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+        icon.hWnd = window;
+        icon.uID = 1;
+        icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+        icon.uCallbackMessage = NOTICE;
+        icon.hIcon = LoadIconW(program, OWN_ICON);
+        if icon.hIcon.is_null() {
+            icon.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+        }
+        put(&mut icon.szTip, crate::PRODUCT_NAME);
+        let mut chosen = false;
+        if Shell_NotifyIconW(NIM_ADD, &icon) != 0 {
+            icon.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION, &icon);
+            icon.uFlags = NIF_INFO;
+            icon.dwInfoFlags = NIIF_NONE | NIIF_RESPECT_QUIET_TIME;
+            put(&mut icon.szInfoTitle, title);
+            put(&mut icon.szInfo, text);
+            CHOSEN.set(false);
+            if Shell_NotifyIconW(NIM_MODIFY, &icon) != 0
+                && SetTimer(window, 1, LONGEST_MS, None) != 0
+            {
+                let mut message: MSG = zeroed();
+                while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+                    DispatchMessageW(&message);
+                }
+                chosen = CHOSEN.get();
+            }
+            Shell_NotifyIconW(NIM_DELETE, &icon);
+        }
+        DestroyWindow(window);
+        chosen
+    }
 }
 
 #[cfg(test)]

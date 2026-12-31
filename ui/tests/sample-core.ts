@@ -1,14 +1,19 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AppError,
+  ContentHit,
+  DuplicateGroup,
   ErrorCode,
   Exclusion,
   FileDetails,
+  ImportPreview,
   Root,
   ScanError,
   ScanJob,
   SearchQuery,
+  TextPart,
 } from "../src/bridge/types";
+import { highlight } from "../src/shared/highlight";
 import { SETTINGS } from "../src/shared/settings";
 
 /**
@@ -63,6 +68,11 @@ export function allSettings(changes: Record<string, string> = {}): Record<string
   return { ...Object.fromEntries(defaults), ...changes };
 }
 
+const sum = (files: readonly FileDetails[]) => ({
+  files: files.length,
+  bytes: files.reduce((total, file) => total + file.size, 0),
+});
+
 export class SampleCore implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
@@ -83,6 +93,11 @@ export class SampleCore implements Core {
   readonly #now: number;
   #ids = 100;
   #cancelled = 0;
+  /** When copies were last looked for, and what stands for "the index was damaged". */
+  checkedMs: number | null = null;
+  notCompared = false;
+  unexpected = new Map<string, string>();
+  rebuilt = { rulesKept: true };
 
   constructor({ folders = [], files = 40, settings, speed = 40, scanned = true, now = Date.now() }: SampleOptions = {}) {
     this.settings = { ...(settings ?? allSettings()) };
@@ -102,13 +117,79 @@ export class SampleCore implements Core {
     return root;
   }
 
-  #begin(root: Root): ScanJob {
+  #isBusy = () => this.jobs.some((job) => job.finishedMs === null);
+
+  /** The text of documents by file ID, one entry for each page. Null when documents are not read at all. */
+  documents: Map<number, string[]> | null = null;
+
+  /** Gives the first file with this name some pages of text. */
+  write(name: string, ...pages: string[]): void {
+    const file = this.files.find((each) => each.name === name);
+    if (!file) throw fail("NOT_FOUND", name);
+    this.documents ??= new Map();
+    this.documents.set(file.id, pages);
+    file.text = { problem: null, partial: false };
+  }
+
+  #marked = (text: string, search: string): TextPart[] =>
+    highlight(text, search.replaceAll('"', "")).map((part) => ({ text: part.text, hit: part.match }));
+  #passages = (id: number) =>
+    (this.documents?.get(id) ?? []).map((text, index) => ({
+      id: id * 1000 + index,
+      place: { kind: "page" as const, number: index + 1, label: null, confidence: null },
+      text,
+    }));
+  searchContents = async (query: SearchQuery) => {
+    const words = query.text.toLowerCase().replaceAll('"', "").split(/\s+/).filter(Boolean);
+    const files = (await this.searchFiles({ ...query, text: "", limit: Infinity })).items;
+    const items: ContentHit[] = files.flatMap((file) =>
+      this.#passages(file.id)
+        .filter(({ text }) => words.length > 0 && words.every((word) => text.toLowerCase().includes(word)))
+        .map(({ id, place, text }) => ({ id, place, file, snippet: this.#marked(text, query.text) })),
+    );
+    return { items, nextCursor: null };
+  };
+  getTextSummary = async () => this.documents && { read: this.documents.size, partial: 0, problems: 0 };
+  readText: Core["readText"] = async (fileId, text, at, backwards) => {
+    const all = this.#passages(fileId);
+    const start = at === undefined ? 0 : all.findIndex((each) => each.id >= at);
+    // Two pages at a time, so that tests see both directions.
+    const [from, to] = backwards ? [Math.max(0, start - 2), start] : [start, start + 2];
+    return {
+      items: all.slice(from, to).map((each) => ({ ...each, text: this.#marked(each.text, text) })),
+      hasEarlier: from > 0,
+      hasLater: to < all.length,
+    };
+  };
+  readDocuments = async () => {
     this.#ids += 1;
     const job: ScanJob = {
       id: this.#ids,
-      rootId: root.id,
-      state: "running",
+      kind: "texts",
+      rootId: 0,
+      state: this.#isBusy() ? "queued" : "running",
       filesSeen: 0,
+      filesTotal: this.documents?.size ?? 0,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: null,
+      currentFolder: null,
+    };
+    this.jobs.unshift(job);
+    return { ...job };
+  };
+
+  #begin(root: Root): ScanJob {
+    const queued = this.#isBusy();
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      kind: "scan",
+      rootId: root.id,
+      state: queued ? "queued" : "running",
+      filesSeen: 0,
+      filesTotal: null,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -116,11 +197,22 @@ export class SampleCore implements Core {
       currentFolder: "",
     };
     this.jobs.unshift(job);
-    root.status = "scanning";
+    if (!queued) root.status = "scanning";
     return job;
   }
 
   #finish(job: ScanJob): void {
+    if (job.kind === "copies") {
+      this.checkedMs = this.#now;
+      this.notCompared = false;
+      Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
+      return;
+    }
+    if (job.kind === "texts") {
+      Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
+      return;
+    }
+    this.notCompared = true;
     const root = this.#root(job.rootId);
     this.#read(job, this.#filesPerRoot);
     const isFirst = this.roots[0] === root;
@@ -159,6 +251,8 @@ export class SampleCore implements Core {
         missing: root.status === "unavailable",
         cloudOnly: false,
         openable: extension !== "exe",
+        copies: 0,
+        text: null,
       });
       root.files += 1;
     }
@@ -215,17 +309,17 @@ export class SampleCore implements Core {
   };
   startScan = async (rootId: number) => {
     const root = this.#root(rootId);
-    if (this.jobs.some((job) => job.state === "running" || job.state === "paused")) {
-      throw fail("ALREADY_RUNNING", "Another scan is running.");
-    }
-    return { ...this.#begin(root) };
+    const known = this.jobs.find((job) => job.rootId === rootId && job.finishedMs === null);
+    return { ...(known ?? this.#begin(root)) };
   };
   pauseScan = async (id: number) => this.#ask(id, "paused");
   resumeScan = async (id: number) => this.#ask(id, "running");
   cancelScan = async (id: number) => this.#ask(id, "cancelled");
   #ask(id: number, state: "paused" | "running" | "cancelled"): ScanJob {
     const job = this.#job(id);
-    if (job.finishedMs === null) {
+    if (job.state === "queued") {
+      if (state === "cancelled") Object.assign(job, { state, finishedMs: this.#now });
+    } else if (job.finishedMs === null) {
       // As in the real core, a cancelled scan counts as running until the next look at the list.
       if (state === "cancelled") this.#cancelled = id;
       else if (this.#cancelled !== id) job.state = state;
@@ -237,13 +331,19 @@ export class SampleCore implements Core {
     const stopped = this.jobs.find((each) => each.id === this.#cancelled && each.finishedMs === null);
     if (stopped) {
       Object.assign(stopped, { state: "cancelled", finishedMs: this.#now, currentFolder: null });
-      this.#root(stopped.rootId).status = "ready";
+      if (stopped.kind === "scan") this.#root(stopped.rootId).status = "ready";
+    }
+    const next = this.jobs.findLast((each) => each.state === "queued");
+    if (next && !this.jobs.some((each) => each.state === "running" || each.state === "paused")) {
+      next.state = "running";
+      if (next.kind === "scan") this.#root(next.rootId).status = "scanning";
     }
     const job = this.jobs.find((each) => each.state === "running");
     if (job) {
-      const next = job.filesSeen + this.#speed;
-      if (next >= this.#filesPerRoot) this.#finish(job);
-      else this.#read(job, next);
+      const seen = job.filesSeen + this.#speed;
+      if (seen >= (job.filesTotal ?? this.#filesPerRoot)) this.#finish(job);
+      else if (job.kind !== "scan") job.filesSeen = seen;
+      else this.#read(job, seen);
     }
     const start = Number(cursor ?? 0);
     const items = this.jobs.slice(start, start + PAGE).map((each) => ({ ...each }));
@@ -279,7 +379,112 @@ export class SampleCore implements Core {
     if (!file) throw fail("NOT_FOUND", "That file is no longer in the index.");
     return file;
   }
-  getFile = async (id: number) => this.#file(id);
+  getFile = async (id: number) => {
+    const file = this.#file(id);
+    return { ...file, copies: this.checkedMs === null ? 0 : this.#same(file).length - 1 };
+  };
+  /** Here, files with the same name and size count as copies. */
+  #same(file: FileDetails): FileDetails[] {
+    return this.files.filter((each) => each.name === file.name && each.size === file.size && !each.missing);
+  }
+  #groups(): DuplicateGroup[] {
+    if (this.checkedMs === null) return [];
+    return this.files
+      .filter((file) => file.size > 0 && this.#same(file)[0] === file && this.#same(file).length > 1)
+      .map((file) => ({
+        fileId: file.id,
+        name: file.name,
+        extension: file.extension,
+        size: file.size,
+        copies: this.#same(file).length,
+        extraBytes: file.size * (this.#same(file).length - 1),
+      }))
+      .toSorted((a, b) => b.extraBytes - a.extraBytes);
+  }
+  findDuplicates = async () => {
+    const known = this.jobs.find((job) => job.kind === "copies" && job.finishedMs === null);
+    if (known) return { ...known };
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      kind: "copies",
+      rootId: 0,
+      state: this.#isBusy() ? "queued" : "running",
+      filesSeen: 0,
+      filesTotal: this.files.length,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: null,
+      currentFolder: null,
+    };
+    this.jobs.unshift(job);
+    return { ...job };
+  };
+  getDuplicateSummary = async () => {
+    const groups = this.#groups();
+    return {
+      checkedMs: this.checkedMs,
+      outdated: this.notCompared,
+      groups: groups.length,
+      extraBytes: groups.reduce((total, group) => total + group.extraBytes, 0),
+      notConnected: this.roots.filter((root) => root.status === "unavailable").length,
+    };
+  };
+  listDuplicateGroups = async (cursor?: string) => {
+    const start = Number(cursor ?? 0);
+    const groups = this.#groups();
+    const nextCursor = groups.length > start + PAGE ? String(start + PAGE) : null;
+    return { items: groups.slice(start, start + PAGE), nextCursor };
+  };
+  listCopies = async (fileId: number) => ({
+    items: this.#same(this.#file(fileId)).map(({ id, name, displayFolder, modifiedMs }) => ({
+      id,
+      name,
+      displayFolder,
+      modifiedMs,
+      sameFile: false,
+    })),
+    nextCursor: null,
+  });
+  getUnexpectedType = async (fileId: number) => this.unexpected.get(this.#file(fileId).name) ?? null;
+  getStorageSummary = async () => {
+    const by = (key: (file: FileDetails) => string) =>
+      [...new Set(this.files.map(key))]
+        .map((name) => ({ name, ...sum(this.files.filter((file) => key(file) === name)) }))
+        .toSorted((a, b) => b.bytes - a.bytes);
+    const top = ({ displayFolder }: FileDetails) => {
+      const root = this.roots.find((each) => displayFolder.startsWith(each.displayPath))?.displayPath ?? "";
+      const inside = displayFolder.slice(root.length + 1).split("\\")[0];
+      return inside ? `${root}\\${inside}` : root;
+    };
+    return {
+      ...sum(this.files),
+      cloudBytes: 0,
+      byExtension: by((file) => file.extension).map(({ name, ...use }) => ({ extension: name, ...use })),
+      byFolder: by(top).map(({ name, ...use }) => ({
+        displayPath: name,
+        loose: this.roots.some((root) => root.displayPath === name),
+        ...use,
+      })),
+      byDrive: by((file) => file.displayFolder.slice(0, 2)).map((use) => ({
+        ...use,
+        capacity: 512 * 1024 ** 3,
+        connected: this.files.some((file) => file.displayFolder.startsWith(use.name) && !file.missing),
+      })),
+      byRoot: this.roots.map((root) => ({
+        rootId: root.id,
+        bytes: sum(this.files.filter((file) => file.displayFolder.startsWith(root.displayPath))).bytes,
+      })),
+    };
+  };
+  rebuildIndex = async () => {
+    this.files = [];
+    this.jobs = [];
+    this.checkedMs = null;
+    for (const root of this.roots) Object.assign(root, { status: "ready", lastScanMs: null, files: 0 });
+    return { folders: this.roots.length, foldersKept: true, settingsKept: true, ...this.rebuilt };
+  };
   openFile = async (id: number) => {
     const file = this.#file(id);
     if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Nearfold.");
@@ -292,6 +497,38 @@ export class SampleCore implements Core {
   setSetting = async (key: string, value: string) => {
     if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");
     this.settings[key] = value;
+    if (key === "search.contents" && value === "off") this.documents?.clear();
+    return { ...this.settings };
+  };
+  /** The file that the next import finds. Null is a cancelled dialog. */
+  importFile: { settings: Record<string, string>; rules?: ImportPreview["rules"] } | null = null;
+  /** Every export, with whether it held skip rules. */
+  exported: boolean[] = [];
+  exportSettings = async (withRules: boolean) => {
+    this.exported.push(withRules);
+    return true;
+  };
+  chooseImport = async (): Promise<ImportPreview | null> => {
+    if (!this.importFile) return null;
+    const changes = Object.entries(this.importFile.settings)
+      .filter(([key, to]) => this.settings[key] !== to)
+      .map(([key, to]) => ({
+        key,
+        from: this.settings[key] ?? "",
+        to,
+        weaker:
+          to === (key === "notify.showNames" ? "on" : "off") &&
+          ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs", "notify.showNames"].includes(key),
+      }));
+    return { id: 1, changes, rules: this.importFile.rules ?? [] };
+  };
+  applyImport = async (_id: number, allowWeaker: boolean) => {
+    const preview = await this.chooseImport();
+    for (const { key, to, weaker } of preview?.changes ?? []) if (allowWeaker || !weaker) this.settings[key] = to;
+    return { ...this.settings };
+  };
+  resetSettings = async () => {
+    this.settings = allSettings({ "general.welcomeDone": this.settings["general.welcomeDone"] ?? "off" });
     return { ...this.settings };
   };
   getPrivacyStatus = async () => ({

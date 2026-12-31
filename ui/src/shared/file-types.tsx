@@ -13,7 +13,7 @@ import {
 
 type FileType = { id: string; label: string; one: string; icon: LucideIcon; extensions: readonly string[] };
 
-/** The type filter. A file's type comes from its extension only until its content is read (IDX-10). */
+/** The type filter. A file's type comes from its extension here; `getUnexpectedType` looks inside. */
 export const FILE_TYPES: readonly FileType[] = [
   { id: "pdf", label: "PDF documents", one: "PDF document", icon: FileText, extensions: ["pdf"] },
   {
@@ -85,6 +85,10 @@ const byExtension = new Map(
 export function FileIcon({ extension, large }: { extension: string; large?: boolean }) {
   const type = byExtension.get(extension) ?? { icon: File };
   return <type.icon className={large ? "icon icon-title" : "icon"} aria-hidden />;
+}
+
+export function fileTypeId(extension: string): string | undefined {
+  return byExtension.get(extension)?.id;
 }
 
 export function fileTypeName(extension: string): string {

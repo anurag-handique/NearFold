@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanJob } from "../../bridge/types";
 import { useApp, useAppState } from "../../app/context";
-import { isActive } from "../../app/store";
+import { openJobs } from "../../app/store";
 import { Button, Line, Panel, Progress } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Mark } from "../../shared/Mark";
@@ -115,7 +115,7 @@ function GetStarted({ onBack, onNext }: { onBack(): void; onNext(): void }) {
 
 function ChooseFolders({ onBack, onStart }: { onBack(): void; onStart(): void }) {
   const { store } = useApp();
-  const { roots } = useAppState();
+  const { roots, texts } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -163,7 +163,9 @@ function ChooseFolders({ onBack, onStart }: { onBack(): void; onStart(): void })
       <p className="small muted">System, program and cache folders are skipped. You can change this in Settings.</p>
       <p className="with-icon small muted">
         <Lock className="icon" aria-hidden />
-        The index is stored on this PC and is not encrypted.
+        {texts
+          ? "The index is stored on this PC and is not encrypted. It holds file names and the text of documents, so that both can be searched."
+          : "The index is stored on this PC and is not encrypted."}
       </p>
       <div className="step-footer">
         <Button onClick={onBack}>Back</Button>
@@ -182,10 +184,10 @@ const ENDED: Partial<Record<ScanJob["state"], string>> = {
 };
 
 function FirstScan({ onDone }: { onDone(): void }) {
-  const { jobs, waiting, notice } = useAppState();
-  const job = jobs.find(isActive);
+  const { jobs, notice } = useAppState();
+  const job = openJobs(jobs)[0];
   const checked = jobs.reduce((total, each) => total + each.filesSeen, 0);
-  const working = job !== undefined || waiting.length > 0;
+  const working = job !== undefined;
   const ended = notice?.kind === "error" ? notice.text : ENDED[jobs[0]?.state ?? "failed"];
   return (
     <StepPage
