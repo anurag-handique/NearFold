@@ -1,10 +1,10 @@
 //! Requests by voice. The window never gets the sound, only what was said.
 
 use super::App;
-use crate::voice::{Said, Voice, VoiceStatus};
-use nearfold_core::{Error, ErrorCode, Result};
+use crate::voice::{Files, Said, Transcribing, Voice, VoiceStatus};
+use nearfold_core::{Error, ErrorCode, Recording, Result, Spoken};
 use std::sync::Arc;
-use tauri::{State, command};
+use tauri::{AppHandle, Manager, State, command};
 
 type Held<'a> = State<'a, Arc<Voice>>;
 
@@ -70,4 +70,46 @@ pub fn remove_voice_model(voice: Held<'_>, model_id: String, confirm: bool) -> R
         ));
     }
     voice.remove(&model_id)
+}
+
+struct Index(AppHandle);
+
+impl Files for Index {
+    fn open(&self, id: i64) -> Result<Recording> {
+        self.0.state::<App>().engine()?.open_recording(id)
+    }
+
+    fn store(&self, id: i64, from: &Recording, spoken: &[Spoken], complete: bool) -> Result<usize> {
+        let app = self.0.state::<App>();
+        app.engine()?.store_transcript(id, from, spoken, complete)
+    }
+}
+
+/// Writes down what is said in one recording or video, in the background. Others wait for their turn.
+#[command(async)]
+pub fn transcribe_file(
+    handle: AppHandle,
+    app: State<'_, App>,
+    voice: Held<'_>,
+    file_id: i64,
+    language: String,
+) -> Result<()> {
+    let name = app
+        .engine()?
+        .with(|index| index.get_file(file_id))?
+        .file
+        .name;
+    voice.transcribe(Arc::new(Index(handle)), file_id, name, &language)
+}
+
+/// Nothing when this version comes without voice.
+#[command(async)]
+pub fn get_transcribing(voice: Held<'_>) -> Option<Transcribing> {
+    voice.transcribing()
+}
+
+/// A transcript from before stays.
+#[command(async)]
+pub fn cancel_transcript(voice: Held<'_>, file_id: i64) -> Result<()> {
+    voice.cancel_transcript(file_id)
 }

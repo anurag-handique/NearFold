@@ -9,6 +9,7 @@ import { pathParts } from "../../shared/paths";
 import { skipReason } from "../scan-text";
 import { useAssistant } from "../ask/use-work";
 import { Preview } from "./Preview";
+import { TranscribeButton } from "./Transcribe";
 import { useFileActions } from "./use-file-actions";
 
 /** Holding an arrow key passes many files. Only the one it stops on is worth asking about. */
@@ -25,7 +26,8 @@ type DetailsProps = {
 
 export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
   const { store, openStorage, showDialog } = useApp();
-  const { texts, library, vault } = useAppState();
+  const { texts, library, vault, transcribing } = useAppState();
+  const transcripts = transcribing?.ended.findLast((one) => one.fileId === file.id)?.number ?? 0;
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
@@ -90,6 +92,7 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
       {texts && readable && !details?.archive && <Button onClick={() => showDialog({ name: "facts", file })}>Names and dates</Button>}
       {details?.tables && readable && <Button onClick={() => showDialog({ name: "tables", file })}>Show tables</Button>}
+      {texts && details?.recording && readable && <TranscribeButton file={file} />}
       {helps && readable && read && !read.problem && (
         <div className="buttons">
           <Button onClick={() => showDialog({ name: "summary", file })}>Summarise</Button>
@@ -169,7 +172,14 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
         <p className="small muted">{`Its text can’t be searched: ${skipReason(read.problem)[0].toLowerCase()}.`}</p>
       )}
       {read && !read.problem && (
-        <Preview fileId={file.id} text={found?.text ?? ""} passageId={found?.passageId} partial={read.partial} />
+        <Preview
+          // A new transcript is shown at once.
+          key={transcripts}
+          fileId={file.id}
+          text={found?.text ?? ""}
+          passageId={found?.passageId}
+          partial={read.partial}
+        />
       )}
     </aside>
   );

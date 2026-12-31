@@ -170,3 +170,44 @@ test("a spoken change only leads to a plan", async () => {
   await screen.findByRole("heading", { name: "What would change" }, { timeout: 4000 });
   expect(core.changes).toEqual([]);
 }, 15_000);
+
+test("a recording is transcribed, and what was said is found with its time", async () => {
+  const core = sample();
+  const [file] = core.files;
+  if (!file) throw new Error("no file");
+  Object.assign(file, { name: "Interview.m4a", extension: "m4a", recording: true });
+  core.documents = new Map();
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}Interview");
+  await user.click(await screen.findByText("Interview.m4a"));
+  await user.click(await screen.findByRole("button", { name: "Transcribe…" }));
+  await screen.findByRole("radio", { name: "English" });
+  // Only the model that is here is offered.
+  expect(screen.queryByRole("radio", { name: "Hindi" })).toBeNull();
+  await expectAccessible();
+  await user.click(button("Transcribe"));
+  await screen.findByText("Transcribing, 1:05 of 1:01:40");
+  await expectAccessible();
+
+  core.write("Interview.m4a", "Thanks for joining.", "The deadline is the end of March.");
+  core.transcribing = { now: null, waiting: [], ended: [{ number: 1, fileId: file.id, name: file.name, problem: null, partial: true }] };
+  await screen.findByText(/“Interview.m4a” was transcribed. Some of its sound could not be read./, undefined, { timeout: 3000 });
+  await screen.findByRole("heading", { name: "At 3:15" });
+  screen.getByText(/It can contain mistakes/);
+  screen.getByText("The deadline is the end of March.");
+});
+
+test("without a speech model, a transcript leads to Settings", async () => {
+  const core = sample();
+  core.addVoice([]);
+  const [file] = core.files;
+  if (!file) throw new Error("no file");
+  Object.assign(file, { name: "Interview.m4a", extension: "m4a", recording: true });
+  core.documents = new Map();
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}Interview");
+  await user.click(await screen.findByText("Interview.m4a"));
+  await user.click(await screen.findByRole("button", { name: "Transcribe…" }));
+  await user.click(button("Choose a speech model"));
+  await screen.findByRole("heading", { name: "Speech models" });
+});

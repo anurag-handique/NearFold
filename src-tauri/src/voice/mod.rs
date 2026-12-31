@@ -5,6 +5,7 @@
 
 mod microphone;
 mod speaker;
+mod transcribe;
 
 use microphone::{Problem, Recording, Sound};
 use nearfold_core::{Error, ErrorCode, Result};
@@ -23,6 +24,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
+use transcribe::Transcriber;
+pub use transcribe::{Files, Transcribing};
 
 /// Longer requests are cut here, so that a key that hangs does not listen for ever.
 const LONGEST_SECONDS: usize = 60;
@@ -46,6 +49,7 @@ struct Inner {
     /// Stops the text that is being made.
     cancel: Mutex<Arc<AtomicBool>>,
     adding: Mutex<Adding>,
+    transcriber: Transcriber,
 }
 
 #[derive(Default)]
@@ -101,6 +105,10 @@ impl std::fmt::Debug for Said {
     }
 }
 
+fn host_name() -> String {
+    format!("nearfold-speech-host{EXE_SUFFIX}")
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -144,7 +152,7 @@ impl Voice {
     /// The programs are next to the app or in `resources`, and never searched for anywhere else.
     pub fn beside(app: Option<&Path>, resources: Option<&Path>, data: &Path) -> Self {
         let found = app.and_then(|app| {
-            let host = app.with_file_name(format!("nearfold-speech-host{EXE_SUFFIX}"));
+            let host = app.with_file_name(host_name());
             let libraries = [app.parent(), resources]
                 .into_iter()
                 .flatten()
@@ -270,6 +278,11 @@ impl Voice {
         if adding.job.as_ref().is_some_and(|(job, ..)| *job == model) {
             return Err(unavailable("Stop the download first."));
         }
+        if inner.transcriber.needs(model) {
+            return Err(unavailable(
+                "A recording is being transcribed with this model. Stop that first.",
+            ));
+        }
         self.cancel();
         // The program keeps the files open.
         lock(&inner.seat).take_if(|(listener, _)| listener.model() == model);
@@ -299,6 +312,7 @@ impl Inner {
             seat: Mutex::default(),
             cancel: Mutex::default(),
             adding: Mutex::default(),
+            transcriber: Transcriber::default(),
         });
         let weak = Arc::downgrade(&inner);
         thread::spawn(move || end_unused(&weak));
@@ -380,6 +394,17 @@ impl Inner {
             })
     }
 
+    /// Not started yet.
+    fn listener(&self, model: &'static Model) -> Listener {
+        let threads = thread::available_parallelism().map_or(2, |count| count.get() / 2);
+        let limits = Limits {
+            threads: threads.clamp(2, 4) as u32,
+            ..Limits::default()
+        };
+        let folder = self.folder.join(model.id);
+        Listener::new(self.programs.clone(), model, folder, limits)
+    }
+
     /// Gives the running model, or starts another one.
     fn with<T>(
         &self,
@@ -388,18 +413,7 @@ impl Inner {
     ) -> std::result::Result<T, Failure> {
         let mut seat = lock(&self.seat);
         seat.take_if(|(listener, _)| listener.model() != model);
-        let (listener, used) = seat.get_or_insert_with(|| {
-            let threads = thread::available_parallelism().map_or(2, |count| count.get() / 2);
-            let limits = Limits {
-                threads: threads.clamp(2, 4) as u32,
-                ..Limits::default()
-            };
-            let folder = self.folder.join(model.id);
-            (
-                Listener::new(self.programs.clone(), model, folder, limits),
-                Instant::now(),
-            )
-        });
+        let (listener, used) = seat.get_or_insert_with(|| (self.listener(model), Instant::now()));
         let result = work(listener);
         *used = Instant::now();
         result

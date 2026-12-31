@@ -1,6 +1,7 @@
 //! Locks itself down, loads sherpa-onnx, and turns the sound it is sent into text.
 
 use nearfold_model_runner::{Failure, platform};
+use nearfold_speech::level::Leveller;
 use nearfold_speech::library::{Library, Recognizer, SpeechFinder};
 use nearfold_speech::sound::{self, End};
 use nearfold_speech::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
@@ -164,11 +165,12 @@ fn tell(recognizer: &Recognizer, finder: &SpeechFinder, id: u64, cancelled: &dyn
 fn hear(recognizer: &Recognizer, finder: &SpeechFinder, sound: Sound, cancelled: &AtomicU64) {
     let Sound { id, rate, samples } = sound;
     let is_cancelled = || cancelled.load(Ordering::Relaxed) == id;
-    let samples = if rate == RATE {
+    let mut samples = if rate == RATE {
         samples
     } else {
         finder.library().resample(&samples, rate, RATE)
     };
+    Leveller::default().level(&mut samples);
     finder.reset();
     for step in samples.chunks(STEP) {
         if is_cancelled() {
@@ -196,14 +198,17 @@ fn transcribe(recognizer: &Recognizer, finder: &SpeechFinder, remote: Remote) {
     finder.reset();
     let mut done = 0;
     let mut left: Vec<f32> = Vec::new();
+    let mut leveller = Leveller::default();
     let end = sound::play(Box::new(remote), &mut |block| {
-        if block.rate == RATE {
-            left.extend_from_slice(block.samples);
+        let mut sound = if block.rate == RATE {
+            block.samples.to_vec()
         } else if RATES.contains(&block.rate) {
-            left.extend(finder.library().resample(block.samples, block.rate, RATE));
+            finder.library().resample(block.samples, block.rate, RATE)
         } else {
             return false;
-        }
+        };
+        leveller.level(&mut sound);
+        left.append(&mut sound);
         done += block.samples.len() as u64 * 1000 / u64::from(block.rate);
         let whole = left.len() / STEP * STEP;
         for step in left[..whole].chunks(STEP) {

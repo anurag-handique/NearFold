@@ -315,6 +315,8 @@ pub struct FileDetails {
     pub archive: bool,
     /// Tables can be looked for in it.
     pub tables: bool,
+    /// There may be speech in it that can be written down.
+    pub recording: bool,
     /// Its tags and collections. `files` is not counted here.
     pub groups: Vec<FileGroup>,
     pub bookmarked: bool,
@@ -491,10 +493,12 @@ pub enum PlaceKind {
     Note,
     /// Lines of a text file. The label is the heading above them, if there are headings.
     Lines,
+    /// What is said in a recording. The number is the second at which it starts, counted from 0.
+    Time,
 }
 
 impl PlaceKind {
-    const ALL: [(Self, &str); 8] = [
+    const ALL: [(Self, &str); 9] = [
         (Self::Page, "page"),
         (Self::Slide, "slide"),
         (Self::SlideNotes, "slide_notes"),
@@ -503,6 +507,7 @@ impl PlaceKind {
         (Self::Section, "section"),
         (Self::Note, "note"),
         (Self::Lines, "lines"),
+        (Self::Time, "time"),
     ];
 
     pub(crate) fn as_str(self) -> &'static str {
@@ -525,7 +530,7 @@ impl PlaceKind {
 #[serde(rename_all = "camelCase")]
 pub struct Place {
     pub kind: PlaceKind,
-    /// Counted from 1.
+    /// Counted from 1, but seconds from 0.
     pub number: Option<i64>,
     /// Taken from the document. Only ever shown as plain text.
     pub label: Option<String>,

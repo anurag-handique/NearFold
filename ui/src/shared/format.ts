@@ -68,6 +68,13 @@ export function formatWhen(ms: number, formats: Formats, now = new Date()): stri
   return formatDate(ms, formats);
 }
 
+/** A time in a recording, such as "3:05" or "1:02:03". */
+export function formatSeconds(seconds: number): string {
+  const all = Math.floor(seconds);
+  const [hours, minutes, rest] = [Math.floor(all / 3600), String(Math.floor(all / 60) % 60), String(all % 60).padStart(2, "0")];
+  return hours > 0 ? `${hours}:${minutes.padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
 export function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

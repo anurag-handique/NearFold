@@ -16,6 +16,7 @@
 //! in through a pipe and text comes back. Neither is written to a file or a log, here or in the host, and
 //! `Debug` output holds only sizes.
 
+pub mod level;
 pub mod library;
 mod listener;
 mod models;

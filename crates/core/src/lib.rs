@@ -48,6 +48,7 @@ mod similar;
 mod storage;
 mod tables;
 mod texts;
+mod transcript;
 mod transfer;
 mod types;
 mod versions;
@@ -81,6 +82,7 @@ pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
 pub use tables::{TableExport, TableList, TablePart, TableView};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
+pub use transcript::{Recording, Spoken};
 pub use types::*;
 pub use versions::{VersionGroup, VersionMember, VersionNote};
 

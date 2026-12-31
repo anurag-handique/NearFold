@@ -157,6 +157,9 @@ fn main() {
         "download_voice_model",
         "cancel_voice_download",
         "remove_voice_model",
+        "transcribe_file",
+        "get_transcribing",
+        "cancel_transcript",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

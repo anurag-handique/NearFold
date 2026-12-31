@@ -108,6 +108,9 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `stop_voice` | none | none | Closes the microphone and drops the sound, or stops reading aloud |
 | `read_aloud` | `text` | none | With a voice of this PC. Only when that is switched on |
 | `download_voice_model`, `cancel_voice_download`, `remove_voice_model` | `id`; none; `id` | none | IDs from the shipped list only |
+| `transcribe_file` | `fileId`, `language` | none | Writes down what is said in a recording or video, one file after the other, at most 200 waiting. Needs the speech model of that language |
+| `get_transcribing` | none | `Transcribing` or `null` | The file at work and how far it is, those that wait, and how the last ones ended |
+| `cancel_transcript` | `fileId` | none | Stops it, or takes it out of the queue. An earlier transcript stays |
 | `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |
@@ -305,8 +308,9 @@ type ArchivePage = {
 };
 
 type Place = {
-  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
-  number: number | null;       // from 1: the page, slide, row, paragraph or first line; null for a photo
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines" | "time";
+  number: number | null;       // from 1: the page, slide, row, paragraph or first line; null for a photo.
+                               // For "time" the second at which it is said, from 0
   label: string | null;        // name of the sheet or heading, taken from the document
   confidence: number | null;   // 0 to 100, for text recognised from a picture
 };

@@ -46,6 +46,8 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - See what is inside a RAR file. It is only listed: nothing in it can be searched or taken out.
 - Talk to Nearfold in English or Hindi, by holding Ctrl+Space. The words become text on your computer, the sound is not
   kept, and speech models are downloaded only when you agree. Not tried with a real microphone yet.
+- Have the speech in a recording or video written down, in English or Hindi, and search it. Each hit shows its time. This
+  runs on your computer, only for files you choose, and makes mistakes.
 - Find projects among your code, with their settings files, and search functions, types and comments in Rust, TypeScript,
   JavaScript and Python. With a model, have a project explained. Code is never run.
 - Show the tables of Word, Excel, CSV and PDF files and save one as CSV. Search the text of documents, PDFs too,

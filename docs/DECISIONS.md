@@ -266,3 +266,17 @@ Chosen while building, 1 January 2027.
 - **Not chosen:** `rustybuzz`, which `krilla` brings by default. It is no longer maintained; `harfrust` follows it and was three times as fast here.
 - **Letters that are missing:** Chinese, Arabic, other Indian scripts and emoji are not in the two fonts. They are drawn as boxes, and Nearfold says how many there are. Fonts for everything would add tens of megabytes. Word and Markdown keep every letter.
 - **Measured:** 5,000 files took 2.6 seconds in a test build and gave a file of 331 KB.
+
+## D-26 Writing down recordings and videos (DOC-11)
+
+Chosen while building, 1 January 2027. It follows D-18.
+
+- **Only when asked:** The person presses Transcribe for a file and says which language is spoken. An hour of speech takes minutes of full work, so Nearfold never starts this by itself.
+- **How:** The app opens the file and hands its bytes to `nearfold-speech-host`, which cannot open it. That program reads the sound and turns it into text, with the same two models as for voice. Nothing is written to disk but the text, in the index.
+- **Reading the sound:** `symphonia` for the usual formats and `ropus` for Opus. MPL-2.0 asks us to pass on changes to symphonia's own files; there are none.
+- **Not chosen:** `opus-decoder`. It got quiet, narrow recordings wrong and crashed on some. `ropus` gave the same sound as ffmpeg in all 56 variants tried. ffmpeg itself was not chosen because of its size and licence.
+- **Quiet speech is made louder** before the model hears it. Without that, whole sentences were missed: 47 to 70 % of the English words in the test below were wrong, with it 9 to 10 %.
+- **Limits:** The first 10 hours of a file. WMA, AMR and Opus with more than two channels are not read. If a file is damaged, the text up to there is kept and marked as not complete.
+- **A hit shows its time**, such as "At 3:15". Opening the file starts the person's own player at the beginning, because there is no common way to tell players a time.
+- **Kept in the index only:** After the index is deleted or built again, a recording has to be transcribed again.
+- **Measured** on Linux, 4 cores, with 18 read sentences from FLEURS in each language, joined into 3 minutes: English 9 to 10 % of the words wrong, Hindi 17 to 18 %, at 9 to 20 times the speed of the speech. Real meetings, music and people who talk over each other will be worse; none was tried.

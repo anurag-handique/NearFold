@@ -161,6 +161,9 @@
     "allow-read-aloud",
     "allow-download-voice-model",
     "allow-cancel-voice-download",
-    "allow-remove-voice-model"
+    "allow-remove-voice-model",
+    "allow-transcribe-file",
+    "allow-get-transcribing",
+    "allow-cancel-transcript"
   ]
 }

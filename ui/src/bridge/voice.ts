@@ -19,6 +19,14 @@ export type VoiceStatus = {
 /** `words` are those of the text to search for, without such as "show me the". */
 export type Said = { text: string; words: string };
 
+/** Recordings and videos whose speech is written down, one after the other. */
+export type Transcribing = {
+  now: { fileId: number; name: string; doneMs: number; totalMs: number | null } | null;
+  waiting: { fileId: number; name: string }[];
+  /** The last ones that ended, the newest at the end. `number` counts from 1 since the app was opened. */
+  ended: { number: number; fileId: number; name: string; problem: string | null; partial: boolean }[];
+};
+
 /** Requests by voice. The sound never reaches the window. Part of `Core`. */
 export type VoiceCore = {
   /** Null when this version comes without voice. */
@@ -36,4 +44,10 @@ export type VoiceCore = {
   cancelVoiceDownload(): Promise<void>;
   /** Also deletes what a stopped download left. */
   removeVoiceModel(modelId: string): Promise<void>;
+  /** In the background. The transcript becomes text of the file, with the time of each part. */
+  transcribeFile(fileId: number, language: "en" | "hi"): Promise<void>;
+  /** Null when this version comes without voice. */
+  getTranscribing(): Promise<Transcribing | null>;
+  /** Stops it or takes it out of the row. A transcript from before stays. */
+  cancelTranscript(fileId: number): Promise<void>;
 };
