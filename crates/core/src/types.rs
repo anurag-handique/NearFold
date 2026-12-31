@@ -1123,7 +1123,7 @@ pub struct RulePreview {
 }
 
 /// What the rules that are on suggest for new files.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuleSuggestions {
     /// To be approved like any other plan. An item's number is also its place in `files`.

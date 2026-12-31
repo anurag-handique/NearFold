@@ -108,7 +108,10 @@ fn read_record(connection: &Connection) -> Result<(Option<String>, Record)> {
 
 /// Both the person and the thread below change it, so a change starts again when it was not based on the
 /// latest one.
-pub fn change_record(connection: &Connection, change: impl Fn(&mut Record)) -> Result<Record> {
+pub fn change_record(
+    connection: &Connection,
+    mut change: impl FnMut(&mut Record),
+) -> Result<Record> {
     loop {
         let (old, before) = read_record(connection)?;
         let mut record = before;

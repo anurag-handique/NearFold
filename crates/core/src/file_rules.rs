@@ -290,7 +290,7 @@ fn explain(problem: Problem) -> &'static str {
 
 fn refuse(problems: &[Problem]) -> Error {
     let texts: Vec<&str> = problems.iter().map(|problem| explain(*problem)).collect();
-    Error::invalid(texts.join(" "))
+    Error::invalid(&texts.join(" "))
 }
 
 fn no_rule() -> Error {
