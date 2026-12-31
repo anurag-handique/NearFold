@@ -255,7 +255,14 @@ fn in_packages(path: &str) -> bool {
                 | ".nuxt"
                 | ".svelte-kit"
         ) || file_name(folder).ends_with(".egg-info")
+            || is_unity_packages(folder)
     })
+}
+
+/// Unity downloads packages into `Library/PackageCache`. Either name alone is an ordinary folder.
+fn is_unity_packages(folder: &str) -> bool {
+    file_name(folder) == "PackageCache"
+        && parent(folder).is_some_and(|around| file_name(around) == "Library")
 }
 
 /// Whether the folder is, or is inside, the build folder of a project.
