@@ -351,6 +351,69 @@ fn links_are_not_followed_to_another_place() {
     assert_eq!(error.code, ErrorCode::NotAllowed);
 }
 
+#[test]
+fn a_file_already_in_a_folder_for_its_type_is_not_moved_again() {
+    let setup = Setup::new();
+    for name in [
+        "pictures/Screenshots/one.png",
+        "pictures/Screenshots/two.jpg",
+        "pictures/Screenshots/notes.txt",
+        "Music/a.mp3",
+        "Music/b.mp3",
+    ] {
+        setup.write(name, name);
+    }
+    let root = setup.add();
+    assert_eq!(setup.scan(&root).state, JobState::Completed);
+    let mut planned = Vec::new();
+    for folder in setup.engine.loose_folders().unwrap() {
+        let plan = setup.engine.plan_moves(folder.id, SortBy::Type).unwrap();
+        planned.extend(plan.items.into_iter().map(|item| item.name));
+    }
+    assert_eq!(planned, ["notes.txt"]);
+}
+
+#[test]
+fn a_folder_of_one_kind_is_already_organised() {
+    let setup = Setup::new();
+    for name in ["Holiday/one.png", "Holiday/two.jpg", "Holiday/tool.exe"] {
+        setup.write(name, name);
+    }
+    let root = setup.add();
+    assert_eq!(setup.scan(&root).state, JobState::Completed);
+    let folder = setup.engine.loose_folders().unwrap()[0].id;
+    for by in [SortBy::Type, SortBy::Month] {
+        assert!(
+            setup
+                .engine
+                .plan_moves(folder, by)
+                .unwrap()
+                .items
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn organising_the_new_folder_again_moves_nothing() {
+    let setup = Setup::new();
+    setup.write("one.png", "one");
+    setup.write("two.pdf", "two");
+    setup.write("three.png", "three");
+    let root = setup.add();
+    assert_eq!(setup.scan(&root).state, JobState::Completed);
+    let first = plan(&setup.engine, SortBy::Type);
+    assert_eq!(run(&setup.engine, &first, &all(&first)).files_seen, 3);
+    wait_for_scans(&setup.engine);
+    let folders = setup.engine.loose_folders().unwrap();
+    assert_eq!(folders.len(), 1);
+    let again = setup
+        .engine
+        .plan_moves(folders[0].id, SortBy::Type)
+        .unwrap();
+    assert!(again.items.is_empty());
+}
+
 #[cfg(windows)]
 #[test]
 fn a_file_in_use_stays_and_the_others_move() {
@@ -698,7 +761,7 @@ fn a_test_version_can_only_use_its_own_folder() {
     for folder in [&only, &other] {
         fs::create_dir_all(folder.join("inside")).unwrap();
         fs::write(folder.join("a.pdf"), "a").unwrap();
-        fs::write(folder.join("b.txt"), "b").unwrap();
+        fs::write(folder.join("b.jpg"), "b").unwrap();
     }
     let data = temp.path().join("data");
     // Added before by a version without the limit.
@@ -715,7 +778,7 @@ fn a_test_version_can_only_use_its_own_folder() {
     let shown = plan(&engine, SortBy::Type);
     let refused = engine.approve_moves(shown.id, &all(&shown)).unwrap_err();
     assert_eq!(refused.code, ErrorCode::NotAllowed);
-    assert!(other.join("a.pdf").is_file() && other.join("b.txt").is_file());
+    assert!(other.join("a.pdf").is_file() && other.join("b.jpg").is_file());
     engine.with(|index| index.remove_root(root.id)).unwrap();
     for wrong in [&other, &only.join("inside"), &temp.path().to_path_buf()] {
         let refused = engine.with(|index| index.add_root(wrong)).unwrap_err();

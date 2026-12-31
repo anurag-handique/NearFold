@@ -133,7 +133,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. In the app: a plan first, then a new folder. Not tried on Windows or on real documents.
 - [x] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
 - [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02. In the app: a ZIP file with the parts the person chooses, not encrypted. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
-- [x] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month.
+- [x] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month. A file in a folder already named for its type or month, or anywhere below one, is left in place. So is a folder that holds one type or month only. The screen then says it is already organised.
 - [x] **ORG-02 Organiser screen and approval** (must, UI). Items can be excluded one by one before approval. Needs ORG-01.
 - [x] **ORG-03 Run approved moves and renames** (must, SAFE). Rechecks each file first; never overwrites. Needs ORG-01.
 - [x] **ORG-04 Operation log and undo** (must, SAFE). Undo restores the corpus, including after a forced stop. Needs ORG-03.

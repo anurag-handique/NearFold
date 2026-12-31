@@ -138,7 +138,7 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
       <div className="page">
         <h1>{`Organise ${name}`}</h1>
         <Panel>
-          <Message icon={FolderTree} title="Nothing to move" text="No file in this folder has a type that Nearfold sorts.">
+          <Message icon={FolderTree} title="Already organised" text="There is nothing to move. The files here are in a suitable folder, or are of a type that Nearfold leaves in place.">
             <Button onClick={onCancel}>Back</Button>
           </Message>
         </Panel>
