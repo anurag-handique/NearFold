@@ -25,6 +25,7 @@ mod groups;
 mod index;
 mod insights;
 mod jobs;
+mod knowledge;
 mod log;
 mod meaning;
 mod notices;
@@ -51,6 +52,10 @@ pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
 pub use extract::{ExtractPlan, ExtractProgress, ExtractReport, SkippedItem, Unpacked};
 pub use index::Index;
+pub use knowledge::{
+    CheckItem, CheckResult, DateRow, DeadlineRow, Deadlines, Entities, EntityRow, Evidence,
+    FactValue, FileFacts, NoticeRow, OpenDate, RelatedFile, TimelineList,
+};
 pub use meaning::{MeaningModel, TOO_LONG};
 pub use nearfold_schedule::Time;
 pub use nearfold_storage_insights::{

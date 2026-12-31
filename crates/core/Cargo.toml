@@ -13,6 +13,8 @@ crossbeam-channel = "0.5.17"
 infer = "0.22.0"
 nearfold-export = { path = "../export" }
 nearfold-extract-office = { path = "../extract-office" }
+nearfold-fields = { path = "../fields" }
+nearfold-knowledge = { path = "../knowledge" }
 nearfold-recent = { path = "../recent" }
 nearfold-reports = { path = "../reports" }
 nearfold-schedule = { path = "../schedule" }

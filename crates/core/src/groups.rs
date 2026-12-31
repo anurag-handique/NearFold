@@ -246,7 +246,9 @@ pub(crate) fn forget_unused(connection: &Connection) -> Result<()> {
         "DELETE FROM marked_files WHERE bookmarked_ns IS NULL AND note IS NULL AND NOT EXISTS
              (SELECT 1 FROM group_files l WHERE l.marked_id = marked_files.id)
              AND NOT EXISTS (SELECT 1 FROM version_decisions d
-                 WHERE d.one_id = marked_files.id OR d.other_id = marked_files.id)",
+                 WHERE d.one_id = marked_files.id OR d.other_id = marked_files.id)
+             AND NOT EXISTS (SELECT 1 FROM date_corrections c WHERE c.marked_id = marked_files.id)
+             AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.marked_id = marked_files.id)",
         [],
     )?;
     Ok(())
@@ -479,6 +481,12 @@ fn attach(connection: &Connection, marked: i64, file: i64) -> Result<()> {
                 &format!(
                     "UPDATE OR IGNORE version_decisions SET {column} = ?2 WHERE {column} = ?1"
                 ),
+                (marked, other),
+            )?;
+        }
+        for table in ["date_corrections", "reminders"] {
+            connection.execute(
+                &format!("UPDATE OR IGNORE {table} SET marked_id = ?2 WHERE marked_id = ?1"),
                 (marked, other),
             )?;
         }

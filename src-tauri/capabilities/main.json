@@ -101,6 +101,14 @@
     "allow-get-extract-progress",
     "allow-reveal-extracted",
     "allow-list-versions",
-    "allow-set-versions-apart"
+    "allow-set-versions-apart",
+    "allow-knowledge-entities",
+    "allow-knowledge-entity",
+    "allow-knowledge-timeline",
+    "allow-knowledge-deadlines",
+    "allow-correct-date",
+    "allow-set-reminder",
+    "allow-check-documents",
+    "allow-get-file-facts"
   ]
 }

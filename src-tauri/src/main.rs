@@ -115,6 +115,14 @@ fn main() {
             commands::documents::reveal_extracted,
             commands::documents::list_versions,
             commands::documents::set_versions_apart,
+            commands::documents::knowledge_entities,
+            commands::documents::knowledge_entity,
+            commands::documents::knowledge_timeline,
+            commands::documents::knowledge_deadlines,
+            commands::documents::correct_date,
+            commands::documents::set_reminder,
+            commands::documents::check_documents,
+            commands::documents::get_file_facts,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -248,7 +256,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 96);
+        assert_eq!(permissions.len(), 104);
         assert!(capability.get("remote").is_none());
     }
 

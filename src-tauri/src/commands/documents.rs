@@ -2,8 +2,9 @@
 
 use super::{App, on_this_pc};
 use nearfold_core::{
-    ExtractPlan, ExtractProgress, ExtractReport, Page, Result, SystemLauncher, TableExport,
-    TableList, VersionGroup,
+    CheckItem, CheckResult, Deadlines, Entities, Evidence, ExtractPlan, ExtractProgress,
+    ExtractReport, FileFacts, Page, Result, SystemLauncher, TableExport, TableList, TimelineList,
+    VersionGroup,
 };
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;
@@ -95,4 +96,56 @@ pub fn set_versions_apart(
     apart: bool,
 ) -> Result<()> {
     app.engine()?.set_versions_apart(file_id, &others, apart)
+}
+
+#[command(async)]
+pub fn knowledge_entities(app: State<'_, App>, kind: String) -> Result<Entities> {
+    app.engine()?.knowledge_entities(&kind)
+}
+
+#[command(async)]
+pub fn knowledge_entity(app: State<'_, App>, kind: String, key: String) -> Result<Vec<Evidence>> {
+    app.engine()?.knowledge_entity(&kind, &key)
+}
+
+#[command(async)]
+pub fn knowledge_timeline(app: State<'_, App>, all: bool) -> Result<TimelineList> {
+    app.engine()?.knowledge_timeline(all)
+}
+
+#[command(async)]
+pub fn knowledge_deadlines(app: State<'_, App>) -> Result<Deadlines> {
+    app.engine()?.knowledge_deadlines()
+}
+
+#[command(async)]
+pub fn correct_date(
+    app: State<'_, App>,
+    file_id: i64,
+    key: String,
+    day: Option<String>,
+    clear: bool,
+) -> Result<()> {
+    app.engine()?
+        .correct_date(file_id, &key, day.as_deref(), clear)
+}
+
+#[command(async)]
+pub fn set_reminder(
+    app: State<'_, App>,
+    file_id: i64,
+    key: String,
+    days_before: Option<u16>,
+) -> Result<()> {
+    app.engine()?.set_reminder(file_id, &key, days_before)
+}
+
+#[command(async)]
+pub fn check_documents(app: State<'_, App>, items: Vec<CheckItem>) -> Result<Vec<CheckResult>> {
+    app.engine()?.check_documents(&items)
+}
+
+#[command(async)]
+pub fn get_file_facts(app: State<'_, App>, file_id: i64) -> Result<FileFacts> {
+    app.engine()?.file_facts(file_id)
 }

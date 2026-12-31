@@ -97,6 +97,14 @@ fn main() {
         "reveal_extracted",
         "list_versions",
         "set_versions_apart",
+        "knowledge_entities",
+        "knowledge_entity",
+        "knowledge_timeline",
+        "knowledge_deadlines",
+        "correct_date",
+        "set_reminder",
+        "check_documents",
+        "get_file_facts",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

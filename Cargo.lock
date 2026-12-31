@@ -2352,6 +2352,8 @@ dependencies = [
  "nearfold-corpus",
  "nearfold-export",
  "nearfold-extract-office",
+ "nearfold-fields",
+ "nearfold-knowledge",
  "nearfold-recent",
  "nearfold-reports",
  "nearfold-schedule",

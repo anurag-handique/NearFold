@@ -812,6 +812,73 @@ mod tests {
         assert_eq!(hit.place.number, Some(2));
     }
 
+    /// Names, dates, reminders and checks from text the real worker read.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn facts_are_found_with_their_lines_and_reminders_are_kept() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        fs::write(
+            folder.join("rental agreement.txt"),
+            "Rental agreement\nTenant: Asha Rao\nOwner: Northwind Traders Pvt. Ltd.\n\
+             Signed on 2 January 2026\nRent ₹25,000 due on 5 March 2099\nValid until 03/04/2099\n",
+        )
+        .unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Scan);
+        let id = id_of(&engine, "rental agreement.txt");
+
+        let organisations = engine.knowledge_entities("organisation").unwrap();
+        assert_eq!(organisations.items.len(), 1, "{organisations:?}");
+        let named = engine
+            .knowledge_entity("organisation", &organisations.items[0].key)
+            .unwrap();
+        assert!(named[0].line.contains("Northwind"));
+        let timeline = engine.knowledge_timeline(false).unwrap();
+        assert!(timeline.events.iter().any(|one| one.day == "2026-01-02"));
+        let unclear = &timeline.open[0];
+        assert_eq!(unclear.readings.len(), 2);
+        // The person says which it is, and can take that back.
+        engine
+            .correct_date(id, &unclear.key, Some("2099-04-03"), false)
+            .unwrap();
+        assert!(engine.knowledge_timeline(false).unwrap().open.is_empty());
+
+        let deadlines = engine.knowledge_deadlines().unwrap();
+        assert!(deadlines.due.is_empty());
+        let due = deadlines
+            .upcoming
+            .iter()
+            .find(|one| one.day.as_deref() == Some("2099-03-05"))
+            .unwrap();
+        assert_eq!(due.days_before, None);
+        engine.set_reminder(id, &due.key, Some(u16::MAX)).unwrap();
+        let deadlines = engine.knowledge_deadlines().unwrap();
+        assert!(
+            deadlines
+                .upcoming
+                .iter()
+                .any(|one| one.days_before.is_some())
+        );
+        engine.set_reminder(id, &due.key, None).unwrap();
+
+        let item = |words: &str| nearfold_core::CheckItem {
+            words: vec![words.into()],
+            count: 1,
+            most_months: None,
+            must_be_valid: false,
+        };
+        let checked = engine
+            .check_documents(&[item("rental agreement"), item("passport")])
+            .unwrap();
+        assert_eq!((checked[0].state, checked[1].state), ("present", "missing"));
+
+        let facts = engine.file_facts(id).unwrap();
+        assert!(!facts.dates.is_empty() && !facts.amounts.is_empty());
+        assert!(facts.amounts[0].readings[0].starts_with('₹'));
+    }
+
     /// Extracting through the real worker, into a new folder that nothing is replaced in.
     #[test]
     #[ignore = "needs the worker programs, see scripts/check.mjs"]
