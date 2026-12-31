@@ -69,7 +69,12 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Decided:** Tesseract, by Anurag on 30 December 2026, after a benchmark.
 - **Why:** It was the best on Hindi and the lightest.
 - **Cost:** Photos and tables need image clean-up first. One noisy page took 32 seconds, so every page needs a time limit.
-- **Not known yet:** The benchmark ran on Linux only. Windows packaging, speed and memory are unmeasured.
+- **On Windows:** Measured on 31 December 2026 with the release programs on an Intel Core i7-9850H (6 cores, 2.6 GHz), four times, with `scan.pdf` from the tests: four pages of 18 by 11 cm at 200 dpi with one short paragraph each, one of them with specks and one sideways.
+  - English alone: 0.8 seconds for a page in English. The page in Hindi took 1.6 to 1.7 seconds, because a page with a doubtful result is also read in the three other directions, and gave wrong text with a confidence of 32 out of 100.
+  - English and Hindi: 0.7 to 0.9 seconds for every page, in both languages.
+  - Memory: at most 72 MiB for Tesseract with English, 77 MiB with English and Hindi, and 23 MiB for the program that takes the picture out of the PDF. One page is read at a time.
+  - The program is 5.3 MB and needs no library but Windows' own `KERNEL32.dll`. The language data is another 15.8 MB.
+- **Not known yet:** Full A4 pages, photos, tables and very noisy scans have not been measured on Windows, and neither has a slower PC.
 
 ## D-08 Model runtime and format
 
