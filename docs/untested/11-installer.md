@@ -4,6 +4,7 @@
 - [ ] A PC without WebView2. The steps for all of this are in [RELEASE.md](../RELEASE.md).
 - [ ] Installing without administrator rights, with the network off.
 - [ ] Updating while the app is open keeps the index.
+- [ ] The uninstaller shows the Nearfold logo in its title bar and at the top right, not a red "no entry" sign.
 - [ ] Removing with the box off keeps the index. With the box on, the data folder goes and scanned files stay.
 
 ## What happened
