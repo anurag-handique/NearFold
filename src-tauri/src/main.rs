@@ -177,6 +177,9 @@ fn main() {
             commands::voice::download_voice_model,
             commands::voice::cancel_voice_download,
             commands::voice::remove_voice_model,
+            commands::voice::transcribe_file,
+            commands::voice::get_transcribing,
+            commands::voice::cancel_transcript,
         ])))
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -336,7 +339,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 156);
+        assert_eq!(permissions.len(), 159);
         assert!(capability.get("remote").is_none());
     }
 

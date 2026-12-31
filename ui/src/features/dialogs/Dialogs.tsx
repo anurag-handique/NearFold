@@ -12,6 +12,7 @@ import { Grouping } from "../collections/Grouping";
 import { Extract } from "../documents/Extract";
 import { Facts } from "../knowledge/Facts";
 import { Tables } from "../documents/Tables";
+import { Transcribe } from "../files/Transcribe";
 import { VaultDialog } from "../privacy/VaultDialogs";
 import { Confirm } from "./Confirm";
 import { ExportData, ExportReport } from "./Export";
@@ -66,6 +67,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <RebuildIndex onClose={close} />;
     case "tables":
       return <Tables file={dialog.file} onClose={close} />;
+    case "transcribe":
+      return <Transcribe file={dialog.file} onClose={close} />;
     case "facts":
       return <Facts file={dialog.file} onClose={close} />;
     case "suggest":

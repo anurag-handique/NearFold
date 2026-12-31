@@ -1,4 +1,4 @@
-import type { Said, VoiceCore, VoiceStatus } from "../src/bridge/voice";
+import type { Said, Transcribing, VoiceCore, VoiceStatus } from "../src/bridge/voice";
 import { SampleVault } from "./sample-vault";
 
 /** The part of the made-up core that listens. There is no microphone, and nothing is downloaded. */
@@ -49,6 +49,15 @@ export class SampleVoice extends SampleVault implements VoiceCore {
   };
   readAloud = async (text: string) => {
     this.readTexts.push(text);
+  };
+  transcribing: Transcribing = { now: null, waiting: [], ended: [] };
+  transcribeFile = async (fileId: number, language: "en" | "hi") => {
+    this.#check();
+    this.transcribing = { ...this.transcribing, now: { fileId, name: `file ${fileId}, ${language}`, doneMs: 65_000, totalMs: 3_700_000 } };
+  };
+  getTranscribing = async () => (this.voice ? this.transcribing : null);
+  cancelTranscript = async () => {
+    this.transcribing = { ...this.transcribing, now: null };
   };
   downloadVoiceModel = async (modelId: string) => {
     if (this.voice) this.voice = { ...this.voice, adding: { id: modelId, done: 40_000_000, total: 160_626_066 } };

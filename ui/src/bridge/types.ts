@@ -212,6 +212,8 @@ export type FileDetails = FileRow & {
   archive: boolean;
   /** Tables can be looked for in it. */
   tables: boolean;
+  /** Music, a recording or a video, in which there may be speech. */
+  recording: boolean;
   /** Its tags and collections. Their files are not counted here. */
   groups: FileGroup[];
   bookmarked: boolean;
@@ -246,7 +248,8 @@ export type ArchivePage = {
 
 /** Where something is in a document. The label comes from the document. */
 export type Place = {
-  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines" | "time";
+  /** Counted from 1. For `time`, the seconds from the start of a recording. */
   number: number | null;
   label: string | null;
   /** From 0 to 100, for text read from a picture. */

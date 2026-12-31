@@ -1,7 +1,7 @@
 import { toAppError, type Core } from "../bridge/core";
 import type { AiStatus, AppError, MeaningSummary, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
 import type { VaultView } from "../bridge/vault";
-import type { VoiceStatus } from "../bridge/voice";
+import type { Transcribing, VoiceStatus } from "../bridge/voice";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -28,6 +28,7 @@ export type State = {
   vault: VaultView | null;
   /** Null when this version comes without voice. */
   voice: VoiceStatus | null;
+  transcribing: Transcribing | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
   /** Goes up when tags or collections were changed here. */
@@ -50,6 +51,7 @@ const EMPTY: State = {
   ai: null,
   vault: null,
   voice: null,
+  transcribing: null,
   revision: 0,
   library: 0,
   organise: false,
@@ -125,7 +127,7 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs, texts, loose, meaning, ai, vault, voice] = await Promise.all([
+      const [settings, roots, jobs, texts, loose, meaning, ai, vault, voice, transcribing] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
@@ -135,6 +137,7 @@ export class Store {
         this.core.getAiStatus(),
         this.core.getVault(),
         this.core.getVoice(),
+        this.core.getTranscribing(),
       ]);
       this.#set({
         phase: "ready",
@@ -146,6 +149,7 @@ export class Store {
         ai,
         vault,
         voice,
+        transcribing,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
         organise: loose !== null,
@@ -153,6 +157,7 @@ export class Store {
       this.#watch();
       if (ai?.adding) void this.attempt(() => this.#readAi());
       if (voice?.adding) void this.attempt(() => this.#readVoice());
+      if (transcribing?.now) void this.attempt(() => this.#readTranscribing());
       this.#afterRebuild();
     } catch (problem) {
       this.#set({ phase: "failed", failure: toAppError(problem) });
@@ -486,6 +491,37 @@ export class Store {
     const voice = await this.core.getVoice();
     this.#set({ voice });
     if (voice?.adding) this.#voiceTimer = setTimeout(() => void this.attempt(() => this.#readVoice()), POLL_MS);
+  }
+
+  async transcribe(fileId: number, language: "en" | "hi"): Promise<void> {
+    await this.core.transcribeFile(fileId, language);
+    await this.#readTranscribing();
+  }
+
+  async cancelTranscript(fileId: number): Promise<void> {
+    await this.attempt(async () => {
+      await this.core.cancelTranscript(fileId);
+      await this.#readTranscribing();
+    });
+  }
+
+  #transcribingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Asks again until all of them are done, and tells about each. */
+  async #readTranscribing(): Promise<void> {
+    clearTimeout(this.#transcribingTimer);
+    const told = this.#state.transcribing?.ended.at(-1)?.number ?? 0;
+    const transcribing = await this.core.getTranscribing();
+    this.#set({ transcribing });
+    for (const { number, name, problem, partial } of transcribing?.ended ?? []) {
+      if (number <= told) continue;
+      if (problem) this.notify("error", `“${name}” was not transcribed. ${problem}`);
+      else this.notify("info", `“${name}” was transcribed.${partial ? " Some of its sound could not be read." : ""}`);
+      this.libraryChanged();
+    }
+    if (transcribing?.now) {
+      this.#transcribingTimer = setTimeout(() => void this.attempt(() => this.#readTranscribing()), POLL_MS);
+    }
   }
 
   // Vault

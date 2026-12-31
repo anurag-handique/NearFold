@@ -643,6 +643,9 @@ impl Index {
         details.tables = self
             .documents()
             .is_some_and(|reader| reader.has_tables(&details.file.name));
+        details.recording = self
+            .documents()
+            .is_some_and(|reader| reader.is_recording(&details.file.name));
         Ok(details)
     }
 

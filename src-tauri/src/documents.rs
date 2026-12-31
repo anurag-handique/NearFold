@@ -263,6 +263,10 @@ impl DocumentReader for Worker {
             .map_err(code)
     }
 
+    fn is_recording(&self, name: &str) -> bool {
+        kind_of(name) == Some(Kind::Media)
+    }
+
     fn has_tables(&self, name: &str) -> bool {
         // The older formats have no reader for tables.
         let old = |ending: &str| {

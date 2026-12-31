@@ -160,6 +160,9 @@ fn source(index: &Connection, passage: i64) -> Result<Source> {
                 let number: Option<i64> = row.get(4)?;
                 let label: Option<String> = row.get(5)?;
                 let mut place = match number {
+                    Some(second) if kind == "time" => {
+                        format!("at {}:{:02}", second / 60, second % 60)
+                    }
                     Some(number) => format!("{kind} {number}"),
                     None => kind,
                 };

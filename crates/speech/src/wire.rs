@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 
 pub use nearfold_model_runner::wire::{read_line, write_line};
 
+/// For one answer with bytes.
+pub const MOST_BYTES: usize = 256 << 10;
+
 #[derive(Serialize, Deserialize)]
 pub struct Setup {
     /// The folder with sherpa-onnx and the model that finds speech.
@@ -27,6 +30,16 @@ pub enum Request {
         rate: u32,
         count: usize,
     },
+    /// A recording or video of `size` bytes. The host asks for them with [`Reply::Want`].
+    Transcribe {
+        id: u64,
+        size: u64,
+    },
+    /// The answer to [`Reply::Want`]: `count` bytes follow. Fewer than asked for when the file ends or
+    /// cannot be read.
+    Bytes {
+        count: usize,
+    },
     Cancel {
         id: u64,
     },
@@ -44,6 +57,27 @@ pub enum Reply {
         text: String,
     },
     Done {
+        id: u64,
+    },
+    /// Bytes of the recording that is being read, at most [`MOST_BYTES`].
+    Want {
+        id: u64,
+        at: u64,
+        count: usize,
+    },
+    /// So much of the recording was heard. `total_ms` is what the file claims.
+    Progress {
+        id: u64,
+        done_ms: u64,
+        total_ms: Option<u64>,
+    },
+    /// The end of a recording. `complete` is false when the rest could not be read or was too long.
+    Transcribed {
+        id: u64,
+        complete: bool,
+    },
+    /// There is no sound in the file, or none that can be read.
+    NoSound {
         id: u64,
     },
     Failed {

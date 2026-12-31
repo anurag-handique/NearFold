@@ -30,6 +30,7 @@ export type DialogName =
   | { name: "deleteIndex" }
   | { name: "rebuildIndex" }
   | { name: "tables"; file: FileRow }
+  | { name: "transcribe"; file: FileRow }
   | { name: "extract"; plan: ExtractPlan }
   | { name: "facts"; file: FileRow }
   | { name: "suggest"; file: FileRow }

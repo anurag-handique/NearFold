@@ -32,7 +32,8 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   The format is in `crates/vault/README.md`. **An outside review has to come before a release** (D-17).
 - Voice, from `crates/speech` and `src-tauri/src/voice/`: hold Ctrl+Space or press Talk. The speech library runs in
   `nearfold-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need three variables, see
-  `crates/speech/tests/real.rs`, and are skipped without them. **No real microphone or Windows voice was tried** (D-21).
+  `crates/speech/tests/real.rs`, and are skipped without them. Recordings and videos are transcribed there too, from `voice/transcribe.rs` and
+  `crates/core/src/transcript.rs` (D-26). **No real microphone or Windows voice was tried** (D-21).
 
 ## Next: try AI on Windows, then connect the other parts
 

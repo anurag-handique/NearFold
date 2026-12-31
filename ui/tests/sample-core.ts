@@ -185,7 +185,9 @@ export class SampleCore extends SampleVoice implements Core {
   #passages = (id: number) =>
     (this.documents?.get(id) ?? []).map((text, index) => ({
       id: id * 1000 + index,
-      place: { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
+      place: this.files.find((file) => file.id === id)?.recording
+        ? { kind: "time" as const, number: index * 195, label: null, confidence: null, inside: null }
+        : { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
       text,
     }));
   searchContents = async (query: SearchQuery) => {
@@ -495,6 +497,7 @@ export class SampleCore extends SampleVoice implements Core {
         text: null,
         archive: extension === "zip" || extension === "rar",
         tables: extension === "xlsx" || extension === "docx",
+        recording: extension === "m4a" || extension === "mp4",
         groups: [],
         bookmarked: false,
         note: null,

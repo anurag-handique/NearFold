@@ -1,4 +1,5 @@
 import type { Place } from "../../bridge/types";
+import { formatSeconds } from "../../shared/format";
 
 /** Where in a document something is, such as "Page 4". */
 export function placeName({ inside, ...place }: Place): string {
@@ -17,6 +18,7 @@ function ownPlace({ kind, number, label, confidence }: Omit<Place, "inside">): s
     row: `Row ${at}`,
     section: label ?? `Paragraph ${at}`,
     note: label ?? "Note",
+    time: `At ${formatSeconds(number ?? 0)}`,
     lines: label ? `Line ${at}, ${label}` : `Line ${at}`,
   }[kind];
   return confidence === null ? place : `${place}, read from a picture and may be wrong`;

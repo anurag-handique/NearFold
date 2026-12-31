@@ -46,6 +46,8 @@ in `Cargo.lock` and `package-lock.json`.
 | native-tls (through ureq) | 0.2.18 | MIT OR Apache-2.0 | The system's TLS: `schannel` 0.1.31 (MIT) on Windows, `openssl` 0.10.83 (Apache-2.0) and the system's OpenSSL on Linux | Yes |
 | cpal (VOI-01) | 0.18.2 | Apache-2.0 | The microphone: WASAPI on Windows, ALSA on Linux. Brings `dasp_sample`. Building on Linux needs `libasound2-dev` | Yes |
 | libloading (VOI-02) | 0.9.1 | ISC | Loads the speech library in its own process | Yes |
+| symphonia (DOC-11, D-26) | 0.6.1 | MPL-2.0 | Reads the sound of recordings and videos, in the speech program only. Used unchanged | Yes |
+| ropus (DOC-11, D-26) | 0.14.0 | BSD-3-Clause | Opus sound, as in voice messages. Brings `wide` 0.7.33 (Zlib OR Apache-2.0 OR MIT) | Yes |
 | rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
 | rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Watched folders on Linux |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |

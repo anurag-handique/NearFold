@@ -171,3 +171,74 @@ fn the_host_ends_when_it_is_told_nonsense() {
     }
     assert!(begin.elapsed() < Duration::from_secs(20));
 }
+
+/// The recording comes through the pipe, in the format it has.
+#[test]
+fn a_recording_becomes_text_with_times() {
+    let (Some(libraries), Some(models), Some(sounds)) = (
+        folder("NEARFOLD_SPEECH"),
+        folder("NEARFOLD_SPEECH_MODELS"),
+        folder("NEARFOLD_SPEECH_SOUNDS"),
+    ) else {
+        return;
+    };
+    let mut listener = listener("en", libraries, &models);
+    // The same words three times, so that the times can be told apart.
+    let once = fs::read(sounds.join("en.wav")).unwrap();
+    let mut bytes = once.clone();
+    bytes.extend_from_slice(&once[44..]);
+    bytes.extend_from_slice(&once[44..]);
+    let data = (bytes.len() - 44) as u32;
+    bytes[4..8].copy_from_slice(&(data + 36).to_le_bytes());
+    bytes[40..44].copy_from_slice(&data.to_le_bytes());
+    let seconds = f64::from(data) / 32_000.0;
+    let size = bytes.len() as u64;
+    let mut told = Vec::new();
+    let begin = Instant::now();
+    let found = listener
+        .transcribe(
+            &mut std::io::Cursor::new(&bytes),
+            size,
+            &GO,
+            &mut |done, total| {
+                told.push((done, total));
+            },
+        )
+        .unwrap()
+        .unwrap();
+    println!("{seconds:.0} s in {:.1?}", begin.elapsed());
+    assert!(found.complete);
+    let text: Vec<&str> = found.heard.iter().map(|part| part.text.as_str()).collect();
+    let said = words(&fs::read_to_string(sounds.join("en.txt")).unwrap());
+    let last = said.last().unwrap();
+    let times = words(&text.join(" "))
+        .iter()
+        .filter(|word| *word == last)
+        .count();
+    assert!(times >= 3, "{text:?}");
+    let end = found.heard.last().unwrap().end_ms as f64 / 1000.0;
+    assert!((seconds * 0.8..seconds + 1.0).contains(&end), "{end}");
+    assert!((told.last().unwrap().0.as_secs_f64() - seconds).abs() < 0.5);
+
+    // A file without sound, one that ends too early, and then a good one again with the same program.
+    let letter = b"no sound at all".repeat(3000);
+    let size_of = letter.len() as u64;
+    let none = listener.transcribe(
+        &mut std::io::Cursor::new(letter),
+        size_of,
+        &GO,
+        &mut |_, _| {},
+    );
+    assert_eq!(none, Ok(None));
+    let cut = bytes[..bytes.len() / 2].to_vec();
+    let cut = listener.transcribe(&mut std::io::Cursor::new(cut), size, &GO, &mut |_, _| {});
+    assert!(!cut.unwrap().unwrap().complete);
+    let stop = AtomicBool::new(true);
+    let stopped = listener.transcribe(
+        &mut std::io::Cursor::new(&bytes),
+        size,
+        &stop,
+        &mut |_, _| {},
+    );
+    assert_eq!(stopped, Err(Failure::Cancelled));
+}

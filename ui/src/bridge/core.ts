@@ -368,6 +368,9 @@ export const tauriCore: Core = {
   downloadVoiceModel: (modelId) => invoke("download_voice_model", { modelId }),
   cancelVoiceDownload: () => invoke("cancel_voice_download"),
   removeVoiceModel: (modelId) => invoke("remove_voice_model", { modelId, confirm: true }),
+  transcribeFile: (fileId, language) => invoke("transcribe_file", { fileId, language }),
+  getTranscribing: () => invoke("get_transcribing"),
+  cancelTranscript: (fileId) => invoke("cancel_transcript", { fileId }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */
