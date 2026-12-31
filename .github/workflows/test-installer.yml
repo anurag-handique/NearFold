@@ -1,4 +1,4 @@
-# Temporary: makes a Windows installer for testing by hand. This branch is never merged.
+# Temporary: every Rust test on Windows. The installer was made by the commit before. This branch is never merged.
 name: test installer
 
 on:
@@ -9,77 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  installer:
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-      - run: npm ci
-      - run: node scripts/notices.mjs
-      - run: node scripts/readers.mjs
-      - run: node scripts/tesseract.mjs
-      # The same as "npm run bundle", with the organiser switched on.
-      - run: npx tauri build --config src-tauri/bundle.conf.json --bundles nsis --features organise
-      - name: Checksum
-        shell: pwsh
-        run: Get-FileHash target/release/bundle/nsis/*.exe | Format-List | Out-String | Tee-Object target/release/bundle/nsis/SHA256.txt
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: Nearfold-test-installer
-          path: target/release/bundle/nsis/
-          if-no-files-found: error
-          retention-days: 14
-      - name: Install, open and remove it
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory look | Out-Null
-          $setup = (Get-ChildItem target/release/bundle/nsis/*-setup.exe).FullName
-          $p = Start-Process $setup -ArgumentList '/S' -PassThru -Wait
-          "Installer ended with $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { throw 'The installer failed' }
-          $home_ = Join-Path $env:LOCALAPPDATA 'Nearfold'
-          Get-ChildItem $home_ -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
-          foreach ($name in 'nearfold.exe','nearfold-extract-worker.exe','nearfold-extract-pdf.exe','nearfold-tesseract.exe','uninstall.exe','tessdata/eng.traineddata','tessdata/hin.traineddata') {
-            if (-not (Test-Path (Join-Path $home_ $name))) { throw "$name is missing" }
-          }
-          $app = Start-Process (Join-Path $home_ 'nearfold.exe') -PassThru
-          Start-Sleep 20
-          $app.Refresh()
-          if ($app.HasExited) { throw "The app ended with $($app.ExitCode)" }
-          "Window title: '$($app.MainWindowTitle)', answers: $($app.Responding)"
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
-          $picture.Save((Join-Path $PWD 'look/window.png'))
-          if ($app.MainWindowTitle -ne 'Nearfold') { throw 'The window did not open' }
-          $data = Join-Path $env:LOCALAPPDATA 'io.github.anurag-handique.nearfold'
-          if (-not (Test-Path $data)) { throw 'No index was made' }
-          [void]$app.CloseMainWindow()
-          if (-not $app.WaitForExit(15000)) { throw 'The app did not close' }
-          # "_?=" keeps the uninstaller in place, so that waiting for it works.
-          $p = Start-Process (Join-Path $home_ 'uninstall.exe') -ArgumentList '/S', "_?=$home_" -PassThru -Wait
-          "Uninstaller ended with $($p.ExitCode)"
-          if (Test-Path (Join-Path $home_ 'nearfold.exe')) { throw 'The app is still there' }
-          if (-not (Test-Path $data)) { throw 'The index was removed without asking' }
-          'Left in the folder:'; Get-ChildItem $home_ -Recurse -File -ErrorAction SilentlyContinue | Select-Object -Expand FullName
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: window
-          path: look/
-          if-no-files-found: ignore
-
   checks:
     runs-on: windows-latest
     timeout-minutes: 75
@@ -94,7 +23,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt
           rustup default stable
-      - run: cargo install cargo-deny --locked --version 0.22.3
       - run: npm ci
-      - run: npm run check
+      - run: npm run build:ui
+      - run: cargo test --workspace --locked --no-fail-fast
       - run: cargo test --locked -p nearfold --features organise
