@@ -3,8 +3,10 @@
 use nearfold_extract_office as office;
 use nearfold_extract_pdf as pdf;
 use nearfold_extract_worker::protocol::{
-    Failure, Kind, Limits, Modified, Name, NoteKind, Ocr, PageProblem, PdfLimits, Place, ZipEntry,
+    Audio, Failure, Kind, Limits, Media, Modified, Name, NoteKind, Ocr, PageProblem, PdfLimits,
+    Place, Video, ZipEntry,
 };
+use nearfold_media_info as media;
 
 pub fn office_kind(kind: Kind) -> Option<office::Kind> {
     Some(match kind {
@@ -15,7 +17,7 @@ pub fn office_kind(kind: Kind) -> Option<office::Kind> {
         Kind::Word => office::Kind::Word,
         Kind::Excel => office::Kind::Excel,
         Kind::PowerPoint => office::Kind::PowerPoint,
-        Kind::Pdf | Kind::Zip => return None,
+        Kind::Pdf | Kind::Picture | Kind::Media | Kind::Zip => return None,
     })
 }
 
@@ -159,5 +161,52 @@ pub fn failure(failure: pdf::Failure) -> Failure {
         pdf::Failure::Crashed => Failure::Crashed,
         pdf::Failure::Cancelled => Failure::Cancelled,
         pdf::Failure::NotAvailable => Failure::NotAvailable,
+    }
+}
+
+pub fn media(found: media::MediaInfo) -> Media {
+    let tags = found.tags;
+    let name = |tag: Option<String>| tag.map(Name);
+    Media {
+        format: found.format.to_string(),
+        duration: found.duration,
+        duration_estimated: found.duration_estimated,
+        video: found
+            .video
+            .iter()
+            .map(|video| Video {
+                codec: video.codec.map(str::to_owned),
+                resolution: video.resolution,
+            })
+            .collect(),
+        audio: found
+            .audio
+            .iter()
+            .map(|audio| Audio {
+                codec: audio.codec.map(str::to_owned),
+                channels: audio.channels,
+                sample_rate: audio.sample_rate,
+            })
+            .collect(),
+        title: name(tags.title),
+        artist: name(tags.artist),
+        album: name(tags.album),
+        album_artist: name(tags.album_artist),
+        date: name(tags.date),
+        genre: name(tags.genre),
+        track: name(tags.track),
+    }
+}
+
+pub fn media_failure(reason: media::Reason) -> Failure {
+    use media::Reason;
+    match reason {
+        Reason::Unsupported => Failure::Unsupported,
+        Reason::Damaged => Failure::Damaged,
+        Reason::TooManyEntries => Failure::TooManyEntries,
+        Reason::TimedOut => Failure::TimedOut,
+        Reason::Cancelled => Failure::Cancelled,
+        Reason::Unreadable => Failure::Unreadable,
+        Reason::Internal => Failure::Internal,
     }
 }

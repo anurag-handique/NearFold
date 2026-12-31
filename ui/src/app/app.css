@@ -539,6 +539,31 @@ mark {
   flex: 1;
 }
 
+.facts {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.375rem var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.facts dt {
+  grid-column: 1;
+  color: var(--text-muted);
+}
+
+.facts dd {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.facts-problem {
+  padding: var(--space-3) var(--space-4);
+}
+
+.facts-problem .button {
+  margin-top: var(--space-2);
+}
+
 .details dl {
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr);
@@ -623,10 +648,222 @@ mark {
   overflow-wrap: anywhere;
 }
 
+.archive {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.archive-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.archive-head > div {
+  min-width: 0;
+}
+
+.archive-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.archive-head h1:focus {
+  outline: 0;
+}
+
+.crumbs,
+.crumbs > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-archive th:nth-child(2) {
+  width: 8.5rem;
+}
+
+.list-archive th:nth-child(3) {
+  width: 6rem;
+}
+
+.list-archive th:nth-child(4) {
+  width: 11rem;
+}
+
+/* Collections */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.375rem var(--space-4);
+  color: var(--text);
+  text-align: start;
+}
+
+.card:hover {
+  border-color: var(--control-border);
+}
+
+.card > .icon {
+  color: var(--text-muted);
+}
+
+.card .line-text > span {
+  display: block;
+}
+
+.list-group th:nth-child(2) {
+  width: 40%;
+}
+
+.list-group th:nth-child(3) {
+  width: 7rem;
+}
+
+.list-group th:nth-child(4) {
+  width: 5rem;
+}
+
+.list-group td > .cut {
+  display: block;
+}
+
+.group-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.grouping {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.chips,
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checks {
+  gap: var(--space-2) var(--space-4);
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.checks input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding-inline-start: 0.625rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent);
+}
+
+.chips input {
+  width: 9rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.hours {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hours input {
+  height: 2rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.note-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.note-field textarea {
+  min-height: 4.5rem;
+  max-height: 40vh;
+  padding: var(--space-2) 0.625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+/* What a person wrote, with its own lines. */
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+td .note {
+  max-height: 4.5rem;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* A bookmark that is set. */
+.details header button[aria-pressed="true"] .icon {
+  color: var(--accent);
+  fill: currentColor;
+}
+
 /* Storage */
 
 .panel-text {
   padding: 0 var(--space-4);
+}
+
+.panel-text.buttons {
+  padding-block: var(--space-3);
 }
 
 .bars {
@@ -781,6 +1018,83 @@ mark {
   padding: 0.25rem var(--space-2);
 }
 
+/* Organise */
+
+.organise-choice,
+.organise-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.organise-choice {
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+.organise-choice .select {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.organise-choice select {
+  width: 100%;
+}
+
+.organise-note {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.organise-end {
+  padding-block: var(--space-2) var(--space-4);
+}
+
+.organise-end p {
+  flex: 1;
+}
+
+.plan th:first-child {
+  width: 2.25rem;
+}
+
+.plan th:nth-child(2) {
+  width: 32%;
+}
+
+.plan th:nth-child(3) {
+  width: auto;
+}
+
+.plan th:last-child {
+  width: 27%;
+}
+
+.plan input {
+  display: block;
+  accent-color: var(--accent);
+}
+
+.warning {
+  color: var(--warning);
+}
+
+.band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+}
+
+.band .icon {
+  color: var(--warning);
+}
+
+.change-items {
+  padding: 0 var(--space-3) var(--space-2);
+}
+
 /* Privacy */
 
 .columns {
@@ -792,6 +1106,67 @@ mark {
 
 .columns .line {
   text-align: start;
+}
+
+/* Similar documents */
+
+.list-similar th:nth-child(2),
+.list-similar th:nth-child(5) {
+  width: 6rem;
+}
+
+.list-similar th:nth-child(3) {
+  width: 7.5rem;
+}
+
+.list-similar th:nth-child(4) {
+  width: 36%;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.compare th,
+.compare td {
+  padding: var(--space-2) var(--space-4);
+  overflow-wrap: anywhere;
+  text-align: start;
+  vertical-align: top;
+}
+
+.compare th {
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.compare th > span {
+  display: block;
+}
+
+.compare th + th,
+.compare td + td {
+  border-inline-start: 1px solid var(--border);
+}
+
+.compare .compare-gap {
+  background: var(--surface-hover);
+  text-align: center;
+}
+
+.compare-removed {
+  background: var(--danger-soft);
+}
+
+.compare-added {
+  background: var(--success-soft);
+}
+
+.compare-place {
+  display: block;
+  font-size: var(--size-caption);
 }
 
 /* Settings */
@@ -851,8 +1226,9 @@ mark {
   margin-bottom: var(--space-2);
 }
 
+/* Side by side where there is room for the longest word, and below each other with large text. */
 .modes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   column-gap: var(--space-2);
 }
 
@@ -891,6 +1267,7 @@ mark {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
+  forced-color-adjust: none;
 }
 
 .themes label:has(:checked) .theme-picture {
@@ -1089,4 +1466,19 @@ mark {
 
 .actions > p {
   padding: 0.5rem 0.625rem;
+}
+
+.grouping + .small,
+.dialog .key-box {
+  margin-top: var(--space-3);
+}
+
+.key-box {
+  width: 100%;
+  height: 3rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
 }

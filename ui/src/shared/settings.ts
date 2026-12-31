@@ -101,6 +101,16 @@ export const SETTINGS = {
   },
   "search.contents": { title: "Search inside documents", fallback: "on", choices: ON_OFF },
   "search.includeOffline": { title: "Include files from offline drives", fallback: "on", choices: ON_OFF },
+  "scan.ocr": {
+    title: "Read scanned pages",
+    fallback: "off",
+    choices: [
+      ["off", "Off"],
+      ["eng", "English"],
+      ["eng+hin", "English and Hindi"],
+    ],
+  },
+  "scan.photos": { title: "Read text in photos", fallback: "off", choices: ON_OFF },
   "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },
   "scan.skipHidden": { title: "Skip hidden files", fallback: "on", choices: ON_OFF },
@@ -113,10 +123,14 @@ export const SETTINGS = {
       ["performance", "Performance"],
     ],
   },
+  "performance.ecoOnBattery": { title: "Use Eco on battery", fallback: "on", choices: ON_OFF },
+  "performance.pauseFullScreen": { title: "Pause when a full-screen app is open", fallback: "on", choices: ON_OFF },
+  "performance.quietHours": { title: "Quiet hours", fallback: "off", choices: [["off", "Off"]] },
   "notify.scanDone": { title: "A long scan has finished", fallback: "off", choices: ON_OFF },
   "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
+  "shortcuts.keys": { title: "Shortcuts", fallback: "none", choices: [["none", "The usual keys"]] },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },
   "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
@@ -136,5 +150,7 @@ export function isSupported(settings: Settings, key: SettingKey): boolean {
 export function settingText(key: string, value: string): [title: string, value: string] {
   const setting = Object.entries(SETTINGS).find(([known]) => known === key)?.[1];
   const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
+  if (key === "shortcuts.keys" && !label) return ["Shortcuts", value.replaceAll(" ", ", ").replaceAll(":", " ")];
+  if (key === "performance.quietHours" && !label) return ["Quiet hours", value.replace("-", " to ")];
   return [setting?.title ?? key, label ?? value];
 }

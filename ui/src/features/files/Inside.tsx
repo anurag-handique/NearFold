@@ -1,41 +1,48 @@
 // The list is one control with places in it, which <select> cannot show.
 /* oxlint-disable jsx-a11y/prefer-tag-over-role */
 import { FileSearch as FileSearchIcon, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
-import { useCallback, useMemo, useState, type KeyboardEvent, type Ref } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { useNarrow } from "../../app/appearance";
-import { useApp, useAppState, useSetting } from "../../app/context";
+import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
+import { pressed } from "../../app/shortcuts";
 import type { ContentHit } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
 import { formatCount } from "../../shared/format";
 import { Details } from "./Details";
+import type { ListProps } from "./Files";
 import { Filters, WhereToSearch } from "./Filters";
 import { MarkedText } from "./MarkedText";
 import { placeName } from "./places";
-import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
+import { NO_FILTERS, hasFilters, toQuery } from "./query";
+import { SavedMenu } from "./Saved";
 import { useFileActions } from "./use-file-actions";
 import { useResults } from "./use-results";
 
-type InsideProps = {
-  search: FileSearch;
-  onChange(change: Partial<FileSearch>): void;
-  overlay: boolean;
-  onOverlay(open: boolean): void;
-  tableRef: Ref<HTMLDivElement>;
+/** What is not looked at, by the choice for scanned pages. */
+const NOT_READ = {
+  none: "Pictures of text are not read.",
+  off: "Scanned pages are not read. You can switch that on in Settings, under Search.",
+  on: "Photos are not read, only scanned pages in PDFs. You can switch that on in Settings, under Search.",
+  photos: "Text in photos can be found when it is large and sharp enough.",
 };
 
 const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 
 /** Places inside documents where the text was found, the best match first. */
-export function Inside({ search, onChange, overlay, onOverlay, tableRef }: InsideProps) {
+export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
   const { store } = useApp();
   const { jobs, texts } = useAppState();
   const pane = useSetting("appearance.detailsPane");
   const on = useSetting("search.contents").value === "on";
+  const languages = useSetting("scan.ocr").value;
+  const photos = useSetting("scan.photos").value === "on";
+  const scans = !texts?.scans ? "none" : languages === "off" ? "off" : photos ? "photos" : "on";
   const narrow = useNarrow();
   const actions = useFileActions();
+  const { keys } = useKeys();
   const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
-  const { rows, text, more, error, outdated, loadMore, retry } = useResults(query, store.core.searchContents);
+  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchContents);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const at = Math.max(rows?.findIndex((hit) => hit.id === selectedId) ?? 0, 0);
@@ -50,7 +57,8 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
     const move: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 };
     const next = move[event.key];
     if (next !== undefined && !event.ctrlKey) goTo(rows[next]);
-    else if (event.key === "Enter") void (event.ctrlKey ? actions.reveal : actions.open)(selected.file);
+    else if (pressed(event) === keys.reveal) void actions.reveal(selected.file);
+    else if (event.key === "Enter" && !event.ctrlKey) void actions.open(selected.file);
     else return;
     event.preventDefault();
   }
@@ -73,6 +81,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
                 Update list
               </Button>
             )}
+            <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
           </span>
         </div>
         {!on ? (
@@ -89,7 +98,13 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
           <Message icon={TriangleAlert} tone="warning" title="The search did not work" text={error.message}>
             <Button onClick={retry}>Try again</Button>
           </Message>
-        ) : rows === null ? null : rows.length > 0 ? (
+        ) : rows === null ? (
+          slow && (
+            <p className="muted" role="status">
+              Searching…
+            </p>
+          )
+        ) : rows.length > 0 ? (
           <div
             // A new search starts at the top.
             key={text}
@@ -135,7 +150,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
             text={
               reading
                 ? "Documents are still being read, so it may appear later."
-                : "Put words in quotation marks to find them next to each other. Pictures of text are not read."
+                : `Put words in quotation marks to find them next to each other. ${NOT_READ[scans]}`
             }
           >
             {hasFilters(search) && <Button onClick={() => onChange(NO_FILTERS)}>Clear filters</Button>}
@@ -158,6 +173,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
           key={selected.id}
           file={selected.file}
           found={{ text, passageId: selected.id }}
+          onLookInside={onLookInside}
           onClose={narrow ? () => onOverlay(false) : undefined}
         />
       )}

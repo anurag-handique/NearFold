@@ -1,4 +1,4 @@
-//! Reads one PDF and prints its pages, for checking by hand.
+//! Reads one PDF or picture and prints its pages, for checking by hand.
 //!
 //! `cargo build --release -p nearfold-extract-pdf --bins --example read`, then
 //! `target/release/examples/read <file> [<tesseract program> <tessdata folder> eng hin ...]`
@@ -24,8 +24,12 @@ fn main() {
             .map(|code| code.to_string_lossy().into_owned())
             .collect(),
     });
+    let picture = std::path::Path::new(&path)
+        .extension()
+        .is_some_and(|end| !end.eq_ignore_ascii_case("pdf"));
     let options = Options {
         ocr,
+        picture,
         ..Options::default()
     };
     let program = env::current_exe().expect("own path");

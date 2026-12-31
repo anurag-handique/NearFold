@@ -1,24 +1,31 @@
 //! One open index: folders, scans, search and settings.
 
+use crate::compare;
 use crate::copies::{self, Peek};
 use crate::db;
+use crate::empty;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
+use crate::groups;
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
 use crate::opening;
+use crate::organise::{self, Draft};
 use crate::platform;
 use crate::policy::{self, ExclusionKind, SystemFolders};
+use crate::saved;
 use crate::scanner::{Pace, Wish, lock};
 use crate::search;
 use crate::settings;
+use crate::similar;
 use crate::storage;
-use crate::texts;
+use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
-    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails, FileRow,
-    ImportPreview, JobKind, JobState, Page, PrivacyStatus, Root, RootStatus, ScanError, ScanJob,
-    SearchQuery, TextPage, TextSummary, WindowPlace,
+    Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails,
+    FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, LooseFolder, Page,
+    PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery,
+    SimilarGroup, SortBy, TextPage, TextSummary, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -62,7 +69,7 @@ impl Index {
         let reader = db::connect(&path)?;
         search::prepare(&reader)?;
         log.write(Event::Opened);
-        let pace = Pace::new(settings::mode(&main)?);
+        let pace = Pace::new(settings::limits(&main)?, parts.look.clone());
         let queue = Queue::open(
             &main,
             path,
@@ -178,11 +185,15 @@ impl Index {
                     JobKind::Scan => "This folder is being scanned. Cancel the scan first.",
                     JobKind::Copies => "Nearfold is finding copies. Cancel that first.",
                     JobKind::Texts => "Nearfold is reading documents. Cancel that first.",
+                    JobKind::Moves => {
+                        "Files in this folder are being moved. Wait until that has finished."
+                    }
                 },
             ));
         }
         self.change(|connection| {
-            let transaction = connection.unchecked_transaction()?;
+            let transaction =
+                Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             // Jobs about every folder are only kept under this one, so they move to another.
             transaction.execute(
                 "UPDATE scan_jobs SET root_id = other.id
@@ -190,6 +201,7 @@ impl Index {
                  WHERE root_id = ?1 AND kind <> 'scan' AND other.id IS NOT NULL",
                 [id],
             )?;
+            groups::forget_root(&transaction, id)?;
             if transaction.execute("DELETE FROM scan_roots WHERE id = ?1", [id])? == 0 {
                 return Err(Error::new(
                     ErrorCode::NotFound,
@@ -274,6 +286,10 @@ impl Index {
         self.add_job(JobKind::Texts, None)
     }
 
+    pub(crate) fn documents(&self) -> Option<&Arc<dyn DocumentReader>> {
+        self.queue.shared.reader.as_ref()
+    }
+
     fn reads_documents(&self) -> Result<()> {
         match self.queue.shared.reader {
             Some(_) => Ok(()),
@@ -282,6 +298,44 @@ impl Index {
                 "This version of Nearfold does not read documents.",
             )),
         }
+    }
+
+    // Organising
+
+    pub(crate) fn loose_folders(&self) -> Result<Vec<LooseFolder>> {
+        organise::loose_folders(&lock(&self.reader))
+    }
+
+    pub(crate) fn plan(&self, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
+        organise::plan(&lock(&self.reader), id, folder, by)
+    }
+
+    /// Whether a job that moves files waits or runs.
+    pub(crate) fn is_moving(&self) -> Result<bool> {
+        let active = lock(self.active());
+        if running(&active).is_some_and(|active| active.kind == JobKind::Moves) {
+            return Ok(true);
+        }
+        Ok(lock(&self.reader).query_row(
+            "SELECT EXISTS (SELECT 1 FROM scan_jobs WHERE kind = 'moves' AND state IN ('queued', 'paused'))",
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Starts the job that does what the journal asks for. `root` is the approved folder's path.
+    pub(crate) fn start_moves(&self, root: &str) -> Result<ScanJob> {
+        let root = self
+            .list_roots()?
+            .into_iter()
+            .find(|one| one.display_path == root)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::NotFound,
+                    "That folder is not in Nearfold any more. Add it again first.",
+                )
+            })?;
+        self.add_job(JobKind::Moves, Some(root.id))
     }
 
     fn add_job(&self, kind: JobKind, root: Option<i64>) -> Result<ScanJob> {
@@ -339,7 +393,7 @@ impl Index {
             .query_map((before, PAGE + 1), read_job)?
             .map(|job| job.map(|job| with_progress(job, live)))
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(page(jobs, |job| job.id))
+        Ok(Page::of(jobs, PAGE, |job| job.id))
     }
 
     /// What a scan left out, and why, in the order it was met.
@@ -358,7 +412,7 @@ impl Index {
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(page(errors, |error| error.id))
+        Ok(Page::of(errors, PAGE, |error| error.id))
     }
 
     // Search, settings and privacy
@@ -368,7 +422,72 @@ impl Index {
     }
 
     pub fn get_file(&self, id: i64) -> Result<FileDetails> {
-        search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)
+        let mut details = search::details(&lock(&self.reader), id)?.ok_or_else(opening::gone)?;
+        details.archive = self
+            .documents()
+            .is_some_and(|reader| reader.lists(&details.file.name));
+        Ok(details)
+    }
+
+    /// How many files a search finds.
+    pub fn count_files(&self, query: &SearchQuery) -> Result<i64> {
+        search::count(&lock(&self.reader), query)
+    }
+
+    pub fn list_saved_searches(&self) -> Result<Vec<SavedSearch>> {
+        saved::list(&lock(&self.reader))
+    }
+
+    pub fn save_search(&self, name: &str, search: &SavedChoices) -> Result<i64> {
+        self.change(|connection| saved::save(connection, name, search))
+    }
+
+    pub fn rename_saved_search(&self, id: i64, name: &str) -> Result<()> {
+        self.change(|connection| saved::rename(connection, id, name))
+    }
+
+    pub fn delete_saved_search(&self, id: i64) -> Result<()> {
+        self.change(|connection| saved::delete(connection, id))
+    }
+
+    pub fn list_groups(&self) -> Result<Vec<FileGroup>> {
+        groups::list(&lock(&self.reader))
+    }
+
+    pub fn list_group_files(&self, group: i64, cursor: Option<&str>) -> Result<Page<GroupFile>> {
+        groups::files(&lock(&self.reader), group, cursor)
+    }
+
+    pub fn add_group(&self, kind: GroupKind, name: &str) -> Result<i64> {
+        self.change(|connection| groups::add(connection, kind, name))
+    }
+
+    pub fn rename_group(&self, id: i64, name: &str) -> Result<()> {
+        self.change(|connection| groups::rename(connection, id, name))
+    }
+
+    pub fn delete_group(&self, id: i64) -> Result<()> {
+        self.change(|connection| groups::delete(connection, id))
+    }
+
+    /// Puts a file in exactly these groups and in tags with these names, which are made if needed. An
+    /// empty note removes the note.
+    pub fn set_file_groups(
+        &self,
+        file: i64,
+        groups: &[i64],
+        new_tags: &[String],
+        note: &str,
+    ) -> Result<()> {
+        self.change(|connection| groups::set(connection, file, groups, new_tags, note))
+    }
+
+    pub fn set_bookmark(&self, file: i64, on: bool) -> Result<()> {
+        self.change(|connection| groups::set_bookmark(connection, file, on))
+    }
+
+    pub fn take_out_of_group(&self, group: i64, file: i64) -> Result<()> {
+        self.change(|connection| groups::take_out(connection, group, file))
     }
 
     /// Finds text inside documents, one result for each place.
@@ -378,10 +497,10 @@ impl Index {
 
     /// `None` when this version does not read documents, so that nothing about it is offered.
     pub fn text_summary(&self) -> Result<Option<TextSummary>> {
-        if self.reads_documents().is_err() {
+        let Some(reader) = &self.queue.shared.reader else {
             return Ok(None);
-        }
-        texts::summary(&lock(&self.reader)).map(Some)
+        };
+        texts::summary(&lock(&self.reader), reader.reads_scans()).map(Some)
     }
 
     /// A document's text as it was stored. The file itself is not opened.
@@ -424,6 +543,39 @@ impl Index {
         opening::Place::load(&lock(&self.reader), id)
     }
 
+    pub(crate) fn similar_documents(&self) -> Result<Vec<similar::Known>> {
+        similar::load(&lock(&self.reader))
+    }
+
+    pub(crate) fn similar_page(
+        &self,
+        groups: Vec<similar::Group>,
+        cursor: Option<&str>,
+    ) -> Result<Page<SimilarGroup>> {
+        similar::page(&lock(&self.reader), groups, cursor)
+    }
+
+    pub(crate) fn document(&self, file: i64) -> Result<compare::Document> {
+        compare::load(&lock(&self.reader), file)
+    }
+
+    pub(crate) fn comparison(
+        &self,
+        files: [i64; 2],
+        documents: &[compare::Document; 2],
+        changes: compare::Changes,
+    ) -> Result<Comparison> {
+        compare::answer(&lock(&self.reader), files, documents, changes)
+    }
+
+    pub(crate) fn empty_candidates(&self, start: usize) -> Result<Vec<empty::Candidate>> {
+        empty::candidates(&lock(&self.reader), start)
+    }
+
+    pub(crate) fn folder_place(&self, id: i64) -> Result<opening::FolderPlace> {
+        opening::FolderPlace::load(&lock(&self.reader), id)
+    }
+
     /// Every setting this version supports.
     pub fn get_settings(&self) -> Result<BTreeMap<&'static str, String>> {
         settings::all(&lock(&self.reader))
@@ -460,27 +612,33 @@ impl Index {
         &self,
         action: impl FnOnce(&Connection) -> Result<()>,
     ) -> Result<BTreeMap<&'static str, String>> {
-        let (redact, mode) = self.change(|connection| {
+        let (redact, limits) = self.change(|connection| {
             // It reads before it writes. Taking the turn to write at once makes it wait for a running job,
             // instead of failing when that job writes in between.
             let transaction =
                 Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             let contents = |connection| settings::is_on(connection, settings::CONTENTS);
             let before = contents(&transaction)?;
+            let languages = settings::scan_languages(&transaction)?;
             action(&transaction)?;
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
                 texts::forget_all(&transaction)?;
             }
+            let wanted = settings::scan_languages(&transaction)?;
+            // Switched off, the text that was found stays.
+            if !wanted.is_empty() && wanted != languages {
+                texts::read_scans_again(&transaction, self.queue.shared.reader.as_deref())?;
+            }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,
-                settings::mode(&transaction)?,
+                settings::limits(&transaction)?,
             );
             transaction.commit()?;
             Ok(now)
         })?;
         self.log.set_redact(redact);
-        self.queue.shared.pace.set(mode);
+        self.queue.shared.pace.set(limits);
         self.get_settings()
     }
 
@@ -525,7 +683,7 @@ fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
         kind,
         files_total: None,
         root_id: match kind {
-            JobKind::Scan => row.get("root_id")?,
+            JobKind::Scan | JobKind::Moves => row.get("root_id")?,
             _ => 0,
         },
         state: match row.get::<_, String>("state")?.as_str() {
@@ -543,6 +701,7 @@ fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
         started_ms: to_ms(row.get("started_ns")?),
         finished_ms: row.get::<_, Option<i64>>("finished_ns")?.map(to_ms),
         current_folder: None,
+        held: None,
     })
 }
 
@@ -556,6 +715,10 @@ fn with_progress(mut job: ScanJob, live: Option<&Active>) -> ScanJob {
         let control = &active.control;
         job.state = match control.wish() {
             Wish::Pause => JobState::Paused,
+            Wish::Run => {
+                job.held = control.hold();
+                job.held.map_or(JobState::Running, |_| JobState::Paused)
+            }
             _ => JobState::Running,
         };
         job.files_seen = control.files.load(Ordering::Relaxed);
@@ -571,7 +734,7 @@ fn with_progress(mut job: ScanJob, live: Option<&Active>) -> ScanJob {
     job
 }
 
-fn parse_cursor(cursor: Option<&str>) -> Result<Option<i64>> {
+pub(crate) fn parse_cursor(cursor: Option<&str>) -> Result<Option<i64>> {
     cursor
         .map(|cursor| {
             cursor
@@ -579,18 +742,4 @@ fn parse_cursor(cursor: Option<&str>) -> Result<Option<i64>> {
                 .map_err(|_| Error::invalid("The next page could not be found."))
         })
         .transpose()
-}
-
-/// Expects one item more than a page when there is another page.
-fn page<T>(mut items: Vec<T>, id: impl Fn(&T) -> i64) -> Page<T> {
-    let more = items.len() as i64 > PAGE;
-    items.truncate(PAGE as usize);
-    Page {
-        next_cursor: if more {
-            items.last().map(|item| id(item).to_string())
-        } else {
-            None
-        },
-        items,
-    }
 }

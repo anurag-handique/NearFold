@@ -20,6 +20,10 @@ export type State = {
   texts: TextSummary | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
+  /** Goes up when tags or collections were changed here. */
+  library: number;
+  /** Whether this version can move files. */
+  organise: boolean;
 };
 
 const EMPTY: State = {
@@ -33,6 +37,8 @@ const EMPTY: State = {
   notice: null,
   texts: null,
   revision: 0,
+  library: 0,
+  organise: false,
 };
 
 const POLL_MS = 500;
@@ -103,11 +109,12 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs, texts] = await Promise.all([
+      const [settings, roots, jobs, texts, loose] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
         this.core.getTextSummary(),
+        this.core.listLooseFolders(),
       ]);
       this.#set({
         phase: "ready",
@@ -117,6 +124,7 @@ export class Store {
         texts,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
+        organise: loose !== null,
       });
       this.#watch();
       this.#afterRebuild();
@@ -213,6 +221,29 @@ export class Store {
     await this.setSetting("search.contents", on ? "on" : "off");
     if (on) await this.readDocuments();
     await this.attempt(() => this.#readRoots());
+  }
+
+  /** Shows the progress of a job that was started elsewhere. */
+  follow(job: ScanJob): void {
+    this.#putJobs([job]);
+    this.#watch();
+  }
+
+  /** Moves files back to where they were. */
+  undoChange(changeId: number): Promise<boolean> {
+    return this.attempt(async () => this.follow(await this.core.undoChange(changeId)));
+  }
+
+  /** Another choice reads documents with scanned pages again. Text that was found before stays until then. */
+  async setScans(languages: string): Promise<void> {
+    await this.setSetting("scan.ocr", languages);
+    if (languages !== "off") await this.readDocuments();
+  }
+
+  /** Text that was found in photos stays when this is switched off. */
+  async setPhotos(on: boolean): Promise<void> {
+    await this.setSetting("scan.photos", on ? "on" : "off");
+    if (on) await this.readDocuments();
   }
 
   async pauseOrResume(): Promise<void> {
@@ -314,6 +345,10 @@ export class Store {
     this.notify("info", "All settings are back to how they were at first.");
   }
 
+  // Tags and collections
+
+  libraryChanged = (): void => this.#set({ library: this.#state.library + 1 });
+
   // Index
 
   async resetIndex(): Promise<void> {
@@ -335,7 +370,8 @@ export class Store {
     this.#rebuilt = undefined;
     if (!result) return;
     if (result.foldersKept && result.rulesKept && result.settingsKept) {
-      this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
+      if (result.libraryKept) this.notify("info", "The index was rebuilt. Your folders are being scanned again.");
+      else this.notify("error", "The index was rebuilt, but some saved searches, tags or collections could not be read. Your folders are being scanned again.");
       void this.scan(this.#state.roots.map((root) => root.id));
       return;
     }

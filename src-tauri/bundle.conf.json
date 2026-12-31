@@ -10,8 +10,9 @@
     "shortDescription": "Find files in the folders you choose, on this computer only",
     "longDescription": "Nearfold indexes the folders you choose and finds files in them by name, type, size and date, or by the text inside documents. It shows what uses space and finds exact copies. The index stays on this computer.",
     "useLocalToolsDir": true,
-    "externalBin": ["../target/readers/nearfold-extract-worker", "../target/readers/nearfold-extract-pdf"],
+    "externalBin": ["../target/readers/nearfold-extract-worker", "../target/readers/nearfold-extract-pdf", "../target/readers/nearfold-tesseract"],
     "resources": {
+      "../target/readers/tessdata/": "tessdata/",
       "../LICENSE-MIT": "licences/LICENSE-MIT.txt",
       "../LICENSE-APACHE": "licences/LICENSE-APACHE.txt",
       "../target/notices/THIRD-PARTY-NOTICES.txt": "licences/THIRD-PARTY-NOTICES.txt"

@@ -1,17 +1,20 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
-import type { ImportPreview } from "../bridge/types";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import type { FileRow, ImportPreview } from "../bridge/types";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
+import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
-export type Screen = "overview" | "files" | "storage" | "activity" | "privacy" | "settings";
+export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "settings";
 export type SettingsSection = "general" | "appearance" | "search" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
-export type StorageView = "types" | "largest" | "duplicates";
+export type StorageView = "types" | "largest" | "duplicates" | "similar" | "old";
+export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
   | { name: "actions" }
   | { name: "manage"; rootId: number }
   | { name: "remove"; rootId: number }
   | { name: "skipRules" }
+  | { name: "grouping"; file: FileRow }
   | { name: "exportSettings" }
   | { name: "importSettings"; preview: ImportPreview }
   | { name: "resetSettings" }
@@ -23,6 +26,7 @@ export type AppContext = {
   go(screen: Screen): void;
   openSettings(section: SettingsSection): void;
   openStorage(view: StorageView): void;
+  openActivity(view: ActivityView): void;
   showDialog(dialog: DialogName | null): void;
 };
 
@@ -56,4 +60,13 @@ export function useSetting(key: SettingKey) {
 
 export function useFormats(): Formats {
   return useSetting("general.formats").value === "fixed" ? "fixed" : "system";
+}
+
+/** The keys of every shortcut as they are now, and as they are shown, such as "Ctrl+K". */
+export function useKeys() {
+  const { value } = useSetting("shortcuts.keys");
+  return useMemo(() => {
+    const keys = readKeys(value);
+    return { keys, show: (id: ShortcutId) => keyNames(keys[id]).join("+") };
+  }, [value]);
 }

@@ -58,6 +58,8 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Sort results by | Best match, name, size, date | Best match | 1b | `search.sort` |
 | Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
 | Search inside documents | On, off | On; off for an index made before this existed, until the person agrees | 2 | `search.contents` |
+| Read scanned pages | Off, English, English and Hindi | Off | 2 | `scan.ocr` |
+| Read text in photos | On or off; shown when scanned pages are read, and uses the same languages | Off | 2 | `scan.photos` |
 | Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
 | Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
 
@@ -70,7 +72,6 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Skip system, program and cache folders | On, off with a warning | On | 1b | `scan.skipSystem` |
 | Skip hidden files | On, off | On | 1b | `scan.skipHidden` |
 | Skipped names and file types | Editable list | Common temporary types | 1b | stored in `exclusions` |
-| Read text from scanned pages | On, off; choose languages | Off | 2 | `scan.ocr` |
 | Watch folders for changes | On, off for each folder | Off | 6 | `scan.watch` |
 | Links and cloud-only files | Always protected | Always | 1a | not a setting |
 
@@ -79,15 +80,16 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
 | Mode | Eco, Balanced, Performance | Balanced | 2 | `performance.mode` |
-| Use Eco on battery | On, off | On | 6 | `performance.ecoOnBattery` |
-| Pause when a full-screen app is open | On, off | On | 6 | `performance.pauseFullScreen` |
-| Quiet hours | Off, or a start and end time | Off | 6 | `performance.quietHours` |
+| Use Eco on battery | On, off | On | 4 | `performance.ecoOnBattery` |
+| Pause when a full-screen app is open (Windows only) | On, off | On | 4 | `performance.pauseFullScreen` |
+| Quiet hours | Off, or a start and end time such as `22:00-07:00` | Off | 4 | `performance.quietHours` |
 | Memory for background work | Set by mode, or a fixed limit | Set by mode | 6 | `performance.memoryLimit` |
 | Read one drive at a time | On, off | On | 2 | `performance.oneDrive` |
 
 What each mode does is in [CONTRACTS.md](CONTRACTS.md), and its measured load is in
-[PLAN.md](PLAN.md). "Read one drive at a time" is not built and not shown: one job runs at a time already,
-but a check for copies can still read files on two drives together.
+[PLAN.md](PLAN.md). Files the person has just approved for moving are moved even in quiet hours. A limit on
+memory is not built and not shown. Neither is "Read one drive at a time": one job runs at a time already, but
+a check for copies can still read files on two drives together.
 
 ## Notifications
 
@@ -124,8 +126,13 @@ The Privacy screen shows the facts. This section holds the controls, and each li
 
 ## Shortcuts
 
-The list appears in stage 1b. Changing a shortcut arrives in stage 4 (APP-12), with a warning if two
-actions share the same keys. Shortcuts work only while Nearfold is in front.
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Shortcuts | Other keys for each action, with "Reset all" | The usual keys | 4 | `shortcuts.keys` |
+
+Every shortcut is listed. Enter and Esc cannot be changed. New keys need Ctrl, and keys that another action
+or text editing uses are refused with the reason. The value names only what was changed, such as
+`search:ctrl+j`. Shortcuts work only while Nearfold is in front.
 
 ## Assistant (stage 3)
 

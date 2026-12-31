@@ -302,6 +302,7 @@ mod tesseract {
         fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         Options {
+            picture: false,
             ocr: Some(Ocr {
                 program,
                 data: folder.to_owned(),
@@ -398,4 +399,26 @@ mod tesseract {
             .unwrap();
         assert!(!alive.success(), "Tesseract is still running");
     }
+}
+
+#[test]
+fn a_file_that_is_no_picture_is_refused_and_a_broken_one_harms_nothing() {
+    let options = Options {
+        picture: true,
+        ..Options::default()
+    };
+    // The other formats are not promised, so a wrong name does not bring them in.
+    for bytes in [
+        &b"not a picture"[..],
+        b"",
+        b"GIF89a",
+        &document(&[text("A PDF")], &[]),
+    ] {
+        assert_eq!(read_bytes(bytes, &options).0, Err(Failure::NotAPdf));
+    }
+    // Nothing is unpacked when there is no OCR.
+    let photo = fs::read(fixture("photo.jpg")).unwrap();
+    let (result, pages) = read_bytes(&photo, &options);
+    assert_eq!(result, Ok(1));
+    assert_eq!(pages[0].problem, Some(Problem::NeedsOcr));
 }

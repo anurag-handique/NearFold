@@ -164,3 +164,61 @@ END;
 
 -- Whoever chose folders before this existed agreed to an index of names. They are asked in the app first.
 INSERT OR IGNORE INTO app_settings SELECT 'search.contents', 'off' FROM scan_roots LIMIT 1;
+
+-- Version 5: searches the person saved. Only adds things.
+-- What was chosen, not what was found: "Past 7 days" is kept as those words, so that a saved search always
+-- gives current results.
+CREATE TABLE saved_searches (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT    NOT NULL COLLATE NOCASE UNIQUE,
+    search     TEXT    NOT NULL,              -- JSON, checked by the program when it is read
+    in_folder  INTEGER NOT NULL,              -- it was limited to one folder
+    -- NULL with in_folder set: that folder was removed. Searching everywhere instead would be wrong.
+    root_id    INTEGER REFERENCES scan_roots(id) ON DELETE SET NULL
+);
+
+-- Version 6: tags and collections. Only adds things.
+CREATE TABLE file_groups (
+    id    INTEGER PRIMARY KEY,
+    kind  TEXT    NOT NULL,                 -- 'tag' or 'collection'
+    name  TEXT    NOT NULL COLLATE NOCASE,
+    UNIQUE (kind, name)
+);
+
+-- A file that is in a group. Its entry in files can be lost: the file was moved to another folder, was
+-- away for two scans, or the index was rebuilt. What is kept here finds it again.
+CREATE TABLE marked_files (
+    id           INTEGER PRIMARY KEY,
+    file_id      INTEGER UNIQUE REFERENCES files(id) ON DELETE SET NULL,
+    root_path    TEXT    NOT NULL,          -- its place at the last scan
+    rel_path     TEXT    NOT NULL,
+    name         TEXT    NOT NULL,
+    os_id        BLOB,                      -- as files.file_id
+    size         INTEGER NOT NULL,
+    modified_ns  INTEGER,
+    created_ns   INTEGER,
+    lost_ns      INTEGER                    -- not found since then; forgotten after 90 days
+);
+
+CREATE TABLE group_files (
+    group_id   INTEGER NOT NULL REFERENCES file_groups(id) ON DELETE CASCADE,
+    marked_id  INTEGER NOT NULL REFERENCES marked_files(id) ON DELETE CASCADE,
+    added_ns   INTEGER NOT NULL,
+    PRIMARY KEY (group_id, marked_id)
+) WITHOUT ROWID;
+CREATE INDEX group_files_marked ON group_files(marked_id);
+
+-- Version 7: how the wording of a document looks in short, to find documents like it. Only adds things.
+-- It is made from the text and goes with it. Documents read before this get theirs in the next job that
+-- reads text, without being opened again.
+CREATE TABLE document_prints (
+    file_id    INTEGER PRIMARY KEY REFERENCES documents(file_id) ON DELETE CASCADE,
+    words      INTEGER NOT NULL,
+    text_hash  BLOB    NOT NULL,            -- BLAKE3 of the words; equal means the same words in order
+    sketch     BLOB    NOT NULL             -- the 128 smallest hashes of three words in a row, sorted
+);
+
+-- Version 8: bookmarks and notes. Only adds things. They follow a file as its tags do.
+ALTER TABLE marked_files ADD COLUMN bookmarked_ns INTEGER;  -- since when, NULL without a bookmark
+ALTER TABLE marked_files ADD COLUMN note TEXT;              -- what the person wrote, never empty
+ALTER TABLE marked_files ADD COLUMN noted_ns INTEGER;       -- when the note was last changed

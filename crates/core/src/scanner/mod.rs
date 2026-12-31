@@ -4,7 +4,7 @@ mod pace;
 mod walk;
 mod writer;
 
-pub use pace::{Mode, Pace};
+pub use pace::{Limits, LookAround, Mode, Pace, Surroundings};
 pub use walk::reason;
 
 use crate::db;
@@ -12,6 +12,7 @@ use crate::error::{Error, Result};
 use crate::log::{Event, Log};
 use crate::platform::{self, Name};
 use crate::policy::{self, Policy};
+use crate::types::Hold;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -50,11 +51,17 @@ pub struct Control {
     pub finished: AtomicBool,
     /// Set when the job should end, for code that cannot ask.
     pub stop: AtomicBool,
+    /// Quiet hours and full-screen apps hold it. Files the person has just approved for moving are not.
+    holdable: bool,
+    /// Like `stop`, and also set during a pause, for work that is better started again than waited for.
+    pub interrupt: AtomicBool,
+    pub pauses: AtomicI64,
 }
 
 impl Control {
-    pub fn new(pace: Arc<Pace>) -> Self {
+    pub fn new(pace: Arc<Pace>, holdable: bool) -> Self {
         Self {
+            holdable,
             pace,
             wish: Mutex::new(Wish::Run),
             changed: Condvar::new(),
@@ -65,6 +72,8 @@ impl Control {
             folder: Mutex::new(String::new()),
             finished: AtomicBool::new(false),
             stop: AtomicBool::new(false),
+            interrupt: AtomicBool::new(false),
+            pauses: AtomicI64::new(0),
         }
     }
 
@@ -81,22 +90,44 @@ impl Control {
         if matches!(*current, Wish::Cancel | Wish::Interrupt) {
             self.stop.store(true, Ordering::Release);
         }
+        if wish == Wish::Run {
+            self.pace.let_through();
+        }
+        if *current == Wish::Pause {
+            self.pauses.fetch_add(1, Ordering::Relaxed);
+        }
+        self.interrupt
+            .store(*current != Wish::Run, Ordering::Release);
         self.changed.notify_all();
+    }
+
+    /// Why the job waits, although the person did not pause it.
+    pub fn hold(&self) -> Option<Hold> {
+        self.holdable.then(|| self.pace.hold()).flatten()
     }
 
     fn stopping(&self) -> bool {
         matches!(self.wish(), Wish::Cancel | Wish::Interrupt)
     }
 
-    /// Waits while paused, and rests if the mode asks for it. Returns false when the job should stop.
+    /// Waits while paused or held, and rests if the mode asks for it. Returns false when the job should stop.
     /// Never call it with a change to the index open.
     pub fn may_continue(&self) -> bool {
         let mut wish = lock(&self.wish);
-        while *wish == Wish::Pause {
-            wish = self
-                .changed
-                .wait(wish)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        loop {
+            wish = match *wish {
+                Wish::Pause => self
+                    .changed
+                    .wait(wish)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()),
+                Wish::Run if self.hold().is_some() => {
+                    self.changed
+                        .wait_timeout(wish, pace::LOOK_EVERY)
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .0
+                }
+                _ => break,
+            }
         }
         if *wish == Wish::Run
             && let Some(rest) = self.pace.rest()
@@ -116,7 +147,19 @@ impl Control {
             }
             self.pace.rested();
         }
+        // Read under the same lock as in `ask`, so a new wish is not lost.
+        self.interrupt.store(*wish != Wish::Run, Ordering::Release);
         *wish == Wish::Run
+    }
+
+    /// For long work that is under way when quiet hours or a full-screen app begin: it stops as for a pause,
+    /// and starts again when it may.
+    pub fn stop_if_held(&self) {
+        if self.hold().is_some() {
+            let _wish = lock(&self.wish);
+            self.pauses.fetch_add(1, Ordering::Relaxed);
+            self.interrupt.store(true, Ordering::Release);
+        }
     }
 }
 

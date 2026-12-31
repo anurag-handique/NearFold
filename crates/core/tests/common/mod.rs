@@ -1,8 +1,10 @@
 #![allow(dead_code)] // Each test file uses a different part.
 
 use nearfold_core::{Engine, FileRow, JobState, Root, ScanJob, SearchQuery, SystemFolders};
+use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tempfile::TempDir;
@@ -211,4 +213,27 @@ pub fn link_folder(link: &Path, target: &Path) {
     }
     #[cfg(unix)]
     std::os::unix::fs::symlink(target, link).unwrap();
+}
+
+/// Overwrites the pages that hold a table or index, leaving the rest of the file as it was.
+pub fn damage(database: &Path, what: &str) {
+    let connection = Connection::open(database).unwrap();
+    connection
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+        .unwrap();
+    let page: u32 = connection
+        .query_row(
+            "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
+            [what],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let size: u32 = connection
+        .query_row("PRAGMA page_size", [], |row| row.get(0))
+        .unwrap();
+    drop(connection);
+    let mut file = fs::File::options().write(true).open(database).unwrap();
+    file.seek(SeekFrom::Start(u64::from(page - 1) * u64::from(size)))
+        .unwrap();
+    file.write_all(&vec![0x5a; size as usize]).unwrap();
 }

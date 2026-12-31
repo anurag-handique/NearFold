@@ -1,7 +1,9 @@
 import {
   Activity,
+  Bookmark,
   CircleCheck,
   Files,
+  FolderTree,
   HardDrive,
   LayoutDashboard,
   Lock,
@@ -16,25 +18,28 @@ import { useEffect, type Ref } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
-import { JOB_NAMES } from "../features/scan-text";
-import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
+import { JOB_NAMES, heldText } from "../features/scan-text";
+import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
 import { openJobs } from "./store";
 
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
   ["storage", "Storage", HardDrive],
+  ["organise", "Organise", FolderTree],
   ["activity", "Activity", Activity],
   ["privacy", "Privacy", Shield],
+  ["collections", "Collections", Bookmark],
   ["settings", "Settings", Settings],
 ];
 
 export function Rail({ screen }: { screen: Screen }) {
   const { go } = useApp();
+  const { organise } = useAppState();
   const iconsOnly = useSetting("appearance.sidebar").value === "icons";
   return (
     <nav className="rail" aria-label="Screens">
-      {SCREENS.map(([id, name, Icon]) => (
+      {SCREENS.filter(([id]) => id !== "organise" || organise).map(([id, name, Icon]) => (
         <button
           key={id}
           type="button"
@@ -59,6 +64,7 @@ type SearchBoxProps = {
 };
 
 export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
+  const { show } = useKeys();
   return (
     <search className="search-box">
       <Search className="icon" aria-hidden />
@@ -81,7 +87,7 @@ export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
       {text ? (
         <Button look="icon" icon={X} aria-label="Clear the search" onClick={() => onText("")} />
       ) : (
-        <kbd aria-hidden>Ctrl+K</kbd>
+        <kbd aria-hidden>{show("search")}</kbd>
       )}
     </search>
   );
@@ -100,7 +106,7 @@ export function StatusBar() {
       {job ? (
         <span className="status-busy">
           {job.state === "paused"
-            ? JOB_NAMES[job.kind].paused
+            ? (heldText(job) ?? JOB_NAMES[job.kind].paused)
             : `${JOB_NAMES[job.kind].doing} ${folder ? lastPart(folder.displayPath) : ""}`.trim()}
         </span>
       ) : (

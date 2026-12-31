@@ -11,7 +11,10 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Contents, for finding copies | Files in approved folders with the same size as another file, only when the person starts the check | Not stored; only hashes and the type are | No |
 | First 8 KiB of contents, for the real file type | The file selected in Files, and files read for copies | Not stored; only the type is | No |
 | Text of documents, while "Search inside documents" is on | Documents in approved folders, by type. Files that usually hold passwords or keys are left out by name | The text itself, in the same database, up to 8 MiB for each document | No |
+| Short prints of document text, to find similar documents | The text in the index | Same database: hashes of words in groups of three, at most 1 KiB for each document. Deleted with the text | No |
+| Record of moved files (stage 4) | Files the person approved for moving | Old and new paths in `changes.db`, beside the index. "Delete index" deletes it too | No |
 | Settings and scan errors | App | Same database | No |
+| Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
 
 A hash does not show what a file says, but someone with the index and a copy of a file can tell that you
@@ -32,12 +35,15 @@ index file, such as an old backup of it, can then read that text, even after the
 | Leaving approved folders | Canonicalise roots; never follow symlinks or junctions. Opening takes an ID, then compares the true path of the folder and the file with the index |
 | File swapped between scan and action | Re-read metadata before any open or later write. On Windows the file's folder is held in place until the system has been asked. The file itself can still be replaced in that moment, and on Linux the folder too |
 | Cloud placeholder download | Skip content reads on recall-on-access files, also when finding copies, and refuse to open a cloud-only file. Showing it in its folder is allowed |
-| Hostile documents | Read only in a separate process, which gets one open file and not its name or path. Size, depth, time and memory limits, no extraction to disk. The process runs with the person's own rights: there is **no sandbox yet**, so a document that takes it over could read other files. Text is shown as plain text only |
+| Hostile documents, pictures, music, videos and ZIP files | Read only in a separate process, which gets one open file and not its name or path. Size, depth, time and memory limits, no extraction to disk. The process runs with the person's own rights: there is **no sandbox yet**, so a document that takes it over could read other files. Text is shown as plain text only. A scanned page is drawn by that process and given to Tesseract, one more program, as a plain grey picture, with its own time and memory limits. A photo is unpacked by that same process, after its size was checked. Sound and video are never decoded |
 | Crafted file with settings | Read only after the person picks it, at most 256 KiB, every key and value checked against the known list, and refused as a whole if one is wrong. It cannot add a folder or remove a skip rule. Changes that protect less are shown apart and need their own yes |
 | Names on a locked screen | Notifications hold counts only. A folder's name appears only if the person switches that on; file names never. On Linux the text goes to the desktop through `notify-send`, without a shell |
 | Prompt injection (Phase 3) | Document text is data; model may only propose allow-listed tools; writes need your confirmation |
 | Damaged database | WAL, integrity check at start, and damage found later stops every command. On confirmation a new index is made beside the old one and then takes its place. Folders, rules and settings are checked again before they are kept. Originals are never touched |
 | Reading a file to compare it | Read-only and with a fixed amount of memory. The same checks as for opening. A file that changed since the scan, or while it was read, is not called a copy |
+| Losing or replacing a file while moving it | Only a rename on the same drive: nothing is read, copied or deleted, and the system refuses to replace a file. Each step is on the disk in the journal before the file moves, so after a stop the file is found on one side or the other. A file that changed since the plan stays |
+| A move that ends somewhere else | Every folder on the way is held in place and compared with its true path; links are never followed. On Windows the file is moved through an open handle, so it is the file that was checked. On Linux there is a short gap between check and move |
+| Moving without approval | The core takes only numbers from the last plan it made itself. A stopped move does not go on by itself at the next start |
 | Supply chain | Lock files, few dependencies, licence and advisory checks in the build |
 
 ## Network

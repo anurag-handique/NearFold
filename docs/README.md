@@ -1,6 +1,6 @@
 # Nearfold planning documents
 
-The app was called FilePilot until 30 December 2026, and the folder and workbook file keep that name
+The app was called FilePilot until 30 December 2026, and the project folder keeps that name
 for now. What is built and proven is in [FEATURES.md](FEATURES.md).
 
 ## Where to start
@@ -8,7 +8,7 @@ for now. What is built and proven is in [FEATURES.md](FEATURES.md).
 | You are | Read first | Then |
 |---|---|---|
 | Anyone new | [PLAN.md](PLAN.md) | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Choosing what to work on | [FilePilot-Tracker.xlsx](FilePilot-Tracker.xlsx) | [FEATURES.md](FEATURES.md) |
+| Choosing what to work on | [NearFold-Tracker.xlsx](NearFold-Tracker.xlsx) | [FEATURES.md](FEATURES.md) |
 | On a team | [TEAMS.md](TEAMS.md) | [CONTRACTS.md](CONTRACTS.md) |
 | Writing code | [STRUCTURE.md](STRUCTURE.md) | [schema.sql](schema.sql) |
 | Designing or building a screen | [DESIGN.md](DESIGN.md) | [SCREENS.md](SCREENS.md), [design/tokens.css](design/tokens.css) |

@@ -11,6 +11,7 @@ publish.workspace = true
 cap = "0.1.2"
 nearfold-extract-office = { path = "../extract-office" }
 nearfold-extract-pdf = { path = "../extract-pdf" }
+nearfold-media-info = { path = "../media-info" }
 nearfold-protocol = { path = "../protocol" }
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -6,6 +6,7 @@ const bundles = process.platform === "win32" ? "nsis" : "deb,appimage";
 for (const command of [
   "node scripts/notices.mjs",
   "node scripts/readers.mjs",
+  "node scripts/tesseract.mjs",
   `npx tauri build --config src-tauri/bundle.conf.json --bundles ${bundles}`,
 ]) {
   const { status } = spawnSync(command, { shell: true, stdio: "inherit" });

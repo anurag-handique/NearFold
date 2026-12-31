@@ -1,6 +1,7 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- a list driven from a text box has no HTML element of its own */
 import {
   Activity,
+  Bookmark,
   CircleSlash,
   Copy,
   Files,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { useTheme } from "../../app/appearance";
-import { useApp, useAppState, useSetting } from "../../app/context";
+import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
 import { isActive, openJobs } from "../../app/store";
 import { Dialog } from "../../shared/Dialog";
 import { useAddFolder } from "../use-add-folder";
@@ -30,6 +31,7 @@ type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
 export function QuickActions({ onClose }: { onClose(): void }) {
   const { store, go, openStorage } = useApp();
   const { roots, jobs } = useAppState();
+  const { show } = useKeys();
   const theme = useSetting("appearance.theme");
   const dark = useTheme() === "dark";
   const addFolder = useAddFolder();
@@ -48,7 +50,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
     job !== undefined && {
       label: `${job.state === "paused" ? "Resume" : "Pause"} ${JOB_NAMES[job.kind].short}`,
       icon: job.state === "paused" ? Play : Pause,
-      keys: "Ctrl+Shift+P",
+      keys: show("pause"),
       run: () => void store.pauseOrResume(),
     },
     open.length > 0 && {
@@ -63,12 +65,13 @@ export function QuickActions({ onClose }: { onClose(): void }) {
       run: () => theme.set(dark ? "light" : "dark"),
     },
     { label: "Add a folder", icon: FolderPlus, run: addFolder },
-    { label: "Go to Overview", icon: LayoutDashboard, keys: "Ctrl+1", run: () => go("overview") },
-    { label: "Go to Files", icon: Files, keys: "Ctrl+2", run: () => go("files") },
-    { label: "Go to Storage", icon: HardDrive, keys: "Ctrl+3", run: () => go("storage") },
-    { label: "Go to Activity", icon: Activity, keys: "Ctrl+4", run: () => go("activity") },
-    { label: "Go to Privacy", icon: Shield, keys: "Ctrl+5", run: () => go("privacy") },
-    { label: "Open Settings", icon: Settings, keys: "Ctrl+,", run: () => go("settings") },
+    { label: "Go to Overview", icon: LayoutDashboard, keys: show("overview"), run: () => go("overview") },
+    { label: "Go to Files", icon: Files, keys: show("files"), run: () => go("files") },
+    { label: "Go to Storage", icon: HardDrive, keys: show("storage"), run: () => go("storage") },
+    { label: "Go to Activity", icon: Activity, keys: show("activity"), run: () => go("activity") },
+    { label: "Go to Privacy", icon: Shield, keys: show("privacy"), run: () => go("privacy") },
+    { label: "Go to Collections", icon: Bookmark, keys: show("collections"), run: () => go("collections") },
+    { label: "Open Settings", icon: Settings, keys: show("settings"), run: () => go("settings") },
   ];
   const words = text.toLowerCase().split(/\s+/);
   const shown = actions.filter(

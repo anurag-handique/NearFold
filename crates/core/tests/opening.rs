@@ -259,3 +259,60 @@ fn a_file_that_is_only_in_the_cloud_is_not_opened() {
     setup.engine.reveal_file(file, &notes).unwrap();
     assert_eq!(notes.take().len(), 1);
 }
+
+#[test]
+fn only_folders_with_nothing_in_them_are_called_empty() {
+    let (setup, _) = scanned(&["full/a.txt", "skipped/node_modules/x.js", "later/gone.txt"]);
+    for folder in ["empty", "nest/inner", "hidden", "swapped"] {
+        fs::create_dir_all(setup.files.join(folder)).unwrap();
+    }
+    // A scan leaves both of these out, so only the disk shows that their folders are not empty.
+    setup.write("hidden/~$draft.tmp", "x");
+    fs::remove_file(setup.files.join("later/gone.txt")).unwrap();
+    let root = setup
+        .engine
+        .with(|index| index.list_roots())
+        .unwrap()
+        .remove(0);
+    setup.scan(&root);
+    let list = || {
+        let page = setup.engine.list_empty_folders(None).unwrap();
+        assert_eq!(page.next_cursor, None);
+        let root = format!("{}{}", root.display_path, std::path::MAIN_SEPARATOR);
+        page.items
+            .into_iter()
+            .map(|folder| {
+                let path = folder.display_path.replace(&root, "").replace('\\', "/");
+                (path, folder.id)
+            })
+            .collect::<Vec<_>>()
+    };
+    let names = |list: &[(String, i64)]| list.iter().map(|each| each.0.clone()).collect::<Vec<_>>();
+    let found = list();
+    assert_eq!(names(&found), ["empty", "later", "nest/inner", "swapped"]);
+
+    let notes = Notes::default();
+    setup.engine.reveal_folder(found[0].1, &notes).unwrap();
+    assert_eq!(
+        notes.take(),
+        [format!("show {}", setup.files.join("empty").display())]
+    );
+    // What happened since the scan counts.
+    setup.write("empty/new.txt", "x");
+    fs::remove_dir(setup.files.join("later")).unwrap();
+    fs::remove_dir(setup.files.join("swapped")).unwrap();
+    let elsewhere = setup.temp.path().join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    link_folder(&setup.files.join("swapped"), &elsewhere);
+    assert_eq!(names(&list()), ["nest/inner"]);
+    for (_, id) in &found[1..] {
+        let _ = setup.engine.reveal_folder(*id, &notes);
+    }
+    assert_eq!(
+        notes.take(),
+        [format!(
+            "show {}",
+            setup.files.join("nest").join("inner").display()
+        )]
+    );
+}

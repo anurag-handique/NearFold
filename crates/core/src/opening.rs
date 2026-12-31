@@ -274,12 +274,112 @@ struct Found {
     _folder: File,
 }
 
-/// Where the index says a file is.
-pub struct Place {
+/// Where the index says a folder is.
+pub struct FolderPlace {
     root: String,
     volume: Option<String>,
     folder: PathBuf,
+}
+
+/// Where the index says a file is.
+pub struct Place {
+    folder: FolderPlace,
     name: PathBuf,
+}
+
+fn moved() -> Error {
+    Error::new(
+        ErrorCode::NotAllowed,
+        "Something else is now in this place. Scan the folder again.",
+    )
+}
+
+impl FolderPlace {
+    pub fn load(connection: &Connection, folder: i64) -> Result<Self> {
+        connection
+            .query_row(
+                "SELECT r.path, r.volume_id, d.rel_path, d.rel_raw
+                 FROM directories d JOIN scan_roots r ON r.id = d.root_id WHERE d.id = ?1",
+                [folder],
+                |row| {
+                    let raw: Option<Vec<u8>> = row.get(3)?;
+                    Ok(Self {
+                        root: row.get(0)?,
+                        volume: row.get(1)?,
+                        folder: platform::stored_path(&row.get::<_, String>(2)?, raw.as_deref()),
+                    })
+                },
+            )
+            .optional()?
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::NotFound,
+                    "This folder is no longer there. Scan again.",
+                )
+            })
+    }
+
+    /// The approved folder is checked first, then every folder on the way. While the file it gives is
+    /// held, Windows does not let any of them be moved or swapped for a link.
+    fn hold(&self) -> Result<(File, PathBuf)> {
+        let root = policy::check_root(Path::new(&self.root), self.volume.as_deref()).map_err(
+            |reason| match reason {
+                "permission_denied" => denied(),
+                "root_replaced" => Error::new(
+                    ErrorCode::NotAllowed,
+                    "A different drive or folder is now in the place of the one you added.",
+                ),
+                _ => Error::new(
+                    ErrorCode::Unavailable,
+                    "The folder or its drive is not connected.",
+                ),
+            },
+        )?;
+        let folder = root.join(&self.folder);
+        let (held, real) = platform::hold_folder(&folder).map_err(explain)?;
+        // The system's own answer to where it is. It differs if any part is now a link.
+        if same(&real, &folder) {
+            Ok((held, folder))
+        } else {
+            Err(moved())
+        }
+    }
+
+    /// Whether there is nothing in it at all, hidden files included. False when that is not certain.
+    pub fn is_empty(&self) -> bool {
+        let Ok((_held, folder)) = self.hold() else {
+            return false;
+        };
+        // Listing some cloud folders would ask the service for what is in them.
+        let local = platform::inspect(&folder)
+            .is_ok_and(|found| !platform::is_cloud_only_folder(found.attributes));
+        let mut empty = true;
+        local
+            && platform::list_folder(&folder, &mut |_| {
+                empty = false;
+                false
+            })
+            .is_ok()
+            && empty
+    }
+
+    pub fn reveal(&self, launcher: &dyn Launcher) -> Result<()> {
+        let (_held, folder) = self.hold()?;
+        show(Path::new(&platform::display_path(&folder)), launcher)
+    }
+}
+
+fn show(path: &Path, launcher: &dyn Launcher) -> Result<()> {
+    // Asked to show "tool.exe.", Windows would show "tool.exe".
+    if !platform::is_plain(path) {
+        return Err(Error::new(
+            ErrorCode::NotAllowed,
+            "This has a name that the system cannot show.",
+        ));
+    }
+    launcher
+        .reveal(path)
+        .map_err(|_| Error::new(ErrorCode::Unavailable, "The folder could not be shown."))
 }
 
 impl Place {
@@ -300,9 +400,11 @@ impl Place {
                         ))
                     };
                     Ok(Self {
-                        root: row.get(0)?,
-                        volume: row.get(1)?,
-                        folder: stored(2, 3)?,
+                        folder: FolderPlace {
+                            root: row.get(0)?,
+                            volume: row.get(1)?,
+                            folder: stored(2, 3)?,
+                        },
                         name: stored(4, 5)?,
                     })
                 },
@@ -312,29 +414,12 @@ impl Place {
     }
 
     fn find(&self) -> Result<Found> {
-        let root = policy::check_root(Path::new(&self.root), self.volume.as_deref()).map_err(
-            |reason| match reason {
-                "permission_denied" => denied(),
-                "root_replaced" => Error::new(
-                    ErrorCode::NotAllowed,
-                    "A different drive or folder is now in the place of the one you added.",
-                ),
-                _ => Error::new(
-                    ErrorCode::Unavailable,
-                    "The folder or its drive is not connected.",
-                ),
-            },
-        )?;
-        let folder = root.join(&self.folder);
-        let (held, real_folder) = platform::hold_folder(&folder).map_err(explain)?;
+        let (held, folder) = self.folder.hold()?;
         let path = folder.join(&self.name);
         let file = platform::inspect(&path).map_err(explain)?;
-        // The system's own answer to where these are. It differs if any part is now a link.
-        if !same(&real_folder, &folder) || !same(&file.path, &path) || file.kind != Kind::File {
-            return Err(Error::new(
-                ErrorCode::NotAllowed,
-                "Something else is now in the place of this file. Scan the folder again.",
-            ));
+        // As for its folder: the system's own answer to where it is.
+        if !same(&file.path, &path) || file.kind != Kind::File {
+            return Err(moved());
         }
         Ok(Found {
             path: PathBuf::from(platform::display_path(&file.path)),
@@ -371,16 +456,7 @@ impl Place {
 
     pub fn reveal(&self, launcher: &dyn Launcher) -> Result<()> {
         let found = self.find()?;
-        // Asked to show "tool.exe.", Windows would show "tool.exe".
-        if !platform::is_plain(&found.path) {
-            return Err(Error::new(
-                ErrorCode::NotAllowed,
-                "This file has a name that the system cannot show.",
-            ));
-        }
-        launcher
-            .reveal(&found.path)
-            .map_err(|_| Error::new(ErrorCode::Unavailable, "The folder could not be shown."))
+        show(&found.path, launcher)
     }
 }
 

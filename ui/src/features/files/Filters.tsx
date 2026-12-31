@@ -8,7 +8,7 @@ import { FILE_TYPES } from "../../shared/file-types";
 import { MenuButton, type MenuGroups } from "../../shared/Menu";
 import { lastPart } from "../../shared/paths";
 import { useAddFolder } from "../use-add-folder";
-import { MB, SIZES, recentDates, usualOrder, type FileSearch, type Range } from "./query";
+import { MB, SIZES, dateRange, recentDates, sizeRange, usualOrder, type FileSearch, type Range } from "./query";
 
 type FiltersProps = { search: FileSearch; onChange(change: Partial<FileSearch>): void };
 
@@ -180,18 +180,14 @@ function useRangeForm({ onClose, onApply }: RangeDialogProps, read: (from: strin
   return { from, setFrom, to, setTo, problem, onSubmit };
 }
 
+const bytes = (size: number | undefined) => (size === undefined ? undefined : Math.round(size * MB));
+
 export function readSizes(from: string, to: string): Range | string {
   const [min, max] = [from, to].map((text) => (text.trim() === "" ? undefined : Number(text)));
   if (min === undefined && max === undefined) return "Enter at least one size.";
   if ([min, max].some((size) => size !== undefined && !(size >= 0))) return "Enter sizes as numbers, such as 2.5.";
   if (min !== undefined && max !== undefined && min > max) return "The first size must be the smaller one.";
-  const label =
-    min === undefined ? `Up to ${max} MB` : max === undefined ? `${min} MB or more` : `${min} to ${max} MB`;
-  return {
-    label,
-    ...(min !== undefined && { min: Math.round(min * MB) }),
-    ...(max !== undefined && { max: Math.round(max * MB) }),
-  };
+  return sizeRange(bytes(min), bytes(max));
 }
 
 function startOfDay(text: string, daysLater: number): number {
@@ -203,10 +199,7 @@ function startOfDay(text: string, daysLater: number): number {
 export function readDates(from: string, to: string): Range | string {
   if (!from && !to) return "Enter at least one date.";
   if (from && to && from > to) return "The first date must be the earlier one.";
-  const show = (text: string) =>
-    new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(startOfDay(text, 0));
-  const label = !from ? `Up to ${show(to)}` : !to ? `${show(from)} or later` : `${show(from)} to ${show(to)}`;
-  return { label, ...(from && { min: startOfDay(from, 0) }), ...(to && { max: startOfDay(to, 1) - 1 }) };
+  return dateRange(from ? startOfDay(from, 0) : undefined, to ? startOfDay(to, 1) - 1 : undefined);
 }
 
 function SizeDialog(props: RangeDialogProps) {

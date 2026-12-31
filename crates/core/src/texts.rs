@@ -11,9 +11,10 @@ use crate::jobs::Background;
 use crate::platform;
 use crate::search::{self, Binds};
 use crate::settings;
+use crate::similar;
 use crate::types::{
-    ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind, SearchQuery, TextPage,
-    TextPart, TextSummary,
+    ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
+    SearchQuery, TextPage, TextPart, TextSummary,
 };
 use rusqlite::{
     Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params_from_iter,
@@ -38,25 +39,54 @@ const END: char = '\u{3}';
 /// Reads the text out of one document at a time. The app supplies it; without one, nothing about document
 /// text is offered. Tests supply a simple one.
 pub trait DocumentReader: Send + Sync {
-    /// Raised when documents should be read again.
-    fn version(&self) -> i64;
+    /// Raised when files with a name like this should be read again.
+    fn version(&self, name: &str) -> i64;
     /// Whether text is read from files with this name.
     fn reads(&self, name: &str) -> bool;
+    /// Whether pages that are only pictures can be read too.
+    fn reads_scans(&self) -> bool {
+        false
+    }
+    /// Whether a file with this name is a photo or another picture whose text can be read.
+    fn reads_picture(&self, _name: &str) -> bool {
+        false
+    }
     /// Hands over the passages in reading order. Must stop soon after `cancel` is set. The answer says
     /// whether all of the text was handed over, or why the document could not be read: a fixed word.
+    /// Pages that are only pictures, and photos, are read in these `languages`. Without any, such pages are
+    /// left out, and photos are not asked for.
     fn read(
         &self,
         file: &File,
         name: &str,
+        languages: &[String],
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> std::result::Result<bool, &'static str>;
     /// Nothing more to read for now.
     fn rest(&self) {}
+    /// Whether the contents of files with this name can be listed.
+    fn lists(&self, _name: &str) -> bool {
+        false
+    }
+    /// Hands over what an archive says is inside it and unpacks nothing. Answers as `read` does. Can be
+    /// asked while a document is read.
+    fn list(
+        &self,
+        _file: &File,
+        _cancel: &AtomicBool,
+        _sink: &mut dyn FnMut(ArchiveItem),
+    ) -> std::result::Result<bool, &'static str> {
+        Err(NOT_AVAILABLE)
+    }
 }
 
 /// The reader itself cannot be used, which says nothing about a document.
 pub const NOT_AVAILABLE: &str = "not_available";
+/// Stopped on request, so nothing is known about the document.
+pub const CANCELLED: &str = "cancelled";
+/// Older than every version of a reader.
+const READ_AGAIN: i64 = -1;
 /// Reasons that may be over at the next try, so they are not remembered.
 const PASSING: &[&str] = &[
     "changed",
@@ -71,22 +101,34 @@ const PASSING: &[&str] = &[
 const PLACED: &str =
     "files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id";
 
-/// Files whose text was not looked at yet, or with an older reader.
-fn unread() -> String {
+/// Files that could be read, with the version of the reader that did so, if any.
+fn readable() -> String {
     format!(
-        "SELECT f.id, f.name FROM {PLACED} LEFT JOIN documents t ON t.file_id = f.id
+        "SELECT f.id, f.name, t.reader FROM {PLACED} LEFT JOIN documents t ON t.file_id = f.id
          WHERE f.missing_ns IS NULL AND f.size > 0 AND f.os_attributes & {} = 0
-             AND r.status <> 'unavailable' AND (t.file_id IS NULL OR t.reader < ?1)
+             AND r.status <> 'unavailable'
          ORDER BY f.modified_ns DESC",
         platform::CLOUD_ONLY
     )
 }
 
+/// Whether the text of a file was not looked at yet, or with an older reader.
+fn is_unread(row: &Row, reader: &dyn DocumentReader, photos: bool) -> rusqlite::Result<bool> {
+    let name = row.get_ref(1)?.as_str().unwrap_or_default();
+    let read_with: Option<i64> = row.get(2)?;
+    Ok((reader.reads(name) || photos && reader.reads_picture(name))
+        && read_with.is_none_or(|version| version < reader.version(name)))
+}
+
 pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) -> Result<bool> {
-    let mut select = connection.prepare(&unread())?;
-    let mut rows = select.query([reader.version()])?;
+    if similar::any_without(connection)? {
+        return Ok(true);
+    }
+    let photos = !settings::photo_languages(connection)?.is_empty();
+    let mut select = connection.prepare(&readable())?;
+    let mut rows = select.query([])?;
     while let Some(row) = rows.next()? {
-        if reader.reads(row.get_ref(1)?.as_str().unwrap_or_default()) {
+        if is_unread(row, reader, photos)? {
             return Ok(true);
         }
     }
@@ -102,25 +144,71 @@ pub fn run(job: &Background, reader: &dyn DocumentReader) {
 /// as it was read, so a job that was stopped goes on where it was.
 fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
     let connection = db::connect(&job.index)?;
-    let files: Vec<(i64, String)> = connection
-        .prepare(&unread())?
-        .query_map([reader.version()], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .filter(|row| {
-            row.as_ref()
-                .map_or(true, |(_, name): &(i64, String)| reader.reads(name))
-        })
-        .collect::<rusqlite::Result<_>>()?;
-    let control = &job.control;
-    control.total.store(files.len() as i64, Ordering::Relaxed);
-    for (id, name) in files {
-        if !control.may_continue() {
+    if !similar::add_missing(&connection, || job.control.may_continue())? {
+        return Ok(false);
+    }
+    loop {
+        let chosen = || -> Result<_> {
+            Ok((
+                settings::scan_languages(&connection)?,
+                settings::photo_languages(&connection)?,
+            ))
+        };
+        let before = chosen()?;
+        if !read_listed(job, reader, &connection)? {
             return Ok(false);
         }
+        // Changed on the way, so some documents may have to be read once more.
+        if before == chosen()? {
+            return Ok(true);
+        }
+    }
+}
+
+fn read_listed(
+    job: &Background,
+    reader: &dyn DocumentReader,
+    connection: &Connection,
+) -> Result<bool> {
+    let photos = !settings::photo_languages(connection)?.is_empty();
+    let mut files: Vec<(i64, String)> = Vec::new();
+    let mut select = connection.prepare(&readable())?;
+    let mut rows = select.query([])?;
+    while let Some(row) = rows.next()? {
+        if is_unread(row, reader, photos)? {
+            files.push((row.get(0)?, row.get(1)?));
+        }
+    }
+    drop(rows);
+    let control = &job.control;
+    control.total.store(
+        control.files.load(Ordering::Relaxed) + files.len() as i64,
+        Ordering::Relaxed,
+    );
+    for (id, name) in files {
         // Gone since the list was made.
-        let Some(place) = Peek::load(&connection, id)? else {
+        let Some(place) = Peek::load(connection, id)? else {
             continue;
         };
-        let (found, passages) = read_one(job, reader, &place, &name);
+        let picture = reader.reads_picture(&name);
+        // Switched off since the list was made.
+        if picture && settings::photo_languages(connection)?.is_empty() {
+            control.files.fetch_add(1, Ordering::Relaxed);
+            continue;
+        }
+        // A long scan can take minutes, so a pause does not wait for its end. It is read again afterwards.
+        let (languages, found, passages) = loop {
+            let pauses = control.pauses.load(Ordering::Relaxed);
+            if !control.may_continue() {
+                return Ok(false);
+            }
+            let languages = settings::scan_languages(connection)?;
+            let (found, passages) = read_one(job, reader, &place, &name, &languages);
+            let paused = control.pauses.load(Ordering::Relaxed) > pauses;
+            if found != Err(CANCELLED) || !paused || control.stop.load(Ordering::Acquire) {
+                break (languages, found, passages);
+            }
+        };
         if control.stop.load(Ordering::Acquire) {
             return Ok(false);
         }
@@ -131,10 +219,19 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
             ));
         }
         if let Err(reason) = found {
-            job.note(&connection, &place.shown_path(), reason)?;
+            job.note(connection, &place.shown_path(), reason)?;
         }
+        let matters = (picture || depends(found, &passages)).then_some(&languages[..]);
         if !matches!(found, Err(reason) if PASSING.contains(&reason))
-            && !store(&connection, id, &place, reader.version(), found, &passages)?
+            && !store(
+                connection,
+                id,
+                &place,
+                reader.version(&name),
+                matters,
+                found,
+                &passages,
+            )?
         {
             return Ok(false);
         }
@@ -154,6 +251,7 @@ fn read_one(
     reader: &dyn DocumentReader,
     place: &Peek,
     name: &str,
+    languages: &[String],
 ) -> (Found, Vec<Passage>) {
     let file = match place.open() {
         Ok(file) => file,
@@ -175,10 +273,18 @@ fn read_one(
                 let label = clean(&label).replace(char::is_whitespace, " ");
                 label.chars().take(MAX_LABEL).collect()
             });
+            // Reading a picture is hard work, so the mode counts here too.
+            if place.confidence.is_some() {
+                job.control.stop_if_held();
+                if let Some(rest) = job.control.pace.rest() {
+                    std::thread::sleep(rest);
+                    job.control.pace.rested();
+                }
+            }
             passages.push(Passage { place, text });
         }
     };
-    let found = reader.read(&file, name, &job.control.stop, &mut keep);
+    let found = reader.read(&file, name, languages, &job.control.interrupt, &mut keep);
     match found {
         // What was read may be a mix of two versions.
         Ok(_) if !place.unchanged(&file) => (Err("changed"), Vec::new()),
@@ -194,20 +300,28 @@ fn clean(text: &str) -> String {
         .collect()
 }
 
-/// Replaces what is known about the document's text. False when text is no longer wanted.
+/// Replaces what is known about the document's text. `languages` are given when others could find another text.
+/// False when text is no longer wanted.
 fn store(
     connection: &Connection,
     file: i64,
     place: &Peek,
     version: i64,
+    languages: Option<&[String]>,
     found: Found,
     passages: &[Passage],
 ) -> Result<bool> {
+    let print = similar::print(passages.iter().map(|passage| passage.text.as_str()));
     let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
     // The person may have switched it off while this document was being read.
     if !settings::is_on(&transaction, settings::CONTENTS)? {
         return Ok(false);
     }
+    // Read with an older choice of languages: kept for now, and read again if that can matter.
+    let version = match languages {
+        Some(languages) if languages != settings::scan_languages(&transaction)? => READ_AGAIN,
+        _ => version,
+    };
     transaction.execute("DELETE FROM documents WHERE file_id = ?1", [file])?;
     let added = transaction.execute(
         "INSERT INTO documents (file_id, problem, partial, reader)
@@ -237,9 +351,45 @@ fn store(
                 text,
             ))?;
         }
+        similar::store(&transaction, file, &print)?;
     }
     transaction.commit()?;
     Ok(true)
+}
+
+/// Whether another choice of languages for scanned pages could give another text.
+fn depends(found: Found, passages: &[Passage]) -> bool {
+    found == Ok(false)
+        || passages
+            .iter()
+            .any(|passage| passage.place.confidence.is_some())
+}
+
+/// After another choice of languages, documents with scanned pages or missing text are read once more.
+/// So are photos, even those in which nothing was found. Until then the text found before stays.
+pub fn read_scans_again(
+    transaction: &Connection,
+    reader: Option<&dyn DocumentReader>,
+) -> Result<()> {
+    if let Some(reader) = reader {
+        let mut mark =
+            transaction.prepare("UPDATE documents SET reader = ?1 WHERE file_id = ?2")?;
+        let mut select = transaction.prepare(
+            "SELECT f.id, f.name FROM documents t JOIN files f ON f.id = t.file_id WHERE t.problem IS NULL",
+        )?;
+        let known: Vec<(i64, String)> = select
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (file, _) in known.iter().filter(|(_, name)| reader.reads_picture(name)) {
+            mark.execute((READ_AGAIN, file))?;
+        }
+    }
+    transaction.execute(
+        "UPDATE documents SET reader = ?1 WHERE problem IS NULL AND (partial OR EXISTS (
+             SELECT 1 FROM passages p WHERE p.file_id = documents.file_id AND p.confidence IS NOT NULL))",
+        [READ_AGAIN],
+    )?;
+    Ok(())
 }
 
 /// Removes all document text. Much faster than row by row.
@@ -259,7 +409,7 @@ pub fn forget_all(transaction: &Connection) -> Result<()> {
     Ok(())
 }
 
-pub fn summary(connection: &Connection) -> Result<TextSummary> {
+pub fn summary(connection: &Connection, scans: bool) -> Result<TextSummary> {
     Ok(connection.query_row(
         "SELECT count(*) FILTER (WHERE problem IS NULL),
                 count(*) FILTER (WHERE problem IS NULL AND partial),
@@ -270,6 +420,7 @@ pub fn summary(connection: &Connection) -> Result<TextSummary> {
                 read: row.get(0)?,
                 partial: row.get(1)?,
                 problems: row.get(2)?,
+                scans,
             })
         },
     )?)
@@ -380,7 +531,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<Conte
     })
 }
 
-fn read_place(row: &Row<'_>, at: usize) -> rusqlite::Result<Place> {
+pub fn read_place(row: &Row<'_>, at: usize) -> rusqlite::Result<Place> {
     Ok(Place {
         kind: PlaceKind::parse(row.get_ref(at)?.as_str().unwrap_or_default()),
         number: row.get(at + 1)?,
