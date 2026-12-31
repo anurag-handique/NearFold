@@ -822,7 +822,7 @@ fn rule(
 mod tests {
     use super::super::tests::{PlainText, until};
     use super::*;
-    use nearfold_core::{JobState, Parts, SystemFolders};
+    use nearfold_core::{JobKind, JobState, Parts, SystemFolders};
     use std::fs;
     use std::path::Path;
 
@@ -889,9 +889,9 @@ mod tests {
                 .with(|index| index.list_scan_jobs(None))
                 .unwrap()
                 .items;
-            jobs.iter()
-                .all(|job| job.state == JobState::Completed)
-                .then_some(())
+            // The text is read in a job of its own, a moment after the scan.
+            let read = files.is_empty() || jobs.iter().any(|job| job.kind == JobKind::Texts);
+            (read && jobs.iter().all(|job| job.state == JobState::Completed)).then_some(())
         });
         engine
     }

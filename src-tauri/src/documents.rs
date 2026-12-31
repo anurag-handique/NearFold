@@ -762,7 +762,10 @@ mod tests {
             if path.is_dir() {
                 found.extend(all_paths(&path));
             }
-            found.push(path);
+            // SQLite's own short-lived file: the history of space is written right after a scan.
+            if !path.to_string_lossy().ends_with("-journal") {
+                found.push(path);
+            }
         }
         found.sort();
         found
