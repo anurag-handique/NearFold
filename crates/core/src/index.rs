@@ -329,20 +329,12 @@ impl Index {
         self.change(|connection| recent::opened(connection, file))
     }
 
-    pub fn forget_opened_files(&self) -> Result<()> {
-        self.change(recent::forget_opened)
-    }
-
     /// Where files with such a name were, and where they may be now.
     pub fn where_is(&self, text: &str) -> Result<Vec<FormerPlace>> {
         if text.trim().is_empty() || text.chars().count() > 200 {
             return Err(Error::invalid("Enter a part of the file's name."));
         }
         recent::where_is(&self.own_reader()?, text)
-    }
-
-    pub fn forget_former_places(&self) -> Result<()> {
-        self.change(recent::forget_trail)
     }
 
     // File rules

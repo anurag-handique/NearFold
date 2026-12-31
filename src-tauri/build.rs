@@ -80,6 +80,22 @@ fn main() {
         "export_data",
         "cancel_export",
         "export_report",
+        "get_automatic_status",
+        "set_watched",
+        "pause_automatic",
+        "resume_automatic",
+        "get_recent_files",
+        "find_former_places",
+        "list_rules",
+        "list_rule_folders",
+        "save_rule",
+        "delete_rule",
+        "preview_rule",
+        "cancel_rule_preview",
+        "turn_rule_on",
+        "turn_rule_off",
+        "get_rule_suggestions",
+        "dismiss_rule_files",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
