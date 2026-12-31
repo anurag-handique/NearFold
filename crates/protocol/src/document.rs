@@ -37,7 +37,8 @@ pub enum Task {
     Read(Kind),
     /// The tables of a Word, Excel, CSV or PDF file.
     Tables(Kind),
-    /// The text of the documents inside a ZIP. Archives inside it stay closed, and PDFs are left out.
+    /// The text of the documents inside a ZIP. Archives inside it stay closed, and scanned pages of
+    /// PDFs in it are not read.
     ZipDocuments,
     /// The bytes of chosen items of a ZIP, given by their position in its list, from 0.
     ZipItems { numbers: Vec<usize>, bytes: u64 },

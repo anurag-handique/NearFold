@@ -21,6 +21,8 @@ use std::time::Duration;
 const VERSION: i64 = 1;
 /// The same for sound and video, which take no time to read again. Version 1 named MP3 twice.
 const MEDIA_VERSION: i64 = 2;
+/// And for ZIP files. Version 1 left out the PDFs in them.
+const ZIP_VERSION: i64 = 2;
 
 pub struct Worker {
     program: PathBuf,
@@ -122,6 +124,7 @@ impl DocumentReader for Worker {
     fn version(&self, name: &str) -> i64 {
         match kind_of(name) {
             Some(Kind::Media) => MEDIA_VERSION,
+            Some(Kind::Zip) => ZIP_VERSION,
             _ => VERSION,
         }
     }
@@ -852,6 +855,23 @@ mod tests {
             zip.start_file(name, options).unwrap();
             std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
         }
+        let options = zip::write::SimpleFileOptions::default();
+        let fixtures = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-pdf/tests/fixtures/"
+        );
+        for (name, from) in [
+            ("2023/prices.pdf", "tables.pdf"),
+            ("private/prices.pdf", "tables.pdf"),
+            ("locked.pdf", "password.pdf"),
+            ("scan.pdf", "scan.pdf"),
+        ] {
+            zip.start_file(name, options).unwrap();
+            let bytes = fs::read(Path::new(fixtures).join(from)).unwrap();
+            std::io::Write::write_all(&mut zip, &bytes).unwrap();
+        }
+        zip.start_file("broken.pdf", options).unwrap();
+        std::io::Write::write_all(&mut zip, b"%PDF-1.7 and no more").unwrap();
         zip.finish().unwrap();
         let engine = open(temp.path());
         engine
@@ -871,6 +891,20 @@ mod tests {
         assert_eq!(hit.file.name, "old.zip");
         assert_eq!(hit.place.inside.as_deref(), Some("2024/pie.txt"));
         assert_eq!(hit.place.number, Some(2));
+        // A PDF in it is found by its page. The bad ones beside it cost nothing else.
+        let query = SearchQuery {
+            text: "worn near the cleats".into(),
+            ..SearchQuery::default()
+        };
+        let page = engine.with(|index| index.search_contents(&query)).unwrap();
+        let [hit] = &page.items[..] else {
+            panic!("{:?}", page.items);
+        };
+        assert_eq!(hit.place.inside.as_deref(), Some("2023/prices.pdf"));
+        assert_eq!(
+            (hit.place.kind, hit.place.number),
+            (PlaceKind::Page, Some(4))
+        );
     }
 
     /// Names, dates, reminders and checks from text the real worker read.

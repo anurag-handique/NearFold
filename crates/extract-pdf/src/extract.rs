@@ -5,9 +5,10 @@ use crate::scratch::Scratch;
 use crate::wire::{Reply, Request};
 use crate::{Failure, Options, Page, Problem, Source};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Read, Seek, Write};
+use std::io::{self, BufRead, BufReader, Cursor, Read, Seek, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::thread::{self, JoinHandle};
@@ -27,6 +28,72 @@ pub fn extract(
     file: &File,
     options: &Options,
     cancel: &AtomicBool,
+    on_page: impl FnMut(Page),
+) -> Result<u32, Failure> {
+    let metadata = file.metadata().map_err(|_| Failure::Unreadable)?;
+    if !metadata.is_file() {
+        return Err(Failure::Unreadable);
+    }
+    let size = metadata.len();
+    read(worker, &Input::File(file, size), options, cancel, on_page)
+}
+
+/// The same for a document that is in memory, such as one from a ZIP file.
+pub fn extract_bytes(
+    worker: &Path,
+    bytes: Vec<u8>,
+    options: &Options,
+    cancel: &AtomicBool,
+    on_page: impl FnMut(Page),
+) -> Result<u32, Failure> {
+    read(
+        worker,
+        &Input::Bytes(bytes.into()),
+        options,
+        cancel,
+        on_page,
+    )
+}
+
+enum Input<'a> {
+    File(&'a File, u64),
+    Bytes(Arc<Vec<u8>>),
+}
+
+impl Input<'_> {
+    fn size(&self) -> u64 {
+        match self {
+            Self::File(_, size) => *size,
+            Self::Bytes(bytes) => bytes.len() as u64,
+        }
+    }
+
+    /// From its start, for a thread of its own.
+    fn reader(&self) -> io::Result<Box<dyn Read + Send>> {
+        match self {
+            Self::File(file, _) => {
+                let mut file = *file;
+                file.rewind()?;
+                Ok(Box::new(file.try_clone()?))
+            }
+            Self::Bytes(bytes) => Ok(Box::new(Cursor::new(Shared(Arc::clone(bytes))))),
+        }
+    }
+}
+
+struct Shared(Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for Shared {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+fn read(
+    worker: &Path,
+    input: &Input<'_>,
+    options: &Options,
+    cancel: &AtomicBool,
     mut on_page: impl FnMut(Page),
 ) -> Result<u32, Failure> {
     let limits = &options.limits;
@@ -36,11 +103,7 @@ pub fn extract(
     if !valid {
         return Err(Failure::NotAvailable);
     }
-    let metadata = file.metadata().map_err(|_| Failure::Unreadable)?;
-    if !metadata.is_file() {
-        return Err(Failure::Unreadable);
-    }
-    if metadata.len() > limits.file_bytes {
+    if input.size() > limits.file_bytes {
         return Err(Failure::TooLarge);
     }
 
@@ -55,7 +118,7 @@ pub fn extract(
     let mut stops = 0;
     loop {
         let request = Request {
-            bytes: metadata.len(),
+            bytes: input.size(),
             picture: options.picture,
             tables: options.tables,
             first_page: next,
@@ -67,7 +130,7 @@ pub fn extract(
             // A worker that was asked to stop has deleted it.
             scratch.renew().map_err(|_| Failure::NotAvailable)?;
         }
-        let mut running = Running::start(worker, file, &request)?;
+        let mut running = Running::start(worker, input, &request)?;
         let problem = loop {
             let page_end = Instant::now() + limits.page_time;
             match running.next(page_end.min(end), cancel) {
@@ -145,9 +208,8 @@ struct Running {
 }
 
 impl Running {
-    fn start(worker: &Path, mut file: &File, request: &Request) -> Result<Self, Failure> {
-        file.rewind().map_err(|_| Failure::Unreadable)?;
-        let file = file.try_clone().map_err(|_| Failure::Unreadable)?;
+    fn start(worker: &Path, input: &Input<'_>, request: &Request) -> Result<Self, Failure> {
+        let file = input.reader().map_err(|_| Failure::Unreadable)?;
         let mut line = serde_json::to_vec(request).map_err(|_| Failure::NotAvailable)?;
         line.push(b'\n');
 
@@ -232,7 +294,7 @@ impl Drop for Running {
 }
 
 fn send(
-    file: File,
+    file: Box<dyn Read + Send>,
     mut pipe: ChildStdin,
     request: &[u8],
     bytes: u64,

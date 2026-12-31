@@ -22,7 +22,7 @@ mod tesseract;
 mod wire;
 mod worker;
 
-pub use extract::extract;
+pub use extract::{extract, extract_bytes};
 pub use scratch::{clear_leftovers, wait_until_deleted};
 #[doc(hidden)]
 pub use worker::run as run_worker;
