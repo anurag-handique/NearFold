@@ -316,7 +316,7 @@ test("a damaged index is explained, and deleting it leads back to Welcome", asyn
     await reset();
   };
   const user = await open(core);
-  screen.getByRole("heading", { name: "The index is damaged" });
+  screen.getByRole("heading", { level: 1, name: "The index is damaged" });
   await user.click(button("Delete index…"));
   await user.click(button("Delete index"));
   await screen.findByRole("heading", { name: "Welcome to Nearfold" });
@@ -490,6 +490,17 @@ test("text is found inside documents, shown at its place and can be switched off
   expect(core.settings["search.contents"]).toBe("on");
   await user.click(rail().getByRole("button", { name: "Activity" }));
   await screen.findByText("Read new and changed documents");
+});
+
+test("a slow search inside files says that it is still looking", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("notes.md", "Pay the plumber.");
+  core.searchContents = () => new Promise(() => {});
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await user.click(screen.getByRole("radio", { name: "Inside files" }));
+  await user.type(screen.getByRole("textbox"), "pay");
+  await screen.findByText("Searching…");
 });
 
 test("scanned pages are read in the languages chosen, and only offered when that can work", async () => {

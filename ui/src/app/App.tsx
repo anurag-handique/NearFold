@@ -63,7 +63,7 @@ function Loading({ store }: { store: Store }) {
     <AppContextValue value={app}>
       <Appearance />
       <main className="alone alone-late">
-        <Message icon={LoaderCircle} title="Opening the index" text="This takes longer after a large scan." />
+        <Message alone icon={LoaderCircle} title="Opening the index" text="This takes longer after a large scan." />
       </main>
     </AppContextValue>
   );
@@ -82,6 +82,7 @@ function Failed({ store }: { store: Store }) {
       <Appearance />
       <main className="alone">
         <Message
+          alone
           icon={TriangleAlert}
           tone="danger"
           title={damaged ? "The index is damaged" : "The index could not be opened"}

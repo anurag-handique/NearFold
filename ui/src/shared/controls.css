@@ -472,6 +472,11 @@ kbd {
   color: var(--danger);
 }
 
+.message h1 {
+  font: 600 var(--size-heading) / 1.5rem var(--font);
+}
+
+.message h1,
 .message h2,
 .message p {
   max-width: 30rem;

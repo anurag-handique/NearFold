@@ -41,4 +41,12 @@ if (failure === "damaged") {
 if (failure === "search") {
   core.searchFiles = () => Promise.reject(fail("UNAVAILABLE", "The index is busy. Try again."));
 }
+// Any other question to the core by its name, such as ?fail=getStorageSummary. "wait" instead of "fail" never answers.
+for (const [option, answer] of [
+  ["fail", () => Promise.reject(fail("UNAVAILABLE", "The index is busy. Try again."))],
+  ["wait", () => new Promise(() => {})],
+] as const) {
+  const name = options.get(option);
+  if (name && typeof Reflect.get(core, name) === "function") Reflect.set(core, name, answer);
+}
 start(core);

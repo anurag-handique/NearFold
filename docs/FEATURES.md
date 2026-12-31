@@ -38,7 +38,7 @@ imitated by moving the folder away; no real drive was unplugged.
 - [x] **APP-07 Settings that survive restarts** (MVP, must, CORE). A changed setting is still set after a restart. Needs IDX-02.
 - [ ] **APP-08 Keyboard, contrast, scaling and screen-reader support** (MVP, must, UI). Every action works by keyboard; automated accessibility checks pass. Needs APP-06.
 - [ ] **APP-09 Loading, empty, error and permission-denied states** (MVP, must, UI). Each screen has all four, seen with real conditions. Needs APP-06.
-- [ ] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07.
+- [x] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07.
 - [x] **IDX-09 Scan progress and error list on screen** (MVP, must, UI). Skipped files are listed with plain reasons. Needs IDX-06, IDX-08, APP-06.
 - [x] **SRC-03 Results screen with details pane** (MVP, must, UI). Scrolls smoothly at 100,000 results. Needs SRC-02, APP-06.
 - [x] **SRC-04 Open a file, or show it in its folder** (MVP, must, SAFE). Programs and scripts can only be shown, never opened. Needs SRC-03.
@@ -48,9 +48,13 @@ imitated by moving the folder away; no real drive was unplugged.
 Ticks here were shown in the real window on Windows 11, with generated files. APP-05 was walked through by
 a script; no new user has tried it yet. SRC-04: Windows once showed "Pick an app" for a text file instead of
 Notepad. The same file opened correctly later and the cause was not found, so watch for it. Copy path was
-confirmed by hand. Still open: APP-08, until a screen reader is tried; APP-09, until every state has been
-seen with real conditions (a denied folder has); APP-10, until contrast is measured with every accent (the
-default accent passes in light and dark on every main screen except Settings).
+confirmed by hand. Still open: APP-08, until a
+screen reader is tried; APP-09, until every state has been seen with real conditions (a denied folder has).
+
+A browser with made-up files checked every main screen and every part of Settings on 31 December 2026: contrast
+passes with all four accents in light and dark, nothing is cut off at 150% text in the smallest window, every
+control can be reached with Tab and shows where the focus is, and each screen explains itself when the index does
+not answer or answers with an error. High contrast was looked at on Settings and Files.
 
 ## Stage 1c: Duplicates and storage
 

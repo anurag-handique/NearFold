@@ -44,7 +44,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
   const narrow = useNarrow();
   const actions = useFileActions();
   const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
-  const { rows, text, more, error, outdated, loadMore, retry } = useResults(query, store.core.searchContents);
+  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchContents);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const at = Math.max(rows?.findIndex((hit) => hit.id === selectedId) ?? 0, 0);
@@ -98,7 +98,13 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef }: Insid
           <Message icon={TriangleAlert} tone="warning" title="The search did not work" text={error.message}>
             <Button onClick={retry}>Try again</Button>
           </Message>
-        ) : rows === null ? null : rows.length > 0 ? (
+        ) : rows === null ? (
+          slow && (
+            <p className="muted" role="status">
+              Searching…
+            </p>
+          )
+        ) : rows.length > 0 ? (
           <div
             // A new search starts at the top.
             key={text}
