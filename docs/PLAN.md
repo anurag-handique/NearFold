@@ -8,12 +8,14 @@ Status, 31 December 2026:
   listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
   (DOC-05). Documents inside ZIP files are not read yet.
 - **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). The model store,
-  the locked-down process for the model, the search by meaning, the finder of dates and amounts, the test questions
-  and the check of answers are built as separate parts, and nothing in the app uses them: there is no assistant yet.
+  the locked-down process for the model, the search by meaning, the finder of dates and amounts, the test questions,
+  the check of answers, and the part that asks and summarises are built as separate parts, and nothing in the app uses them: there is no assistant yet.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is built
-  and switched off until the owner has reviewed it.
+  and approved by the owner, and is switched on after the last tests. Tables, reading inside ZIP files, versions of
+  a document and suggestions are built as separate parts that the app does not use yet.
 - **Stages 5 to 7** are a proposal. Quiet hours and the pauses on battery and for full-screen apps, from stage 6, work.
+  Links between documents, rules and watched folders are built as separate parts that the app does not use yet.
 
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
@@ -102,6 +104,7 @@ filepilot/
     extract-office/ extract-pdf/ media-info/   its readers
     hardware/                 what this PC has
     model-store/ model-runner/ vector-search/ answer-check/ fields/ code-map/     built, not used by the app yet
+    assistant/ suggest/ versions/ knowledge/ tables/ zip-read/ rules/ watch/       the same
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
   ui/src/                     app shell, features/{overview,files,collections,storage,activity,organise,privacy,settings}
