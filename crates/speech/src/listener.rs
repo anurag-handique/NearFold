@@ -1,13 +1,13 @@
 //! The app's side: checks the model, starts the host, and gives up on it when it takes too long.
 
 use crate::models::{Model, checked};
-use crate::wire::{Reply, Request, Setup, read_line, write_line};
+use crate::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
 use crate::{LONGEST_SECONDS, SPEECH_FINDER};
 use nearfold_model_runner::Failure;
 use nearfold_model_runner::platform::{self, Process};
 use std::fmt;
 use std::fs::File;
-use std::io::{BufReader, Write};
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
@@ -67,6 +67,15 @@ impl fmt::Debug for Heard {
             self.text.len()
         )
     }
+}
+
+/// What is said in a recording or a video.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transcript {
+    /// Empty if nobody speaks.
+    pub heard: Vec<Heard>,
+    /// False when some of the sound could not be read or it was too long.
+    pub complete: bool,
 }
 
 /// Runs one model. Everything here blocks, so call it from a background thread. The process is kept for the
@@ -207,6 +216,80 @@ impl Listener {
                 }
                 Reply::Failed { id: about, failure } if about == id => return Err(failure),
                 // It makes no sense, so nothing else it says can be trusted either.
+                _ => return Err(Failure::Crashed),
+            }
+        }
+    }
+}
+
+impl Listener {
+    /// What is said in a recording or a video of `size` bytes, or `None` if it has no sound that can be read.
+    /// `tell` gets how much was heard, and how long the file claims to be. This can take many minutes.
+    pub fn transcribe(
+        &mut self,
+        file: &mut (impl Read + Seek),
+        size: u64,
+        cancel: &AtomicBool,
+        tell: &mut dyn FnMut(Duration, Option<Duration>),
+    ) -> Result<Option<Transcript>, Failure> {
+        self.start(cancel)?;
+        let mut running = self.running.take().ok_or(Failure::NotAvailable)?;
+        self.last_id += 1;
+        let id = self.last_id;
+        write_line(&mut running.input, &Request::Transcribe { id, size })
+            .map_err(|_| Failure::Crashed)?;
+        let mut heard: Vec<Heard> = Vec::new();
+        loop {
+            match running.next(self.limits.silence, cancel)? {
+                Reply::Want {
+                    id: about,
+                    at,
+                    count,
+                } if about == id && at <= size && count <= MOST_BYTES => {
+                    let mut bytes = Vec::new();
+                    // Less than asked for tells the host that there is no more.
+                    if file.seek(SeekFrom::Start(at)).is_ok() {
+                        let _ = file.take(count as u64).read_to_end(&mut bytes);
+                    }
+                    let answer = Request::Bytes { count: bytes.len() };
+                    write_line(&mut running.input, &answer)
+                        .and_then(|()| running.input.write_all(&bytes))
+                        .map_err(|_| Failure::Crashed)?;
+                }
+                Reply::Heard {
+                    id: about,
+                    start_ms,
+                    end_ms,
+                    text,
+                } if about == id
+                    && start_ms <= end_ms
+                    && heard.last().is_none_or(|last| last.start_ms <= start_ms) =>
+                {
+                    heard.push(Heard {
+                        start_ms,
+                        end_ms,
+                        text,
+                    });
+                }
+                Reply::Progress {
+                    id: about,
+                    done_ms,
+                    total_ms,
+                } if about == id => tell(
+                    Duration::from_millis(done_ms),
+                    total_ms.map(Duration::from_millis),
+                ),
+                Reply::Transcribed {
+                    id: about,
+                    complete,
+                } if about == id => {
+                    self.running = Some(running);
+                    return Ok(Some(Transcript { heard, complete }));
+                }
+                Reply::NoSound { id: about } if about == id => {
+                    self.running = Some(running);
+                    return Ok(None);
+                }
                 _ => return Err(Failure::Crashed),
             }
         }
