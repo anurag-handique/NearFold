@@ -75,7 +75,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Skip system, program and cache folders | On, off with a warning | On | 1b | `scan.skipSystem` |
 | Skip hidden files | On, off | On | 1b | `scan.skipHidden` |
 | Skipped names and file types | Editable list | Common temporary types | 1b | stored in `exclusions` |
-| Watch folders for changes | On, off for each folder | Off | 6 | `scan.watch` |
+| Watch folders for changes | On, off for each folder | Off | 6 | stored in `scan_roots` |
 | Links and cloud-only files | Always protected | Always | 1a | not a setting |
 
 ## Performance
@@ -116,6 +116,7 @@ could not be read and are more than at the last scan of that folder, a job that 
 |---|---|---|---|---|
 | Hide folder names in logs | On, off | On | 1b | `privacy.redactLogs` |
 | Remember files I open | On, off, with a clear button. Off also clears the list | On, decided in D-16 | 4 | `privacy.rememberOpened` |
+| Remember where files were | On, off. Off also clears what is remembered | On, like D-16 | 6 | `privacy.rememberMoved` |
 | Private folders | Add, remove. Recent files leaves them out; search does not | None | 4 | stored in `private_folders` |
 | Delete the index | Button with confirmation | | 1b | action |
 | Move the index to another drive | Button | | 6 | action |

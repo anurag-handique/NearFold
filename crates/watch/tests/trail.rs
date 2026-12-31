@@ -268,8 +268,9 @@ fn the_trail_goes_with_its_folder_and_can_be_cut() {
     assert_eq!(setup.count(), 0);
 }
 
+/// The core forgets it with the skip rule, so that a folder the person hides leaves no names behind.
 #[test]
-fn a_skipped_file_is_only_no_longer_listed() {
+fn a_skipped_file_leaves_no_trail() {
     let setup = Setup::new();
     setup.write("one/Private/diary.txt", "text");
     setup.scan();
@@ -278,11 +279,6 @@ fn a_skipped_file_is_only_no_longer_listed() {
         .with(|index| index.add_exclusion(None, ExclusionKind::DirName, "Private"))
         .unwrap();
     setup.scan();
-    assert_eq!(setup.ask("diary")[0].now, Now::NotListed);
-    forget(&setup.index, |_, folder, _| {
-        folder.split('/').any(|part| part == "Private")
-    })
-    .unwrap();
     assert!(setup.ask("diary").is_empty());
 }
 

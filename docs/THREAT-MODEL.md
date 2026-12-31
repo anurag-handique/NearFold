@@ -19,6 +19,8 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Storage history | Sizes in the index, after each scan that finishes | Number of files and bytes for each approved folder and type, with the folder's path, in `history.db` beside the index. A rebuild keeps it. "Delete history" and "Delete index" delete it | No |
 | Files opened from Nearfold, while "Remember files I open" is on (it is on at first) | Opening a file from Nearfold. What is opened in other programs is not seen | Same database: the file, the last time and a count. Deleted by "Clear", by switching it off, and when the file leaves the index or comes under a skip rule or private folder | No |
 | Private folders: their paths | What the person picks | Same database. They only keep files out of Recent files: search still finds them | No |
+| Former places, while "Remember where files were" is on (it is on at first) | A scan that finds a file moved, renamed or gone | Same database: the old name and folder, also of files that are gone, for up to 180 days and 50,000 entries. Deleted by switching it off, by removing the folder, and for private folders | No |
+| File rules, and which new files they have not looked at yet | Rules the person makes | Same database. A rule holds folders and words the person typed | No |
 | Time since the last key press or mouse movement, on Windows, while a schedule waits for the person to be away | Windows gives one number for the whole PC; no keys are read | Not stored | No |
 | Exported data and reports | What the person ticks | A file at the place they choose in the system's dialog. Not encrypted, and Nearfold does not keep track of it; the dialog says so | No |
 | Settings and scan errors | App | Same database | No |
