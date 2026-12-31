@@ -1,0 +1,19 @@
+name: Feature request
+description: Something Nearfold should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Leave out your own file names, paths and document contents.
+        Please look in docs/FEATURES.md first: it may already be planned.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Nearfold do?
