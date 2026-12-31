@@ -1,10 +1,20 @@
 # Nearfold: technical plan
 
-Status, 31 December 2026: stages 0, 1a, 1b and 1c are built and tested on Windows, except that the
-installers have not been tried on a real PC. The rest is a proposal, apart from stage 2: text inside documents is read, searched and
-shown, and what is inside a ZIP file can be listed. Scanned pages in PDFs can be read too, when the person
-switches it on, and so can JPG and PNG pictures (DOC-05). Music and videos are found by their titles, length and
-format (DOC-10). Documents inside ZIP files are not read yet.
+Status, 31 December 2026:
+
+- **Stages 0, 1a, 1b and 1c** are built and tested on Windows. Open: the installers on a real PC, a screen reader,
+  a real cloud-only file, and a rule on GitHub that stops a merge when a check fails.
+- **Stage 2** is built. Text inside documents is read, searched and shown, and what is inside a ZIP file can be
+  listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
+  (DOC-05). Documents inside ZIP files are not read yet.
+- **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). The model store, the
+  test questions and the check of answers are built as separate parts, and nothing in the app uses them: there is
+  no assistant yet.
+- **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
+  documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is built
+  and switched off until the owner has reviewed it.
+- **Stages 5 to 7** are a proposal. Quiet hours and the pauses on battery and for full-screen apps, from stage 6, work.
+
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.
@@ -36,7 +46,7 @@ baseline. The P620 is an entry-level GPU, so plan for CPU inference in Phase 3.
 | Hashing everything | Hours of disk I/O on first run | Hash only files whose size matches another file |
 | Opening a found `.exe` or script | The app would execute indexed content | Offer "Show in folder" only for executable types |
 | WebView2 and Linux WebKitGTK differences | Layout and behaviour drift | Test both; no engine-specific features |
-| PDF, OCR and office parsing (Phase 2) | Crashes or memory blow-ups on bad input | Separate worker process with memory and time limits |
+| PDF, OCR and office parsing (Phase 2) | Crashes or memory blow-ups on bad input | Separate worker process with memory and time limits (built) |
 | Linux is tested only in a cloud container | A real desktop can behave differently | Try a virtual machine or PC before calling it supported |
 | Name "Nearfold" | Web addresses and trademark registers not checked | Check both before publishing |
 
@@ -84,15 +94,20 @@ Speed decisions:
 filepilot/
   Cargo.toml                  workspace
   crates/
-    core/                     policy, scanner, db, search, platform/  (no UI dependency)
-      migrations/             0001_init.sql, 0002_copies.sql
-      tests/                  scan, rescan, search, copies, recovery, permissions, links
+    core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
+      migrations/             0001_init.sql to 0008_notes.sql
+      tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
+    protocol/                 messages between the app and the reading process
+    extract-worker/           the separate process that reads documents
+    extract-office/ extract-pdf/ media-info/   its readers
+    hardware/                 what this PC has
+    model-store/ answer-check/ code-map/       built, not used by the app yet
+    corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
-  ui/src/                     app shell, features/{overview,files,storage,activity,privacy,settings}
+  ui/src/                     app shell, features/{overview,files,collections,storage,activity,organise,privacy,settings}
   docs/
 ```
 
-A second `workers/` crate appears in Phase 2, not before.
 
 ## 6. Interface direction
 
@@ -180,7 +195,8 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
 | Background monitoring | on or off by default | Off |
 | Model download | in-app, or user-supplied files | User-supplied first, in-app later |
-| Archives, audio/video | scope | ZIP in Phase 2; transcription after v1 |
+| Archives | settled 31 December 2026 | ZIP only for the first release; RAR may follow (D-10) |
+| Transcription | in the first release, or later | Stage 6 (D-11) |
 | macOS | later or never | Later; keep platform code isolated |
 | Model runtime | settled 31 December 2026 | llama.cpp with GGUF, as a separate process. First models: Gemma 4 E2B, with Qwen3.5 4B as an option (D-08) |
 | Speech output | current Piper (GPL-3.0), or a permissive engine | Permissive engine, decided at stage 5 |

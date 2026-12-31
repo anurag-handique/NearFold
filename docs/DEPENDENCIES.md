@@ -24,8 +24,14 @@ in `Cargo.lock` and `package-lock.json`.
 | pdf_oxide, only `legacy-crypto` (stage 2) | 0.3.82 | MIT OR Apache-2.0 | PDF text (D-06). `ocr`, `ocr-ort`, `gpu` and `tsa-client` stay off: they bring in a network client | Yes |
 | hayro (stage 2) | 0.10.0 | Apache-2.0 OR MIT; its fonts are from PDFium, under the `LICENSE_FOXIT` file in `hayro-font` | Pictures of PDF pages for OCR (D-06) | Yes |
 | image, `jpeg` and `png` (stage 2, already used by pdf_oxide) | 0.25.10 | MIT OR Apache-2.0 | Opens photos for OCR, in the same separate process | Yes |
+| quick-xml (stage 2) | 0.43.0 | MIT | Reads Word, Excel and PowerPoint files | Yes |
+| zip, only `deflate-flate2` (stage 2) | 9.10.1 | MIT | Opens Office files and lists ZIP files | Yes |
+| flate2 (stage 2) | 1.2.0 | MIT OR Apache-2.0 | Unpacks them, in safe Rust | Yes |
+| encoding_rs, chardetng (stage 2) | 0.8.44, 1.0.0 | (Apache-2.0 OR MIT) AND BSD-3-Clause; Apache-2.0 OR MIT | Recognise and read the encoding of text files | Yes |
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
+| sha2 (AI-01) | 0.11.3 | MIT OR Apache-2.0 | SHA-256 checksums of AI model files | Not yet: the app does not use the model store |
+| rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
 | tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |
 | @tauri-apps/cli | 2.13.1 | Apache-2.0 OR MIT | Build | No |
@@ -61,7 +67,7 @@ that plugin and gives the window no permission for either.
 
 ## Milestone 1
 
-Packages here that are not in the table above have not been added yet.
+All of these are in use, except `tauri-plugin-opener` (see below).
 
 | Package | Version | Licence | Purpose |
 |---|---|---|---|
@@ -81,7 +87,8 @@ Packages here that are not in the table above have not been added yet.
 | lucide-react | 1.97.0 | ISC | Icons |
 | vitest | 5.1.2 | MIT | UI tests |
 
-Planned but not used: `tauri-plugin-opener`, because opening a file needs our own checks right
+Planned but not used: `calamine`, because Excel files are read with `quick-xml` like the other Office files;
+`tauri-plugin-opener`, because opening a file needs our own checks right
 before the call, and Windows does the rest through `windows-sys`; `ignore`, because the scanner needs each file's ID and cloud state from the
 folder listing itself, which `ignore` does not give; `thiserror`, for one small error type; and
 `tracing`, because a log that accepts any text cannot promise to leave out paths and contents.
@@ -93,14 +100,12 @@ an async database layer, and any telemetry, analytics or web font.
 
 | Package | Version | Licence | Stage |
 |---|---|---|---|
-| calamine | 0.41.0 | MIT | 2 |
-| quick-xml, zip | 0.43.0, 9.10.1 | MIT | 2 |
 | notify | 9.0.1 | CC0-1.0 (no patent grant) | 6 |
 | trash | 5.4.2 | MIT | 4 |
 
 ## Read from the projects' own licence files, 30 December 2026
 
-Tesseract is chosen for stage 2 (D-07). None of the others is chosen yet.
+Tesseract is chosen for stage 2 (D-07) and llama.cpp for stage 3 (D-08). None of the others is chosen yet.
 
 | Component | Licence | Note |
 |---|---|---|

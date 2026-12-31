@@ -1,6 +1,6 @@
 # Decisions
 
-The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08 are settled; the rest are open.
+The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08 and D-10 are settled; the rest are open.
 When one is settled, record the choice and date here and in the workbook. Licence notes are not legal advice.
 
 ## D-01 Product name
@@ -118,6 +118,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** The zip crate is MIT. RAR has licence restrictions to review.
 - **Recommendation:** ZIP only. RAR is listed as an optional feature for after the first release (ARC-04), once its licence has been checked.
 - **Needed by:** Stage 2.
+- **Decided:** ZIP only for the first release, on 31 December 2026. ZIP files are listed (ARC-01).
 
 ## D-11 Transcription in the first release
 

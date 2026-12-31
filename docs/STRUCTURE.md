@@ -1,14 +1,17 @@
 # Folder structure and setup
 
-This is the target layout. A folder is created when its first real file is written, so the repository
-never contains empty placeholders. It extends section 5 of [PLAN.md](PLAN.md).
+This is the target layout, planned before the code; what exists today is in section 5 of
+[PLAN.md](PLAN.md). Built differently: inside `core`, copies, storage, the job queue and the organiser are single files
+rather than folders, the readers for documents are crates of their own (`extract-office`, `extract-pdf`,
+`media-info`), and there is no `CODEOWNERS` or `NOTICE` file. A folder is created when its first real file is written, so the repository
+never contains empty placeholders.
 
 ```
 filepilot/
   Cargo.toml                    Rust workspace
   package.json                  interface tooling and shared scripts
   deny.toml                     allowed licences and advisories          QA
-  README.md  LICENSE  NOTICE    LICENSE waits for decision D-02
+  README.md  LICENSE-MIT  LICENSE-APACHE        decision D-02
   .github/
     workflows/                  checks on Windows and Linux              QA
     CODEOWNERS                  who reviews which folder                 QA
@@ -51,9 +54,9 @@ Naming: Rust files and folders use `snake_case`, React components use `PascalCas
 interface files use `kebab-case`. User data never lives in the repository; the index sits in the
 per-user application data folder.
 
-## What will need installing, once you approve it
+## What building needs
 
-Nothing here has been installed. Versions were read from the package registries on 30 December 2026.
+Approved and installed on the Windows development PC on 30 December 2026. Versions were read from the package registries on 30 December 2026.
 
 | Tool | Version | Why |
 |---|---|---|
