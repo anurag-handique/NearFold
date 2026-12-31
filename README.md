@@ -24,7 +24,7 @@ and can be wrong. What is done is in
 
 The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,
 sizes, dates, hashes of files checked for copies, your tags and notes, and, while "Search inside documents" is on, the
-text of your documents. It is not encrypted. "Delete index" in the app removes it.
+text of your documents. It is not encrypted; only the files you put in the vault are. "Delete index" in the app removes it.
 
 ## Text inside documents
 

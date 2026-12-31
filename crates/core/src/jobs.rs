@@ -461,6 +461,7 @@ impl Shared {
                 let started = Instant::now();
                 self.run(connection, job, task);
                 let done = Ended::load(connection, job, started.elapsed()).ok();
+                // What comes next is in the queue at once, before the slower work below.
                 if done.as_ref().is_some_and(Ended::is_finished_scan)
                     && let Err(error) = self.read_new_texts(connection)
                 {
@@ -471,8 +472,6 @@ impl Shared {
                 {
                     self.log.write(Event::Failed { code: error.code });
                 }
-                // After the next jobs are in the queue: writing the history can take a while, and in that
-                // time it would look as if nothing was left to do.
                 if done.as_ref().is_some_and(Ended::is_finished_scan) {
                     self.record_history(connection);
                     if let Err(error) = recent::after_scan(connection, &self.system) {

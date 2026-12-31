@@ -23,6 +23,8 @@ File contents, file names and paths, the index, later extracted text and prompts
 | File rules, and which new files they have not looked at yet | Rules the person makes | Same database. A rule holds folders and words the person typed | No |
 | Time since the last key press or mouse movement, on Windows, while a schedule waits for the person to be away | Windows gives one number for the whole PC; no keys are read | Not stored | No |
 | Exported data and reports | What the person ticks | A file at the place they choose in the system's dialog. Not encrypted, and Nearfold does not keep track of it; the dialog says so | No |
+| Files in the vault | What the person puts in | Encrypted, in a folder the person chose. Where that folder is: `vault.json` beside the index | Yes, with XChaCha20-Poly1305 |
+| The lock of the window, while it is on | The person | `app-lock.json` beside the index: the header of the vault, which holds its key encrypted under the password and the recovery key | The key in it is |
 | Settings and scan errors | App | Same database | No |
 | Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
@@ -64,6 +66,11 @@ index file, such as an old backup of it, can then read that text, even after the
 | A move that ends somewhere else | Every folder on the way is held in place and compared with its true path; links are never followed. On Windows the file is moved through an open handle, so it is the file that was checked. On Linux there is a short gap between check and move |
 | Moving without approval | The core takes only numbers from the last plan it made itself. A stopped move does not go on by itself at the next start |
 | An export that replaces or lands in the wrong file | Rust opens the system's dialog, and no path comes from the interface. The file is filled beside the chosen one and gets the name only when it is complete. Links, Nearfold's own folder and other file endings are refused. A file that appeared after the dialog is not replaced |
+| Somebody gets the vault folder, or a backup of it | Without the password or the recovery key they see how many files there are and how large. A weak password can be guessed: 12 letters are asked for, and each guess costs 64 MiB and three passes of Argon2id. Changing the password does not reach older copies of the folder |
+| A changed, cut or swapped file in the vault | Every piece is checked before it is used, with the vault, the file and its place in it. An older copy of the whole vault put back in its place is not noticed |
+| Losing a file on its way into the vault | The copy is read back and compared before it counts, and once more before the original is deleted. Tests stop the program at every step |
+| Traces of a file that went into the vault | It leaves the index, also the unused parts of the database. Other copies cannot be reached: backups, sync services, mail, and parts of the drive not written over yet. The dialog names them, and nothing is called secure deletion |
+| Somebody at the unlocked PC | The vault locks after a time without use, and so can the window. The lock screen is not encryption: the index and the files stay readable on the disk. Whoever controls the PC while the vault is open can read it. Copies of the password in the window's memory cannot be wiped |
 | Supply chain | Lock files, few dependencies, licence and advisory checks in the build |
 
 ## Network

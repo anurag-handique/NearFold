@@ -28,6 +28,8 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 - The graph of connections, from `knowledge`, in `crates/core/src/knowledge.rs` and `ui/src/features/knowledge/Graph.tsx`.
 - Code: projects, settings files, definitions and comments, from `code-map`, joined in `crates/core/src/code.rs`. Outlines are
   made at the end of the job that reads text. Checked on Linux with made-up projects only.
+- The encrypted vault and the lock screen, from `vault`, joined in `src-tauri/src/vault.rs` and `crates/core/src/leaving.rs`.
+  The format is in `crates/vault/README.md`. **An outside review has to come before a release** (D-17).
 
 ## Next: try AI on Windows, then connect the other parts
 

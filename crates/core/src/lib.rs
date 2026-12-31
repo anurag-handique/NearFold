@@ -5,7 +5,8 @@
 //! that, and the first few KiB to recognise the type of a file they select. It never reads the text of a
 //! document itself, nor the list of what is in a ZIP file: a [`DocumentReader`] given by the app does, and
 //! this crate stores the text it finds. It never changes what is in a file. `organise` moves files to other
-//! folders, after the person approved each move; nothing else changes where files are. The only files it
+//! folders, after the person approved each move; nothing else changes where files are. `leaving` deletes a file
+//! whose checked copy is in the encrypted vault, after the person approved that; nothing else deletes one. The only files it
 //! writes are its own index, journal, storage history and log, in the data folder it is given, and a file with
 //! settings, exported data, a table or a report where the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
@@ -29,6 +30,7 @@ mod index;
 mod insights;
 mod jobs;
 mod knowledge;
+mod leaving;
 mod log;
 mod meaning;
 mod notices;
@@ -62,6 +64,7 @@ pub use knowledge::{
     FactValue, FileFacts, GraphEdge, GraphNode, GraphPoint, GraphView, NoticeRow, OpenDate,
     RelatedFile, TimelineList,
 };
+pub use leaving::Original;
 pub use meaning::{MeaningModel, TOO_LONG};
 pub use nearfold_rules::MODEL_EXAMPLE as MODEL_RULE_EXAMPLE;
 pub use nearfold_schedule::Time;

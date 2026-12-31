@@ -114,6 +114,7 @@ filepilot/
     tables/ zip-read/ versions/ fields/ knowledge/   tables, ZIP files, versions, names and dates
     suggest/                                         names, tags and folders that a model suggests
     code-map/                                        projects, definitions and comments of code files
+    vault/                                           encrypted copies of files, and their format
     rules/ watch/                                    file rules, and folders that are watched
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json

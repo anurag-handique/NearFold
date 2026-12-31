@@ -25,7 +25,7 @@ type DetailsProps = {
 
 export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
   const { store, openStorage, showDialog } = useApp();
-  const { texts, library } = useAppState();
+  const { texts, library, vault } = useAppState();
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
@@ -95,6 +95,9 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
           <Button onClick={() => showDialog({ name: "summary", file })}>Summarise</Button>
           {suggests && <Button onClick={() => showDialog({ name: "suggest", file })}>Suggest a name and tags</Button>}
         </div>
+      )}
+      {vault && vault.state !== "none" && !file.missing && !file.cloudOnly && (
+        <Button onClick={() => showDialog({ name: "vault", step: { do: "add", file } })}>Put in the vault…</Button>
       )}
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its folder is not connected or can’t be read, so it can’t be opened.</p>}

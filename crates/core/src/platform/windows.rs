@@ -20,9 +20,10 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_NO_RECALL,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_SEQUENTIAL_SCAN, FILE_ID_BOTH_DIR_INFO,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_FLAG_OPEN_NO_RECALL, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_SEQUENTIAL_SCAN,
+    FILE_GENERIC_READ, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
+    FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE, FileDispositionInfo,
     FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, FileRenameInfo, GetDiskFreeSpaceExW,
     GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
     SetFileInformationByHandle,
@@ -453,6 +454,39 @@ pub fn move_held(file: &File, _from: &Path, to: &Path) -> io::Result<()> {
     if moved == 0 {
         return Err(io::Error::last_os_error());
     }
+    Ok(())
+}
+
+/// Opens a file to read it once more and then delete it. Nobody can change it while it is open, and it fails while
+/// another program has it open for writing. Does not follow a link. Also gives its true path.
+pub fn take_to_delete(path: &Path) -> io::Result<(File, PathBuf)> {
+    let file = OpenOptions::new()
+        .access_mode(DELETE | FILE_GENERIC_READ)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL)
+        .open(path)?;
+    let real = final_path(&file)?;
+    Ok((file, real))
+}
+
+/// Deletes a file from `take_to_delete`, for good. It is this very file that goes, whatever has its name by now.
+/// Fails for a write-protected file.
+pub fn delete_held(file: File, _path: &Path) -> io::Result<()> {
+    let info = FILE_DISPOSITION_INFO { DeleteFile: 1 };
+    // SAFETY: the handle is open with the right to delete, and the structure has the size that is given.
+    let done = unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileDispositionInfo,
+            (&raw const info).cast(),
+            size_of::<FILE_DISPOSITION_INFO>() as u32,
+        )
+    };
+    if done == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // The system deletes it when the last handle is closed.
+    drop(file);
     Ok(())
 }
 

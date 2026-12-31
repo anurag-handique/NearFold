@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { AiModel, ChosenModel, FileGroup, FileRow, ImportPreview } from "../bridge/types";
 import type { ExtractPlan, GraphPoint } from "../bridge/documents";
+import type { VaultItem } from "../bridge/vault";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
@@ -30,7 +31,13 @@ export type DialogName =
   | { name: "extract"; plan: ExtractPlan }
   | { name: "facts"; file: FileRow }
   | { name: "suggest"; file: FileRow }
-  | { name: "summary"; file: FileRow };
+  | { name: "summary"; file: FileRow }
+  | { name: "vault"; step: VaultStep };
+
+export type VaultStep =
+  | { do: "make" | "unlock" | "password" | "recovery" | "forget" }
+  | { do: "add"; file: FileRow }
+  | { do: "read" | "remove"; item: VaultItem };
 
 export type AppContext = {
   store: Store;

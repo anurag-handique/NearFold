@@ -5,6 +5,7 @@ mod ai;
 mod commands;
 mod documents;
 mod hardware;
+mod vault;
 #[cfg(windows)]
 mod web;
 mod window;
@@ -18,7 +19,7 @@ fn main() {
     tauri::Builder::default()
         // Used from Rust only: the window has no permission to call it.
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(unless_locked(Box::new(tauri::generate_handler![
             commands::add_root,
             commands::list_roots,
             commands::remove_root,
@@ -146,7 +147,28 @@ fn main() {
             commands::automatic::turn_rule_off,
             commands::automatic::get_rule_suggestions,
             commands::automatic::dismiss_rule_files,
-        ])
+            commands::vault::get_lock,
+            commands::vault::unlock_app,
+            commands::vault::lock_app,
+            commands::vault::set_app_lock,
+            commands::vault::still_here,
+            commands::vault::get_vault,
+            commands::vault::create_vault,
+            commands::vault::choose_vault,
+            commands::vault::forget_vault,
+            commands::vault::confirm_recovery,
+            commands::vault::unlock_vault,
+            commands::vault::lock_vault,
+            commands::vault::set_vault_idle,
+            commands::vault::change_vault_password,
+            commands::vault::new_recovery_key,
+            commands::vault::add_to_vault,
+            commands::vault::cancel_vault_work,
+            commands::vault::remove_original,
+            commands::vault::read_vault_text,
+            commands::vault::save_vault_copy,
+            commands::vault::remove_from_vault,
+        ])))
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
             let data = match trial_folder("index") {
@@ -180,6 +202,9 @@ fn main() {
                 },
             )));
             app.manage(ai);
+            let vaults = vault::Vaults::new(&data);
+            vaults.watch();
+            app.manage(vaults);
 
             let place = window::saved_place(app.handle());
             let mut config = app.config().app.windows[0].clone();
@@ -224,6 +249,24 @@ fn main() {
                 engine.close();
             }
         });
+}
+
+type Handler = Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync>;
+
+/// While Nearfold is locked, the window gets nothing from any command but the two that belong to the lock.
+fn unless_locked(handler: Handler) -> Handler {
+    Box::new(move |invoke| {
+        let vaults = invoke
+            .message
+            .webview_ref()
+            .try_state::<Arc<vault::Vaults>>();
+        let locked = vaults.is_some_and(|vaults| vaults.is_locked());
+        if locked && !commands::vault::WHILE_LOCKED.contains(&invoke.message.command()) {
+            invoke.resolver.reject(vault::app_locked());
+            return true;
+        }
+        handler(invoke)
+    })
 }
 
 const MADE_UP_FILES: &str = "Made-up files";
@@ -279,7 +322,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 127);
+        assert_eq!(permissions.len(), 148);
         assert!(capability.get("remote").is_none());
     }
 

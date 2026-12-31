@@ -10,6 +10,8 @@ import { NEW_SEARCH, type FileSearch } from "../features/files/query";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { Organise } from "../features/organise/Organise";
 import { Overview } from "../features/overview/Overview";
+import { Locked } from "../features/privacy/Locked";
+import { useLockWatch } from "../features/privacy/use-lock-watch";
 import { Privacy } from "../features/privacy/Privacy";
 import { Settings } from "../features/settings/Settings";
 import { Storage } from "../features/storage/Storage";
@@ -46,7 +48,7 @@ function firstScreen({ settings, organise, ai }: State): Screen {
 }
 
 export function App({ store }: { store: Store }) {
-  const { phase } = useStoreState(store);
+  const { phase, failure } = useStoreState(store);
   useEffect(() => {
     if (phase === "loading") void store.load();
   }, [store, phase]);
@@ -54,6 +56,7 @@ export function App({ store }: { store: Store }) {
     case "loading":
       return <Loading store={store} />;
     case "failed":
+      if (failure?.code === "LOCKED") return <LockedPage store={store} />;
       return <Failed store={store} />;
     case "ready":
       return <Ready store={store} />;
@@ -73,6 +76,19 @@ function Loading({ store }: { store: Store }) {
       <main className="alone alone-late">
         <Message alone icon={LoaderCircle} title="Opening the index" text="This takes longer after a large scan." />
       </main>
+    </AppContextValue>
+  );
+}
+
+function LockedPage({ store }: { store: Store }) {
+  const app = useMemo(
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    [store],
+  );
+  return (
+    <AppContextValue value={app}>
+      <Appearance />
+      <Locked />
     </AppContextValue>
   );
 }
@@ -160,6 +176,7 @@ function Ready({ store }: { store: Store }) {
     };
   }, [store]);
 
+  useLockWatch(store);
   useEffect(() => {
     // A new person's folders have only just been scanned.
     if (!isNew) store.checkOnOpen();

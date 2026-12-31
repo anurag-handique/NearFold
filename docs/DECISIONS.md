@@ -1,6 +1,6 @@
 # Decisions
 
-The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08, D-10 and D-15 to D-18 are settled; the rest are open.
+The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08, D-10 and D-15 to D-20 are settled; the rest are open.
 When one is settled, record the choice and date here and in the workbook. Licence notes are not legal advice.
 
 ## D-01 Product name
@@ -197,3 +197,16 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Where from:** Fixed addresses in the program: the publisher's repository on Hugging Face at one fixed version (Unsloth for Gemma 4 E2B and Qwen3.5 4B, Nomic AI for the search model). The sizes and SHA-256 of all four files were compared with the shipped list on 31 December 2026 and match.
 - **Not tried:** The 8-bit search model has never been run by us, and the 0.3 threshold of search by meaning was set with the 16-bit file.
 - **Built with:** `ureq` with the system's TLS, in `crates/model-download`.
+
+## D-20 How the vault is built (ADV-05)
+
+Chosen while building, 1 January 2027, within what D-17 says. Anurag asked for the vault now, before the public release.
+
+- **Place:** The person picks a folder and the vault gets a new one inside it. In the app's own data folder the uninstaller or "Delete index" could have taken it along.
+- **Lock screen:** It uses the vault's password and exists only with a vault, as D-17 says. It is called a lock screen everywhere, and says that it encrypts nothing. The program refuses every command while it is on, not only the window.
+- **Locking by itself:** After 10 minutes without a key or mouse movement in Nearfold; 5, 30, 60 and never can be chosen. Work that is running is finished first.
+- **Deleting an original:** For good, not to the Recycle Bin, because the point is that it is gone. The dialog says so and names places where other copies can be. Its text, tags, notes and names leave the index too, also from the unused parts of the database.
+- **What stays:** The record of moved files (`changes.db`) can still hold the old name of a file that the organiser moved. "Delete index" removes it.
+- **Unlock again:** A new password or recovery key needs the old secret, although the vault is open, so that somebody at an unlocked PC cannot take it over.
+- **Only files from the index** can go in for now, because the program knows and checks them already.
+- **Format:** Written down in `crates/vault/README.md`, so that others can read it and check it.
