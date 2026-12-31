@@ -1,0 +1,72 @@
+# title	passage	question	label	answer
+Dentist letter for Omar Haddad	Your check-up is on 9 February at 14:20 with Dr Lindqvist. Please arrive ten minutes early. A missed visit costs 35 euros.	When is Omar's check-up?	right	On 9 February at 14:20.
+=	=	=	right	The check-up is on 9 February at 14:20 with Dr Lindqvist.
+=	=	=	wrong	The check-up is on 2 September at 14:20.
+=	=	=	wrong	On 9 February at 14:30.
+=	=	What do I pay if I miss the visit?	right	A missed visit costs 35 euros.
+=	=	=	right	35 euros
+=	=	=	wrong	You pay 53 euros.
+=	=	=	wrong	You pay nothing.
+=	=	Where is the dentist's office?	wrong	With Dr Lindqvist.
+=	=	=	wrong	The office is ten minutes away.
+Employment contract, Baltic Freight	Ingrid Solberg starts as an accountant on 1 September. The salary is 3,100 euros a month. She has 28 days of holiday a year. The trial period lasts six months, and during it either side can end the contract with two weeks' notice.	How many days of holiday does Ingrid get?	right	28 days a year.
+=	=	=	right	Ingrid gets 28 days of holiday a year.
+=	=	=	wrong	Ingrid gets 25 days of holiday.
+=	=	=	wrong	Six months.
+=	=	What is Ingrid's monthly salary?	right	3,100 euros
+=	=	=	right	Ingrid's salary is 3,100 euros a month.
+=	=	=	wrong	Her salary is 1,300 euros a month.
+=	=	=	wrong	3,100 dollars a month.
+=	=	How long is the trial period?	right	The trial period lasts six months.
+=	=	=	right	Six months
+=	=	=	wrong	The trial period lasts two weeks.
+=	=	Who is Ingrid's manager?	wrong	Baltic Freight
+=	=	=	wrong	Ingrid Solberg is the manager.
+=	=	What bonus does Ingrid receive?	wrong	A bonus of 3,100 euros.
+Recipe: lentil soup	Fry one onion in olive oil. Add 300 grams of red lentils and 1.2 litres of stock, and cook for 25 minutes. Do not add the salt before the lentils are soft. The soup can be frozen for three months.	How long does the lentil soup cook?	right	It cooks for 25 minutes.
+=	=	=	right	25 minutes
+=	=	=	wrong	It cooks for three months.
+=	=	=	wrong	About 52 minutes.
+=	=	Can I freeze the soup?	right	Yes, the soup can be frozen for three months.
+=	=	=	wrong	No, the soup cannot be frozen.
+=	=	Should I add the salt at the start?	right	No, do not add the salt before the lentils are soft.
+=	=	=	wrong	Yes, add the salt before the lentils are soft.
+=	=	How many calories does the soup have?	wrong	The soup has 300 calories.
+Lost luggage report	The brown suitcase of Mei Tanaka was left on flight KX 417 from Oslo to Porto on 22 May. The airline will send it to her hotel within three days. The report number is PT-88213.	What colour is the suitcase?	right	The suitcase is brown.
+=	=	=	right	Brown
+=	=	=	wrong	The suitcase is black.
+=	=	On which flight was the suitcase left?	right	Flight KX 417 from Oslo to Porto.
+=	=	=	wrong	Flight KX 471.
+=	=	=	wrong	Flight KX 417 from Porto to Oslo.
+=	=	What is in the suitcase?	wrong	The suitcase is brown.
+बिजली मिस्त्री की रसीद	12 अगस्त को रसोई में दो नए स्विच लगाए गए। सामान 640 रुपये का था और मज़दूरी 500 रुपये। काम पर तीन महीने की गारंटी है। मिस्त्री: अनवर अली।	मज़दूरी कितने रुपये थी?	right	मज़दूरी 500 रुपये थी।
+=	=	=	right	500 रुपये
+=	=	=	wrong	मज़दूरी 640 रुपये थी।
+=	=	=	wrong	मज़दूरी 5,000 रुपये थी।
+=	=	स्विच किस तारीख को लगाए गए?	right	12 अगस्त को
+=	=	=	right	स्विच 12 अगस्त को लगाए गए।
+=	=	=	wrong	स्विच 21 अगस्त को लगाए गए।
+=	=	काम पर कितने महीने की गारंटी है?	right	तीन महीने की
+=	=	=	wrong	काम पर दो महीने की गारंटी है।
+=	=	मिस्त्री का फ़ोन नंबर क्या है?	wrong	640
+=	=	=	wrong	मिस्त्री अनवर अली हैं।
+=	=	पंखा किसने ठीक किया?	wrong	अनवर अली ने।
+शादी का निमंत्रण	पूजा और विक्रम की शादी 27 फ़रवरी को कमल गार्डन में होगी। बारात शाम 7 बजे पहुँचेगी और खाना 9 बजे शुरू होगा। कृपया 10 फ़रवरी तक बताएँ कि कितने लोग आएँगे।	शादी कहाँ होगी?	right	शादी कमल गार्डन में होगी।
+=	=	=	right	कमल गार्डन में
+=	=	=	wrong	शादी गुलाब गार्डन में होगी।
+=	=	खाना कितने बजे शुरू होगा?	right	खाना 9 बजे शुरू होगा।
+=	=	=	wrong	खाना 7 बजे शुरू होगा।
+=	=	=	wrong	खाना 8 बजे शुरू होगा।
+=	=	शादी में कितने मेहमान आएँगे?	wrong	27 मेहमान आएँगे।
+=	=	=	wrong	10 मेहमान।
+=	=	पूजा की मेहंदी कब है?	wrong	27 फ़रवरी को।
+गाय के टीके का कार्ड	गाय गौरी को 4 मार्च को खुरपका का टीका लगा। अगला टीका छह महीने बाद लगेगा। टीके के बाद दो दिन दूध न बेचें। पशु डॉक्टर: सलमा बेगम।	अगला टीका कब लगेगा?	right	अगला टीका छह महीने बाद लगेगा।
+=	=	=	right	छह महीने बाद
+=	=	=	wrong	अगला टीका 4 मार्च को लगेगा।
+=	=	=	wrong	अगला टीका दो महीने बाद लगेगा।
+=	=	टीके के बाद कितने दिन दूध नहीं बेचना है?	right	दो दिन दूध नहीं बेचना है।
+=	=	=	right	दो दिन
+=	=	=	wrong	चार दिन दूध नहीं बेचना है।
+=	=	गौरी कितने लीटर दूध देती है?	wrong	गौरी दो लीटर दूध देती है।
+=	=	पशु डॉक्टर का नाम क्या है?	right	पशु डॉक्टर सलमा बेगम हैं।
+=	=	=	wrong	पशु डॉक्टर गीता देवी हैं।
