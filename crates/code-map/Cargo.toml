@@ -1,0 +1,11 @@
+[package]
+name = "nearfold-code-map"
+description = "Groups code files into projects, finds configuration files, and finds definitions and comments. Never runs anything. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
