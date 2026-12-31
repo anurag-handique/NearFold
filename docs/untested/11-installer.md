@@ -2,6 +2,9 @@
 
 - [ ] Installing the present version on a PC without Nearfold, updating over an older version, and removing it.
 - [ ] A PC without WebView2. The steps for all of this are in [RELEASE.md](../RELEASE.md).
+- [ ] Installing without administrator rights, with the network off.
+- [ ] Updating while the app is open keeps the index.
+- [ ] Removing with the box off keeps the index. With the box on, the data folder goes and scanned files stay.
 
 ## What happened
 

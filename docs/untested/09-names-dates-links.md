@@ -8,6 +8,11 @@ Features: DOC-09, KNW-04, KNW-06, KNW-07, ADV-03.
 - [ ] Reminders: one appears in the app at the right time. There is no Windows notification.
 - [ ] Health checks on real documents. The list is not saved.
 - [ ] Documents in Hindi, and the speed with many documents.
+- [ ] After closing and opening the app, a corrected date and a reminder are still there.
+
+How to try: pick a document and open **Names and dates**. Then open **Knowledge**.
+
+Known limits: a wrongly found name cannot be corrected yet, and the graph of connections is not built.
 
 ## What happened
 
