@@ -505,7 +505,7 @@ export type SuggestionEntry = {
 };
 
 export type ExportChoices = { files: boolean; text: boolean; activity: boolean; marks: boolean; settings: boolean };
-export type ReportFormat = "word" | "markdown";
+export type ReportFormat = "word" | "markdown" | "pdf";
 
 export type RebuildResult = {
   folders: number;

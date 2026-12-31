@@ -135,7 +135,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `forget_opened_files` | none | nothing | Clears the record of opened files |
 | `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |
 | `cancel_export` | none | nothing | Stops the export that runs, if there is one |
-| `export_report` | `groupId`, `files`, `notes`, `format` | `boolean` | The files and notes of a tag or collection, as `word` or `markdown`. Saved like `export_data` |
+| `export_report` | `groupId`, `files`, `notes`, `format` | `number` or `null` | The files and notes of a tag or collection, as `word`, `markdown` or `pdf`. Saved like `export_data`. The number counts letters that a PDF shows as boxes; `null` means cancelled |
 | `list_tables` | `fileId` | `TableList` | The tables of a Word, Excel, CSV or PDF file, read in the worker. `doubt` says why one from a PDF may be wrong |
 | `export_table` | `fileId`, `number` | `TableExport` or `null` | CSV. Rust opens the save dialog. Cells that start like a formula are guarded |
 | `plan_extract` | `fileId`, `chosen` | `ExtractPlan` or `null` | Rust opens the folder picker. Writes nothing. `chosen` are paths as shown inside the ZIP; none means all |

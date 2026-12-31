@@ -37,6 +37,7 @@ impl From<ReportFormat> for Format {
         match format {
             ReportFormat::Word => Self::Word,
             ReportFormat::Markdown => Self::Markdown,
+            ReportFormat::Pdf => Self::Pdf,
         }
     }
 }
@@ -128,7 +129,8 @@ pub fn data(
     }
 }
 
-/// A report on a tag or a collection. It has no summary: there is none to include yet.
+/// A report on a tag or a collection. It has no summary: there is none to include yet. Returns how many
+/// letters the fonts of a PDF do not have.
 pub fn report(
     index: &Connection,
     group: i64,
@@ -137,7 +139,7 @@ pub fn report(
     format: ReportFormat,
     path: &Path,
     data: &Path,
-) -> Result<()> {
+) -> Result<usize> {
     if !files && !notes {
         return Err(Error::invalid("Choose what to include."));
     }
@@ -150,5 +152,6 @@ pub fn report(
         points: Vec::new(),
     };
     let report = reports::from_group(index, group, &include, platform::now_ns())?;
-    Ok(reports::save(&report, format, path, data, overwrite)?)
+    reports::save(&report, format, path, data, overwrite)?;
+    Ok(reports::unprintable(&report, format))
 }

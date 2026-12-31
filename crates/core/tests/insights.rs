@@ -262,15 +262,17 @@ fn a_report_lists_the_files_and_notes_of_a_collection() {
         setup
             .engine
             .export_report(&path, group, files, notes, format)
-            .map(|()| path)
+            .map(|missing| (path, missing))
     };
 
-    let path = report("a.md", true, false, ReportFormat::Markdown).unwrap();
+    let (path, _) = report("a.md", true, false, ReportFormat::Markdown).unwrap();
     let text = fs::read_to_string(path).unwrap();
     assert!(text.contains("# Office move") && text.contains("lease.txt"));
     assert!(!text.contains("landlord"));
-    let path = report("a.docx", true, true, ReportFormat::Word).unwrap();
+    let (path, _) = report("a.docx", true, true, ReportFormat::Word).unwrap();
     assert!(part(&path, "word/document.xml").contains("Ask the landlord"));
+    let (path, missing) = report("a.pdf", true, true, ReportFormat::Pdf).unwrap();
+    assert!(fs::read(path).unwrap().starts_with(b"%PDF-") && missing == 0);
 
     let code = |result: nearfold_core::Result<_>| result.unwrap_err().code;
     let wrong = report("a.txt", true, true, ReportFormat::Word);

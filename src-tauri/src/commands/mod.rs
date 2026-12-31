@@ -588,7 +588,7 @@ pub fn export_report(
     files: bool,
     notes: bool,
     format: ReportFormat,
-) -> Result<bool> {
+) -> Result<Option<usize>> {
     let engine = app.engine()?;
     let ending = format.extension();
     let picked = window
@@ -601,15 +601,16 @@ pub fn export_report(
             match format {
                 ReportFormat::Word => "Word document",
                 ReportFormat::Markdown => "Markdown",
+                ReportFormat::Pdf => "PDF document",
             },
             &[ending],
         )
         .blocking_save_file();
     let Some(picked) = picked else {
-        return Ok(false);
+        return Ok(None);
     };
-    engine.export_report(&on_this_pc(picked)?, group_id, files, notes, format)?;
-    Ok(true)
+    let missing = engine.export_report(&on_this_pc(picked)?, group_id, files, notes, format)?;
+    Ok(Some(missing))
 }
 
 // AI on this PC. Without the programs for it, the first one says `None` and the others are refused.

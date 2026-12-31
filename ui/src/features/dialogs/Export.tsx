@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp, useAppState } from "../../app/context";
 import type { ExportChoices, FileGroup, ReportFormat } from "../../bridge/types";
 import { Line, Panel, Segments, Switch } from "../../shared/controls";
+import { formatCount } from "../../shared/format";
 import { Confirm } from "./Confirm";
 
 const PARTS: readonly (readonly [keyof ExportChoices, title: string, detail: string])[] = [
@@ -48,6 +49,7 @@ export function ExportData({ activityOnly, onClose }: { activityOnly: boolean; o
 
 const FORMATS = [
   ["word", "Word"],
+  ["pdf", "PDF"],
   ["markdown", "Markdown"],
 ] as const;
 
@@ -64,9 +66,10 @@ export function ExportReport({ group, onClose }: { group: FileGroup; onClose(): 
       look="main"
       ready={files === "on" || notes === "on"}
       run={async () => {
-        if (await store.core.exportReport(group.id, files === "on", notes === "on", format)) {
-          store.notify("info", "The report was saved.");
-        }
+        const missing = await store.core.exportReport(group.id, files === "on", notes === "on", format);
+        if (missing === null) return;
+        const boxes = `${formatCount(missing, "letter")} could not be written in a PDF and ${missing === 1 ? "is" : "are"} shown as empty boxes. A Word file keeps every letter.`;
+        store.notify("info", missing === 0 ? "The report was saved." : `The report was saved. ${boxes}`);
       }}
       onClose={onClose}
     >

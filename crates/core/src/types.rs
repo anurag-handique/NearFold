@@ -948,6 +948,7 @@ pub struct ExportChoices {
 pub enum ReportFormat {
     Word,
     Markdown,
+    Pdf,
 }
 
 impl ReportFormat {

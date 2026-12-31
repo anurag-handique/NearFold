@@ -1,7 +1,7 @@
 # Reports
 
-The parts of KNW-08 that need no AI model: a report on a tag, a collection or chosen files, saved as Markdown
-or Word. `crates/core/src/export.rs` connects it to the app for tags and
+The parts of KNW-08 that need no AI model: a report on a tag, a collection or chosen files, saved as Markdown,
+Word or PDF. `crates/core/src/export.rs` connects it to the app for tags and
 collections; the dialog is `ui/src/features/dialogs/Export.tsx`.
 
 A report can hold the file list, the person's notes on those files, and a summary. This crate writes no summary:
@@ -20,8 +20,9 @@ and names each source. A point without a source, or with a source that is gone, 
 
 ## Limits
 
-- **No PDF.** The drawing offers it. A PDF needs embedded fonts and text shaping for scripts such as Hindi,
-  which would mean new packages; that is not built. The dialog should offer Word and Markdown only.
+- A PDF has two fonts, Noto Sans and Noto Sans Devanagari, from `fonts/` (OFL-1.1). A letter that neither has is an
+  empty box; `unprintable` counts them. Text from right to left is not laid out. The PDF has no marks for screen
+  readers; the Word file is better for that.
 - There are no notes on a collection itself, because the index has none; the notes are those on its files.
 - A quote is at most 300 signs from the start of the passage, not the exact sentence behind a point.
 - A file of a tag that is not found is counted as left out, not named.

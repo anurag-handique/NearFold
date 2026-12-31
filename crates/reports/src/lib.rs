@@ -4,6 +4,7 @@
 
 mod gather;
 mod markdown;
+mod pdf;
 mod word;
 
 pub use gather::{Include, Point, from_files, from_group};
@@ -111,6 +112,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Format {
     Markdown,
     Word,
+    Pdf,
 }
 
 impl Format {
@@ -118,7 +120,17 @@ impl Format {
         match self {
             Self::Markdown => "md",
             Self::Word => "docx",
+            Self::Pdf => "pdf",
         }
+    }
+}
+
+/// How many letters of the report the fonts of a PDF do not have. They are drawn as empty boxes there. The
+/// other formats keep every letter.
+pub fn unprintable(report: &Report, format: Format) -> usize {
+    match format {
+        Format::Pdf => pdf::unprintable(report),
+        Format::Markdown | Format::Word => 0,
     }
 }
 
@@ -127,6 +139,7 @@ pub fn render(report: &Report, format: Format) -> Result<Vec<u8>> {
     match format {
         Format::Markdown => Ok(markdown::write(report).into_bytes()),
         Format::Word => word::write(report).map_err(|error| Error::Save(error.into())),
+        Format::Pdf => pdf::write(report).map_err(|error| Error::Save(error.into())),
     }
 }
 
@@ -145,7 +158,7 @@ pub fn save(
     Ok(())
 }
 
-/// The report as blocks, so that both formats hold the same things in the same order.
+/// The report as blocks, so that every format holds the same things in the same order.
 enum Block {
     Title(String),
     Heading(&'static str),

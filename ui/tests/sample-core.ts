@@ -1110,7 +1110,7 @@ export class SampleCore extends SampleVoice implements Core {
   };
   exportReport = async (groupId: number, files: boolean, notes: boolean, format: ReportFormat) => {
     this.exports.push({ report: this.groups.find(({ id }) => id === groupId)?.name, files, notes, format });
-    return true;
+    return format === "pdf" ? 2 : 0;
   };
   automatic: AutomaticStatus = { folders: [], paused: false, pausedUntilMs: null, scheduled: false, running: false, nextMs: null, held: null };
   getAutomaticStatus = async () => ({

@@ -23,6 +23,8 @@ allow = [
 # MPL-2.0 covers the package's own files, not the whole app. Tauri brings these five in and we do
 # not change them. Listed one by one so that a new MPL package is noticed.
 exceptions = [
+    # As free as MIT. Only for the paths of the PDF writer.
+    { crate = "arrayref", allow = ["BSD-2-Clause"] },
     { crate = "cssparser", allow = ["MPL-2.0"] },
     { crate = "cssparser-macros", allow = ["MPL-2.0"] },
     { crate = "dtoa-short", allow = ["MPL-2.0"] },
