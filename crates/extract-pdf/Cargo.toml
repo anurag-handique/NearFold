@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 cap = "0.1.2"
 hayro = "0.10.0"
+# For photos. The PDF engine brings it in already, with these formats.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 # No default features: they add Office conversion and colour profiles, which text does not need.
 # Never turn on `ocr`, `ocr-ort`, `gpu` or `tsa-client`: they bring in a network client.
 pdf_oxide = { version = "0.3.82", default-features = false, features = ["legacy-crypto"] }

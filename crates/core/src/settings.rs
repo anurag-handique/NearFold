@@ -16,6 +16,8 @@ pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
 pub const CONTENTS: &str = "search.contents";
 /// The languages in which scanned pages are read, by Tesseract's codes, or "off".
 pub const SCANS: &str = "scan.ocr";
+/// Whether photos and other pictures are read too, in the same languages.
+pub const PHOTOS: &str = "scan.photos";
 /// How hard background work may push.
 pub const MODE: &str = "performance.mode";
 const ECO_ON_BATTERY: &str = "performance.ecoOnBattery";
@@ -58,6 +60,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (CONTENTS, ON),
     ("scan.onOpen", ON),
     (SCANS, &["off", "eng", "eng+hin"]),
+    (PHOTOS, OFF),
     (SKIP_SYSTEM, ON),
     (SKIP_HIDDEN, ON),
     (REDACT_LOGS, ON),
@@ -87,7 +90,7 @@ pub fn is_valid(key: &str, value: &str) -> bool {
 pub fn is_weaker(key: &str, value: &str) -> bool {
     let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
     guards.contains(&key) && value == "off"
-        || [NOTIFY_NAMES, CONTENTS].contains(&key) && value == "on"
+        || [NOTIFY_NAMES, CONTENTS, PHOTOS].contains(&key) && value == "on"
         || key == SCANS && value != "off"
 }
 
@@ -194,6 +197,15 @@ pub fn scan_languages(connection: &Connection) -> Result<Vec<String>> {
         .filter(|value| value != "off" && is_valid(SCANS, value))
         .map(|value| value.split('+').map(str::to_owned).collect())
         .unwrap_or_default())
+}
+
+/// The languages for text in photos. Empty when photos are not read.
+pub fn photo_languages(connection: &Connection) -> Result<Vec<String>> {
+    if is_on(connection, PHOTOS)? {
+        scan_languages(connection)
+    } else {
+        Ok(Vec::new())
+    }
 }
 
 /// For the on or off settings named above.

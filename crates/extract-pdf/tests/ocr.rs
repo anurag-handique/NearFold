@@ -77,3 +77,45 @@ fn stored_text_blank_and_wordless_pages_are_told_apart() {
     assert_eq!(pages[2].problem, None);
     assert!(confidence(&pages[2]) < 80.0);
 }
+
+#[test]
+#[ignore = "needs Tesseract"]
+fn photos_are_read_the_right_way_up_and_pictures_without_text_give_none() {
+    let folder = tempfile::tempdir().unwrap();
+    let worker = install(folder.path());
+    let options = Options {
+        picture: true,
+        ..options(folder.path())
+    };
+    let read = |file: &File| {
+        let (result, mut pages) = read_with(&worker, file, &options);
+        assert_eq!((result, pages.len()), (Ok(1), 1));
+        pages.remove(0)
+    };
+    // One was taken with the phone on its side, in uneven light. The other has light letters on dark.
+    for (name, words) in [
+        ("photo.jpg", "Invoice 0412, 14 March 2026"),
+        (
+            "screen.png",
+            "For 250 brochures, folded, on recycled paper.",
+        ),
+    ] {
+        let page = read(&File::open(fixture(name)).unwrap());
+        assert!(confidence(&page) > 80.0, "{name}");
+        assert!(page.text.contains(words), "{name}");
+        assert_eq!(page.problem, None);
+    }
+    // Leaves, more or less.
+    let mut seed = 7_u32;
+    let leaves = image::GrayImage::from_fn(900, 700, |_, _| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        image::Luma([(seed >> 24) as u8])
+    });
+    let leaves = image::imageops::blur(&leaves, 3.0);
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    leaves
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let page = read(&file(bytes.get_ref()));
+    assert_eq!((page.text.as_str(), page.problem), ("", None));
+}

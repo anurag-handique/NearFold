@@ -59,6 +59,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
 | Search inside documents | On, off | On; off for an index made before this existed, until the person agrees | 2 | `search.contents` |
 | Read scanned pages | Off, English, English and Hindi | Off | 2 | `scan.ocr` |
+| Read text in photos | On or off; shown when scanned pages are read, and uses the same languages | Off | 2 | `scan.photos` |
 | Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
 | Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
 

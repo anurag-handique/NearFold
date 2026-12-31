@@ -47,9 +47,14 @@ pub trait DocumentReader: Send + Sync {
     fn reads_scans(&self) -> bool {
         false
     }
+    /// Whether a file with this name is a photo or another picture whose text can be read.
+    fn reads_picture(&self, _name: &str) -> bool {
+        false
+    }
     /// Hands over the passages in reading order. Must stop soon after `cancel` is set. The answer says
     /// whether all of the text was handed over, or why the document could not be read: a fixed word.
-    /// Pages that are only pictures are read in these `languages`, and left out when there are none.
+    /// Pages that are only pictures, and photos, are read in these `languages`. Without any, such pages are
+    /// left out, and photos are not asked for.
     fn read(
         &self,
         file: &File,
@@ -111,10 +116,12 @@ pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) ->
     if similar::any_without(connection)? {
         return Ok(true);
     }
+    let photos = !settings::photo_languages(connection)?.is_empty();
     let mut select = connection.prepare(&unread())?;
     let mut rows = select.query([reader.version()])?;
     while let Some(row) = rows.next()? {
-        if reader.reads(row.get_ref(1)?.as_str().unwrap_or_default()) {
+        let name = row.get_ref(1)?.as_str().unwrap_or_default();
+        if reader.reads(name) || photos && reader.reads_picture(name) {
             return Ok(true);
         }
     }
@@ -134,12 +141,18 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
         return Ok(false);
     }
     loop {
-        let languages = settings::scan_languages(&connection)?;
+        let chosen = || -> Result<_> {
+            Ok((
+                settings::scan_languages(&connection)?,
+                settings::photo_languages(&connection)?,
+            ))
+        };
+        let before = chosen()?;
         if !read_listed(job, reader, &connection)? {
             return Ok(false);
         }
         // Changed on the way, so some documents may have to be read once more.
-        if languages == settings::scan_languages(&connection)? {
+        if before == chosen()? {
             return Ok(true);
         }
     }
@@ -150,12 +163,14 @@ fn read_listed(
     reader: &dyn DocumentReader,
     connection: &Connection,
 ) -> Result<bool> {
+    let photos = !settings::photo_languages(connection)?.is_empty();
     let files: Vec<(i64, String)> = connection
         .prepare(&unread())?
         .query_map([reader.version()], |row| Ok((row.get(0)?, row.get(1)?)))?
         .filter(|row| {
-            row.as_ref()
-                .map_or(true, |(_, name): &(i64, String)| reader.reads(name))
+            row.as_ref().map_or(true, |(_, name): &(i64, String)| {
+                reader.reads(name) || photos && reader.reads_picture(name)
+            })
         })
         .collect::<rusqlite::Result<_>>()?;
     let control = &job.control;
@@ -169,6 +184,12 @@ fn read_listed(
         let Some(place) = Peek::load(connection, id)? else {
             continue;
         };
+        let picture = reader.reads_picture(&name);
+        // Switched off since the list was made.
+        if picture && settings::photo_languages(connection)?.is_empty() {
+            control.files.fetch_add(1, Ordering::Relaxed);
+            continue;
+        }
         // A long scan can take minutes, so a pause does not wait for its end. It is read again afterwards.
         let (languages, found, passages) = loop {
             let pauses = control.pauses.load(Ordering::Relaxed);
@@ -194,10 +215,9 @@ fn read_listed(
         if let Err(reason) = found {
             job.note(connection, &place.shown_path(), reason)?;
         }
+        let matters = (picture || depends(found, &passages)).then_some(&languages[..]);
         if !matches!(found, Err(reason) if PASSING.contains(&reason))
-            && !store(
-                connection, id, &place, version, &languages, found, &passages,
-            )?
+            && !store(connection, id, &place, version, matters, found, &passages)?
         {
             return Ok(false);
         }
@@ -266,13 +286,14 @@ fn clean(text: &str) -> String {
         .collect()
 }
 
-/// Replaces what is known about the document's text. False when text is no longer wanted.
+/// Replaces what is known about the document's text. `languages` are given when others could find another text.
+/// False when text is no longer wanted.
 fn store(
     connection: &Connection,
     file: i64,
     place: &Peek,
     version: i64,
-    languages: &[String],
+    languages: Option<&[String]>,
     found: Found,
     passages: &[Passage],
 ) -> Result<bool> {
@@ -283,12 +304,10 @@ fn store(
         return Ok(false);
     }
     // Read with an older choice of languages: kept for now, and read again if that can matter.
-    let version =
-        if languages == settings::scan_languages(&transaction)? || !depends(found, passages) {
-            version
-        } else {
-            READ_AGAIN
-        };
+    let version = match languages {
+        Some(languages) if languages != settings::scan_languages(&transaction)? => READ_AGAIN,
+        _ => version,
+    };
     transaction.execute("DELETE FROM documents WHERE file_id = ?1", [file])?;
     let added = transaction.execute(
         "INSERT INTO documents (file_id, problem, partial, reader)
@@ -333,8 +352,24 @@ fn depends(found: Found, passages: &[Passage]) -> bool {
 }
 
 /// After another choice of languages, documents with scanned pages or missing text are read once more.
-/// Until then the text found before stays.
-pub fn read_scans_again(transaction: &Connection) -> Result<()> {
+/// So are photos, even those in which nothing was found. Until then the text found before stays.
+pub fn read_scans_again(
+    transaction: &Connection,
+    reader: Option<&dyn DocumentReader>,
+) -> Result<()> {
+    if let Some(reader) = reader {
+        let mut mark =
+            transaction.prepare("UPDATE documents SET reader = ?1 WHERE file_id = ?2")?;
+        let mut select = transaction.prepare(
+            "SELECT f.id, f.name FROM documents t JOIN files f ON f.id = t.file_id WHERE t.problem IS NULL",
+        )?;
+        let known: Vec<(i64, String)> = select
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (file, _) in known.iter().filter(|(_, name)| reader.reads_picture(name)) {
+            mark.execute((READ_AGAIN, file))?;
+        }
+    }
     transaction.execute(
         "UPDATE documents SET reader = ?1 WHERE problem IS NULL AND (partial OR EXISTS (
              SELECT 1 FROM passages p WHERE p.file_id = documents.file_id AND p.confidence IS NOT NULL))",

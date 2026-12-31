@@ -265,6 +265,7 @@ function SearchSection() {
   const { value } = useSetting("search.contents");
   const { title } = SETTINGS["search.contents"];
   const scans = useSetting("scan.ocr");
+  const photos = useSetting("scan.photos");
   return (
     <>
       <Group
@@ -278,7 +279,7 @@ function SearchSection() {
         <section className="group">
           <h2>Documents</h2>
           <Panel>
-            <Line title={title} detail="Keeps a copy of their text in the index, which is not encrypted">
+            <Line title={title} detail="Includes details of music and videos. The text is kept in the index, which is not encrypted.">
               <Switch
                 label={title}
                 value={value}
@@ -298,9 +299,21 @@ function SearchSection() {
                 />
               </Line>
             )}
+            {value === "on" && texts.scans && scans.value !== "off" && photos.supported && (
+              <Line
+                title={SETTINGS["scan.photos"].title}
+                detail="JPG and PNG, in the same languages. About a second each, so thousands take hours."
+              >
+                <Switch
+                  label={SETTINGS["scan.photos"].title}
+                  value={photos.value}
+                  onChange={(next) => void store.setPhotos(next === "on")}
+                />
+              </Line>
+            )}
             {value === "on" && (
               <Line
-                title={`${formatCount(texts.read, "document")} can be searched`}
+                title={`${formatCount(texts.read, "file")} can be searched`}
                 detail={[
                   texts.partial > 0 && `${formatNumber(texts.partial)} with some text missing.`,
                   texts.problems > 0 && `${formatNumber(texts.problems)} could not be read. See Activity.`,

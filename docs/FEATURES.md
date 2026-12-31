@@ -90,7 +90,7 @@ of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
 - [x] **DOC-02 Text, Markdown and CSV** (MVP, must, DOCS). Common encodings are read correctly. Needs DOC-01.
 - [x] **DOC-03 PDF text with page numbers** (MVP, must, DOCS). Each result names its page. Needs DOC-01.
 - [x] **DOC-04 Word, Excel and PowerPoint** (MVP, must, DOCS). Each result names its section, sheet or slide. Needs DOC-01.
-- [ ] **DOC-05 OCR for images and scanned PDFs** (optional in MVP, should, DOCS). Confidence is stored and shown. Needs DOC-03. Scanned PDFs are read; photos and other pictures are not yet.
+- [x] **DOC-05 OCR for images and scanned PDFs** (optional in MVP, should, DOCS). Confidence is stored and shown. Needs DOC-03. Scanned PDFs, JPG and PNG; other picture formats are not read, and signs inside a scene are usually missed.
 - [x] **DOC-06 Source code and configuration files** (should, DOCS). Searchable; never executed. Needs DOC-02.
 - [x] **DOC-07 Quick preview of text and pages** (should, UI). Shows no active content from the file. Needs SRC-05. Text only: pages are not drawn.
 - [x] **ARC-01 List ZIP contents without extracting** (should, DOCS). Oversized, nested and hostile archives are refused safely. Needs DOC-01.
@@ -128,7 +128,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02.
 - [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01.
 - [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04.
-- [ ] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01.
+- [x] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01. Found as text, such as "3:45"; there is no filter by length.
 - [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05.
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03.
 - [ ] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.

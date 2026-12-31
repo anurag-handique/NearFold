@@ -628,7 +628,7 @@ impl Index {
             let wanted = settings::scan_languages(&transaction)?;
             // Switched off, the text that was found stays.
             if !wanted.is_empty() && wanted != languages {
-                texts::read_scans_again(&transaction)?;
+                texts::read_scans_again(&transaction, self.queue.shared.reader.as_deref())?;
             }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,

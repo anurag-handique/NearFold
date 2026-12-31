@@ -1,4 +1,5 @@
-//! Reads the text of a PDF page by page, with OCR for pages that are only pictures.
+//! Reads the text of a PDF page by page, with OCR for pages that are only pictures. Photos and other
+//! pictures are read the same way, as a document with one page.
 //!
 //! Every file is untrusted, so nothing is parsed in the calling process. [`extract`] starts a small
 //! worker program (`nearfold-extract-pdf`, built by this crate), sends it the file and receives pages
@@ -13,6 +14,7 @@
 
 mod extract;
 mod image;
+mod photo;
 mod platform;
 mod scratch;
 mod tesseract;
@@ -89,7 +91,7 @@ pub enum Problem {
 pub enum Failure {
     /// The file could not be read, or is not an ordinary file.
     Unreadable,
-    /// Not a PDF, or too damaged to open.
+    /// Not a PDF, or not a picture when one was announced, or too damaged to open.
     NotAPdf,
     /// The PDF asks for a password.
     PasswordNeeded,
@@ -111,6 +113,8 @@ pub enum Failure {
 pub struct Options {
     /// Without this, pages that need OCR are reported as [`Problem::NeedsOcr`].
     pub ocr: Option<Ocr>,
+    /// The file is a JPEG or PNG picture instead of a PDF.
+    pub picture: bool,
     pub limits: Limits,
 }
 

@@ -240,6 +240,12 @@ export class Store {
     if (languages !== "off") await this.readDocuments();
   }
 
+  /** Text that was found in photos stays when this is switched off. */
+  async setPhotos(on: boolean): Promise<void> {
+    await this.setSetting("scan.photos", on ? "on" : "off");
+    if (on) await this.readDocuments();
+  }
+
   async pauseOrResume(): Promise<void> {
     const job = this.activeJob;
     if (!job) return;

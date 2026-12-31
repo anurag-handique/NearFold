@@ -104,7 +104,7 @@ pub fn text(items: &[Item]) -> String {
         .iter()
         .filter_map(|item| match item {
             Item::Text(part) => Some(part.text.as_str()),
-            Item::Entry(_) => None,
+            Item::Entry(_) | Item::Media(_) => None,
         })
         .collect();
     texts.join("\n")
@@ -113,7 +113,7 @@ pub fn text(items: &[Item]) -> String {
 pub fn text_bytes(items: &[Item]) -> usize {
     let bytes = |item: &Item| match item {
         Item::Text(part) => part.text.len(),
-        Item::Entry(_) => 0,
+        Item::Entry(_) | Item::Media(_) => 0,
     };
     items.iter().map(bytes).sum()
 }
@@ -121,7 +121,7 @@ pub fn text_bytes(items: &[Item]) -> usize {
 pub fn place_of(item: &Item) -> &Place {
     match item {
         Item::Text(part) => &part.place,
-        Item::Entry(_) => panic!("not text"),
+        Item::Entry(_) | Item::Media(_) => panic!("not text"),
     }
 }
 

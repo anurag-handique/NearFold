@@ -690,6 +690,11 @@ test("scanned pages are read in the languages chosen, and only offered when that
   await user.selectOptions(choice, "English and Hindi");
   await waitFor(() => expect(core.jobs[0]?.kind).toBe("texts"));
   expect(core.settings["scan.ocr"]).toBe("eng+hin");
+  expect(core.settings["scan.photos"]).toBe("off");
+  const jobs = core.jobs.length;
+  await user.click(await screen.findByRole("switch", { name: "Read text in photos" }));
+  await waitFor(() => expect(core.settings["scan.photos"]).toBe("on"));
+  await waitFor(() => expect(core.jobs.length).toBeGreaterThanOrEqual(jobs));
   await expectAccessible();
   await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
   await waitFor(() => expect(screen.queryByRole("combobox", { name: "Read scanned pages" })).toBeNull());

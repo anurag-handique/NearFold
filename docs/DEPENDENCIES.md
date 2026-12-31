@@ -23,6 +23,7 @@ in `Cargo.lock` and `package-lock.json`.
 | @tanstack/react-virtual (stage 1b) | 3.15.6 | MIT | Draws only the visible rows of long lists | Yes |
 | pdf_oxide, only `legacy-crypto` (stage 2) | 0.3.82 | MIT OR Apache-2.0 | PDF text (D-06). `ocr`, `ocr-ort`, `gpu` and `tsa-client` stay off: they bring in a network client | Yes |
 | hayro (stage 2) | 0.10.0 | Apache-2.0 OR MIT; its fonts are from PDFium, under the `LICENSE_FOXIT` file in `hayro-font` | Pictures of PDF pages for OCR (D-06) | Yes |
+| image, `jpeg` and `png` (stage 2, already used by pdf_oxide) | 0.25.10 | MIT OR Apache-2.0 | Opens photos for OCR, in the same separate process | Yes |
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |

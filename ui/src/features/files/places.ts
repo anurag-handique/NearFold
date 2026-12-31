@@ -2,6 +2,8 @@ import type { Place } from "../../bridge/types";
 
 /** Where in a document something is, such as "Page 4". */
 export function placeName({ kind, number, label, confidence }: Place): string {
+  // A photo has no pages.
+  if (kind === "page" && number === null) return "In the picture, and may be wrong";
   const at = number ?? "";
   const place = {
     page: `Page ${at}`,

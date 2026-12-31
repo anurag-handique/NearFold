@@ -23,7 +23,8 @@ import { useResults } from "./use-results";
 const NOT_READ = {
   none: "Pictures of text are not read.",
   off: "Scanned pages are not read. You can switch that on in Settings, under Search.",
-  on: "Photos are not read, only scanned pages in PDFs.",
+  on: "Photos are not read, only scanned pages in PDFs. You can switch that on in Settings, under Search.",
+  photos: "Text in photos can be found when it is large and sharp enough.",
 };
 
 const optionId = (hit: ContentHit) => `hit-${hit.id}`;
@@ -35,7 +36,8 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
   const pane = useSetting("appearance.detailsPane");
   const on = useSetting("search.contents").value === "on";
   const languages = useSetting("scan.ocr").value;
-  const scans = !texts?.scans ? "none" : languages === "off" ? "off" : "on";
+  const photos = useSetting("scan.photos").value === "on";
+  const scans = !texts?.scans ? "none" : languages === "off" ? "off" : photos ? "photos" : "on";
   const narrow = useNarrow();
   const actions = useFileActions();
   const { keys } = useKeys();

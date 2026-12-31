@@ -111,11 +111,15 @@ impl DocumentReader for Worker {
 
     /// The list of files in a ZIP is not text of a document.
     fn reads(&self, name: &str) -> bool {
-        kind_of(name).is_some_and(|kind| kind != Kind::Zip)
+        kind_of(name).is_some_and(|kind| !matches!(kind, Kind::Zip | Kind::Picture))
     }
 
     fn reads_scans(&self) -> bool {
         self.scans.is_some()
+    }
+
+    fn reads_picture(&self, name: &str) -> bool {
+        self.reads_scans() && kind_of(name) == Some(Kind::Picture)
     }
 
     fn read(
@@ -137,10 +141,18 @@ impl DocumentReader for Worker {
         current
             .extractor
             .extract(file, kind, cancel, |item| {
+                if let Item::Media(media) = &item {
+                    sink(description(media));
+                }
                 if let Item::Text(part) = item {
                     pages |= !part.text.is_empty();
+                    let mut place = place(part.place);
+                    // A photo has no pages.
+                    if kind == Kind::Picture {
+                        place.number = None;
+                    }
                     sink(Passage {
-                        place: place(part.place),
+                        place,
                         text: part.text,
                     });
                 }
@@ -190,6 +202,74 @@ fn code(failure: Failure) -> &'static str {
         Failure::NotAvailable => NOT_AVAILABLE,
         Failure::Cancelled => CANCELLED,
         other => other.code(),
+    }
+}
+
+/// What a sound or video file says about itself, as text, so that it is found like any other text.
+fn description(media: &worker::Media) -> Passage {
+    let mut lines = Vec::new();
+    for (what, name) in [
+        ("Title", &media.title),
+        ("Artist", &media.artist),
+        ("Album", &media.album),
+        ("Album artist", &media.album_artist),
+        ("Track", &media.track),
+        ("Genre", &media.genre),
+        ("Date", &media.date),
+    ] {
+        lines.extend(name.as_ref().map(|name| format!("{what}: {}", name.0)));
+    }
+    if let Some(duration) = media.duration {
+        // Rounded, as players show it.
+        let seconds = duration.as_secs() + u64::from(duration.subsec_millis() >= 500);
+        let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+        let about = if media.duration_estimated {
+            "about "
+        } else {
+            ""
+        };
+        lines.push(if hours > 0 {
+            format!("Length: {about}{hours}:{minutes:02}:{seconds:02}")
+        } else {
+            format!("Length: {about}{minutes}:{seconds:02}")
+        });
+    }
+    let mut format = vec![media.format.clone()];
+    if let Some(video) = media.video.first() {
+        format.extend(video.codec.clone());
+        format.extend(
+            video
+                .resolution
+                .map(|(width, height)| format!("{width} × {height}")),
+        );
+    }
+    if let Some(audio) = media.audio.first() {
+        format.extend(audio.codec.clone());
+        format.extend(audio.channels.map(|channels| match channels {
+            1 => "mono".to_owned(),
+            2 => "stereo".to_owned(),
+            more => format!("{more} channels"),
+        }));
+        format.extend(
+            audio
+                .sample_rate
+                .map(|rate| format!("{} kHz", f64::from(rate / 100) / 10.0)),
+        );
+    }
+    lines.push(format!("Format: {}", format.join(", ")));
+    let label = if media.video.is_empty() {
+        "About this recording"
+    } else {
+        "About this video"
+    };
+    Passage {
+        place: Place {
+            kind: PlaceKind::Note,
+            number: None,
+            label: Some(label.to_owned()),
+            confidence: None,
+        },
+        text: lines.join("\n"),
     }
 }
 
@@ -410,7 +490,8 @@ mod tests {
         for file in &files {
             // An empty file has nothing to read, so it is not a problem either.
             if file.bytes.is_empty()
-                || !matches!(kind_of(file.path), Some(kind) if kind != Kind::Zip)
+                || !kind_of(file.path)
+                    .is_some_and(|kind| !matches!(kind, Kind::Zip | Kind::Picture))
             {
                 continue;
             }
@@ -607,8 +688,100 @@ mod tests {
                 .iter()
                 .all(|passage| passage.place.confidence > Some(80.0))
         );
+        // A photo, taken with the phone on its side.
+        assert!(reader.reads_picture("IMG_0412.JPG") && !reader.reads("IMG_0412.JPG"));
+        let photo = File::open(Path::new(scan).with_file_name("photo.jpg")).unwrap();
+        let mut found = Vec::new();
+        let result = reader.read(
+            &photo,
+            "IMG_0412.JPG",
+            &["eng".into()],
+            &AtomicBool::new(false),
+            &mut |passage| found.push(passage),
+        );
+        assert_eq!((result, found.len()), (Ok(true), 1));
+        assert!(found[0].text.contains("Invoice 0412, 14 March 2026"));
+        assert_eq!(found[0].place.number, None);
         reader.rest();
         assert_eq!(fs::read_dir(pages).unwrap().count(), 0);
+    }
+
+    /// Sound and video through the real worker, found by what they say about themselves.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn real_recordings_are_described_and_found() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let samples =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/media-info/tests/fixtures");
+        for name in ["same-size.mp3", "h264-aac.mp4", "vorbis.ogg"] {
+            fs::copy(samples.join(name), folder.join(name)).unwrap();
+        }
+        fs::write(folder.join("empty-promise.mp3"), "not music").unwrap();
+        let engine = open(temp.path());
+        let job = scan(&engine, &folder, JobKind::Texts);
+        assert_eq!((job.state, job.files_seen), (JobState::Completed, 4));
+        let found = |text: &str| {
+            let query = SearchQuery {
+                text: text.into(),
+                ..SearchQuery::default()
+            };
+            let hits = engine.with(|index| index.search_contents(&query)).unwrap();
+            hits.items
+                .into_iter()
+                .map(|hit| (hit.file.name, hit.place.label.unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let video = ("h264-aac.mp4".to_owned(), "About this video".to_owned());
+        assert_eq!(found("H.264"), [video]);
+        let sound = (
+            "same-size.mp3".to_owned(),
+            "About this recording".to_owned(),
+        );
+        assert_eq!(found("mp3"), [sound]);
+        assert_eq!(found("length").len(), 3);
+        let rows = indexed(&engine);
+        let broken = rows.iter().find(|row| row.name == "empty-promise.mp3");
+        let broken = engine
+            .with(|index| index.get_file(broken.unwrap().id))
+            .unwrap();
+        assert!(broken.text.unwrap().problem.is_some());
+    }
+
+    #[test]
+    fn a_description_leaves_out_what_the_file_does_not_say() {
+        let name = |name: &str| Some(worker::Name(name.to_owned()));
+        let song = worker::Media {
+            format: "MP3".into(),
+            duration: Some(Duration::from_millis(225_600)),
+            title: name("Harbour lights"),
+            artist: name("The Example Band"),
+            audio: vec![worker::Audio {
+                codec: None,
+                channels: Some(2),
+                sample_rate: Some(44_100),
+            }],
+            ..worker::Media::default()
+        };
+        assert_eq!(
+            description(&song).text,
+            "Title: Harbour lights\nArtist: The Example Band\nLength: 3:46\nFormat: MP3, stereo, 44.1 kHz"
+        );
+        let film = worker::Media {
+            format: "Matroska".into(),
+            duration: Some(Duration::from_secs(5_405)),
+            duration_estimated: true,
+            video: vec![worker::Video {
+                codec: Some("H.265".into()),
+                resolution: Some((1920, 1080)),
+            }],
+            ..worker::Media::default()
+        };
+        assert_eq!(
+            description(&film).text,
+            "Length: about 1:30:05\nFormat: Matroska, H.265, 1920 × 1080"
+        );
     }
 
     /// The smallest PDF with one line of text.

@@ -36,6 +36,10 @@ impl DocumentReader for Simple {
         true
     }
 
+    fn reads_picture(&self, name: &str) -> bool {
+        name.ends_with(".jpg")
+    }
+
     fn read(
         &self,
         mut file: &File,
@@ -777,6 +781,45 @@ fn scanned_pages_are_read_only_when_chosen_and_nothing_else_is_read_again() {
             .with(|index| index.set_setting("scan.ocr", "eng+--help"))
             .is_err()
     );
+}
+
+#[test]
+fn photos_are_read_only_when_chosen_and_again_in_other_languages() {
+    let (setup, reader) = setup();
+    setup.write("letter.jpg", "SCAN rent");
+    let root = setup.add();
+    setup.scan(&root);
+    let photos = |value: &str| {
+        setup
+            .engine
+            .with(|index| index.set_setting("scan.photos", value))
+            .unwrap();
+    };
+    let read = || reader.documents.load(Ordering::Relaxed);
+    // Neither choice is enough alone, and nothing is said about photos that were not read.
+    photos("on");
+    assert!(update(&setup).is_none());
+    photos("off");
+    choose_languages(&setup, "eng");
+    assert!(update(&setup).is_none());
+    assert_eq!(read(), 0);
+    let file = setup.find("letter").remove(0).id;
+    let details = setup.engine.with(|index| index.get_file(file)).unwrap();
+    assert!(details.text.is_none());
+
+    photos("on");
+    read_documents(&setup);
+    assert_eq!((read(), hits(&setup, "eng rent").len()), (1, 1));
+    choose_languages(&setup, "eng+hin");
+    read_documents(&setup);
+    assert_eq!((read(), hits(&setup, "hin rent").len()), (2, 1));
+    // Switched off, no other photo is read, and what was found stays.
+    photos("off");
+    setup.write("other.jpg", "SCAN rent");
+    setup.scan(&root);
+    choose_languages(&setup, "eng");
+    assert!(update(&setup).is_none());
+    assert_eq!((read(), hits(&setup, "hin rent").len()), (2, 1));
 }
 
 #[test]

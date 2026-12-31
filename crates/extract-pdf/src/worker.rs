@@ -1,6 +1,7 @@
 //! The worker's side. Runs in its own process, so a crash here costs one page at most.
 
 use crate::image::{self, Drawn};
+use crate::photo;
 use crate::platform;
 use crate::scratch;
 use crate::tesseract::{self, Outcome, Place};
@@ -112,6 +113,9 @@ fn serve(request: &Request, bytes: Arc<Vec<u8>>) {
 }
 
 fn read(request: &Request, bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
+    if request.picture {
+        return read_picture(request, &bytes);
+    }
     // Readers accept a header that is not at the very start, so this does too.
     let start = &bytes[..bytes.len().min(1024)];
     if !start.windows(5).any(|window| window == b"%PDF-") {
@@ -161,6 +165,44 @@ fn read(request: &Request, bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
         clean(&mut page, request.limits.page_text_bytes);
         say(&Reply::Part(page));
     }
+    Ok(())
+}
+
+/// A picture is a document with one page.
+fn read_picture(request: &Request, bytes: &[u8]) -> Result<(), Failure> {
+    if request.first_page != 1 || !photo::is_known(bytes) {
+        return Err(Failure::NotAPdf);
+    }
+    let mut page = Page {
+        number: 1,
+        text: String::new(),
+        source: Source::Text,
+        problem: Some(Problem::NeedsOcr),
+    };
+    if let (Some(ocr), Some(scratch)) = (&request.ocr, &request.scratch) {
+        page.problem = None;
+        let drawn = panic::catch_unwind(|| photo::open(bytes, request.limits.memory_bytes))
+            .unwrap_or(Err(Failure::NotAPdf))?;
+        say(&Reply::Opened(1));
+        if let Drawn::Picture(picture) = drawn {
+            let place = Place {
+                scratch,
+                memory_bytes: request.limits.ocr_memory_bytes,
+            };
+            match tesseract::read_photo(ocr, &place, &picture, request.limits.ocr_time) {
+                Outcome::Read { text, confidence } => {
+                    page.text = text;
+                    page.source = Source::Ocr { confidence };
+                }
+                Outcome::Late => page.problem = Some(Problem::TimeLimit),
+                Outcome::Failed => page.problem = Some(Problem::OcrFailed),
+            }
+        }
+    } else {
+        say(&Reply::Opened(1));
+    }
+    clean(&mut page, request.limits.page_text_bytes);
+    say(&Reply::Part(page));
     Ok(())
 }
 

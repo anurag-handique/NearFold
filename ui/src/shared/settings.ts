@@ -110,6 +110,7 @@ export const SETTINGS = {
       ["eng+hin", "English and Hindi"],
     ],
   },
+  "scan.photos": { title: "Read text in photos", fallback: "off", choices: ON_OFF },
   "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },
   "scan.skipHidden": { title: "Skip hidden files", fallback: "on", choices: ON_OFF },

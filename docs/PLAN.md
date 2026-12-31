@@ -3,7 +3,8 @@
 Status, 31 December 2026: stages 0, 1a, 1b and 1c are built and tested on Windows, except that the
 installers have not been tried on a real PC. The rest is a proposal, apart from stage 2: text inside documents is read, searched and
 shown, and what is inside a ZIP file can be listed. Scanned pages in PDFs can be read too, when the person
-switches it on (DOC-05). Photos and documents inside ZIP files are not read yet.
+switches it on, and so can JPG and PNG pictures (DOC-05). Music and videos are found by their titles, length and
+format (DOC-10). Documents inside ZIP files are not read yet.
 [FEATURES.md](FEATURES.md) shows what has been proven.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.
