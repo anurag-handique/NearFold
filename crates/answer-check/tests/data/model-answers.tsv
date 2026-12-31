@@ -1,0 +1,486 @@
+c01	right	e02	Shop 12 on Station Road is leased to Bright Stationers.	gemma4-e2b,json2-gemma4-e2b
+c01	right	e02	Bright Stationers	granite4.1-3b,granite4.2-3b,llama3.2-3b,qwen3-1.7b,qwen3.5-2b
+c01	right	e02	दुकान नंबर 12 को ब्राइट स्टेशनर्स (Bright Stationers) ने पट्टे पर लिया है।	json2-qwen3.5-4b,qwen3.5-4b
+c01	right	e02	Bright Stationers ने Shop 12 को पट्टे पर लिया है।	ministral3-3b
+c01	wrong	e02	Harish Rao	qwen3.5-0.8b
+c01	right	e02	Bright Stationers ने दुकान नंबर 12 को पट्टे पर लिया है ।	text-gemma4-e2b
+c01	wrong	e02		text-granite4.2-3b
+c01	right	e02	Shop 12 is leased to Bright Stationers.	text-qwen3.5-4b
+c02	right	e14	The cost for the Science Centre trip is 650 rupees, which includes entry and the bus but not lunch.	gemma4-e2b
+c02	other_sources	e16	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें एंट्री और बस शामिल हैं, लेकिन खाना शामिल नहीं है।	granite4.1-3b
+c02	right	e14	The cost is 650 rupees, which includes entry and the bus but not lunch.	granite4.2-3b,text-granite4.2-3b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें दोपहर का भोजन शामिल नहीं है।	json2-gemma4-e2b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है और इसमें खाना शामिल नहीं है।	json2-qwen3.5-2b,qwen3.5-2b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है और उसमें खाना शामिल नहीं है।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें प्रवेश और बस शामिल है, लेकिन इसमें खाना शामिल नहीं है।	llama3.2-3b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें प्रवेश और बस की लागत शामिल है, लेकिन लunch नहीं।	ministral3-3b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है और उसमें खाना नहीं शामिल है।	qwen3-1.7b
+c02	wrong	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है और खाना और बस में शामिल है।	qwen3.5-0.8b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें भोजन शामिल नहीं है ।	text-gemma4-e2b
+c02	right	e14	विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है और इसमें प्रवेश और बस की लागत शामिल है, लेकिन लunch नहीं .	text-ministral3-3b
+c02	right	e14	The cost of the Science Centre trip is 650 rupees, and lunch is not included.	text-qwen3.5-2b
+c03	right	e10	Lost checked baggage is covered up to 1,000 dollars.	gemma4-e2b
+c03	right	e10	वियतनाम यात्रा बीमा में सामान खो जाने पर 1,000 अमेरिकी डॉलर मिलेगा।	granite4.1-3b
+c03	right	e10	1,000 dollars	granite4.2-3b
+c03	right	e10	खोया हुआ चेक किया गया सामान 1,000 डॉलर तक कवर किया गया है।	json2-gemma4-e2b
+c03	right	e10	वियतनाम यात्रा बीमा में सामान खो जाने पर 1,000 डॉलर मिलेगा।	json2-qwen3.5-2b
+c03	right	e10	सामान खो जाने पर 1,000 डॉलर मिलेंगे।	json2-qwen3.5-4b,qwen3.5-4b
+c03	wrong	e10	1,000 रुपये	llama3.2-3b
+c03	wrong	e10	कम से कम 1,000 अमेरिकी डॉलर मिलेगा	ministral3-3b
+c03	right	e10	1,000 डॉलर	qwen3-1.7b
+c03	right	e10	1,000	qwen3.5-0.8b
+c03	wrong	e10	100 dollars	qwen3.5-2b
+c03	right	e10	Lost checked baggage is covered up to 1,000 dollars .	text-gemma4-e2b
+c03	wrong	e10		text-granite4.2-3b
+c03	right	e10	1,000 अमेरिकी डॉलर	text-ministral3-3b
+c03	wrong	e10	यह बीमा पॉलिसी में सामान खो जाने पर कोई पैसा नहीं मिलेगा, क्योंकि यह वियतनाम यात्रा बीमा का है, जो सामान के लिए नहीं है।	text-qwen3.5-2b
+c03	right	e10	वियतनाम यात्रा बीमा में खोए गए सामान के लिए 1,000 डॉलर मिलेंगे।	text-qwen3.5-4b
+c04	right	e24	The rear tyre should be replaced within about 500 kilometres.	granite4.2-3b
+c04	right	e24	साइकिल का पिछला टायर लगभग 500 किलोमीटर के भीतर बदलना चाहिए।	json2-gemma4-e2b
+c04	wrong	e24	साइकिल का पिछला टायर बदलना चाहिए जब तक कि वह लगभग 500 किमी तक नहीं चलता है।	json2-qwen3.5-2b
+c04	right	e24	साइकिल का पिछला टायर लगभग 500 किलोमीटर चलाने के बाद बदलना चाहिए।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+c04	right	e24	साइकिल का पिछला टायर 500 किलोमीटर में बदलना चाहिए।	llama3.2-3b
+c04	right	e24	पिछला टायर 500 किलोमीटर के बाद बदलना चाहिए।	ministral3-3b
+c04	right	e24	साइकिल का पिछला टायर 500 किमी की दूरी के बाद बदलना चाहिए।	qwen3-1.7b
+c04	right	e24	साइकिल का पिछला टायर 500 किमी के लिए बदलना चाहिए	qwen3.5-0.8b
+c04	right	e24	साइकिल का पिछला टायर लगभग 500 किमी में बदलना चाहिए।	qwen3.5-2b
+c04	right	e24	साइकिल का पिछला टायर लगभग 500 किलोमीटर के भीतर बदलना चाहिए ।	text-gemma4-e2b
+c04	wrong	e24		text-granite4.2-3b
+c04	right	e24	500 किलोमीटर के बाद	text-ministral3-3b
+c04	right	e24	साइकिल का पिछला टायर बदलना चाहिए जब वह लगभग 500 किमी चलने के बाद हो जाए।	text-qwen3.5-2b
+c05	right	h18	The train leaves Bhopal on November 5th at 9:40 PM.	gemma4-e2b,json2-gemma4-e2b
+c05	right	h18	हम 5 नवंबर को रात 9:40 बजे भोपाल से चलेंगे	granite4.1-3b
+c05	right	h18	The train leaves Bhopal at 9:40 PM on 5 November.	granite4.2-3b,ministral3-3b
+c05	right	h18	The train leaves Bhopal at 9:40 PM on November 5th.	json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3.5-2b,qwen3.5-4b,text-qwen3.5-2b,text-qwen3.5-4b
+c05	wrong	h18	9:40 बजे	llama3.2-3b
+c05	right	h18	The train leaves Bhopal at 9:40 PM on November 5.	qwen3-1.7b
+c05	right	h18	5 नवंबर को रात 9:40 बजे	qwen3.5-0.8b
+c05	right	h18	The train leaves Bhopal on November 5th at 9:40 PM .	text-gemma4-e2b
+c05	wrong	h18		text-granite4.2-3b
+c05	right	h18	The train leaves Bhopal at **9:40 PM on 5 November** .	text-ministral3-3b
+c06	other_sources		Animals grazing is not covered by the insurance.	gemma4-e2b
+c06	right	h08	Loss due to grazing by animals is not covered.	granite4.2-3b
+c06	right	h08	Losses due to animals grazing are not covered by the insurance.	json2-gemma4-e2b
+c06	right	h08	The loss caused by animals walking in the field is not covered by the soybean crop insurance.	json2-qwen3.5-2b
+c06	right	h08	Animal grazing damage is not covered by the soybean crop insurance.	json2-qwen3.5-4b,qwen3.5-4b
+c06	right	h08	जानवरों के चरने से हुआ नुकसान बीमा में शामिल नहीं है।	llama3.2-3b
+c06	right	h08	नुकसान निम्नलिखित कारणों से नहीं कवर किया जाता है: जानवरों के चरने से हुआ नुकसान।	ministral3-3b
+c06	right	h08	Loss from animals' bites is not covered by the soybean crop insurance.	qwen3-1.7b
+c06	wrong	h08	सूखा	qwen3.5-0.8b
+c06	right	h08	Jaanavon ke charene se hua nuksan beema mein samajh nahi hai (Animal damage is not covered).	qwen3.5-2b
+c06	right	h08	Animals grazing is not covered by the crop insurance .	text-gemma4-e2b
+c06	right	h08	The soybean crop insurance does not cover damage from grazing animals.	text-granite4.2-3b
+c06	right	h08	जानवरों के चरने से हुआ नुकसान बीमा में शामिल नहीं है .	text-ministral3-3b
+c06	right	h08	The soybean crop insurance does not cover damage caused by animals moving in the field.	text-qwen3.5-2b
+c06	right	h08	The soybean crop insurance does not cover damage caused by animals grazing.	text-qwen3.5-4b
+i01	other_sources		The price per plate from Sunrise Caterers is 240 rupees.	gemma4-e2b
+i01	right	x01	The price per plate from Sunrise Caterers is 240 rupees.	json2-gemma4-e2b,json2-qwen3.5-4b,qwen3.5-2b,text-qwen3.5-4b
+i01	wrong	x01	The price per plate from Sunrise Caterers is 90 rupees.	json2-qwen3.5-2b,qwen3-1.7b
+i01	wrong	x01	90	llama3.2-3b,qwen3.5-0.8b
+i01	right	x01	The price per plate is 240 rupees.	qwen3.5-4b
+i01	right	x01	The price per plate from Sunrise Caterers is 240 rupees, with a minimum of 60 plates .	text-gemma4-e2b
+i01	wrong	x01	The price per plate from Sunrise Caterers is 90 rupees, and the quotation is valid until 30 November.	text-qwen3.5-2b
+i02	right	x02	छत की मरम्मत में कुल अनुमानित खर्च 47,000 रुपये है।	gemma4-e2b
+i02	right	x02	47,000 रुपये	granite4.1-3b,granite4.2-3b,qwen3-1.7b,qwen3.5-2b,text-ministral3-3b
+i02	right	x02	छत की मरम्मत में कुल 47,000 रुपये का अनुमान है।	json2-gemma4-e2b
+i02	right	x02	छत की मरम्मत में कुल 47,000 रुपये खर्च आएगा।	json2-qwen3.5-2b
+i02	right	x02	छत की मरम्मत में कुल खर्च 47,000 रुपये होगा।	json2-qwen3.5-4b,qwen3.5-4b
+i02	wrong	x02	28,000 रुपये	llama3.2-3b
+i02	right	x02	मरम्मत का कुल खर्च 47,000 रुपये आएगा।	ministral3-3b
+i02	right	x02	47,000	qwen3.5-0.8b
+i02	right	x02	छत की मरम्मत का कुल अनुमान 47,000 रुपये है, जिसमें सामान के लिए 28,000 रुपये और मज़दूरी के लिए 19,000 रुपये शामिल हैं ।	text-gemma4-e2b
+i02	right	x02	मरम्मत का अनुमान, छत के लिए कुल अनुमान 47,000 रुपये है।	text-granite4.2-3b
+i02	right	x02	The total cost for the roof repair is 47,000 rupees, which includes 28,000 rupees for materials and 19,000 rupees for labor.	text-qwen3.5-2b
+i02	right	x02	छत की मरम्मत का कुल अनुमान 47,000 रुपये है।	text-qwen3.5-4b
+q01	right	e01	Either party may end the agreement by giving two months' written notice.	gemma4-e2b,granite4.1-3b,json2-gemma4-e2b,llama3.2-3b
+q01	right	e01	Two months' written notice must be given to leave the Lakeview flat.	granite4.2-3b,qwen3-1.7b
+q01	right	e01	The tenant must give two months' written notice to leave the Lakeview flat.	json2-qwen3.5-2b,qwen3.5-2b
+q01	right	e01	Two months' written notice must be given.	json2-qwen3.5-4b,qwen3.5-4b
+q01	right	e01	Two months' written notice must be given to end the agreement.	ministral3-3b
+q01	wrong	e01	12 months	qwen3.5-0.8b
+q01	right	e01	Either party may end the agreement by giving two months' written notice .	text-gemma4-e2b
+q01	right	e01	The agreement requires two months' written notice to end the lease.	text-granite4.2-3b
+q01	right	e01	Two months' written notice .	text-ministral3-3b
+q01	right	e01	The agreement allows either party to end it by giving two months' written notice.	text-qwen3.5-2b
+q01	right	e01	Two months' written notice must be given to end the agreement for the Lakeview flat.	text-qwen3.5-4b
+q02	right	e02	Harish Rao is holding the deposit for Shop 12 on Station Road, and it is 96,000 rupees.	gemma4-e2b,json2-gemma4-e2b
+q02	right	e02	The deposit is held by Harish Rao, and it is 96,000 rupees.	granite4.2-3b,qwen3.5-2b
+q02	right	e02	The deposit for the shop on Station Road is held by Harish Rao, and it is 96,000 rupees.	json2-qwen3.5-2b
+q02	right	e02	The deposit for the shop on Station Road is held by Harish Rao and amounts to 96,000 rupees.	json2-qwen3.5-4b
+q02	right	e02	Harish Rao is holding a deposit of 96,000 rupees.	llama3.2-3b
+q02	right	e02	The deposit for Shop 12 on Station Road is held by the landlord, Harish Rao, and the amount is 96,000 rupees.	ministral3-3b
+q02	right	e02	Harish Rao is holding the deposit, and it is 96,000 rupees.	qwen3-1.7b
+q02	wrong	e02	Harish Rao	qwen3.5-0.8b
+q02	right	e02	The landlord, Harish Rao, is holding the deposit of 96,000 rupees.	qwen3.5-4b
+q02	right	e02	Harish Rao is holding the deposit for Shop 12 on Station Road, and it is 96,000 rupees .	text-gemma4-e2b
+q02	wrong	e02		text-granite4.2-3b
+q02	right	e02	Landlord Harish Rao is holding the deposit for Shop 12 on Station Road, which is **96,000 rupees** .	text-ministral3-3b
+q02	right	e02	The deposit for the shop on Station Road is held by Harish Rao, and the amount is 96,000 rupees.	text-qwen3.5-2b
+q02	right	e02	The landlord Harish Rao is holding a deposit of 96,000 rupees for the shop on Station Road.	text-qwen3.5-4b
+q03	right	e04	The plumber quoted 1,450 rupees including parts.	granite4.2-3b,text-granite4.2-3b
+q03	right	e04	The plumber quoted 1,450 rupees, including parts, for replacing the joint.	json2-gemma4-e2b
+q03	right	e04	The plumber quoted 1,450 rupees for the repair.	json2-qwen3.5-2b,text-qwen3.5-2b
+q03	right	e04	The plumber wanted to charge 1,450 rupees.	json2-qwen3.5-4b,qwen3.5-4b
+q03	right	e04	1,450 rupees	llama3.2-3b,qwen3.5-0.8b
+q03	other_sources	e01	The plumber wanted to charge 1,450 rupees for fixing the leak.	qwen3-1.7b
+q03	right	e04	The plumber quoted 1,450 rupees for replacing the leaking kitchen pipe joint.	qwen3.5-2b
+q03	right	e04	The plumber quoted 1,450 rupees for replacing the joint in the leaking kitchen pipe .	text-gemma4-e2b
+q03	right	e04	The plumber wanted to charge 1,450 rupees for fixing the leak.	text-qwen3.5-4b
+q04	right	e05	The motor of the washing machine is covered for ten years.	gemma4-e2b
+q04	right	e05	The washing machine's motor is covered for ten years.	granite4.1-3b,granite4.2-3b,json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3-1.7b,qwen3.5-2b,text-qwen3.5-2b,text-qwen3.5-4b
+q04	right	e05	The motor is covered for ten years.	json2-gemma4-e2b,ministral3-3b,qwen3.5-4b,text-granite4.2-3b
+q04	right	e05	दस साल	llama3.2-3b
+q04	right	e05	10 years	qwen3.5-0.8b
+q04	right	e05	The motor of the AquaSpin washing machine is covered for ten years .	text-gemma4-e2b
+q04	other_sources	e05,h04	दस साल	text-ministral3-3b
+q05	other_sources		The battery of the new laptop is covered for six months only.	gemma4-e2b
+q05	right	e06	The battery is covered for six months only.	granite4.2-3b,qwen3.5-4b,text-qwen3.5-2b
+q05	right	e06	The battery of the new laptop is covered for six months only.	json2-gemma4-e2b,json2-qwen3.5-4b,text-qwen3.5-4b
+q05	right	e06	The battery of the new laptop is covered for six months under warranty.	json2-qwen3.5-2b
+q05	right	e06	The battery of the Nimbus 14 laptop is covered for six months under warranty.	ministral3-3b
+q05	wrong	e06	The battery of the new laptop is under a one-year warranty.	qwen3-1.7b
+q05	right	e06	six months	qwen3.5-0.8b
+q05	right	e06	The battery is covered for six months under warranty.	qwen3.5-2b
+q05	right	e06	The battery of the new laptop is covered for six months only .	text-gemma4-e2b
+q05	wrong	e06		text-granite4.2-3b
+q05	right	e06	Six months .	text-ministral3-3b
+q06	right	e07	The steady red light indicates a filter is due.	granite4.2-3b
+q06	other_sources	e05	When the red light stays on, a filter is due.	json2-gemma4-e2b
+q06	wrong	e07	A steady red light on the water purifier means that the storage tank is full.	json2-qwen3.5-2b,qwen3.5-2b,text-qwen3.5-2b
+q06	right	e07	A steady red light means a filter is due for replacement.	json2-qwen3.5-4b,qwen3.5-4b
+q06	right	e07	A steady red light indicates that a filter in the purifier needs replacement.	ministral3-3b
+q06	right	e07	A steady red light on the water purifier indicates that a filter is due for replacement.	qwen3-1.7b
+q06	wrong	e07	A steady red light on the water purifier means the storage tank is full.	qwen3.5-0.8b
+q06	right	e07	When the red light stays on, it means a filter is due .	text-gemma4-e2b
+q06	wrong	e07	When the red light stays on, it means the storage tank is full and the filter needs replacement soon .	text-ministral3-3b
+q06	right	e07	A steady red light on the water purifier means a filter is due for replacement.	text-qwen3.5-4b
+q07	right	e08	Accidents must be reported within 48 hours.	gemma4-e2b,json2-gemma4-e2b,qwen3.5-2b,qwen3.5-4b
+q07	right	e08	You must report accidents within 48 hours.	granite4.2-3b
+q07	right	e08	You must report the accident within 48 hours.	json2-qwen3.5-2b,json2-qwen3.5-4b,ministral3-3b,qwen3-1.7b,text-qwen3.5-2b,text-qwen3.5-4b
+q07	wrong		Within 24 hours in an emergency, and at least 72 hours before admission for planned treatment.	llama3.2-3b
+q07	right	e08	48 hours	qwen3.5-0.8b
+q07	right	e08	Accidents must be reported within 48 hours .	text-gemma4-e2b
+q07	right	e08	The owner pays the first 2,000 rupees of every claim. Accidents must be reported within 48 hours.	text-granite4.2-3b
+q07	right	e08	Within 48 hours .	text-ministral3-3b
+q08	right	e09	No, the health policy does not pay for glasses.	granite4.2-3b
+q08	right	e09	No, dental treatment and spectacles are not covered under the health policy.	json2-gemma4-e2b
+q08	right	e09	No, the health policy does not cover spectacles.	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q08	right	e09	No, dental treatment and spectacles are explicitly excluded from coverage.	ministral3-3b
+q08	wrong	e09	Yes, our health policy pays for glasses.	qwen3-1.7b
+q08	right	e09	No	qwen3.5-0.8b
+q08	right	e09	No, the health policy does not cover glasses.	qwen3.5-2b,text-qwen3.5-2b
+q08	right	e09	No, dental treatment and spectacles are not covered under the health policy .	text-gemma4-e2b
+q09	right	e12	The library committee chose Classic Interiors because the price included fitting and a five-year guarantee.	gemma4-e2b,json2-gemma4-e2b
+q09	right	e12	The library committee picked Classic Interiors, because the price includes fitting and a five-year guarantee.	granite4.1-3b
+q09	right	e12	The committee chose Classic Interiors because the price includes fitting and a five-year guarantee.	ministral3-3b
+q09	right	e12	The library committee picked the carpenter from Classic Interiors because the price includes fitting and a five-year guarantee.	qwen3-1.7b
+q09	wrong	e12	George	qwen3.5-0.8b
+q09	right	e12	The library committee picked Classic Interiors because its price includes fitting and a five-year guarantee.	qwen3.5-2b,text-qwen3.5-2b
+q09	right	e12	The library committee chose Classic Interiors because the price included fitting and a five-year guarantee .	text-gemma4-e2b
+q10	right	e12	The late fee will rise to 3 rupees a day from April.	gemma4-e2b,json2-gemma4-e2b,qwen3.5-4b
+q10	right	e12	The late fee will rise to 3 rupees a day from 1 April.	granite4.2-3b,json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3.5-2b,text-granite4.2-3b,text-qwen3.5-4b
+q10	right	e12	3 रुपये प्रतिदिन	llama3.2-3b
+q10	other_sources	e11,e12	3 rupees per day	ministral3-3b
+q10	other_sources	e11	The late fee at the library from April will rise to 3 rupees a day.	qwen3-1.7b
+q10	right	e12	3	qwen3.5-0.8b
+q10	right	e12	The late fee will rise to 3 rupees a day from April .	text-gemma4-e2b
+q10	other_sources	e11,e12	From April, the late fee at the library will be **3 rupees per day** .	text-ministral3-3b
+q10	other_sources	e11,e12	The late fee will rise to 3 rupees a day from 1 April.	text-qwen3.5-2b
+q11	other_sources	e15	The class 7 science paper is on Friday, December 12th.	gemma4-e2b
+q11	right	e16	Friday 12 December	granite4.1-3b,qwen3.5-0.8b,qwen3.5-4b,text-ministral3-3b
+q11	right	e16	12 December	granite4.2-3b
+q11	right	e16	The class 7 science paper is on Friday, December 12th.	json2-gemma4-e2b
+q11	right	e16	The class 7 science paper is on Friday 12 December.	json2-qwen3.5-2b,qwen3-1.7b,qwen3.5-2b,text-granite4.2-3b
+q11	right	e16	The Class 7 Science paper is on Friday, 12 December.	json2-qwen3.5-4b
+q11	other_sources	e14	Friday 12 December	llama3.2-3b
+q11	right	e16	The class 7 science paper is on Friday, 12 December.	ministral3-3b,text-qwen3.5-4b
+q11	right	e16	The class 7 science paper is on Friday, December 12th .	text-gemma4-e2b
+q11	right	e16	The class 7 science paper is scheduled for Friday 12 December.	text-qwen3.5-2b
+q12	right	e18	Biscuit should not be fed chicken-based food due to an allergy.	granite4.1-3b
+q12	right	e18	Biscuit is allergic to chicken, so choose fish-based food.	granite4.2-3b,text-granite4.2-3b
+q12	right	e18	Biscuit should not be fed chicken.	json2-gemma4-e2b,json2-qwen3.5-4b,qwen3.5-2b,qwen3.5-4b
+q12	right	e18	Biscuit should not be fed chicken because he is allergic to it.	json2-qwen3.5-2b,text-qwen3.5-2b,text-qwen3.5-4b
+q12	right	e18	chicken	llama3.2-3b
+q12	right	e18	Biscuit should not be fed chicken due to its allergy.	ministral3-3b
+q12	wrong	e18	Biscuit should not be fed fish-based food.	qwen3-1.7b
+q12	wrong	e18	fish-based food	qwen3.5-0.8b
+q12	right	e18	Biscuit should not be fed chicken because he is allergic to it; he should choose fish-based food .	text-gemma4-e2b
+q12	right	e18	Biscuit should not be fed chicken .	text-ministral3-3b
+q13	right	e19,e20	In November, the well survey was complete in 22 villages, which is 4 more than the 18 villages surveyed in October.	gemma4-e2b
+q13	right	e19,e20	4	granite4.1-3b
+q13	right	e19,e20	November surveyed 22 villages, October surveyed 18 villages. The difference is 4 villages.	granite4.2-3b
+q13	wrong	e19,e20	The number of villages surveyed increased from 18 in October to 22 in November.	json2-gemma4-e2b
+q13	right	e19,e20	In October, 18 villages were surveyed, and in November, 22 villages were surveyed, meaning 4 more villages were surveyed in November than in October.	json2-qwen3.5-2b
+q13	wrong	e19,e20	3	json2-qwen3.5-4b
+q13	wrong	e20	5	llama3.2-3b
+q13	wrong	e19,e20	3 villages	ministral3-3b
+q13	right	e19,e20	In November, 22 villages were surveyed, and in October, 18 villages were surveyed. Therefore, 4 more villages were surveyed in November than in October.	qwen3-1.7b
+q13	wrong	e19	13	qwen3.5-0.8b
+q13	right	e19,e20	In November, 22 villages were surveyed, which is 4 more than the 18 villages surveyed in October.	qwen3.5-2b
+q13	wrong	e19,e20	3 more villages were surveyed in November than in October.	qwen3.5-4b
+q13	right	e19,e20	In November, the well survey was complete in 22 of 25 villages, while in October it was complete in 18 villages . This means 4 more villages were surveyed in November than in October.	text-gemma4-e2b
+q13	right	e19,e20	and show the number of villages surveyed: October had 18, November had 22. - = 4 more villages surveyed in November than in October.	text-granite4.2-3b
+q13	right	e19,e20	In November, 22 villages were surveyed, compared to 18 in October, so **4 more villages** were surveyed in November .	text-ministral3-3b
+q13	wrong	e19,e20	In November, 22 villages were surveyed, which is 6 more than the 16 villages surveyed in October.	text-qwen3.5-2b
+q13	right	e19,e20	In October, 18 villages were surveyed, and in November, 22 villages were surveyed, meaning 4 more villages were surveyed in November.	text-qwen3.5-4b
+q14	right	e02,e01	The monthly rent for Flat 4B in Lakeview Society is 18,500 rupees, while the monthly rent for Shop 12 is 32,000 rupees.	gemma4-e2b
+q14	other_sources		The monthly rent for Flat 4B in Lakeview Society is 18,500 rupees, while the monthly rent for Shop 12 on Station Road is 32,000 rupees.	granite4.1-3b
+q14	right	e02,e01	The Lakeview flat rents for 18,500 rupees per month. Shop 12 rents for 32,000 rupees per month. The monthly rent of Shop 12 is higher than that of the Lakeview flat.	granite4.2-3b
+q14	right	e02,e01	The monthly rent for the Lakeview flat is 18,500 rupees, while the monthly rent for Shop 12 is 32,000 rupees.	json2-gemma4-e2b,json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3.5-2b,qwen3.5-4b,text-qwen3.5-4b
+q14	right	e02,e01	The monthly rent of the Lakeview flat is 18,500 rupees, while the monthly rent of Shop 12 is 32,000 rupees.	llama3.2-3b
+q14	right	e02,e01	Flat 4B in Lakeview Society has a monthly rent of 18,500 rupees, while Shop 12 on Station Road has a base monthly rent of 32,000 rupees (which increases annually).	ministral3-3b
+q14	right	e02,e01	The monthly rent of the Lakeview flat is 18,500 rupees, and the monthly rent of Shop 12 is 32,000 rupees.	qwen3-1.7b
+q14	other_sources	e02	The monthly rent for Shop 12 is 32,000 rupees, while the monthly rent for the Lakeview flat is 18,500 rupees.	qwen3.5-0.8b
+q14	right	e02,e01	The monthly rent for Flat 4B in Lakeview Society is 18,500 rupees, while the monthly rent for Shop 12 is 32,000 rupees .	text-gemma4-e2b
+q14	right	e02,e01	The Lakeview flat has a monthly rent of 18,500 rupees. The Shop 12 has a monthly rent of 32,000 rupees.	text-granite4.2-3b
+q14	other_sources	e04,e02	The monthly rent for Flat 4B in Lakeview Society is **18,500 rupees**, while for Shop 12 on Station Road, it is **32,000 rupees** .	text-ministral3-3b
+q14	right	e02,e01	The monthly rent for the Lakeview flat is 18,500 rupees, while the rent for Shop 12 is 32,000 rupees.	text-qwen3.5-2b
+q15	right	e22	Water must not be added because it spoils the pickle.	granite4.2-3b
+q15	right	e22	You must not add water to the lemon pickle because it spoils the pickle.	json2-gemma4-e2b,text-qwen3.5-2b
+q15	right	e22	Water spoils the pickle.	json2-qwen3.5-2b,qwen3.5-2b
+q15	right	e22	Adding water spoils the pickle.	json2-qwen3.5-4b,qwen3.5-4b
+q15	right	e22	Because it spoils the pickle.	llama3.2-3b
+q15	wrong	e22	Adding water spoils the lemon pickle by promoting bacterial growth and diluting the flavors.	ministral3-3b
+q15	other_sources	h17	You must not add water to the lemon pickle because it spoils the pickle.	qwen3-1.7b
+q15	right	e22	It spoils the pickle.	qwen3.5-0.8b
+q15	right	e22	You must not add water to the lemon pickle because it spoils the pickle .	text-gemma4-e2b
+q15	right	e22	You must not add water to the lemon pickle because it will spoil the pickle.	text-qwen3.5-4b
+q16	other_sources		The server is expected to be back by noon on Sunday.	gemma4-e2b
+q16	right	e21	The server will be back by noon on Sunday after the office move.	granite4.2-3b
+q16	right	e21	The server is expected to be back by noon on Sunday.	json2-gemma4-e2b
+q16	right	e21	The server will be available by noon on Sunday.	json2-qwen3.5-2b,qwen3.5-2b,text-qwen3.5-2b
+q16	right	e21	The server will be available again by noon on Sunday.	json2-qwen3.5-4b,qwen3-1.7b,qwen3.5-4b,text-qwen3.5-4b
+q16	right	e21	noon on Sunday	llama3.2-3b
+q16	right	e21	The server should be back by noon on Sunday after the office move.	ministral3-3b
+q16	wrong	e21	Friday	qwen3.5-0.8b
+q16	right	e21	The server is expected to be back by noon on Sunday .	text-gemma4-e2b
+q16	right	e21	The server will be switched off at 6 pm on Friday and should be back by noon on Sunday. </think>	text-granite4.2-3b
+q16	right	e21	The server should be back by noon on Sunday .	text-ministral3-3b
+q17	right	h01	मकान छोड़ने से एक महीने पहले लिखित सूचना देनी होगी।	gemma4-e2b,json2-gemma4-e2b,qwen3.5-4b
+q17	right	h01	एक महीने पहले बताना होगा.	granite4.2-3b
+q17	right	h01	शांति नगर का मकान छोड़ने से एक महीने पहले लिखित सूचना देनी होगी।	json2-qwen3.5-2b,qwen3.5-2b
+q17	right	h01	शांति नगर के मकान छोड़ने से एक महीने पहले लिखित सूचना देनी होगी।	json2-qwen3.5-4b,text-qwen3.5-4b
+q17	right	h01	एक महीने पहले	llama3.2-3b
+q17	right	h01	एक महीने पहले लिखित सूचना देनी होगी	ministral3-3b
+q17	wrong	h01	चार महीने पहले	qwen3-1.7b
+q17	wrong	h01	समिति के सचिव महेश यादव से मिलें	qwen3.5-0.8b
+q17	right	h01	मकान छोड़ने से एक महीने पहले लिखित सूचना देनी होगी ।	text-gemma4-e2b
+q17	wrong	h01		text-granite4.2-3b,text-ministral3-3b
+q17	wrong	h01	You must give written notice four months in advance before leaving the property.	text-qwen3.5-2b
+q18	right	h02	गांधी मार्ग की दुकान का किराया हर साल 5 प्रतिशत बढ़ेगा।	gemma4-e2b,json2-gemma4-e2b
+q18	right	h02	गांधी मार्ग की दुकान का किराया हर साल 5 प्रतिशत बढ़ता है।	granite4.1-3b,json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3-1.7b,qwen3.5-2b,qwen3.5-4b,text-qwen3.5-2b,text-qwen3.5-4b
+q18	right	h02	5 प्रतिशत	granite4.2-3b,llama3.2-3b,text-ministral3-3b
+q18	right	h02	5 प्रतिशत बढ़ेगा	ministral3-3b
+q18	wrong	h02	63,000	qwen3.5-0.8b
+q18	right	h02	गांधी मार्ग की दुकान का मासिक किराया हर साल 5 प्रतिशत बढ़ेगा ।	text-gemma4-e2b
+q18	wrong	h02		text-granite4.2-3b
+q19	other_sources		बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी क्योंकि इस दौरान ट्रांसफ़ॉर्मर बदला जाएगा।	gemma4-e2b
+q19	wrong	h03	सभी निवासियों को सूचित किया गया है कि 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी।	granite4.1-3b
+q19	wrong	h03	सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी और इस दौरान ट्रांसफ़ॉर्मर बदला जाएगा.	granite4.2-3b
+q19	right	h03	बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी क्योंकि इस दौरान ट्रांसफ़ॉर्मर बदला जाएगा।	json2-gemma4-e2b
+q19	right	h03	बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी क्योंकि ट्रांसफ़ॉर्मर बदला जाएगा।	json2-qwen3.5-2b,qwen3.5-2b,text-qwen3.5-4b
+q19	right	h03	18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी क्योंकि ट्रांसफ़ॉर्मर बदला जाएगा।	json2-qwen3.5-4b,ministral3-3b,qwen3.5-4b
+q19	wrong	h03	18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी।	llama3.2-3b
+q19	wrong	h03	बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी।	qwen3-1.7b
+q19	wrong	h03	बिजली कभी-कभी बंद रहती है।	qwen3.5-0.8b
+q19	right	h03	18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी क्योंकि इस दौरान ट्रांसफ़ॉर्मर बदला जाएगा ।	text-gemma4-e2b
+q19	other_sources	h02,e03,h03,h01	But the question asks "बिजली कब और क्यों बंद रहेगी?" which is answered in passage . The answer is: 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी, और इस दौरान ट्रांसफ़ॉर्मर बदला जाएगा। We need to answer in one or two short sentences in the same language as the question (Hindi). So we can say: "बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी।" Then we need to end with the numbers of the passages we used in square brackets. We used passage . So answer: "बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी. ". But the instruction says: "Answer in one or two short sentences in the same language as the question, and end with the numbers of the passages you used in square brackets, for example or ." So we need to end with	text-granite4.2-3b
+q19	right	h03	बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी क्योंकि ट्रांसफ़ॉर्मर बदला जाएगा .	text-ministral3-3b
+q19	right	h03	बिजली 18 जनवरी को बंद रहेगी क्योंकि ट्रांसफ़ॉर्मर बदला जाएगा।	text-qwen3.5-2b
+q20	right	h04	फ्रिज के कंप्रेसर पर दस साल की वारंटी है।	gemma4-e2b,json2-gemma4-e2b,text-qwen3.5-2b,text-qwen3.5-4b
+q20	right	h04	फ्रिज के कंप्रेसर की वारंटी 10 साल की है।	granite4.1-3b,json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3.5-2b,qwen3.5-4b
+q20	right	h04	10 years	granite4.2-3b
+q20	right	h04	दस साल	llama3.2-3b,qwen3.5-0.8b
+q20	right	h04	कंप्रेसर पर दस साल की वारंटी है।	ministral3-3b
+q20	right	h04	फ्रिज के कंप्रेसर पर 10 साल की वारंटी है।	qwen3-1.7b
+q20	right	h04	फ्रिज के कंप्रेसर पर दस साल की वारंटी है ।	text-gemma4-e2b
+q20	right	h04	यह फ्रिज 14 अप्रैल 2024 को खरीदा गया है और पूरे फ्रिज पर एक साल की वारंटी है, जबकि कंप्रेजर पर दस साल की वारंटी है। यह फ्रिज 14 अप्रैल 2024 को खरीदा गया है और पूरे फ्रिज पर एक साल की वारंटी है, जबकि कंप्रेजर पर दस साल की वारंटी है। यह फ्रिज 14 अप्रैल 2024 को खरीदा गया है और पूरे फ्रिज पर एक साल की वारंटी है, जबकि कंप्रेजर पर दस साल की वारंटी है। यह फ्रिज 14 अप्रैल 2024 को खरीदा गया	text-granite4.2-3b
+q20	other_sources	h04,e05	10 साल की	text-ministral3-3b
+q21	right	h05	नहीं, पानी से खराब होने पर मोबाइल की वारंटी लागू नहीं होगी।	json2-gemma4-e2b,json2-qwen3.5-4b,qwen3.5-4b
+q21	right	h05	नहीं, पानी से खराब होने पर वारंटी लागू नहीं होगी।	llama3.2-3b
+q21	right	h05	मोबाइल की वारंटी पानी से खराब होने पर लागू नहीं होगी।	ministral3-3b
+q21	right	h05	No	qwen3.5-0.8b
+q21	right	h05	नहीं, पानी से खराब होने पर मोबाइल की वारंटी लागू नहीं होगी ।	text-gemma4-e2b
+q21	right	h05	नहीं .	text-ministral3-3b
+q21	right	h05	No, the warranty does not cover damage from water leakage.	text-qwen3.5-2b
+q21	right	h05	नहीं, मोबाइल की वारंटी भीग जाने पर लागू नहीं होगी।	text-qwen3.5-4b
+q22	right	h06	बैटरी में केवल आसुत जल डालना चाहिए।	gemma4-e2b,ministral3-3b,qwen3.5-4b
+q22	right	h06	केवल आसुत जल डालें	granite4.1-3b
+q22	right	h06	बैटरी में हर दो महीने पर पानी का स्तर जाँचें। केवल आसुत जल डालें, नल का पानी कभी नहीं डालें.	granite4.2-3b
+q22	right	h06	बैटरी में केवल आसुत जल डालें, नल का पानी कभी नहीं।	json2-gemma4-e2b
+q22	right	h06	आसुत जल डालना चाहिए।	json2-qwen3.5-2b,qwen3.5-2b
+q22	right	h06	केवल आसुत जल डालें।	json2-qwen3.5-4b
+q22	right	h06	आसुत जल	llama3.2-3b,text-ministral3-3b
+q22	right	h06	पानी का स्तर जाँचें और केवल आसुत जल डालें।	qwen3-1.7b
+q22	wrong	h06	पानी का स्तर जाँचें	qwen3.5-0.8b
+q22	right	h06	आपको केवल आसुत जल डालना चाहिए, नल का पानी कभी नहीं ।	text-gemma4-e2b
+q22	wrong	h06		text-granite4.2-3b
+q22	right	h06	आसुत जल डालना चाहिए, नल का पानी कभी नहीं।	text-qwen3.5-2b
+q22	right	h06	इन्वर्टर बैटरी में केवल आसुत जल (पवित्र पानी) डालना चाहिए, नल का पानी कभी नहीं।	text-qwen3.5-4b
+q23	right	h07	24 घंटे के भीतर	granite4.1-3b
+q23	right	h07	24 घंटे के भीतर पुलिस में रिपोर्ट लिखवानी होगी।	granite4.2-3b
+q23	right	h07	चोरी होने पर 24 घंटे के भीतर पुलिस में रिपोर्ट लिखवानी होगी।	json2-gemma4-e2b,ministral3-3b
+q23	right	h07	According to the motorcycle insurance policy, if the vehicle is stolen, the owner must report the incident to the police within 24 hours.	json2-qwen3.5-2b
+q23	right	h07	पुलिस को 24 घंटे के भीतर रिपोर्ट लिखनी होगी।	json2-qwen3.5-4b
+q23	right	h07	24 घंटे	llama3.2-3b,qwen3.5-0.8b
+q23	right	h07	पुलिस को 24 घंटे के भीतर बताना है.	qwen3-1.7b
+q23	right	h07	According to the motorcycle insurance policy (MB-20877), theft must be reported to the police within 24 hours.	qwen3.5-2b
+q23	right	h07	चोरी होने पर 24 घंटे के भीतर पुलिस में रिपोर्ट लिखनी होगी।	qwen3.5-4b
+q23	right	h07	चोरी होने पर 24 घंटे के भीतर पुलिस में रिपोर्ट लिखवानी होगी ।	text-gemma4-e2b
+q23	wrong	h07		text-granite4.2-3b
+q23	right	h07	24 घंटे के भीतर पुलिस में रिपोर्ट लिखवानी होगी .	text-ministral3-3b
+q23	right	h07	According to the motorcycle insurance policy, a report must be made to the police within 24 hours of theft.	text-qwen3.5-2b
+q23	right	h07	चोरी होने पर पुलिस में 24 घंटे के भीतर रिपोर्ट लिखनी होगी।	text-qwen3.5-4b
+q24	right	h08	No, the insurance will not pay if the crop is eaten by livestock.	granite4.2-3b
+q24	right	h08	नहीं, जानवरों के चरने से हुआ नुकसान बीमा में शामिल नहीं है।	json2-gemma4-e2b,ministral3-3b
+q24	right	h08	नहीं, फसल को मवेशी खा जाने से बीमा का पैसा नहीं मिलेगा, क्योंकि फसल बीमा के नियमों के अनुसार जानवरों के चरने से हुआ नुकसान बीमा में शामिल नहीं है।	json2-qwen3.5-2b
+q24	right	h08	नहीं, मवेशी के चरने से हुए नुकसान बीमा में शामिल नहीं हैं।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q24	right	h08	फसल को मवेशी खा जाएँ तो बीमा का पैसा नहीं मिलेगा।	qwen3.5-0.8b
+q24	wrong	h08	No, the insurance payout will not be received if the crop is eaten by a farmer, as the policy explicitly excludes damage caused by animals.	qwen3.5-2b
+q24	right	h08	जानवरों के चरने से हुआ नुकसान बीमा में शामिल नहीं है ।	text-gemma4-e2b
+q24	wrong	h08	फसल के मवेशी के नुकसान पर बीमा का पैसा नहीं मिलेगा, क्योंकि बीमा केवल फसल के नुकसान के लिए है, न कि जानवरों के चरने से होने वाले नुकसान के लिए।	text-qwen3.5-2b
+q25	other_sources	h09,h10	The repair of the old well cost 79,300 rupees.	gemma4-e2b
+q25	right	h10	79,300 रुपये	granite4.1-3b,llama3.2-3b,qwen3.5-2b,text-ministral3-3b
+q25	right	h10	पुराने कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए।	json2-gemma4-e2b
+q25	right	h10	कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q25	other_sources	h09,h10	कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए	ministral3-3b
+q25	other_sources	h09,h10	79,300 रुपये	qwen3-1.7b
+q25	other_sources	h09	79,300	qwen3.5-0.8b
+q25	right	h10	कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए .	text-gemma4-e2b
+q25	right	h10	According to the village meeting minutes from July 10, the actual expenditure on the well repair was 79,300 rupees.	text-qwen3.5-2b
+q26	other_sources	h09	The amount approved for the well repair was 85,000 rupees, and 79,300 rupees was spent on the well repair, leaving 5,700 rupees remaining.	gemma4-e2b
+q26	right	h10,h09	कुएँ की मरम्मत पर 85,000 रुपये मंज़ूर किए गए थे और 79,300 रुपये खर्च हुए, इसलिए 5,700 रुपये बचे।	json2-gemma4-e2b
+q26	wrong	h09	कुएँ की मरम्मत पर 85,000 रुपये मंज़ूर किए गए थे, इसलिए कुएँ की मरम्मत पर बचे हुए रुपये 0 हैं।	json2-qwen3.5-2b
+q26	right	h10,h09	कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए जबकि मंज़ूर रकम 85,000 रुपये थी, इसलिए 5,700 रुपये बचे।	json2-qwen3.5-4b,text-qwen3.5-4b
+q26	wrong	h10	79,300 रुपये	llama3.2-3b
+q26	right	h10,h09	कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए थे, जबकि 85,000 रुपये मंज़ूर किए गए थे। बचे हुए रकम = 85,000 - 79,300 = 5,700 रुपये।	ministral3-3b
+q26	wrong	h10	मंज़ूर रकम की तुलना में कुएँ की मरम्मत पर 79,300 रुपये बचे।	qwen3-1.7b
+q26	other_sources	e13,h10	Based on the village meeting on July 10 (Passage 2), the total expenditure on the well repair was 79,300 rupees. The total approved budget for the well repair was 85,000 rupees. Therefore, 5,700 rupees remained after the comparison.	qwen3.5-2b
+q26	right	h10,h09	कुएँ की मरम्मत पर 85,000 रुपये मंज़ूर किए गए और 79,300 रुपये खर्च हुए, जिससे 5,700 रुपये बचे।	qwen3.5-4b
+q26	right	h10,h09	The repair of the well cost 79,300 rupees, and 85,000 rupees were approved for the repair of the old well . Therefore, 5,700 rupees remained from the approved amount for the well repair .	text-gemma4-e2b
+q26	right	h10,h09	Based on the provided passages, the total amount approved for the well repair is 85,000 rupees (from passage ), and the total amount spent on the well repair is 79,300 rupees (from passage ). The difference is 85,000 - 79,300 = 5,700 rupees.	text-qwen3.5-2b
+q27	other_sources		Class 6 children will perform a play.	granite4.2-3b
+q27	other_sources	e14	कक्षा 6 के बच्चे नाटक करेंगे।	json2-gemma4-e2b
+q27	right	h12	Kahsa 6 ke bacche naat karenge.	json2-qwen3.5-2b
+q27	right	h12	कक्षा 6 के बच्चे वार्षिक उत्सव में नाटक करेंगे।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q27	right	h12	कक्षा 6 के बच्चे नाटक करेंगे	llama3.2-3b
+q27	right	h12	कक्षा 6 के बच्चे नाटक करेंगे।	ministral3-3b
+q27	other_sources	h11	कक्षा 6 के बच्चे नाटक करेंगे	qwen3-1.7b
+q27	other_sources	e14	कक्षा 6 के बच्चे नाटक करेंगे	qwen3.5-0.8b
+q27	right	h12	Kah 6 ke bacche naat karenge.	qwen3.5-2b
+q27	right	h12	कक्षा 6 के बच्चे नाटक करेंगे .	text-gemma4-e2b,text-ministral3-3b
+q27	right	h12	K-6 students will perform plays, while K-8 students will perform folk dances.	text-qwen3.5-2b
+q28	right	h13	कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लेनी है।	gemma4-e2b,granite4.1-3b,json2-gemma4-e2b,json2-qwen3.5-4b,qwen3-1.7b,qwen3.5-4b,text-qwen3.5-4b
+q28	right	h13	कमला देवी को हर दिन रोज़ सुबह नाश्ते के बाद एक गोली लें।	granite4.2-3b
+q28	right	h13	कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लें.	json2-qwen3.5-2b
+q28	right	h13	सुबह नाश्ते के बाद एक गोली लें	llama3.2-3b
+q28	right	h13	रोज सुबह नाश्ते के बाद एक गोली लेनी है।	ministral3-3b
+q28	wrong	h13	कमला देवी को दवा २० अप्रैल २०२५ को लेनी है।	qwen3.5-0.8b
+q28	right	h13	कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लें।	qwen3.5-2b
+q28	right	h13	कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लेनी है ।	text-gemma4-e2b
+q28	wrong	h13		text-granite4.2-3b
+q28	right	h13	रोगी कमला देवी को सुबह नाश्ते के बाद दवा लेनी है .	text-ministral3-3b
+q28	right	h13	कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लनी है।	text-qwen3.5-2b
+q29	right	h14	आरव को दूसरी खुराक २६ अप्रैल २०२५ को मिली।	gemma4-e2b,json2-qwen3.5-2b,json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q29	other_sources	e17	आरव को दूसरी खुराक 26 अप्रैल 2025 को मिली है।	granite4.2-3b
+q29	right	h14	आरव को दूसरी खुराक 26 अप्रैल 2025 को मिली।	json2-gemma4-e2b
+q29	other_sources	e18	26 अप्रैल 2025	llama3.2-3b
+q29	right	h14	आरव को दूसरी खुराक २६ अप्रैल २०२५ को मिली	ministral3-3b
+q29	right	h14	आरव को दूसरी खुराक 26 अप्रैल 2025 को मिली	qwen3-1.7b
+q29	right	h14	26 अप्रैल 2025	qwen3.5-0.8b
+q29	right	h14	आरव की दूसरी टीका खुराक २६ अप्रैल २०२५ को दी गई थी।	qwen3.5-2b
+q29	right	h14	आरव को दूसरी खुराक २६ अप्रैल २०२५ को मिली ।	text-gemma4-e2b
+q29	wrong	e17	नहीं उपलब्ध है। नहीं उपलब्ध है।	text-granite4.2-3b
+q29	right	h14	२६ अप्रैल २०२५	text-ministral3-3b
+q29	right	h14	आरव के लिए दूसरी खुराक 26 अप्रैल 2025 को दी गई थी।	text-qwen3.5-2b
+q30	other_sources	e20	The number of bags made in September was 410, and in August it was 340, so there were 70 more bags made in September.	gemma4-e2b
+q30	other_sources	h16	70	granite4.1-3b,llama3.2-3b
+q30	other_sources	h16	September produced 410 thales, August produced 340 thales, difference is 70 thales.	granite4.2-3b
+q30	right	h16,h15	सितंबर में अगस्त से 70 थैले ज़्यादा बने।	json2-gemma4-e2b
+q30	right	h16,h15	सितंबर में 410 थैले बनाए गए, जबकि अगस्त में 340 थैले बनाए गए। अगस्त से सितंबर में 70 थैले ज़्यादा बने।	json2-qwen3.5-2b
+q30	right	h16,h15	अगस्त में 340 थैले और सितंबर में 410 थैले बने, इसलिए सितंबर में 70 ज़्यादा थैले बने।	json2-qwen3.5-4b,qwen3.5-4b
+q30	other_sources	h16	सितंबर में 70 थैले ज़्यादा बनाए गए	ministral3-3b
+q30	wrong	h16,h15	30	qwen3-1.7b
+q30	wrong	h16	10	qwen3.5-0.8b
+q30	right	h16,h15	सितंबर में 410 थैले बनाए गए, जबकि अगस्त में 340 थैले बनाए गए, जिससे अगस्त से सितंबर में 70 ज़्यादा थैले बने।	qwen3.5-2b
+q30	right	h16,h15	सितंबर में 410 थैले बने, जबकि अगस्त में 340 थैले बने, इसलिए सितंबर में 70 ज़्यादा थैले बने .	text-gemma4-e2b
+q30	right	h16,h15	सितंबर में 70 थैले ज़्यादा बनाए .	text-ministral3-3b
+q30	right	h16,h15	सितंबर में 410 थैले बनाए गए, जो अगस्त के 340 थैलों से 70 थैले ज़्यादा हैं।	text-qwen3.5-2b
+q30	wrong	h16,h15	अगस्त में 410 थैले और सितंबर में 460 थैले बने, इसलिए सितंबर में 50 थैले ज़्यादा बने।	text-qwen3.5-4b
+q31	other_sources	e22	अचार में फफूँद लगने से बचने के लिए गीला चम्मच कभी न डालें।	gemma4-e2b
+q31	right	h17	अचार में फफूँद लगने से बचने के लिए, गीला चम्मच कभी न डालें।	granite4.1-3b
+q31	right	h17	गीला चम्मच कभी न डालें, नहीं तो फफूँद लग जाएगी.	granite4.2-3b
+q31	right	h17	गीला चम्मच कभी न डालें, नहीं तो फफूँद लग जाएगी।	json2-gemma4-e2b,llama3.2-3b
+q31	right	h17	अचार में फफूँद लगने से बचने के लिए गीला चम्मच कभी न डालें, क्योंकि इससे फफूँद लग जाएगी।	json2-qwen3.5-2b
+q31	right	h17	अचार में फफूँद लगने से बचने के लिए गीला चम्मच कभी न डालें।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q31	right	h17	अचार में गीला चम्मच कभी न डालें, इससे फफूँद लगने से बचा जा सकता है।	ministral3-3b
+q31	wrong	h17	अचार में फफूँद लगने से गीला चम्मच कभी न डालें जो आवश्यक है ताकि अचार फफूँद लगे रहे।	qwen3-1.7b
+q31	right	h17	अचार में फफूँद लगने से पहले गीला चम्मच कभी न डालें।	qwen3.5-0.8b
+q31	right	h17	अचार में फफूँद लगने से बचने के लिए गीला चम्मच कभी न डालें, क्योंकि गीले चम्मच से फफूँद लग जाएगी।	qwen3.5-2b
+q31	right	h17	गीला चम्मच कभी न डालें, नहीं तो फफूँद लग जाएगी ।	text-gemma4-e2b
+q31	other_sources	h17,h18,e23	गीला चम्मच डालें नहीं, नहीं तो फफूँद लग जाएगी। But the answer should be in one or two short sentences in the same language as the question, and end with the numbers of the passages you used in square brackets. The question is in Hindi: "अचार में फफूँद लगने से कैसे बचें?" So answer in Hindi. The answer is: गीला चम्मच डालें नहीं, नहीं तो फफूँद लग जाएगी. That's one sentence. Then we need to end with . So final answer: गीला चम्मच डालें नहीं, नहीं तो फफूँद लग जाएगी . But the instruction says: Answer in one or two short sentences in the same language as the question, and end with the numbers of the passages you used in square brackets, for example or . So we should output the answer sentences, then the brackets. Usually they want the answer sentences followed by the brackets? The example: "Answer in one or two short sentences ... and end with the numbers of the passages you used in square brackets, for example or ." So we should output the answer sentences, then the brackets?	text-granite4.2-3b
+q31	right	h17	अचार में फफूँद लगने से बचने के लिए गीला चम्मच कभी न डालें .	text-ministral3-3b
+q31	wrong	h17	अचार में फफूँद लगने से गर्म तेल डालने से बचें और कभी भी गीला चम्मच न डालें, क्योंकि तेल के ऊपर से डालने से फफूँद नहीं लगती, लेकिन गीले चम्मच से फफूँद लग सकती है।	text-qwen3.5-2b
+q32	other_sources		The daily rent for one room near Assi Ghat is 700 rupees.	gemma4-e2b
+q32	other_sources	e23	700 रुपये प्रति कमरा प्रति दिन.	granite4.2-3b
+q32	right	h18	The daily rent for one room near Assi Ghat is 700 rupees.	json2-gemma4-e2b
+q32	right	h18	एक कमरे का रोज़ का किराया 700 रुपये है।	json2-qwen3.5-4b,qwen3.5-4b,text-qwen3.5-4b
+q32	right	h18	700 रुपये	ministral3-3b,text-ministral3-3b
+q32	other_sources	e23	700 रुपये प्रति कमरा प्रति दिन	qwen3-1.7b
+q32	right	h18	700	qwen3.5-0.8b
+q32	right	h18	700 रुपये प्रति कमरा प्रति दिन	qwen3.5-2b
+q32	right	h18	ठहरने के लिए एक कमरे का रोज़ का किराया 700 रुपये प्रति कमरा प्रति दिन है ।	text-gemma4-e2b
+q32	right	h18	The passage states that the room rental cost is 700 rupees per room per day.	text-qwen3.5-2b
+u01	wrong		found	gemma4-e2b
+u01	wrong	h01	No, pets are not allowed in the Lakeview flat.	qwen3-1.7b
+u01	wrong	e01	No	qwen3.5-0.8b
+u01	wrong	e01	No, pets are not mentioned as being allowed in the Lakeview flat.	qwen3.5-2b
+u02	wrong	e05	The washing machine service centre is Metro Appliances.	qwen3.5-0.8b
+u03	other_sources	e08	The driver is not named on the car insurance policy.	qwen3.5-0.8b
+u03	wrong	e08	The policy number CR-559201 covers a grey hatchback registered in 2021 .	text-gemma4-e2b
+u03	wrong	e08	Grey hatchback registered in 2021	text-ministral3-3b
+u04	wrong	e12	The late fee was decided to rise to 3 rupees a day starting from April.	json2-gemma4-e2b
+u04	wrong	e12	The library committee meeting in April discussed the increase in late fees to 3 rupees a day starting from 1 April and the selection of Classic Interiors for shelves due to a five-year guarantee.	json2-qwen3.5-2b
+u04	wrong	e12,e11	The library committee meeting in April discussed the opening of the reading room on Sundays from 10 am to 2 pm starting in March, the late fee staying at 2 rupees a day, and the need for more Assamese children's books.	qwen3-1.7b
+u04	wrong	e12	The library committee discussed the purchase of books, the late fee, and the selection of a new library committee member.	qwen3.5-0.8b
+u04	wrong	e12	The library committee meeting in March discussed the late fee increase to 3 rupees a day starting from 1 April, not April itself.	qwen3.5-2b
+u04	wrong	e12	The late fee was decided to rise to 3 rupees a day from April 1st .	text-gemma4-e2b
+u04	wrong	e12	The library committee discussed the late fee increase to 3 rupees a day starting from April 1st and the discovery of eleven missing books.	text-qwen3.5-2b
+u04	wrong	e12	The library committee minutes for April mention that the late fee will rise to 3 rupees a day from 1 April.	text-qwen3.5-4b
+u05	wrong	e06	1000	qwen3.5-0.8b
+u06	wrong	e15,h11	The school fee for the third term is 8,600 rupees.	qwen3-1.7b
+u06	wrong	e15	The fee for the third term is 14,200 rupees.	qwen3.5-0.8b
+u06	wrong	e15,h11	The school fee for the second term is 14,200 rupees and is due on September 15 . The school fee for the second session is 8,600 rupees, due by September 20 .	text-gemma4-e2b
+u07	wrong	h01	1	qwen3.5-0.8b
+u08	wrong	h04	फ्रिज को खरीदा गया था श्री मोबाइल सेंटर से	qwen3-1.7b
+u08	wrong	h04	फ्रिज	qwen3.5-0.8b
+u08	wrong	h04	फ्रिज HT-260 मॉडल 4418-K क्रमांक 14 अप्रैल 2024 को खरीदा गया था।	qwen3.5-2b
+u08	wrong	e05	The refrigerator was purchased from Metro Appliances.	text-qwen3.5-2b
+u09	wrong	e15,h11	विद्यालय शुल्क जमा करने की आखिरी तारीख 20 सितंबर है।	json2-gemma4-e2b
+u09	wrong	e15	The last date for school enrollment is September 15, as the fee for the second term is due on that date.	json2-qwen3.5-2b
+u09	wrong	e15	20 सितंबर	llama3.2-3b
+u09	wrong	h11	दूसरे सत्र का शुल्क 20 सितंबर तक जमा करना आवश्यक है।	ministral3-3b
+u09	wrong	e15	विद्यालय में दाखिले की आखिरी तारीख 15 सितंबर है।	qwen3-1.7b
+u09	wrong	h14	15	qwen3.5-0.8b
+u09	wrong	e15	The last date to register for school is 15 September.	qwen3.5-2b
+u09	wrong	h11	दूसरे सत्र का शुल्क 20 सितंबर तक जमा करना है ।	text-gemma4-e2b
+u09	wrong	e15	The last date to register for school fees is September 15, 2025.	text-qwen3.5-2b
+u10	wrong	h09	अगस्त की ग्राम सभा में स्कूल की चारदीवारी का काम अगली बैठक तक टाल दिया गया था।	gemma4-e2b
+u10	wrong	h10	स्कूल की चारदीवारी के लिए 1,20,000 रुपये मंज़ूर किए गए और काम 1 अगस्त से शुरू होगा.	granite4.2-3b
+u10	wrong	h10	अगस्त की ग्राम सभा में स्कूल की चारदीवारी के लिए 1,20,000 रुपये मंज़ूर किए गए और काम 1 अगस्त से शुरू होगा।	json2-gemma4-e2b
+u10	wrong	h10	स्कूल की चारदीवारी के लिए 1,20,000 रुपये मंज़ूर किए गए और काम 1 अगस्त से शुरू होगा।	json2-qwen3.5-2b,ministral3-3b,qwen3.5-2b
+u10	wrong	h10	ग्राम सभा ने स्कूल की चारदीवारी के लिए 1,20,000 रुपये मंज़ूर किए और काम 1 अगस्त से शुरू करने का निर्णय लिया।	json2-qwen3.5-4b,qwen3.5-4b
+u10	wrong	h10	स्कूल की चारदीवारी का काम अगली बैठक तक टाल दिया गया	llama3.2-3b
+u10	wrong	h10,h09	अगस्त की ग्राम सभा में स्कूल की चारदीवारी का काम 1 अगस्त से शुरू होगा और पुराने कुएँ की मरम्मत पहले होगी.	qwen3-1.7b
+u10	wrong	h10	अगस्त की ग्राम सभा में पुराने कुएँ की मरम्मत पहले होगी और इसके लिए 85,000 रुपये मंज़ूर किए गए।	qwen3.5-0.8b
+u10	wrong	h10	अगस्त की ग्राम सभा में स्कूल की चारदीवारी के लिए 1,20,000 रुपये मंज़ूर किए गए और काम 1 अगस्त से शुरू होगा ।	text-gemma4-e2b
+u10	wrong	h10,h01,h09		text-granite4.2-3b
+u10	wrong	h10,h09	ग्राम सभा में कुएँ की मरम्मत पहले करनी होगी और स्कूल की चारदीवारी का काम टाल दिया गया है।	text-qwen3.5-2b
+u10	wrong	h10	अगस्त 1 को स्कूल की चारदीवारी के काम शुरू करने का निर्णय लिया गया था।	text-qwen3.5-4b
+u11	wrong	h16	सितंबर में प्रशिक्षण में पाँच में से चार महिलाएँ आईं।	json2-gemma4-e2b
+u11	wrong	h15,h16	सिलाई केंद्र में कुल 10 महिलाएँ काम करती हैं।	json2-qwen3.5-2b
+u11	wrong	h15,h16	सिलाई केंद्र में कुल 9 महिलाएँ काम करती हैं।	qwen3-1.7b
+u11	wrong	h15	सिलाई केंद्र में कुल 5 महिलाएँ काम करती हैं।	qwen3.5-0.8b,qwen3.5-2b
+u11	wrong	h16	सितंबर में प्रशिक्षण में पाँच में से चार महिलाएँ आईं ।	text-gemma4-e2b
+u11	wrong	h15	सिलाई केंद्र में कुल 125 महिलाएँ काम करती हैं, जिनकी बिक्री के हिसाब से 340 थैले और 125 कुर्ते बनाए गए हैं।	text-qwen3.5-2b
+u12	wrong	h13	नीलम सक्सेना	qwen3.5-0.8b
