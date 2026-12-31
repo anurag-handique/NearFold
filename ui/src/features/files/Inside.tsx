@@ -1,6 +1,6 @@
 // The list is one control with places in it, which <select> cannot show.
 /* oxlint-disable jsx-a11y/prefer-tag-over-role */
-import { FileSearch as FileSearchIcon, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
+import { FileSearch as FileSearchIcon, History, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { useNarrow } from "../../app/appearance";
 import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
@@ -32,7 +32,7 @@ const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 type InsideProps = ListProps & { /** Look for documents that are about the text, whatever their words. */ byMeaning?: boolean };
 
 /** Places inside documents where the text was found, the best match first. */
-export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: InsideProps) {
+export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: InsideProps) {
   const { store, openSettings } = useApp();
   const { jobs, texts, meaning } = useAppState();
   const pane = useSetting("appearance.detailsPane");
@@ -87,6 +87,9 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
                 Update list
               </Button>
             )}
+            <Button small icon={History} onClick={onRecent}>
+              Recent
+            </Button>
             <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
           </span>
         </div>

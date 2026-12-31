@@ -36,9 +36,15 @@ pub struct Ended {
     /// Items that could not be read, beyond those of the last finished scan of the same folder.
     unread: i64,
     took: Duration,
+    /// It started by itself and would tell the same again and again: the drive is away.
+    repeats: bool,
 }
 
 impl Ended {
+    pub fn is_worth_telling(&self) -> bool {
+        !self.repeats
+    }
+
     pub fn is_finished_scan(&self) -> bool {
         self.kind == JobKind::Scan && self.state == "completed"
     }
@@ -52,7 +58,8 @@ impl Ended {
                        ('permission_denied', 'unreadable'))";
         connection.query_row(
             &format!(
-                "SELECT j.kind, j.state, r.path, j.files_seen, {}, {}
+                "SELECT j.kind, j.state, r.path, j.files_seen, {}, {}, 
+                        j.origin = 'schedule' AND r.status = 'unavailable'
                  FROM scan_jobs j JOIN scan_roots r ON r.id = j.root_id WHERE j.id = ?1",
                 unread.replace('?', "j.id"),
                 unread.replace(
@@ -78,6 +85,7 @@ impl Ended {
                     files: row.get(3)?,
                     unread: if scan { more.max(0) } else { 0 },
                     took,
+                    repeats: row.get(6)?,
                 })
             },
         )
@@ -206,6 +214,7 @@ mod tests {
             files: 48_210,
             unread,
             took: Duration::from_secs(seconds),
+            repeats: false,
         }
     }
 

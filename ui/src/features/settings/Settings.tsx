@@ -7,7 +7,9 @@ import { formatCount, formatNumber } from "../../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
+import { RecentPrivacy } from "../recent/RecentPrivacy";
 import { AiSection } from "./AiSection";
+import { Schedule } from "./Schedule";
 import { Shortcuts } from "./Shortcuts";
 import { ThisPc } from "./ThisPc";
 
@@ -367,15 +369,13 @@ function FoldersAndScans() {
           ))}
         </Panel>
       </section>
-      <Group
-        title="When to scan"
-        lines={[
-          {
-            setting: "scan.onOpen",
-            control: "switch",
-          },
-        ]}
-      />
+      <section className="group">
+        <h2>When to scan</h2>
+        <Panel>
+          <SettingLine setting="scan.onOpen" control="switch" />
+          <Schedule />
+        </Panel>
+      </section>
       <section className="group">
         <h2>What to skip</h2>
         <Panel>
@@ -537,6 +537,8 @@ function PrivacyAndData() {
       if (preview) showDialog({ name: "importSettings", preview });
     });
   return (
+    <>
+    <RecentPrivacy />
     <section className="group">
       <h2>Stored on this PC</h2>
       <Panel>
@@ -566,5 +568,6 @@ function PrivacyAndData() {
         </Line>
       </Panel>
     </section>
+    </>
   );
 }

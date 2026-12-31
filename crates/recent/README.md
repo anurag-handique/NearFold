@@ -1,6 +1,6 @@
 # Recent files (SRC-08)
 
-Not connected to the app yet. It reads no file and no database: the app passes what the index holds and shows what
+Connected to the app in `crates/core/src/recent.rs`. It reads no file and no database: the app passes what the index holds and shows what
 comes back. No new data is needed for "changed" and "added".
 
 ## What it shows
@@ -27,16 +27,8 @@ date is never used.
 3. Leave out offline folders if `search.includeOffline` is off.
 4. Commands return file IDs. Opening goes through the core's usual checks.
 
-**"Opened" needs the app to record it**, which it does not do today: a new migration with the file, the time and a
-count, written when `open_file` succeeds. Until then leave `opened_ns` empty and do not show `often`. Such a record
-says what the person looked at, so it needs a line in the threat model, a switch, a "clear" button, and it must go
-with "Delete index", with a removed folder and with a new skip rule or private folder.
-
-## Choices for the owner
-
-1. Should Nearfold remember which files are opened from it? (The design shows "Recently used files".)
-2. Is a "private folders" list wanted, separate from skipped folders: found by search, but not in these lists?
-3. Show changed and added files, or only opened ones as in the design?
+**"Opened"** is recorded in `opened_files` when `open_file` succeeds. It says what the person looked at: the threat
+model lists it, and D-16 in `docs/DECISIONS.md` has the owner's choices.
 
 ## Limits
 

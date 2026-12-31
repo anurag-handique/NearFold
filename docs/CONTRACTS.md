@@ -83,6 +83,12 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `list_suggestions` | none | `Suggestion[]` | Old downloads, extra copies, folders without changes, files without a copy, each with its reason. Changes nothing |
 | `list_suggestion_items` | `suggestion`, `cursor?` | `Page<SuggestionEntry>` | What one suggestion is about, the largest first |
 | `export_data` | `choices` | `boolean` | Rust opens the save dialog, so no path comes from the interface. A ZIP file with only the chosen parts, not encrypted. False when cancelled there or with `cancel_export`; then nothing is left behind. A file is replaced only if the dialog showed that it was there |
+| `get_automatic_status` | none | `AutomaticStatus` | The schedule: the next scan, why it waits, and whether it is paused |
+| `pause_automatic` | `minutes` or null | nothing | Null pauses until `resume_automatic`. A scan that the schedule started stops |
+| `resume_automatic` | none | nothing | |
+| `get_recent_files` | none | `RecentFiles` | Files opened from Nearfold, changed or new, by day. Without private folders |
+| `forget_opened_files` | none | nothing | Clears the record of opened files |
+| `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |
 | `cancel_export` | none | nothing | Stops the export that runs, if there is one |
 | `export_report` | `groupId`, `files`, `notes`, `format` | `boolean` | The files and notes of a tag or collection, as `word` or `markdown`. Saved like `export_data` |
 
@@ -114,6 +120,8 @@ the window to the front. On Linux it goes through `notify-send`, if the desktop 
 A check for copies is listed with the scans and has `kind: "copies"`. A check that was stopped goes on
 from where it was, because the results are stored as they come. If skip rules were lost in a rebuild, the
 interface must not start a scan by itself: it could read what the person had left out.
+
+A scan that the schedule started has `automatic: true`. The schedule never cancels a scan of the person.
 
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies

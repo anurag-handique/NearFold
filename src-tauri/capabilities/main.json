@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "The main window may call Nearfold's own commands and nothing else. Add one only with the feature that needs it.",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "allow-add-root",
     "allow-list-roots",
@@ -83,6 +85,14 @@
     "allow-export-data",
     "allow-cancel-export",
     "allow-export-report",
+    "allow-get-automatic-status",
+    "allow-pause-automatic",
+    "allow-resume-automatic",
+    "allow-get-recent-files",
+    "allow-forget-opened-files",
+    "allow-list-private-folders",
+    "allow-add-private-folder",
+    "allow-remove-private-folder",
     "allow-list-tables",
     "allow-export-table"
   ]

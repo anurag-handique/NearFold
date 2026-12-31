@@ -1,6 +1,7 @@
 //! Owns the data folder: opens the index, keeps a second copy of the app out, and resets.
 
 use crate::archive::{self, Listing};
+use crate::automatic::{Clock, IdleTime};
 use crate::compare;
 use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
@@ -44,6 +45,10 @@ pub struct Parts {
     /// When given, no other folder can be added and no file outside it can move. For builds that try something
     /// new on made-up files.
     pub only: Option<PathBuf>,
+    /// How many seconds nobody has used the PC. Without it, a scan that waits for that never starts.
+    pub idle: Option<IdleTime>,
+    /// Another clock for the schedule, for tests.
+    pub clock: Option<Clock>,
 }
 
 pub struct Engine {
@@ -151,7 +156,11 @@ impl Engine {
     /// Opens a file with its usual app. Refuses programs, scripts and anything that has changed place.
     pub fn open_file(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
         // The index is free again before the system is asked, because the system may take its time.
-        self.with(|index| index.place_of(id))?.open(launcher)
+        self.with(|index| index.place_of(id))?.open(launcher)?;
+        // The file is open, so a problem with remembering it must not look like one with opening. `with`
+        // writes it to the log.
+        let _ = self.with(|index| index.opened(id));
+        Ok(())
     }
 
     /// Selects a file in the system's file manager. Works for every type.

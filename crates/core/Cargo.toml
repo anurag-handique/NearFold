@@ -12,7 +12,9 @@ blake3 = "1.8.9"
 crossbeam-channel = "0.5.17"
 infer = "0.22.0"
 nearfold-export = { path = "../export" }
+nearfold-recent = { path = "../recent" }
 nearfold-reports = { path = "../reports" }
+nearfold-schedule = { path = "../schedule" }
 nearfold-storage-insights = { path = "../storage-insights" }
 nearfold-tables = { path = "../tables" }
 nearfold-vector-search = { path = "../vector-search" }
@@ -31,6 +33,7 @@ windows-sys = { version = "0.101.0", features = [
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",

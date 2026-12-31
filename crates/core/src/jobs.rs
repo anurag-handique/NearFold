@@ -4,6 +4,7 @@
 //! A new kind of job needs a `JobKind`, a `Task` and a way to prepare it in `claim`; waiting, pausing,
 //! cancelling and pace then work as for the others.
 
+use crate::automatic::{self, Automatic};
 use crate::copies;
 use crate::db;
 use crate::engine::Parts;
@@ -15,6 +16,7 @@ use crate::notices::{self, Ended, Notify};
 use crate::organise::{self, Organise};
 use crate::platform;
 use crate::policy::{Policy, SystemFolders};
+use crate::recent;
 use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
 use crate::settings;
 use crate::texts::{self, DocumentReader};
@@ -159,7 +161,7 @@ pub struct Shared {
     pub system: SystemFolders,
     pub active: Mutex<Option<Active>>,
     changed: Condvar,
-    closing: AtomicBool,
+    pub closing: AtomicBool,
     /// Other threads waiting to write; a job gives way to them.
     pub waiting: Arc<AtomicUsize>,
     /// Damage found while the index was in use.
@@ -172,6 +174,32 @@ pub struct Shared {
     /// Held while the file with the storage history is open.
     history: Mutex<()>,
     pub log: Arc<Log>,
+    /// Scans that start by themselves.
+    pub automatic: Automatic,
+}
+
+pub struct Room<'a>(&'a AtomicUsize);
+
+impl Drop for Room<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Release);
+    }
+}
+
+/// Who asked for a job. Only for scans is it ever something else than the person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    Person,
+    Schedule,
+}
+
+impl Origin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Schedule => "schedule",
+        }
+    }
 }
 
 pub fn running(active: &Option<Active>) -> Option<&Active> {
@@ -183,6 +211,8 @@ pub fn running(active: &Option<Active>) -> Option<&Active> {
 pub struct Queue {
     pub shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
+    /// Starts scans by itself, and has no work of its own that could be lost.
+    automatic: Option<JoinHandle<()>>,
 }
 
 impl Queue {
@@ -213,11 +243,15 @@ impl Queue {
         )?;
         connection.execute_batch(
             "UPDATE scan_jobs SET state = 'interrupted' WHERE state = 'running';
+             -- The schedule decides anew what is needed.
+             UPDATE scan_jobs SET state = 'interrupted'
+                 WHERE origin <> 'person' AND state IN ('queued', 'paused');
              -- Files only move while the person is there, so what was left of a move does not go on by itself.
              UPDATE scan_jobs SET state = 'interrupted'
                  WHERE kind = 'moves' AND state IN ('queued', 'paused');
              UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
         )?;
+        let automatic = Automatic::new(parts.clock, parts.idle);
         let shared = Arc::new(Shared {
             path,
             data,
@@ -234,10 +268,18 @@ impl Queue {
             only: parts.only,
             history: Mutex::new(()),
             log,
+            automatic,
         });
         let worker = Arc::clone(&shared);
         let connection = db::connect(&shared.path)?;
+        let starter = Arc::clone(&shared);
+        let own = db::connect(&shared.path)?;
         Ok(Self {
+            automatic: Some(
+                std::thread::Builder::new()
+                    .name("automatic".into())
+                    .spawn(move || automatic::run(&starter, &own))?,
+            ),
             shared,
             worker: Some(
                 std::thread::Builder::new()
@@ -245,72 +287,6 @@ impl Queue {
                     .spawn(move || worker.work(&connection))?,
             ),
         })
-    }
-
-    /// Adds a job, and starts it if nothing else runs. The same job is never there twice: asking again
-    /// gives the one that waits or runs. Call it with `active` locked.
-    pub fn add(
-        &self,
-        active: &mut Option<Active>,
-        connection: &Connection,
-        kind: JobKind,
-        root: Option<i64>,
-    ) -> Result<i64> {
-        let live = running(active);
-        if let Some(live) = live.filter(|live| {
-            (live.kind, live.root) == (kind, root) && live.control.wish() != Wish::Cancel
-        }) {
-            return Ok(live.job);
-        }
-        let place = match root {
-            Some(root) => connection
-                .query_row("SELECT id FROM scan_roots WHERE id = ?1", [root], |row| {
-                    row.get(0)
-                })
-                .optional()?
-                .ok_or_else(|| {
-                    Error::new(ErrorCode::NotFound, "That folder is not in Nearfold.")
-                })?,
-            None => connection
-                .query_row("SELECT min(id) FROM scan_roots", [], |row| {
-                    row.get::<_, Option<i64>>(0)
-                })?
-                .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a folder first."))?,
-        };
-        let waiting = connection
-            .query_row(
-                "SELECT id FROM scan_jobs
-                 WHERE state = 'queued' AND kind = ?1 AND (?2 OR root_id = ?3)",
-                (kind.as_str(), root.is_none(), place),
-                |row| row.get(0),
-            )
-            .optional()?;
-        if let Some(waiting) = waiting {
-            return Ok(waiting);
-        }
-        let transaction = connection.unchecked_transaction()?;
-        transaction.execute(
-            "INSERT INTO scan_jobs (root_id, kind, state, started_ns) VALUES (?1, ?2, 'queued', ?3)",
-            (place, kind.as_str(), platform::now_ns()),
-        )?;
-        let job = transaction.last_insert_rowid();
-        // Usually nothing else waits, and then the answer already says that it runs.
-        let first: bool = transaction.query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM scan_jobs
-                 WHERE state IN ('queued', 'paused') AND id <> ?1)",
-            [job],
-            |row| row.get(0),
-        )?;
-        let claimed = match live {
-            None if first => Some(self.shared.claim(&transaction, job, false)?),
-            _ => None,
-        };
-        transaction.commit()?;
-        if claimed.is_some() {
-            *active = claimed;
-        }
-        self.shared.changed.notify_all();
-        Ok(job)
     }
 
     /// Stops a job at the next safe point, or takes it out of the queue.
@@ -338,6 +314,10 @@ impl Drop for Queue {
             }
         }
         self.shared.changed.notify_all();
+        self.shared.automatic.ring();
+        if let Some(automatic) = self.automatic.take() {
+            let _ = automatic.join();
+        }
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -359,6 +339,101 @@ impl Drop for Queue {
 }
 
 impl Shared {
+    /// Asks a running job to give way for as long as the result is kept.
+    pub fn make_room(&self) -> Room<'_> {
+        self.waiting.fetch_add(1, Ordering::Release);
+        Room(&self.waiting)
+    }
+
+    /// Stops a job, or takes it out of the queue. A job that has ended stays as it is.
+    pub fn cancel(&self, connection: &Connection, job: i64) -> Result<()> {
+        let active = lock(&self.active);
+        if let Some(active) = active.as_ref().filter(|active| active.job == job) {
+            active.control.ask(Wish::Cancel);
+            return Ok(());
+        }
+        let _room = self.make_room();
+        Queue::cancel_waiting(connection, job)
+    }
+
+    /// Adds a job, and starts it if nothing else runs. The same job is never there twice: asking again
+    /// gives the one that waits or runs. Call it with `active` locked.
+    pub fn add(
+        &self,
+        active: &mut Option<Active>,
+        connection: &Connection,
+        kind: JobKind,
+        root: Option<i64>,
+        origin: Origin,
+    ) -> Result<i64> {
+        // What the person asks for too is theirs from then on, so that nothing else stops it.
+        let theirs = |job: i64| -> Result<i64> {
+            if origin == Origin::Person {
+                connection.execute(
+                    "UPDATE scan_jobs SET origin = 'person' WHERE id = ?1 AND origin <> 'person'",
+                    [job],
+                )?;
+            }
+            Ok(job)
+        };
+        let live = running(active);
+        if let Some(live) = live.filter(|live| {
+            (live.kind, live.root) == (kind, root) && live.control.wish() != Wish::Cancel
+        }) {
+            return theirs(live.job);
+        }
+        let place = match root {
+            Some(root) => connection
+                .query_row("SELECT id FROM scan_roots WHERE id = ?1", [root], |row| {
+                    row.get(0)
+                })
+                .optional()?
+                .ok_or_else(|| {
+                    Error::new(ErrorCode::NotFound, "That folder is not in Nearfold.")
+                })?,
+            None => connection
+                .query_row("SELECT min(id) FROM scan_roots", [], |row| {
+                    row.get::<_, Option<i64>>(0)
+                })?
+                .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a folder first."))?,
+        };
+        let waiting = connection
+            .query_row(
+                "SELECT id FROM scan_jobs
+                 WHERE state = 'queued' AND kind = ?1 AND (?2 OR root_id = ?3)",
+                (kind.as_str(), root.is_none(), place),
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(waiting) = waiting {
+            return theirs(waiting);
+        }
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute(
+            "INSERT INTO scan_jobs (root_id, kind, state, started_ns, origin)
+             VALUES (?1, ?2, 'queued', ?3, ?4)",
+            (place, kind.as_str(), platform::now_ns(), origin.as_str()),
+        )?;
+        let job = transaction.last_insert_rowid();
+        // Usually nothing else waits, and then the answer already says that it runs.
+        let first: bool = transaction.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM scan_jobs
+                 WHERE state IN ('queued', 'paused') AND id <> ?1)",
+            [job],
+            |row| row.get(0),
+        )?;
+        let claimed = match live {
+            None if first => Some(self.claim(&transaction, job, false)?),
+            _ => None,
+        };
+        transaction.commit()?;
+        if claimed.is_some() {
+            *active = claimed;
+        }
+        self.changed.notify_all();
+        Ok(job)
+    }
+
     /// Runs `action` while nobody else uses the storage history.
     pub fn with_history<T>(&self, action: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
         let _only = lock(&self.history);
@@ -386,6 +461,9 @@ impl Shared {
                 let done = Ended::load(connection, job, started.elapsed()).ok();
                 if done.as_ref().is_some_and(Ended::is_finished_scan) {
                     self.record_history(connection);
+                    if let Err(error) = recent::forget_hidden(connection, &self.system) {
+                        self.log.write(Event::Failed { code: error.code });
+                    }
                 }
                 if done.as_ref().is_some_and(Ended::is_finished_scan)
                     && let Err(error) = self.read_new_texts(connection)
@@ -397,7 +475,10 @@ impl Shared {
                 {
                     self.log.write(Event::Failed { code: error.code });
                 }
-                ended.extend(done);
+                ended.extend(done.filter(|done| {
+                    done.is_worth_telling() || self.damaged.load(Ordering::Acquire)
+                }));
+                self.automatic.ring();
                 active = lock(&self.active);
                 // Another job may have taken its place already.
                 if active.as_ref().is_some_and(|active| active.job == job) {

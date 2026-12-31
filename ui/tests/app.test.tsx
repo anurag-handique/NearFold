@@ -1360,3 +1360,58 @@ test("a report is made from a collection, with a choice of parts and format", as
   await screen.findByText("The report was saved.");
   expect(core.exports).toEqual([{ report: "Tax 2025", files: true, notes: false, format: "markdown" }]);
 });
+
+test("recent files show what was opened and leave private folders out", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], files: 20, scanned: true, settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await screen.findByRole("grid");
+  await user.click(button("Recent"));
+  await screen.findByRole("heading", { name: "Recent files" });
+  const today = within(await screen.findByRole("region", { name: "Today" }));
+  today.getByText("35 more files");
+  const name = core.files[0]!.name;
+  await user.click(today.getAllByRole("button", { name: `Open ${name}` })[0]!);
+  expect(core.opened).toEqual([core.files[0]!.id]);
+  await expectAccessible();
+
+  await user.click(button("Choose what is shown"));
+  await user.click(button("Clear the list of opened files"));
+  await waitFor(() => expect(core.opened).toEqual([]));
+  await user.click(button("Add private folder"));
+  await user.click(await screen.findByRole("button", { name: `Remove ${DOCUMENTS} from private folders` }));
+  await waitFor(() => expect(core.privateFolders).toEqual([]));
+  await user.click(screen.getByRole("switch", { name: "Remember files I open" }));
+  expect(core.settings["privacy.rememberOpened"]).toBe("off");
+  expect(button("Clear the list of opened files")).toHaveProperty("disabled", true);
+  await expectAccessible();
+});
+
+test("a schedule is chosen, paused and resumed, and its scans show up by themselves", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 20, scanned: true, settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("Folders and scans"));
+  expect(screen.queryByText("Next scan")).toBeNull();
+  const kind = screen.getByRole("combobox", { name: "How often to scan" });
+  await user.selectOptions(kind, "Every few hours");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Hours between scans" }), "2 hours");
+  expect(core.settings["scan.schedule"]).toBe("hours:2");
+  await user.selectOptions(kind, "Every week");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Day of the scan" }), "Friday");
+  fireEvent.change(screen.getByLabelText("Time of the scan"), { target: { value: "09:30" } });
+  expect(core.settings["scan.schedule"]).toBe("week:4:09:30");
+  await user.selectOptions(kind, "Every day");
+  fireEvent.change(screen.getByLabelText("Time of the scan"), { target: { value: "08:00" } });
+  expect(core.settings["scan.schedule"]).toBe("day:08:00");
+  await expectAccessible();
+
+  await user.click(button("Pause"));
+  await screen.findByText("Paused until you resume");
+  await user.click(button("Resume"));
+  await screen.findByRole("button", { name: "Pause for a day" });
+
+  core.startBySchedule(core.roots[0]!);
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await screen.findByText(/Started by the schedule/, undefined, { timeout: 9000 });
+}, 15_000);

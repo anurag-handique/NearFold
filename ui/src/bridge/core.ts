@@ -3,6 +3,7 @@ import type {
   AiStatus,
   AppError,
   ArchivePage,
+  AutomaticStatus,
   ChosenModel,
   ContentHit,
   Change,
@@ -27,8 +28,10 @@ import type {
   MovePlan,
   Page,
   PrivacyStatus,
+  PrivateFolder,
   Question,
   RebuildResult,
+  RecentFiles,
   ReportFormat,
   Root,
   SavedChoices,
@@ -154,6 +157,16 @@ export type Core = DocumentsCore & {
   exportData(choices: ExportChoices): Promise<boolean>;
   cancelExport(): Promise<void>;
   exportReport(groupId: number, files: boolean, notes: boolean, format: ReportFormat): Promise<boolean>;
+  getAutomaticStatus(): Promise<AutomaticStatus>;
+  /** `null` pauses until `resumeAutomatic`. */
+  pauseAutomatic(minutes: number | null): Promise<void>;
+  resumeAutomatic(): Promise<void>;
+  getRecentFiles(): Promise<RecentFiles>;
+  forgetOpenedFiles(): Promise<void>;
+  listPrivateFolders(): Promise<PrivateFolder[]>;
+  /** Opens the system's folder picker. False when the person cancelled. */
+  addPrivateFolder(): Promise<boolean>;
+  removePrivateFolder(folderId: number): Promise<void>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -237,6 +250,14 @@ export const tauriCore: Core = {
   exportData: (choices) => invoke("export_data", { choices }),
   cancelExport: () => invoke("cancel_export"),
   exportReport: (groupId, files, notes, format) => invoke("export_report", { groupId, files, notes, format }),
+  getAutomaticStatus: () => invoke("get_automatic_status"),
+  pauseAutomatic: (minutes) => invoke("pause_automatic", { minutes }),
+  resumeAutomatic: () => invoke("resume_automatic"),
+  getRecentFiles: () => invoke("get_recent_files"),
+  forgetOpenedFiles: () => invoke("forget_opened_files"),
+  listPrivateFolders: () => invoke("list_private_folders"),
+  addPrivateFolder: () => invoke("add_private_folder"),
+  removePrivateFolder: (folderId) => invoke("remove_private_folder", { folderId }),
   ...documentsCore,
 };
 

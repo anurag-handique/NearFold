@@ -3,6 +3,9 @@
 use rusqlite::{Connection, OptionalExtension, Result, params};
 use std::collections::HashSet;
 
+/// The table and the triggers that fill it, for a new migration of the index.
+pub const TRAIL_SQL: &str = include_str!("trail.sql");
+
 const DAY_NS: i64 = 86_400_000_000_000;
 const MATCHES: i64 = 5;
 

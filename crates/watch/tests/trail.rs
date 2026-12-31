@@ -33,6 +33,7 @@ impl Setup {
         let index = Connection::open(path.index_path).unwrap();
         index.busy_timeout(Duration::from_secs(10)).unwrap();
         index.pragma_update(None, "foreign_keys", true).unwrap();
+        index.execute_batch(TRAIL_SQL).unwrap();
         Self {
             engine,
             index,

@@ -98,6 +98,14 @@ fn main() {
             commands::export_data,
             commands::cancel_export,
             commands::export_report,
+            commands::automatic::get_automatic_status,
+            commands::automatic::pause_automatic,
+            commands::automatic::resume_automatic,
+            commands::automatic::get_recent_files,
+            commands::automatic::forget_opened_files,
+            commands::automatic::list_private_folders,
+            commands::automatic::add_private_folder,
+            commands::automatic::remove_private_folder,
             commands::documents::list_tables,
             commands::documents::export_table,
         ])
@@ -129,6 +137,8 @@ fn main() {
                     meaning: ai.meaning(),
                     look: Some(Arc::new(nearfold_core::surroundings)),
                     only: trial_folder(MADE_UP_FILES),
+                    idle: Some(Arc::new(nearfold_core::idle_seconds)),
+                    ..Parts::default()
                 },
             )));
             app.manage(ai);
@@ -231,7 +241,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 81);
+        assert_eq!(permissions.len(), 89);
         assert!(capability.get("remote").is_none());
     }
 

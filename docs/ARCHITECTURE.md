@@ -46,8 +46,8 @@ and a name search returned the expected row.
 
 ![Database](diagrams/05-database.png)
 
-The index is now at version 9. Versions 2 to 9 added copies, the job queue, document text, saved searches, tags and
-collections, prints for similar documents, notes, and vectors for search by meaning; the picture still shows version 1. Moved files are recorded in
+The index is now at version 10. Versions 2 to 10 added copies, the job queue, document text, saved searches, tags and
+collections, prints for similar documents, notes, vectors for search by meaning, opened files and private folders; the picture still shows version 1. Moved files are recorded in
 a database of their own, `changes.db`. Model files are not in the index: the folder `ai-models` holds them. Later migrations add rules, people and relationships (stage 6). Two tables named in the
 handover have no direct match yet: `drives` is covered by `scan_roots.volume_id`, and `file_versions`
 needs a design before feature DUP-04.

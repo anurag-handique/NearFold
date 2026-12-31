@@ -11,6 +11,7 @@ export function Privacy() {
   const { store, openSettings, openStorage, showDialog } = useApp();
   const { roots, revision, texts, meaning, ai } = useAppState();
   const skipSystem = useSetting("scan.skipSystem").value === "on";
+  const remembers = useSetting("privacy.rememberOpened").value === "on";
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -93,6 +94,14 @@ export function Privacy() {
                   detail={`Numbers that describe what ${formatCount(meaning.ready, "document")} are about. They stay in the index too.`}
                 />
               )}
+              <Line
+                title="Files you opened from Nearfold"
+                detail={remembers ? "Which ones, when last and how often. They stay in the index and you can clear them." : "Not remembered"}
+              >
+                <Button look="link" aria-label="Edit what recent files remember" onClick={() => openSettings("privacy")}>
+                  Edit
+                </Button>
+              </Line>
               <Line
                 title="Storage history"
                 detail="How much space your folders used after each scan, in history.db beside the index"

@@ -21,11 +21,11 @@ pub struct Choices {
     pub files: bool,
     /// The text read from documents.
     pub text: bool,
-    /// Scans, what a scan skipped, and files that Nearfold moved.
+    /// Scans, what a scan skipped, files opened from Nearfold and files that it moved.
     pub activity: bool,
     /// Tags, collections, notes, bookmarks and saved searches.
     pub marks: bool,
-    /// Approved folders, skip rules and settings.
+    /// Approved folders, skip rules, private folders and settings.
     pub settings: bool,
 }
 
@@ -75,6 +75,12 @@ const ACTIVITY: &[Part] = &[
         "skipped.jsonl",
         "SELECT job_id AS scan, path, reason FROM scan_errors ORDER BY id",
     ),
+    (
+        "opened-files.jsonl",
+        "SELECT r.path AS folder, d.rel_path AS place, f.name, o.opened_ns, o.opens
+         FROM opened_files o JOIN files f ON f.id = o.file_id JOIN directories d ON d.id = f.dir_id
+         JOIN scan_roots r ON r.id = d.root_id ORDER BY o.opened_ns",
+    ),
 ];
 
 /// From `changes.db`, which is there once the organiser was used.
@@ -114,6 +120,10 @@ const SETTINGS: &[Part] = &[
         "skip-rules.jsonl",
         "SELECT r.path AS folder, e.kind, e.pattern FROM exclusions e
          LEFT JOIN scan_roots r ON r.id = e.root_id ORDER BY e.id",
+    ),
+    (
+        "private-folders.jsonl",
+        "SELECT path AS folder FROM private_folders ORDER BY path",
     ),
     (
         "settings.jsonl",

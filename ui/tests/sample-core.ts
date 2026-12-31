@@ -4,6 +4,7 @@ import type {
   AppError,
   ArchivePage,
   ArchiveRow,
+  AutomaticStatus,
   Category,
   Comparison,
   ContentHit,
@@ -20,7 +21,9 @@ import type {
   GroupKind,
   ImportPreview,
   MovePlan,
+  PrivateFolder,
   Question,
+  RecentFile,
   ReportFormat,
   SortBy,
   Root,
@@ -333,6 +336,7 @@ export class SampleCore extends SampleDocuments implements Core {
       filesSeen: 0,
       filesTotal: this.documents?.size ?? 0,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -354,6 +358,7 @@ export class SampleCore extends SampleDocuments implements Core {
       filesSeen: 0,
       filesTotal: null,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -661,6 +666,7 @@ export class SampleCore extends SampleDocuments implements Core {
       filesSeen: 0,
       filesTotal: this.files.length,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -780,6 +786,7 @@ export class SampleCore extends SampleDocuments implements Core {
       filesSeen: files,
       filesTotal: null,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -831,6 +838,7 @@ export class SampleCore extends SampleDocuments implements Core {
     const file = this.#file(id);
     if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Nearfold.");
     this.asked.push(`open ${file.name}`);
+    this.opened.push(id);
   };
   revealFile = async (id: number) => {
     this.asked.push(`reveal ${this.#file(id).name}`);
@@ -1028,6 +1036,51 @@ export class SampleCore extends SampleDocuments implements Core {
   exportReport = async (groupId: number, files: boolean, notes: boolean, format: ReportFormat) => {
     this.exports.push({ report: this.groups.find(({ id }) => id === groupId)?.name, files, notes, format });
     return true;
+  };
+  automatic: AutomaticStatus = { paused: false, pausedUntilMs: null, scheduled: false, running: false, nextMs: null, held: null };
+  getAutomaticStatus = async () => ({ ...this.automatic });
+  pauseAutomatic = async (minutes: number | null) => {
+    this.automatic.paused = true;
+    this.automatic.pausedUntilMs = minutes === null ? null : this.#now + minutes * 60_000;
+  };
+  resumeAutomatic = async () => {
+    this.automatic.paused = false;
+  };
+  /** A scan that the schedule starts by itself. */
+  startBySchedule(root: Root): void {
+    const job = this.#begin(root);
+    for (const each of this.jobs) if (each.id === job.id) each.automatic = true;
+  }
+  opened: number[] = [];
+  privateFolders: PrivateFolder[] = [];
+  getRecentFiles = async () => {
+    const remembersOpened = this.settings["privacy.rememberOpened"] === "on";
+    const isPrivate = (file: FileDetails) =>
+      this.privateFolders.some(({ displayPath }) => file.displayFolder.startsWith(displayPath));
+    const recent = (file: FileDetails, kind: RecentFile["kind"]): RecentFile => ({ file, kind, atMs: this.#now });
+    const shown = this.files.filter((file) => !isPrivate(file));
+    const opened = shown.filter((file) => remembersOpened && this.opened.includes(file.id));
+    const changed = shown.filter((file) => !opened.includes(file));
+    const files = [...opened.map((file) => recent(file, "opened")), ...changed.slice(0, 5).map((file) => recent(file, "changed"))];
+    const more = changed.length > 5 ? [{ displayFolder: changed[5]?.displayFolder ?? "", files: changed.length - 5 }] : [];
+    return {
+      groups: files.length > 0 ? [{ period: "today" as const, files, more }] : [],
+      often: [],
+      remembersOpened,
+      cut: false,
+    };
+  };
+  forgetOpenedFiles = async () => {
+    this.opened = [];
+  };
+  listPrivateFolders = async () => [...this.privateFolders];
+  addPrivateFolder = async () => {
+    const root = this.roots[0];
+    if (root) this.privateFolders.push({ id: 1, displayPath: root.displayPath });
+    return root !== undefined;
+  };
+  removePrivateFolder = async (folderId: number) => {
+    this.privateFolders = this.privateFolders.filter(({ id }) => id !== folderId);
   };
   hardware: Hardware = {
     memory: 17_019_572_224,

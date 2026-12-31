@@ -179,7 +179,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 | IDX-10 | File type detection by content signature | Scan history and skipped items |
 | IDX-11 | Local logs without file contents | No screen |
 | IDX-12 | Index integrity check and rebuild | Rebuild a damaged index |
-| IDX-13 | Scheduled and idle-time scanning | Manage a folder |
+| IDX-13 | Scheduled and idle-time scanning | Built in Settings, Folders and scans: one schedule for all folders |
 | SRC-01 | Search by name and path | Search results |
 | SRC-02 | Filters: type, size, date, folder | Search results, Filter menus, Folder filter and sort menus |
 | SRC-03 | Results screen with details pane | Search results, Folder filter and sort menus |
@@ -187,7 +187,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 | SRC-05 | Full-text search inside documents | Search inside documents |
 | SRC-06 | Saved searches | Saved and recent |
 | SRC-07 | Semantic search | Search by meaning |
-| SRC-08 | Recent and frequently used files | Saved and recent |
+| SRC-08 | Recent and frequently used files | Saved and recent; built as Recent, opened from Files |
 | DUP-01 | Exact duplicate detection | Exact duplicates |
 | DUP-02 | Duplicates screen | Exact duplicates |
 | DUP-03 | Similar-file candidates | Similar files and versions |
