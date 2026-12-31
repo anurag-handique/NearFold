@@ -2477,6 +2477,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-tables"
+version = "0.1.0"
+dependencies = [
+ "nearfold-extract-office",
+ "nearfold-hostile-corpus",
+ "quick-xml 0.43.0",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-vector-search"
 version = "0.1.0"
 dependencies = [
@@ -2488,6 +2498,16 @@ dependencies = [
 [[package]]
 name = "nearfold-versions"
 version = "0.1.0"
+
+[[package]]
+name = "nearfold-zip-read"
+version = "0.1.0"
+dependencies = [
+ "nearfold-extract-office",
+ "nearfold-hostile-corpus",
+ "tempfile",
+ "zip",
+]
 
 [[package]]
 name = "new_debug_unreachable"

@@ -1,0 +1,19 @@
+[package]
+name = "nearfold-tables"
+description = "Finds tables in Word, Excel and CSV files and writes them as CSV with their source. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nearfold-extract-office = { path = "../extract-office" }
+quick-xml = "0.43.0"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+nearfold-hostile-corpus = { path = "../hostile-corpus" }
+
+[lints]
+workspace = true
