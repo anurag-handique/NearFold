@@ -1,14 +1,17 @@
 //! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
+use crate::hardware::ThisPc;
 use nearfold_core::{
-    ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Engine, Error, Exclusion, ExclusionKind,
-    FileDetails, FileRow, ImportPreview, Page, PrivacyStatus, RebuildResult, Result, Root,
-    ScanError, ScanJob, SearchQuery, StorageSummary, SystemLauncher, TextPage, TextSummary,
+    ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
+    DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, FileDetails, FileGroup,
+    FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder, Page, Plan, PrivacyStatus,
+    RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery,
+    SimilarGroup, SortBy, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use tauri::{State, WebviewWindow, command};
+use tauri::{AppHandle, Manager, State, WebviewWindow, command};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// The index, or the reason the app has none, such as a second copy already being open.
@@ -105,6 +108,88 @@ pub fn search_contents(app: State<'_, App>, query: SearchQuery) -> Result<Page<C
 }
 
 #[command(async)]
+pub fn count_files(app: State<'_, App>, query: SearchQuery) -> Result<i64> {
+    app.engine()?.with(|index| index.count_files(&query))
+}
+
+#[command(async)]
+pub fn list_saved_searches(app: State<'_, App>) -> Result<Vec<SavedSearch>> {
+    app.engine()?.with(|index| index.list_saved_searches())
+}
+
+#[command(async)]
+pub fn save_search(app: State<'_, App>, name: String, search: SavedChoices) -> Result<i64> {
+    app.engine()?
+        .with(|index| index.save_search(&name, &search))
+}
+
+#[command(async)]
+pub fn rename_saved_search(app: State<'_, App>, search_id: i64, name: String) -> Result<()> {
+    app.engine()?
+        .with(|index| index.rename_saved_search(search_id, &name))
+}
+
+#[command(async)]
+pub fn delete_saved_search(app: State<'_, App>, search_id: i64) -> Result<()> {
+    app.engine()?
+        .with(|index| index.delete_saved_search(search_id))
+}
+
+#[command(async)]
+pub fn list_groups(app: State<'_, App>) -> Result<Vec<FileGroup>> {
+    app.engine()?.with(|index| index.list_groups())
+}
+
+#[command(async)]
+pub fn list_group_files(
+    app: State<'_, App>,
+    group_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<GroupFile>> {
+    app.engine()?
+        .with(|index| index.list_group_files(group_id, cursor.as_deref()))
+}
+
+#[command(async)]
+pub fn add_group(app: State<'_, App>, kind: GroupKind, name: String) -> Result<i64> {
+    app.engine()?.with(|index| index.add_group(kind, &name))
+}
+
+#[command(async)]
+pub fn rename_group(app: State<'_, App>, group_id: i64, name: String) -> Result<()> {
+    app.engine()?
+        .with(|index| index.rename_group(group_id, &name))
+}
+
+#[command(async)]
+pub fn delete_group(app: State<'_, App>, group_id: i64) -> Result<()> {
+    app.engine()?.with(|index| index.delete_group(group_id))
+}
+
+#[command(async)]
+pub fn set_file_groups(
+    app: State<'_, App>,
+    file_id: i64,
+    group_ids: Vec<i64>,
+    new_tags: Vec<String>,
+    note: String,
+) -> Result<()> {
+    app.engine()?
+        .with(|index| index.set_file_groups(file_id, &group_ids, &new_tags, &note))
+}
+
+#[command(async)]
+pub fn set_bookmark(app: State<'_, App>, file_id: i64, on: bool) -> Result<()> {
+    app.engine()?.with(|index| index.set_bookmark(file_id, on))
+}
+
+#[command(async)]
+pub fn take_out_of_group(app: State<'_, App>, group_id: i64, file_id: i64) -> Result<()> {
+    app.engine()?
+        .with(|index| index.take_out_of_group(group_id, file_id))
+}
+
+#[command(async)]
 pub fn get_text_summary(app: State<'_, App>) -> Result<Option<TextSummary>> {
     app.engine()?.with(|index| index.text_summary())
 }
@@ -119,6 +204,18 @@ pub fn read_text(
 ) -> Result<TextPage> {
     app.engine()?
         .with(|index| index.read_text(file_id, &text, at, backwards))
+}
+
+/// `folder` is a place inside the archive, only used to choose what to show.
+#[command(async)]
+pub fn list_archive(
+    app: State<'_, App>,
+    file_id: i64,
+    folder: String,
+    cursor: Option<String>,
+) -> Result<ArchivePage> {
+    app.engine()?
+        .list_archive(file_id, &folder, cursor.as_deref())
 }
 
 #[command(async)]
@@ -161,6 +258,29 @@ pub fn open_file(app: State<'_, App>, file_id: i64) -> Result<()> {
 #[command(async)]
 pub fn reveal_file(app: State<'_, App>, file_id: i64) -> Result<()> {
     app.engine()?.reveal_file(file_id, &SystemLauncher)
+}
+
+#[command(async)]
+pub fn list_similar(app: State<'_, App>, cursor: Option<String>) -> Result<Page<SimilarGroup>> {
+    app.engine()?.list_similar(cursor.as_deref())
+}
+
+#[command(async)]
+pub fn compare_files(app: State<'_, App>, file_id: i64, other_id: i64) -> Result<Comparison> {
+    app.engine()?.compare_files(file_id, other_id)
+}
+
+#[command(async)]
+pub fn list_empty_folders(
+    app: State<'_, App>,
+    cursor: Option<String>,
+) -> Result<Page<EmptyFolder>> {
+    app.engine()?.list_empty_folders(cursor.as_deref())
+}
+
+#[command(async)]
+pub fn reveal_folder(app: State<'_, App>, folder_id: i64) -> Result<()> {
+    app.engine()?.reveal_folder(folder_id, &SystemLauncher)
 }
 
 type Settings = BTreeMap<&'static str, String>;
@@ -283,4 +403,67 @@ pub fn list_copies(
 #[command(async)]
 pub fn get_unexpected_type(app: State<'_, App>, file_id: i64) -> Result<Option<String>> {
     app.engine()?.unexpected_type(file_id)
+}
+
+// Moving files. Every one of these is refused unless the app was built with it.
+
+fn organiser(app: &App) -> Result<&Engine> {
+    if cfg!(feature = "organise") {
+        return app.engine();
+    }
+    Err(Error::new(
+        nearfold_core::ErrorCode::NotAllowed,
+        "This version of Nearfold does not move files.",
+    ))
+}
+
+/// Folders that can be organised. `None` when this version cannot move files.
+#[command(async)]
+pub fn list_loose_folders(app: State<'_, App>) -> Result<Option<Vec<LooseFolder>>> {
+    if !cfg!(feature = "organise") {
+        return Ok(None);
+    }
+    app.engine()?.loose_folders().map(Some)
+}
+
+#[command(async)]
+pub fn plan_moves(app: State<'_, App>, folder_id: i64, by: SortBy) -> Result<Plan> {
+    organiser(&app)?.plan_moves(folder_id, by)
+}
+
+/// Moves only the files whose numbers are given, which the person saw and approved.
+#[command(async)]
+pub fn approve_moves(app: State<'_, App>, plan_id: i64, numbers: Vec<i64>) -> Result<ScanJob> {
+    organiser(&app)?.approve_moves(plan_id, &numbers)
+}
+
+#[command(async)]
+pub fn undo_change(app: State<'_, App>, change_id: i64) -> Result<ScanJob> {
+    organiser(&app)?.undo_change(change_id)
+}
+
+#[command(async)]
+pub fn list_changes(app: State<'_, App>, cursor: Option<String>) -> Result<Page<Change>> {
+    organiser(&app)?.list_changes(cursor.as_deref())
+}
+
+#[command(async)]
+pub fn list_change_items(
+    app: State<'_, App>,
+    change_id: i64,
+    cursor: Option<String>,
+) -> Result<Page<ChangeItem>> {
+    organiser(&app)?.list_change_items(change_id, cursor.as_deref())
+}
+
+/// What this PC has, asked anew each time. The disk is the one that holds the index.
+#[command(async)]
+pub fn get_hardware(app: AppHandle) -> Result<ThisPc> {
+    let data = app.path().app_local_data_dir().map_err(|_| {
+        Error::new(
+            nearfold_core::ErrorCode::Unavailable,
+            "The app's folder could not be found.",
+        )
+    })?;
+    Ok(nearfold_hardware::detect(&data).into())
 }

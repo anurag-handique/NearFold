@@ -56,6 +56,7 @@ pub fn extract(
     loop {
         let request = Request {
             bytes: metadata.len(),
+            picture: options.picture,
             first_page: next,
             ocr: options.ocr.clone(),
             scratch: scratch.as_ref().map(|scratch| scratch.path().to_owned()),

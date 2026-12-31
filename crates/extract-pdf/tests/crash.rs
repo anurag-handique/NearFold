@@ -111,6 +111,7 @@ fn run_tests() {
         .join(format!("nearfold-test-ocr{}", env::consts::EXE_SUFFIX));
     fs::copy(env::current_exe().unwrap(), &program).unwrap();
     let mut options = Options {
+        picture: false,
         ocr: Some(Ocr {
             program,
             data: folder.path().to_owned(),

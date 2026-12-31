@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 /// Raised when a message changes its meaning. The app and its worker ship together, so a difference
 /// means a broken installation.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// From the app to the worker.
 #[derive(Debug, Clone, Serialize, Deserialize)]

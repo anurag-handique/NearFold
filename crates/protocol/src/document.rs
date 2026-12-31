@@ -18,6 +18,10 @@ pub enum Kind {
     Excel,
     PowerPoint,
     Pdf,
+    /// A photo or another picture. Its text is read with [`Ocr`], as if it were a PDF of one page.
+    Picture,
+    /// Sound or video. Only its description is read; nothing is decoded or played.
+    Media,
     /// Lists what is inside. Nothing is unpacked.
     Zip,
 }
@@ -107,6 +111,8 @@ pub enum Item {
     Text(Part),
     /// Only for [`Kind::Zip`].
     Entry(ZipEntry),
+    /// Only for [`Kind::Media`], once.
+    Media(Media),
 }
 
 /// A piece of text and where it is.
@@ -167,7 +173,7 @@ pub enum Place {
         /// Speaker notes rather than the slide itself.
         notes: bool,
     },
-    /// A PDF page, by its position in the file. A number printed on the page can differ.
+    /// A PDF page, by its position in the file. A number printed on the page can differ. A picture is page 1.
     Page {
         number: u32,
         /// Set when the text was recognised from a picture: Tesseract's own estimate, from 0 to 100.
@@ -219,6 +225,39 @@ pub struct ZipEntry {
     pub link: bool,
     /// The name tries to leave the folder it would be extracted to, or cannot be a file name.
     pub unsafe_name: bool,
+}
+
+/// What a sound or video file says about itself, and it may be wrong. `None` means that it does not say.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Media {
+    /// Such as "MP3".
+    pub format: String,
+    pub duration: Option<Duration>,
+    /// The duration was calculated from the size of the file.
+    pub duration_estimated: bool,
+    pub video: Vec<Video>,
+    pub audio: Vec<Audio>,
+    pub title: Option<Name>,
+    pub artist: Option<Name>,
+    pub album: Option<Name>,
+    pub album_artist: Option<Name>,
+    pub date: Option<Name>,
+    pub genre: Option<Name>,
+    pub track: Option<Name>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Video {
+    pub codec: Option<String>,
+    /// Width and height in pixels, as shown.
+    pub resolution: Option<(u32, u32)>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Audio {
+    pub codec: Option<String>,
+    pub channels: Option<u32>,
+    pub sample_rate: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

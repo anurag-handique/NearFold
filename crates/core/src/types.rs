@@ -10,6 +10,19 @@ pub struct Page<T> {
     pub next_cursor: Option<String>,
 }
 
+impl<T> Page<T> {
+    /// From one item more than the page holds, if there are that many. The last id shown leads on.
+    pub(crate) fn of(mut items: Vec<T>, size: i64, id: impl Fn(&T) -> i64) -> Self {
+        let more = items.len() as i64 > size;
+        items.truncate(size as usize);
+        let next_cursor = items
+            .last()
+            .filter(|_| more)
+            .map(|item| id(item).to_string());
+        Self { items, next_cursor }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RootStatus {
@@ -52,6 +65,8 @@ pub enum JobKind {
     Copies,
     /// Reads the text of new and changed documents in every folder. Its `root_id` is 0.
     Texts,
+    /// Moves the files a person approved, or moves them back.
+    Moves,
 }
 
 impl JobKind {
@@ -61,11 +76,12 @@ impl JobKind {
             Self::Scan => "scan",
             Self::Copies => "copies",
             Self::Texts => "texts",
+            Self::Moves => "moves",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        [Self::Scan, Self::Copies, Self::Texts]
+        [Self::Scan, Self::Copies, Self::Texts, Self::Moves]
             .into_iter()
             .find(|kind| kind.as_str() == text)
     }
@@ -89,6 +105,16 @@ pub struct ScanJob {
     pub finished_ms: Option<i64>,
     /// Only while the scan is running.
     pub current_folder: Option<String>,
+    /// Why it is paused, when the person did not do that.
+    pub held: Option<Hold>,
+}
+
+/// What makes background work wait by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Hold {
+    QuietHours,
+    FullScreen,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -110,7 +136,7 @@ pub struct Exclusion {
     pub pattern: String,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Sort {
     #[default]
@@ -135,6 +161,48 @@ pub struct SearchQuery {
     pub descending: bool,
     pub cursor: Option<String>,
     pub limit: Option<u32>,
+}
+
+/// Counted back from the day of the search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Period {
+    Today,
+    Week,
+    Month,
+    Year,
+}
+
+/// What the person chose on the Files screen, as it is saved. The interface turns it into a `SearchQuery`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
+pub struct SavedChoices {
+    pub text: String,
+    /// Search the text of documents instead of names.
+    pub inside: bool,
+    /// A group of file types, such as `pdf` or `image`.
+    #[serde(rename = "type")]
+    pub file_type: Option<String>,
+    pub min_size: Option<i64>,
+    pub max_size: Option<i64>,
+    pub period: Option<Period>,
+    /// Fixed dates, only without a period.
+    pub modified_after_ms: Option<i64>,
+    pub modified_before_ms: Option<i64>,
+    pub root_id: Option<i64>,
+    /// `None` uses the order from the settings.
+    pub sort: Option<Sort>,
+    pub descending: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSearch {
+    pub id: i64,
+    pub name: String,
+    pub search: SavedChoices,
+    /// It was limited to a folder that is no longer in Nearfold.
+    pub folder_gone: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -174,6 +242,154 @@ pub struct FileDetails {
     pub copies: i64,
     /// `None` when its text was not read.
     pub text: Option<DocumentText>,
+    /// What is inside it can be listed.
+    pub archive: bool,
+    /// Its tags and collections. `files` is not counted here.
+    pub groups: Vec<FileGroup>,
+    pub bookmarked: bool,
+    /// What the person wrote about it.
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GroupKind {
+    Tag,
+    Collection,
+    /// Every file with a bookmark. Always there, so it cannot be made, renamed or deleted.
+    Bookmarks,
+    /// Every file with a note. Always there as well.
+    Notes,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileGroup {
+    pub id: i64,
+    pub kind: GroupKind,
+    pub name: String,
+    /// Files in it that are still there.
+    pub files: i64,
+}
+
+/// A document and later ones that are likely to be related to it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarGroup {
+    pub file: FileRow,
+    pub others: Vec<SimilarFile>,
+    /// Members that are not in `others`, because there are too many.
+    pub more: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarFile {
+    pub file: FileRow,
+    /// Wording in common with the first file: an estimate, unless the text is the same.
+    pub percent: i64,
+    pub same_text: bool,
+    /// The names differ only in numbers and words such as "final".
+    pub same_name: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Comparison {
+    pub left: FileRow,
+    pub right: FileRow,
+    pub changes: i64,
+    pub rows: Vec<CompareRow>,
+    /// There are more changes than rows were given for.
+    pub cut: bool,
+    /// Some of the text of one of them was not read.
+    pub partial: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareRow {
+    /// The number of the change this belongs to, from 1. `None`: the same on both sides.
+    pub change: Option<i64>,
+    pub left: Option<CompareSide>,
+    pub right: Option<CompareSide>,
+    /// Without sides: how many equal pieces are left out here.
+    pub skipped: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareSide {
+    pub passage_id: i64,
+    pub place: Place,
+    /// Words that differ are marked, when enough of the rest is the same.
+    pub text: Vec<TextPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmptyFolder {
+    pub id: i64,
+    pub display_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupFile {
+    pub file: FileRow,
+    /// When it was put in the group. For notes, when the note was last changed.
+    pub added_ms: i64,
+    pub note: Option<String>,
+}
+
+/// One item of an archive, as the archive describes it. The name comes from the archive: never use it as
+/// a path.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ArchiveItem {
+    /// With `/` between folders.
+    pub name: String,
+    pub folder: bool,
+    pub size: i64,
+    /// Such as `2026-05-20T16:30:00`: the time where it was packed, because no time zone is stored.
+    pub modified: Option<String>,
+    /// Another archive, which is never opened.
+    pub nested: bool,
+    pub encrypted: bool,
+    pub link: bool,
+    /// The name leads out of the folder or could not be a file name.
+    pub unsafe_name: bool,
+}
+
+/// A file or folder inside an archive. Only ever shown.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchiveRow {
+    pub name: String,
+    pub extension: String,
+    pub folder: bool,
+    /// Unpacked, as the archive claims. For a folder, everything below it.
+    pub size: i64,
+    /// Files below a folder; 1 for a file.
+    pub files: i64,
+    pub modified: Option<String>,
+    /// `nested`, `password`, `link` or `unsafe_name`.
+    pub note: Option<&'static str>,
+}
+
+/// One folder of an archive.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchivePage {
+    /// Why it could not be listed: a fixed word such as `hostile`. Everything else is empty then.
+    pub problem: Option<String>,
+    pub items: Vec<ArchiveRow>,
+    pub next_cursor: Option<String>,
+    /// In the whole archive.
+    pub files: i64,
+    pub size: i64,
+    /// Some archives inside this one were not opened.
+    pub nested: bool,
+    pub complete: bool,
 }
 
 /// What became of a document whose text was looked at.
@@ -298,6 +514,8 @@ pub struct TextSummary {
     pub partial: i64,
     /// Documents that could not be read.
     pub problems: i64,
+    /// Whether scanned pages can be read, if the person chooses it.
+    pub scans: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -397,6 +615,8 @@ pub struct RebuildResult {
     pub folders_kept: bool,
     pub rules_kept: bool,
     pub settings_kept: bool,
+    /// Saved searches, tags and collections.
+    pub library_kept: bool,
 }
 
 /// A rule that applies in every folder, as it is kept in a file with settings.
@@ -435,4 +655,102 @@ pub struct WindowPlace {
     pub width: u32,
     pub height: u32,
     pub maximized: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SortBy {
+    /// Into folders such as Documents and Pictures.
+    Type,
+    /// Into folders such as 2025-03, by the date a file was last changed.
+    Month,
+}
+
+impl SortBy {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Type => "type",
+            Self::Month => "month",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Self {
+        match text {
+            "month" => Self::Month,
+            _ => Self::Type,
+        }
+    }
+}
+
+/// A folder with files of its own, which can be organised.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LooseFolder {
+    pub id: i64,
+    pub display_path: String,
+    pub files: i64,
+}
+
+/// What would move where. Nothing has happened yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    pub id: i64,
+    pub folder: String,
+    pub by: SortBy,
+    pub items: Vec<PlanItem>,
+    /// There are more files than one plan holds.
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanItem {
+    pub number: i64,
+    pub name: String,
+    /// Inside the folder that is organised.
+    pub new_folder: String,
+    pub new_name: String,
+    /// The name is taken there, so the file would get a new one.
+    pub renamed: bool,
+    /// Why it cannot be moved at all.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChangeState {
+    Moving,
+    Undoing,
+    Ended,
+}
+
+/// One approved plan, with what became of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    pub id: i64,
+    pub by: SortBy,
+    pub folder: String,
+    pub created_ms: i64,
+    pub state: ChangeState,
+    /// In their new place now. These can be moved back.
+    pub moved: i64,
+    /// Never moved.
+    pub kept: i64,
+    /// Back in their old place.
+    pub returned: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeItem {
+    pub id: i64,
+    /// Inside the approved folder, with '/' between names.
+    pub from: String,
+    pub to: String,
+    /// `waiting`, `moving`, `moved`, `kept`, `returning` or `returned`.
+    pub state: String,
+    /// A fixed word that says why the last step was not done.
+    pub reason: Option<String>,
 }

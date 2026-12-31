@@ -2,7 +2,7 @@
 
 89 screens, each in light and dark, in `design/screens/`. Open `design/gallery.html` to browse them all on one page.
 
-These are drawings with made-up files and numbers, not a working app. Each screen is added to the app only when the feature works. Model names such as "Example-small-model" are stand-ins, because no model has been chosen.
+These are drawings with made-up files and numbers, not a working app. Each screen is added to the app only when the feature works. Model names such as "Example-small-model" are stand-ins: the first models were chosen later (D-08).
 
 ## Everyday
 
@@ -123,7 +123,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 | [General](design/screens/11-settings-general-light.png) ([dark](design/screens/11-settings-general-dark.png)) | 1b | APP-07, APP-11 |
 | [Appearance](design/screens/12-settings-appearance-light.png) ([dark](design/screens/12-settings-appearance-dark.png)) | 1b | APP-10 |
 | [Folders and scans](design/screens/13-settings-folders-light.png) ([dark](design/screens/13-settings-folders-dark.png)) | 1b | IDX-04, IDX-07 |
-| [Performance](design/screens/14-settings-performance-light.png) ([dark](design/screens/14-settings-performance-dark.png)) | 2 | RES-01, RES-03 |
+| [Performance](design/screens/14-settings-performance-light.png) ([dark](design/screens/14-settings-performance-dark.png)) | 2 | RES-01, RES-02, RES-03 |
 | [Shortcuts](design/screens/15-settings-shortcuts-light.png) ([dark](design/screens/15-settings-shortcuts-dark.png)) | 1b | APP-12 |
 | [Assistant](design/screens/16-later-settings-assistant-light.png) ([dark](design/screens/16-later-settings-assistant-dark.png)) | 3 | AI-09 |
 | [Search](design/screens/79-settings-search-light.png) ([dark](design/screens/79-settings-search-dark.png)) | 1b | APP-11 |
@@ -150,7 +150,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 
 ## Every feature and its screens
 
-104 of 115 features have a screen. The other 11 run behind the scenes or are build and test work.
+105 of 116 features have a screen. The other 11 run behind the scenes or are build and test work.
 
 | ID | Feature | Screens |
 |---|---|---|
@@ -214,6 +214,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 | ARC-01 | List ZIP contents without extracting | Inside a ZIP file |
 | ARC-02 | Search documents inside ZIP files | Inside a ZIP file |
 | ARC-03 | Extract to a folder after approval | Extract after approval |
+| ARC-04 | Look inside RAR files | Inside a ZIP file |
 | PRV-01 | Privacy Center screen | Privacy |
 | PRV-02 | Privacy status and index reset | Delete the index |
 | PRV-03 | Command validation and minimal permissions | Privacy |
@@ -221,7 +222,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 | PRV-05 | Activity screen: scans, operations, alerts | Changes and undo |
 | PRV-06 | Export index data and activity log | Changes and undo, Export data, Privacy and data |
 | RES-01 | Job queue with Eco, Balanced and Performance modes | Performance, Running jobs |
-| RES-02 | Hardware detection | Model manager |
+| RES-02 | Hardware detection | Performance, Model manager |
 | RES-03 | Limits, quiet hours and battery awareness | Performance |
 | AI-01 | Model manager | Model manager, Download consent |
 | AI-02 | Isolated local model process | Model manager |

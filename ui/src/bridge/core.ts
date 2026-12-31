@@ -1,23 +1,38 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
+  ArchivePage,
   ContentHit,
+  Change,
+  ChangeItem,
   CopyRow,
   DuplicateGroup,
   DuplicateSummary,
   Exclusion,
   ExclusionKind,
+  Comparison,
+  EmptyFolder,
+  Hardware,
   FileDetails,
+  FileGroup,
   FileRow,
+  GroupFile,
+  GroupKind,
   ImportPreview,
+  LooseFolder,
+  MovePlan,
   Page,
   PrivacyStatus,
   RebuildResult,
   Root,
+  SavedChoices,
+  SavedSearch,
   ScanError,
   ScanJob,
   SearchQuery,
   Settings,
+  SimilarGroup,
+  SortBy,
   StorageSummary,
   TextPage,
   TextSummary,
@@ -38,9 +53,29 @@ export type Core = {
   listScanJobs(cursor?: string): Promise<Page<ScanJob>>;
   listScanErrors(jobId: number, cursor?: string): Promise<Page<ScanError>>;
   searchFiles(query: SearchQuery): Promise<Page<FileRow>>;
+  countFiles(query: SearchQuery): Promise<number>;
+  listSavedSearches(): Promise<SavedSearch[]>;
+  saveSearch(name: string, search: SavedChoices): Promise<number>;
+  renameSavedSearch(searchId: number, name: string): Promise<void>;
+  deleteSavedSearch(searchId: number): Promise<void>;
+  listGroups(): Promise<FileGroup[]>;
+  listGroupFiles(groupId: number, cursor?: string): Promise<Page<GroupFile>>;
+  addGroup(kind: GroupKind, name: string): Promise<number>;
+  renameGroup(groupId: number, name: string): Promise<void>;
+  /** Deletes the tag or collection, never a file. */
+  deleteGroup(groupId: number): Promise<void>;
+  /** Puts a file in exactly these groups, and in tags with these names, which are made if needed. An empty note removes it. */
+  setFileGroups(fileId: number, groupIds: number[], newTags: string[], note: string): Promise<void>;
+  setBookmark(fileId: number, on: boolean): Promise<void>;
+  takeOutOfGroup(groupId: number, fileId: number): Promise<void>;
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
   revealFile(fileId: number): Promise<void>;
+  listSimilar(cursor?: string): Promise<Page<SimilarGroup>>;
+  compareFiles(fileId: number, otherId: number): Promise<Comparison>;
+  /** Looks at the disk, so a page can be short and still have a next one. */
+  listEmptyFolders(cursor?: string): Promise<Page<EmptyFolder>>;
+  revealFolder(folderId: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: string): Promise<Settings>;
   /** Rust opens the system's dialogs, so no path comes here. False or null means cancelled. */
@@ -63,9 +98,21 @@ export type Core = {
   searchContents(query: SearchQuery): Promise<Page<ContentHit>>;
   /** Null when this version does not read documents. */
   getTextSummary(): Promise<TextSummary | null>;
+  getHardware(): Promise<Hardware>;
   /** Text around `at`, or from the beginning. `text` is what to mark in it. */
   readText(fileId: number, text: string, at: number | undefined, backwards: boolean): Promise<TextPage>;
   readDocuments(): Promise<ScanJob>;
+  /** What one folder inside an archive holds. `folder` only chooses what to show. */
+  listArchive(fileId: number, folder: string, cursor?: string): Promise<ArchivePage>;
+  /** Null when this version cannot move files; the interface then shows nothing about it. */
+  listLooseFolders(): Promise<LooseFolder[] | null>;
+  /** Changes nothing. */
+  planMoves(folderId: number, by: SortBy): Promise<MovePlan>;
+  /** Moves the files with these numbers and no others. */
+  approveMoves(planId: number, numbers: number[]): Promise<ScanJob>;
+  undoChange(changeId: number): Promise<ScanJob>;
+  listChanges(cursor?: string): Promise<Page<Change>>;
+  listChangeItems(changeId: number, cursor?: string): Promise<Page<ChangeItem>>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -83,9 +130,26 @@ export const tauriCore: Core = {
   listScanJobs: (cursor) => invoke("list_scan_jobs", { cursor }),
   listScanErrors: (jobId, cursor) => invoke("list_scan_errors", { jobId, cursor }),
   searchFiles: (query) => invoke("search_files", { query }),
+  countFiles: (query) => invoke("count_files", { query }),
+  listSavedSearches: () => invoke("list_saved_searches"),
+  saveSearch: (name, search) => invoke("save_search", { name, search }),
+  renameSavedSearch: (searchId, name) => invoke("rename_saved_search", { searchId, name }),
+  deleteSavedSearch: (searchId) => invoke("delete_saved_search", { searchId }),
+  listGroups: () => invoke("list_groups"),
+  listGroupFiles: (groupId, cursor) => invoke("list_group_files", { groupId, cursor }),
+  addGroup: (kind, name) => invoke("add_group", { kind, name }),
+  renameGroup: (groupId, name) => invoke("rename_group", { groupId, name }),
+  deleteGroup: (groupId) => invoke("delete_group", { groupId }),
+  setFileGroups: (fileId, groupIds, newTags, note) => invoke("set_file_groups", { fileId, groupIds, newTags, note }),
+  setBookmark: (fileId, on) => invoke("set_bookmark", { fileId, on }),
+  takeOutOfGroup: (groupId, fileId) => invoke("take_out_of_group", { groupId, fileId }),
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),
   revealFile: (fileId) => invoke("reveal_file", { fileId }),
+  listSimilar: (cursor) => invoke("list_similar", { cursor }),
+  compareFiles: (fileId, otherId) => invoke("compare_files", { fileId, otherId }),
+  listEmptyFolders: (cursor) => invoke("list_empty_folders", { cursor }),
+  revealFolder: (folderId) => invoke("reveal_folder", { folderId }),
   getSettings: () => invoke("get_settings"),
   setSetting: (key, value) => invoke("set_setting", { key, value }),
   exportSettings: (withRules) => invoke("export_settings", { withRules }),
@@ -105,6 +169,14 @@ export const tauriCore: Core = {
   getTextSummary: () => invoke("get_text_summary"),
   readText: (fileId, text, at, backwards) => invoke("read_text", { fileId, text, at, backwards }),
   readDocuments: () => invoke("read_documents"),
+  listArchive: (fileId, folder, cursor) => invoke("list_archive", { fileId, folder, cursor }),
+  listLooseFolders: () => invoke("list_loose_folders"),
+  planMoves: (folderId, by) => invoke("plan_moves", { folderId, by }),
+  approveMoves: (planId, numbers) => invoke("approve_moves", { planId, numbers }),
+  undoChange: (changeId) => invoke("undo_change", { changeId }),
+  listChanges: (cursor) => invoke("list_changes", { cursor }),
+  listChangeItems: (changeId, cursor) => invoke("list_change_items", { changeId, cursor }),
+  getHardware: () => invoke("get_hardware"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

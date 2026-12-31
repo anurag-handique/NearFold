@@ -25,11 +25,24 @@ const STOP: Duration = Duration::from_secs(4);
 /// To end after its input was closed.
 const GOODBYE: Duration = Duration::from_secs(1);
 
+/// The usual names of the formats that `nearfold-media-info` recognises.
+const MEDIA: [&str; 23] = [
+    "mp3", "m4a", "m4b", "flac", "ogg", "oga", "opus", "wav", "aif", "aiff", "wma", "mka", "mp4",
+    "m4v", "mov", "3gp", "mkv", "webm", "avi", "wmv", "ogv", "asf", "aifc",
+];
+
 /// The reader for a file, by its name only. `None` means that its text is not read, which includes
 /// files that usually hold passwords or keys.
 pub fn kind_of(name: &str) -> Option<Kind> {
     use nearfold_extract_office::Kind as Office;
     let extension = name.rsplit_once('.').map(|(_, extension)| extension);
+    let is = |known: &str| extension.is_some_and(|found| found.eq_ignore_ascii_case(known));
+    if ["jpg", "jpeg", "png"].into_iter().any(is) {
+        return Some(Kind::Picture);
+    }
+    if MEDIA.into_iter().any(is) {
+        return Some(Kind::Media);
+    }
     match extension {
         Some(extension) if extension.eq_ignore_ascii_case("pdf") => return Some(Kind::Pdf),
         Some(extension) if extension.eq_ignore_ascii_case("zip") => return Some(Kind::Zip),
@@ -184,7 +197,7 @@ impl Extractor {
     ) -> End {
         let limits = &self.setup.limits;
         let time = match kind {
-            Kind::Pdf => limits.pdf.total_time,
+            Kind::Pdf | Kind::Picture => limits.pdf.total_time,
             _ => limits.time,
         };
         let mut file = file;
@@ -261,7 +274,7 @@ enum End {
 /// The worker keeps to the limits itself. This holds even if a document has taken it over.
 struct Allowance {
     text_bytes: usize,
-    /// Items that carry no text: ZIP entries and empty pages.
+    /// Other items: ZIP entries, descriptions and empty pages.
     others: usize,
 }
 
@@ -276,7 +289,7 @@ impl Allowance {
     fn permits(&mut self, item: &Item) -> bool {
         let (left, cost) = match item {
             Item::Text(part) if !part.text.is_empty() => (&mut self.text_bytes, part.text.len()),
-            Item::Text(_) | Item::Entry(_) => (&mut self.others, 1),
+            Item::Text(_) | Item::Entry(_) | Item::Media(_) => (&mut self.others, 1),
         };
         match left.checked_sub(cost) {
             Some(rest) => {

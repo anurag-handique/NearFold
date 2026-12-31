@@ -3,27 +3,36 @@
 //! This crate must not depend on Tauri or on the interface, so it can be tested alone.
 //! It reads names, sizes and dates. Contents are read only to find exact copies, when the person asks for
 //! that, and the first few KiB to recognise the type of a file they select. It never reads the text of a
-//! document itself: a [`DocumentReader`] given by the app does, and this crate stores what it finds. It never changes a file: the only
-//! files it writes are its own index and log, in the data folder it is given, and a file with settings where
+//! document itself, nor the list of what is in a ZIP file: a [`DocumentReader`] given by the app does, and
+//! this crate stores the text it finds. It never changes what is in a file. `organise` moves files to other
+//! folders, after the person approved each move; nothing else changes where files are. The only files it
+//! writes are its own index, journal and log, in the data folder it is given, and a file with settings where
 //! the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
+mod archive;
+mod compare;
 mod content;
 mod copies;
 mod db;
+mod empty;
 mod engine;
 mod error;
+mod groups;
 mod index;
 mod jobs;
 mod log;
 mod notices;
 mod opening;
+mod organise;
 mod platform;
 mod policy;
 mod rebuild;
+mod saved;
 mod scanner;
 mod search;
 mod settings;
+mod similar;
 mod storage;
 mod texts;
 mod transfer;
@@ -34,8 +43,10 @@ pub use error::{Error, ErrorCode, Result};
 pub use index::Index;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
+pub use platform::surroundings;
 pub use policy::{ExclusionKind, SystemFolders};
-pub use texts::{DocumentReader, NOT_AVAILABLE};
+pub use scanner::{LookAround, Surroundings};
+pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
 pub use types::*;
 
 /// The name shown to people. The one place in the Rust code where it is written.

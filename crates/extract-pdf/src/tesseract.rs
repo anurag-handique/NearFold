@@ -18,6 +18,10 @@ const MAX_OUTPUT: u64 = 64 * 1024 * 1024;
 /// above 70, sideways ones that Tesseract missed below 40.
 const DOUBTFUL: f32 = 50.0;
 
+/// Below this confidence a photo counts as one without text. In the tests, photographed and shown text
+/// scores above 90, and what is seen in photos without any below 40.
+const SURE: f32 = 60.0;
+
 pub enum Outcome {
     /// `text` is empty when no letters were found.
     Read {
@@ -88,13 +92,7 @@ pub struct Place<'a> {
 /// noticing, so the other directions are tried in the time that is left.
 pub fn read(ocr: &Ocr, place: &Place, picture: Picture, time: Duration) -> Outcome {
     let end_time = Instant::now() + time;
-    // 1 finds the direction of the text first, which needs its own data file; 3 does not.
-    let layout = if ocr.data.join("osd.traineddata").is_file() {
-        "1"
-    } else {
-        "3"
-    };
-    let mut best = read_once(ocr, place, &picture, layout, end_time);
+    let mut best = read_once(ocr, place, &picture, layout(ocr), end_time);
     let mut picture = picture;
     for _ in 0..3 {
         let Outcome::Read { confidence, .. } = best else {
@@ -119,6 +117,27 @@ pub fn read(ocr: &Ocr, place: &Place, picture: Picture, time: Duration) -> Outco
         }
     }
     best
+}
+
+/// Reads a photo. Most photos hold no text at all, and what Tesseract sees in leaves or gravel looks like
+/// nonsense, so a doubtful result counts as no text. The other directions are not tried, for the same reason.
+pub fn read_photo(ocr: &Ocr, place: &Place, picture: &Picture, time: Duration) -> Outcome {
+    match read_once(ocr, place, picture, layout(ocr), Instant::now() + time) {
+        Outcome::Read { confidence, .. } if confidence < SURE => Outcome::Read {
+            text: String::new(),
+            confidence,
+        },
+        outcome => outcome,
+    }
+}
+
+/// 1 finds the direction of the text first, which needs its own data file; 3 does not.
+fn layout(ocr: &Ocr) -> &'static str {
+    if ocr.data.join("osd.traineddata").is_file() {
+        "1"
+    } else {
+        "3"
+    }
 }
 
 fn read_once(

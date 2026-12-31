@@ -1,9 +1,11 @@
 //! Lets the core read documents through the worker program, which is a separate process. This file only
 //! translates between the two; nothing in the app itself ever parses a document.
 
-use nearfold_core::{DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind};
+use nearfold_core::{
+    ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind,
+};
 use nearfold_extract_worker::protocol::{
-    self as worker, Failure, Item, Kind, Limits, NoteKind, PdfLimits,
+    self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits,
 };
 use nearfold_extract_worker::{Extractor, kind_of};
 use std::env::consts::EXE_SUFFIX;
@@ -15,16 +17,32 @@ use std::time::Duration;
 
 /// Raise it when the worker reads documents better, so that they are read again.
 const VERSION: i64 = 1;
+/// The same for sound and video, which take no time to read again. Version 1 named MP3 twice.
+const MEDIA_VERSION: i64 = 2;
 
 pub struct Worker {
     program: PathBuf,
-    extractor: Mutex<Extractor>,
+    /// Reads scanned pages. The languages are filled in for each document.
+    scans: Option<Ocr>,
+    current: Mutex<Current>,
+}
+
+/// A worker process is set up once, so other languages need another one.
+struct Current {
+    languages: Vec<String>,
+    extractor: Extractor,
 }
 
 impl Worker {
     /// The programs are next to the app and never searched for anywhere else. Without both of them, the app
-    /// offers nothing about document text.
-    pub fn beside(app: &Path) -> Option<Arc<dyn DocumentReader>> {
+    /// offers nothing about document text. Without the third, Tesseract, and its language data next to the app
+    /// or in `resources`, it does not offer to read scanned pages. `temporary` is a private folder for pages
+    /// that are being read; what is in it is deleted after each document.
+    pub fn beside(
+        app: &Path,
+        resources: Option<&Path>,
+        temporary: PathBuf,
+    ) -> Option<Arc<dyn DocumentReader>> {
         let program = |name: &str| app.with_file_name(format!("{name}{EXE_SUFFIX}"));
         let (reader, pdf) = (
             program("nearfold-extract-worker"),
@@ -33,31 +51,55 @@ impl Worker {
         if !reader.is_file() || !pdf.is_file() {
             return None;
         }
+        let tesseract = program("nearfold-tesseract");
+        let data = [app.parent(), resources]
+            .into_iter()
+            .flatten()
+            .map(|folder| folder.join("tessdata"))
+            .find(|data| LANGUAGES.iter().all(|name| data.join(name).is_file()));
+        let scans = data.filter(|_| tesseract.is_file()).map(|data| Ocr {
+            program: tesseract,
+            data,
+            temporary,
+            languages: Vec::new(),
+        });
+        let extractor = Extractor::new(reader.clone(), limits(), None);
         Some(Arc::new(Self {
-            extractor: Mutex::new(new_extractor(&reader)),
             program: reader,
+            scans,
+            current: Mutex::new(Current {
+                languages: Vec::new(),
+                extractor,
+            }),
         }))
     }
 
-    fn extractor(&self) -> MutexGuard<'_, Extractor> {
-        self.extractor
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    fn current(&self) -> MutexGuard<'_, Current> {
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Starts nothing yet.
+    fn new_extractor(&self, languages: &[String]) -> Extractor {
+        let ocr = self.scans.as_ref().filter(|_| !languages.is_empty());
+        let ocr = ocr.map(|scans| Ocr {
+            languages: languages.to_vec(),
+            ..scans.clone()
+        });
+        Extractor::new(self.program.clone(), limits(), ocr)
     }
 }
 
-/// Starts nothing yet. Scanned pages are not recognised: that needs Tesseract, which is not part of the app.
-fn new_extractor(program: &Path) -> Extractor {
-    Extractor::new(program.to_owned(), limits(), None)
-}
+/// Everything that the choices in Settings need. The last one finds out which way up a page is.
+const LANGUAGES: [&str; 3] = ["eng.traineddata", "hin.traineddata", "osd.traineddata"];
 
-/// Other work waits while one document is read, so a single one may not take an hour.
+/// Other work waits while one document is read, so a single one may not take an hour. A clean scanned page
+/// takes a second or two, and what was read in this time is kept.
 fn limits() -> Limits {
     Limits {
         // A little more than the core keeps, so that it notices when some is left out.
         output_bytes: 9 << 20,
         pdf: PdfLimits {
-            total_time: Duration::from_secs(10 * 60),
+            total_time: Duration::from_secs(20 * 60),
             ..PdfLimits::default()
         },
         ..Limits::default()
@@ -65,43 +107,193 @@ fn limits() -> Limits {
 }
 
 impl DocumentReader for Worker {
-    fn version(&self) -> i64 {
-        VERSION
+    fn version(&self, name: &str) -> i64 {
+        match kind_of(name) {
+            Some(Kind::Media) => MEDIA_VERSION,
+            _ => VERSION,
+        }
     }
 
     /// The list of files in a ZIP is not text of a document.
     fn reads(&self, name: &str) -> bool {
-        kind_of(name).is_some_and(|kind| kind != Kind::Zip)
+        kind_of(name).is_some_and(|kind| !matches!(kind, Kind::Zip | Kind::Picture))
+    }
+
+    fn reads_scans(&self) -> bool {
+        self.scans.is_some()
+    }
+
+    fn reads_picture(&self, name: &str) -> bool {
+        self.reads_scans() && kind_of(name) == Some(Kind::Picture)
     }
 
     fn read(
         &self,
         file: &File,
         name: &str,
+        languages: &[String],
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> Result<bool, &'static str> {
         let kind = kind_of(name).ok_or(Failure::Unsupported.code())?;
-        self.extractor()
+        let mut current = self.current();
+        if current.languages != languages {
+            // Dropping the old one ends its process.
+            current.extractor = self.new_extractor(languages);
+            current.languages = languages.to_vec();
+        }
+        let mut pages = false;
+        current
+            .extractor
             .extract(file, kind, cancel, |item| {
+                if let Item::Media(media) = &item {
+                    sink(description(media));
+                }
                 if let Item::Text(part) = item {
+                    pages |= !part.text.is_empty();
+                    let mut place = place(part.place);
+                    // A photo has no pages.
+                    if kind == Kind::Picture {
+                        place.number = None;
+                    }
                     sink(Passage {
-                        place: place(part.place),
+                        place,
                         text: part.text,
                     });
                 }
             })
             .map(|summary| !summary.truncated && summary.incomplete == 0)
-            .map_err(|failure| match failure {
-                Failure::NotAvailable => NOT_AVAILABLE,
-                other => other.code(),
+            .or_else(|failure| match failure {
+                // Hundreds of scanned pages can take longer. The ones that were read are good.
+                Failure::TimedOut if kind == Kind::Pdf && pages => Ok(false),
+                other => Err(code(other)),
             })
     }
 
     /// The worker is not kept in memory while there is nothing to read.
     fn rest(&self) {
-        // Dropping the old one ends its process.
-        *self.extractor() = new_extractor(&self.program);
+        let mut current = self.current();
+        current.extractor = self.new_extractor(&current.languages);
+    }
+
+    fn lists(&self, name: &str) -> bool {
+        kind_of(name) == Some(Kind::Zip)
+    }
+
+    /// Somebody is waiting for this, so it has a process of its own that is ended afterwards.
+    fn list(
+        &self,
+        file: &File,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(ArchiveItem),
+    ) -> Result<bool, &'static str> {
+        let limits = Limits {
+            time: Duration::from_secs(20),
+            ..Limits::default()
+        };
+        Extractor::new(self.program.clone(), limits, None)
+            .extract(file, Kind::Zip, cancel, |item| {
+                if let Item::Entry(entry) = item {
+                    sink(archive_item(entry));
+                }
+            })
+            .map(|summary| !summary.truncated)
+            .map_err(code)
+    }
+}
+
+fn code(failure: Failure) -> &'static str {
+    match failure {
+        Failure::NotAvailable => NOT_AVAILABLE,
+        Failure::Cancelled => CANCELLED,
+        other => other.code(),
+    }
+}
+
+/// What a sound or video file says about itself, as text, so that it is found like any other text.
+fn description(media: &worker::Media) -> Passage {
+    let mut lines = Vec::new();
+    for (what, name) in [
+        ("Title", &media.title),
+        ("Artist", &media.artist),
+        ("Album", &media.album),
+        ("Album artist", &media.album_artist),
+        ("Track", &media.track),
+        ("Genre", &media.genre),
+        ("Date", &media.date),
+    ] {
+        lines.extend(name.as_ref().map(|name| format!("{what}: {}", name.0)));
+    }
+    if let Some(duration) = media.duration {
+        // Rounded, as players show it.
+        let seconds = duration.as_secs() + u64::from(duration.subsec_millis() >= 500);
+        let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+        let about = if media.duration_estimated {
+            "about "
+        } else {
+            ""
+        };
+        lines.push(if hours > 0 {
+            format!("Length: {about}{hours}:{minutes:02}:{seconds:02}")
+        } else {
+            format!("Length: {about}{minutes}:{seconds:02}")
+        });
+    }
+    let mut format = vec![media.format.clone()];
+    if let Some(video) = media.video.first() {
+        format.extend(video.codec.clone());
+        format.extend(
+            video
+                .resolution
+                .map(|(width, height)| format!("{width} × {height}")),
+        );
+    }
+    if let Some(audio) = media.audio.first() {
+        // For MP3 and FLAC, the file and the sound in it have the same name.
+        format.extend(audio.codec.clone().filter(|codec| *codec != media.format));
+        format.extend(audio.channels.map(|channels| match channels {
+            1 => "mono".to_owned(),
+            2 => "stereo".to_owned(),
+            more => format!("{more} channels"),
+        }));
+        format.extend(
+            audio
+                .sample_rate
+                .map(|rate| format!("{} kHz", f64::from(rate / 100) / 10.0)),
+        );
+    }
+    lines.push(format!("Format: {}", format.join(", ")));
+    let label = if media.video.is_empty() {
+        "About this recording"
+    } else {
+        "About this video"
+    };
+    Passage {
+        place: Place {
+            kind: PlaceKind::Note,
+            number: None,
+            label: Some(label.to_owned()),
+            confidence: None,
+        },
+        text: lines.join("\n"),
+    }
+}
+
+fn archive_item(entry: worker::ZipEntry) -> ArchiveItem {
+    ArchiveItem {
+        name: entry.name.0,
+        folder: entry.folder,
+        size: entry.size.try_into().unwrap_or(i64::MAX),
+        modified: entry.modified.map(|time| {
+            format!(
+                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+                time.year, time.month, time.day, time.hour, time.minute, time.second
+            )
+        }),
+        nested: entry.nested,
+        encrypted: entry.encrypted,
+        link: entry.link,
+        unsafe_name: entry.unsafe_name,
     }
 }
 
@@ -153,14 +345,17 @@ fn place(from: worker::Place) -> Place {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nearfold_core::{Engine, JobKind, JobState, Parts, SearchQuery, SystemFolders};
+    use nearfold_core::{
+        ArchivePage, Engine, FileRow, JobKind, JobState, Parts, ScanJob, SearchQuery, SystemFolders,
+    };
+    use nearfold_hostile_corpus::{Expected, Format, HostileFile};
     use std::fs;
     use std::time::Instant;
 
     #[test]
     fn without_its_programs_there_is_no_reader() {
         let empty = tempfile::tempdir().unwrap();
-        assert!(Worker::beside(&empty.path().join("nearfold")).is_none());
+        assert!(Worker::beside(&empty.path().join("nearfold"), None, PathBuf::new()).is_none());
     }
 
     #[test]
@@ -183,13 +378,6 @@ mod tests {
     #[test]
     #[ignore = "needs the worker programs, see scripts/check.mjs"]
     fn real_documents_are_read_and_found() {
-        let test = std::env::current_exe().unwrap();
-        // Cargo puts tests some folders below the programs.
-        let reader = test
-            .ancestors()
-            .skip(1)
-            .find_map(Worker::beside)
-            .expect("build the worker programs first");
         let temp = tempfile::tempdir().unwrap();
         let files = temp.path().join("files");
         fs::create_dir(&files).unwrap();
@@ -202,26 +390,9 @@ mod tests {
         fs::write(files.join("letter.pdf"), pdf("A quince pie for Sunday")).unwrap();
         fs::write(files.join("broken.docx"), "PK\x03\x04 quince").unwrap();
         fs::write(files.join("secret.env"), "quince=1").unwrap();
-        let data = temp.path().join("data");
-        let parts = Parts {
-            reader: Some(reader),
-            ..Parts::default()
-        };
-        let engine = Engine::open_with(&data, SystemFolders::default(), parts).unwrap();
-        let root = engine.with(|index| index.add_root(&files)).unwrap();
-        engine.with(|index| index.start_scan(root.id)).unwrap();
-        let start = Instant::now();
-        let job = loop {
-            let jobs = engine.with(|index| index.list_scan_jobs(None)).unwrap();
-            if let Some(job) = jobs.items.into_iter().find(|job| {
-                job.kind == JobKind::Texts
-                    && !matches!(job.state, JobState::Queued | JobState::Running)
-            }) {
-                break job;
-            }
-            assert!(start.elapsed() < Duration::from_secs(120));
-            std::thread::sleep(Duration::from_millis(20));
-        };
+        fs::write(files.join("tidy.ps1"), "# Tidy up\n$fruit = 'quince'\n").unwrap();
+        let engine = open(temp.path());
+        let job = scan(&engine, &files, JobKind::Texts);
         assert_eq!((job.state, job.errors), (JobState::Completed, 1));
         let query = SearchQuery {
             text: "quince".into(),
@@ -240,7 +411,382 @@ mod tests {
                 ("letter.pdf".to_owned(), PlaceKind::Page, Some(1)),
                 ("notes.md".to_owned(), PlaceKind::Lines, Some(3)),
                 ("plants.csv".to_owned(), PlaceKind::Row, Some(2)),
+                ("tidy.ps1".to_owned(), PlaceKind::Lines, Some(2)),
             ]
+        );
+        // A script can be searched, but not started.
+        let script = SearchQuery {
+            text: "tidy.ps1".into(),
+            ..SearchQuery::default()
+        };
+        let script = engine.with(|index| index.search_files(&script)).unwrap();
+        let script = engine.with(|index| index.get_file(script.items[0].id));
+        assert!(!script.unwrap().openable);
+    }
+
+    /// An index with the real worker.
+    fn open(temp: &Path) -> Engine {
+        let test = std::env::current_exe().unwrap();
+        // Cargo puts tests some folders below the programs.
+        let reader = test
+            .ancestors()
+            .skip(1)
+            .find_map(|app| Worker::beside(app, None, temp.join("pages")))
+            .expect("build the worker programs first");
+        let parts = Parts {
+            reader: Some(reader),
+            ..Parts::default()
+        };
+        Engine::open_with(&temp.join("data"), SystemFolders::default(), parts).unwrap()
+    }
+
+    /// Scans `files` and waits for the last job of that kind.
+    fn scan(engine: &Engine, files: &Path, kind: JobKind) -> ScanJob {
+        let root = engine.with(|index| index.add_root(files)).unwrap();
+        engine.with(|index| index.start_scan(root.id)).unwrap();
+        let start = Instant::now();
+        loop {
+            let jobs = engine.with(|index| index.list_scan_jobs(None)).unwrap();
+            if let Some(job) = jobs.items.into_iter().find(|job| {
+                job.kind == kind && !matches!(job.state, JobState::Queued | JobState::Running)
+            }) {
+                return job;
+            }
+            assert!(start.elapsed() < Duration::from_secs(300));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn indexed(engine: &Engine) -> Vec<FileRow> {
+        let mut query = SearchQuery {
+            limit: Some(500),
+            ..SearchQuery::default()
+        };
+        let mut all = Vec::new();
+        loop {
+            let page = engine.with(|index| index.search_files(&query)).unwrap();
+            all.extend(page.items);
+            query.cursor = page.next_cursor;
+            if query.cursor.is_none() {
+                return all;
+            }
+        }
+    }
+
+    fn row<'a>(rows: &'a [FileRow], file: &HostileFile) -> &'a FileRow {
+        let (folder, name) = file.path.split_once('/').unwrap();
+        rows.iter()
+            .find(|row| row.name == name && row.display_folder.ends_with(folder))
+            .unwrap_or_else(|| panic!("{} is not in the index", file.path))
+    }
+
+    /// Every made-up document that is hard to read safely, through the whole app. None of them may stop the
+    /// others, and what must be readable is stored.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn hostile_documents_do_not_stop_the_others() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        let files = nearfold_hostile_corpus::write_to(&folder).unwrap();
+        let engine = open(temp.path());
+        let job = scan(&engine, &folder, JobKind::Texts);
+        assert_eq!(job.state, JobState::Completed);
+        let rows = indexed(&engine);
+        let mut read = 0;
+        for file in &files {
+            // An empty file has nothing to read, so it is not a problem either.
+            if file.bytes.is_empty()
+                || !kind_of(file.path)
+                    .is_some_and(|kind| !matches!(kind, Kind::Zip | Kind::Picture))
+            {
+                continue;
+            }
+            let id = row(&rows, file).id;
+            let details = engine.with(|index| index.get_file(id)).unwrap();
+            let state = details
+                .text
+                .unwrap_or_else(|| panic!("{} was left out", file.path));
+            match file.expected {
+                Expected::Refuse => assert!(state.problem.is_some(), "{}", file.path),
+                Expected::Read => assert_eq!(state.problem, None, "{}", file.path),
+                Expected::ReadOrRefuse => {}
+            }
+            if file.expected == Expected::Read {
+                let text = stored_text(&engine, id);
+                for wanted in &file.text {
+                    assert!(
+                        text.contains(&packed(wanted)),
+                        "{} lacks {wanted}",
+                        file.path
+                    );
+                }
+                read += 1;
+            }
+        }
+        assert!(read > 25, "only {read} files must be readable");
+        let query = SearchQuery {
+            text: "\"Nearfold sample text\"".into(),
+            limit: Some(500),
+            ..SearchQuery::default()
+        };
+        let hits = engine.with(|index| index.search_contents(&query)).unwrap();
+        for (path, kind) in [
+            ("office/ordinary.docx", PlaceKind::Section),
+            ("office/ordinary.xlsx", PlaceKind::Sheet),
+            ("office/ordinary.pptx", PlaceKind::Slide),
+        ] {
+            let file = files.iter().find(|file| file.path == path).unwrap();
+            let id = row(&rows, file).id;
+            let hit = hits.items.iter().find(|hit| hit.file.id == id).unwrap();
+            assert_eq!(
+                (hit.place.kind, hit.place.number),
+                (kind, Some(1)),
+                "{path}"
+            );
+        }
+    }
+
+    /// Without the spaces, because a very long line is stored in pieces.
+    fn packed(text: &str) -> String {
+        text.split_whitespace().collect()
+    }
+
+    fn stored_text(engine: &Engine, id: i64) -> String {
+        let (mut text, mut at) = (String::new(), None);
+        loop {
+            let page = engine
+                .with(|index| index.read_text(id, "", at, false))
+                .unwrap();
+            for part in page.items.iter().flat_map(|item| &item.text) {
+                text += &packed(&part.text);
+            }
+            match page.items.last() {
+                Some(last) if page.has_later => at = Some(last.id + 1),
+                _ => return text,
+            }
+        }
+    }
+
+    /// The same for archives, whose list is made when somebody asks for it.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn hostile_archives_are_listed_or_refused_and_nothing_is_unpacked() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        let files = nearfold_hostile_corpus::write_to(&folder).unwrap();
+        let engine = open(temp.path());
+        engine
+            .with(|index| index.set_setting("search.contents", "off"))
+            .unwrap();
+        scan(&engine, &folder, JobKind::Scan);
+        let rows = indexed(&engine);
+        let before = all_paths(temp.path());
+        let (mut listed, mut refused) = (0, 0);
+        for file in &files {
+            if kind_of(file.path) != Some(Kind::Zip) {
+                continue;
+            }
+            let id = row(&rows, file).id;
+            let top = engine.list_archive(id, "", None).unwrap();
+            match (file.expected, &top.problem) {
+                (Expected::Refuse, None) => panic!("{} was not refused", file.path),
+                (Expected::Read, Some(problem)) => panic!("{}: {problem}", file.path),
+                (_, Some(_)) => {
+                    refused += 1;
+                    assert!(top.items.is_empty() && top.files == 0);
+                    continue;
+                }
+                _ => listed += 1,
+            }
+            for name in &file.text {
+                assert!(has_name(&engine, id, name), "{} lacks {name}", file.path);
+            }
+            if !file.unsafe_names.is_empty() {
+                assert!(
+                    top.items
+                        .iter()
+                        .any(|item| item.note == Some("unsafe_name")),
+                    "{} shows an unsafe name without a mark",
+                    file.path
+                );
+            }
+        }
+        assert!(
+            listed > 10 && refused > 3,
+            "{listed} listed, {refused} refused"
+        );
+        assert_eq!(all_paths(temp.path()), before);
+        for file in files.iter().filter(|file| file.format == Format::Zip) {
+            assert!(fs::read(folder.join(file.path)).unwrap() == file.bytes);
+        }
+        // Anything else is not offered, whatever its contents are.
+        let text = rows.iter().find(|row| row.name == "zip.txt").unwrap();
+        assert!(engine.list_archive(text.id, "", None).is_err());
+    }
+
+    fn has_name(engine: &Engine, id: i64, name: &str) -> bool {
+        let (folder, name) = name.rsplit_once('/').unwrap_or(("", name));
+        let mut cursor = None;
+        loop {
+            let page: ArchivePage = engine.list_archive(id, folder, cursor.as_deref()).unwrap();
+            if page.items.iter().any(|item| item.name == name) {
+                return true;
+            }
+            cursor = page.next_cursor;
+            if cursor.is_none() {
+                return false;
+            }
+        }
+    }
+
+    fn all_paths(folder: &Path) -> Vec<PathBuf> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.extend(all_paths(&path));
+            }
+            found.push(path);
+        }
+        found.sort();
+        found
+    }
+
+    /// Pictures of pages, in English, in Hindi, and one that lies on its side.
+    #[test]
+    #[ignore = "needs the worker programs and Tesseract, see scripts/check.mjs"]
+    fn real_scanned_pages_are_read_and_found() {
+        let temp = tempfile::tempdir().unwrap();
+        let pages = temp.path().join("pages");
+        let test = std::env::current_exe().unwrap();
+        let reader = test
+            .ancestors()
+            .skip(1)
+            .find_map(|app| Worker::beside(app, None, pages.clone()))
+            .expect("build the worker programs first");
+        assert!(reader.reads_scans(), "build Tesseract first");
+        let scan = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-pdf/tests/fixtures/scan.pdf"
+        );
+        let file = File::open(scan).unwrap();
+        let read = |languages: &[&str]| {
+            let languages: Vec<String> = languages.iter().map(|&code| code.into()).collect();
+            let mut found = Vec::new();
+            let result = reader.read(
+                &file,
+                "scan.pdf",
+                &languages,
+                &AtomicBool::new(false),
+                &mut |passage| found.push(passage),
+            );
+            (result, found)
+        };
+        let (result, found) = read(&[]);
+        assert_eq!(result, Ok(false));
+        assert!(found.iter().all(|passage| passage.text.is_empty()));
+        let (result, found) = read(&["eng", "hin"]);
+        assert_eq!((result, found.len()), (Ok(true), 4));
+        assert!(found[0].text.contains("Payment of 4,250 rupees"));
+        assert!(found[1].text.contains("किराया"));
+        assert!(
+            found
+                .iter()
+                .all(|passage| passage.place.confidence > Some(80.0))
+        );
+        // A photo, taken with the phone on its side.
+        assert!(reader.reads_picture("IMG_0412.JPG") && !reader.reads("IMG_0412.JPG"));
+        let photo = File::open(Path::new(scan).with_file_name("photo.jpg")).unwrap();
+        let mut found = Vec::new();
+        let result = reader.read(
+            &photo,
+            "IMG_0412.JPG",
+            &["eng".into()],
+            &AtomicBool::new(false),
+            &mut |passage| found.push(passage),
+        );
+        assert_eq!((result, found.len()), (Ok(true), 1));
+        assert!(found[0].text.contains("Invoice 0412, 14 March 2026"));
+        assert_eq!(found[0].place.number, None);
+        reader.rest();
+        assert_eq!(fs::read_dir(pages).unwrap().count(), 0);
+    }
+
+    /// Sound and video through the real worker, found by what they say about themselves.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn real_recordings_are_described_and_found() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let samples =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/media-info/tests/fixtures");
+        for name in ["same-size.mp3", "h264-aac.mp4", "vorbis.ogg"] {
+            fs::copy(samples.join(name), folder.join(name)).unwrap();
+        }
+        fs::write(folder.join("empty-promise.mp3"), "not music").unwrap();
+        let engine = open(temp.path());
+        let job = scan(&engine, &folder, JobKind::Texts);
+        assert_eq!((job.state, job.files_seen), (JobState::Completed, 4));
+        let found = |text: &str| {
+            let query = SearchQuery {
+                text: text.into(),
+                ..SearchQuery::default()
+            };
+            let hits = engine.with(|index| index.search_contents(&query)).unwrap();
+            hits.items
+                .into_iter()
+                .map(|hit| (hit.file.name, hit.place.label.unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let video = ("h264-aac.mp4".to_owned(), "About this video".to_owned());
+        assert_eq!(found("H.264"), [video]);
+        let sound = (
+            "same-size.mp3".to_owned(),
+            "About this recording".to_owned(),
+        );
+        assert_eq!(found("mp3"), [sound]);
+        assert_eq!(found("length").len(), 3);
+        let rows = indexed(&engine);
+        let broken = rows.iter().find(|row| row.name == "empty-promise.mp3");
+        let broken = engine
+            .with(|index| index.get_file(broken.unwrap().id))
+            .unwrap();
+        assert!(broken.text.unwrap().problem.is_some());
+    }
+
+    #[test]
+    fn a_description_leaves_out_what_the_file_does_not_say() {
+        let name = |name: &str| Some(worker::Name(name.to_owned()));
+        let song = worker::Media {
+            format: "MP3".into(),
+            duration: Some(Duration::from_millis(225_600)),
+            title: name("Harbour lights"),
+            artist: name("The Example Band"),
+            audio: vec![worker::Audio {
+                codec: Some("MP3".into()),
+                channels: Some(2),
+                sample_rate: Some(44_100),
+            }],
+            ..worker::Media::default()
+        };
+        assert_eq!(
+            description(&song).text,
+            "Title: Harbour lights\nArtist: The Example Band\nLength: 3:46\nFormat: MP3, stereo, 44.1 kHz"
+        );
+        let film = worker::Media {
+            format: "Matroska".into(),
+            duration: Some(Duration::from_secs(5_405)),
+            duration_estimated: true,
+            video: vec![worker::Video {
+                codec: Some("H.265".into()),
+                resolution: Some((1920, 1080)),
+            }],
+            ..worker::Media::default()
+        };
+        assert_eq!(
+            description(&film).text,
+            "Length: about 1:30:05\nFormat: Matroska, H.265, 1920 × 1080"
         );
     }
 

@@ -8,6 +8,7 @@ import { Button, Line, Message, Panel, Progress } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
 import { formatCount, formatDateTime, formatNumber, formatSize, formatWhen } from "../../shared/format";
 import { joinPath } from "../../shared/paths";
+import { heldText } from "../scan-text";
 import { useAnswer } from "../use-answer";
 import { Unreadable } from "./Storage";
 
@@ -119,7 +120,7 @@ function Finding({ job }: { job: ScanJob }) {
     <Panel>
       <div className="scan">
         <div>
-          <h2>{paused ? "Finding copies is paused" : "Finding exact copies"}</h2>
+          <h2>{paused ? (heldText(job) ?? "Finding copies is paused") : "Finding exact copies"}</h2>
           <p className="muted">
             {total === null
               ? "Listing files of the same size. "

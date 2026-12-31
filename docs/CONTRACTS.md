@@ -24,12 +24,17 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
 | `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
 | `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `list_similar` | `cursor` | `Page<SimilarGroup>` | From the text in the index; needs "Search inside documents". Took 2.1 s for 50,000 documents on the test PC, without holding the index |
+| `compare_files` | `fileId`, `otherId` | `Comparison` | Text only. `NOT_FOUND` when the text of one is not in the index. At most 2,000 rows |
+| `list_empty_folders` | `cursor` | `Page<EmptyFolder>` | Looks at the disk, for about 2 seconds at most, so a page can be short and still have a next one. A folder counts only when nothing at all is in it |
+| `reveal_folder` | `folderId` | nothing | Checked on the disk like a file |
 | `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
 | `export_settings` | `withRules` | `true`, or `false` when cancelled | Rust opens the system's save dialog, which asks before a file is replaced. Only a `.json` file outside Nearfold's own folder. Approved folders are never in the file; skip rules that apply everywhere are, only when `withRules` is true |
 | `choose_import` | none | `ImportPreview` or `null` | Rust opens the system's dialog and reads at most 256 KiB. Every part is checked, and one wrong part refuses the whole file. Changes nothing |
 | `apply_import` | `importId`, `allowWeaker` | `Settings` | All in one transaction. Works once for each preview. Never adds a folder and never removes a skip rule. Changes marked `weaker` are left out unless `allowWeaker` is true |
 | `reset_settings` | `confirm: true` | `Settings` | Every choice goes back to its default. Folders, skip rules and the index stay |
 | `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
+| `get_hardware` | none | `ThisPc` | Memory, processor, graphics and the disk with the index, asked anew each time. `null` for what the system did not say. Not stored or logged |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
 | `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Joins the queue like a scan. `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
@@ -39,7 +44,27 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `search_contents` | `SearchQuery` | `Page<ContentHit>` | One row for each place inside a document, best match first; `sort` and `descending` do not apply. Words may stand anywhere in the same passage, a "phrase in quotation marks" must match as it is, and the last word may be unfinished from three letters on |
 | `get_text_summary` | none | `TextSummary` or `null` | `null` when the programs that read documents are not there. The interface then shows nothing about document text |
 | `read_text` | `fileId`, `text`, `at?`, `backwards` | `TextPage` | The stored text from the passage `at` on, or before it, with matches of `text` marked. The file is not opened |
+| `count_files` | `SearchQuery` | number | How many files `search_files` would find |
+| `list_saved_searches` | none | `SavedSearch[]` | By name |
+| `save_search` | `name`, `SavedChoices` | number | The new ID. `INVALID_INPUT` when the name is taken or empty |
+| `rename_saved_search` | `searchId`, `name` | nothing | |
+| `delete_saved_search` | `searchId` | nothing | Only the entry in the list; no file is touched |
+| `list_groups` | none | `FileGroup[]` | Tags and collections, by name. First come `bookmarks` and `notes`, once there are any |
+| `list_group_files` | `groupId`, `cursor` | `Page<GroupFile>` | By name; 100 a page |
+| `add_group` | `kind`, `name` | number | The new ID. `INVALID_INPUT` when the name is taken or empty |
+| `rename_group` | `groupId`, `name` | nothing | |
+| `delete_group` | `groupId` | nothing | Only the group; no file is touched |
+| `set_file_groups` | `fileId`, `groupIds`, `newTags`, `note` | nothing | All or nothing. The file is then in exactly these groups. Tags in `newTags` are made if needed. An empty `note` removes the note; at most 10,000 characters |
+| `set_bookmark` | `fileId`, `on` | nothing | |
+| `take_out_of_group` | `groupId`, `fileId` | nothing | |
+| `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
 | `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
+| `list_loose_folders` | none | `LooseFolder[]` or `null` | Folders with two or more files of their own, at most 200. `null` when this version cannot move files; the interface then shows nothing about it, and the next five commands are refused |
+| `plan_moves` | `folderId`, `by` | `MovePlan` | Changes nothing. At most 1,000 files. Only the last plan can be approved |
+| `approve_moves` | `planId`, `numbers` | `ScanJob` | Moves the files with these numbers and no others. Works once for each plan. A scan of the folder follows by itself |
+| `undo_change` | `changeId` | `ScanJob` | Moves files back, unless the old name is taken by now |
+| `list_changes` | `cursor?` | `Page<Change>` | Every change, newest first, 50 at a time. Finds out first how far a stopped move got |
+| `list_change_items` | `changeId`, `cursor?` | `Page<ChangeItem>` | Every file of a change, and why one was not moved |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 
 One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
@@ -53,6 +78,11 @@ others go on. A new kind of job, such as reading text, needs a `JobKind` and a t
 as it works. Balanced: four threads below normal priority. Performance: four to eight threads at normal
 priority. A change reaches a running job at once, except for the number of threads. On Linux, where an app
 may lower its priority but not raise it again, a faster mode reaches full speed with the next job.
+
+On battery every mode works as Eco while `performance.ecoOnBattery` is on. In quiet hours, and on Windows while
+a full-screen app is open, jobs wait: they are `paused` with the reason in `held`, and go on by themselves.
+`resume_scan` lets work go on until that cause is over. A running job looks at the PC once a second. Moves the
+person approved are not held.
 
 When the queue runs empty, the core decides whether that is worth a notification and hands it to the app,
 which shows it unless its window is in front (`crates/core/src/notices.rs`). No command sends one, and the
@@ -87,13 +117,14 @@ type Root = {
 };
 
 type ScanJob = {
-  id: number; kind: "scan" | "copies" | "texts";
+  id: number; kind: "scan" | "copies" | "texts" | "moves";
   rootId: number;              // 0 for a check for copies and for reading documents
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
   filesTotal: number | null;   // files to compare or read; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
   currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
+  held: "quietHours" | "fullScreen" | null;  // why it is paused by itself; resuming lets it go on until that is over
 };
 
 type ImportPreview = {
@@ -118,6 +149,42 @@ type SearchQuery = {
   cursor?: string; limit?: number;
 };
 
+type FileGroup = {
+  id: number; kind: "tag" | "collection" | "bookmarks" | "notes"; name: string;
+  files: number;               // 0 inside FileDetails, where they are not counted
+};
+type SimilarFile = {
+  file: FileRow; percent: number;   // an estimate in steps of 5, at most 95 unless `sameText`
+  sameText: boolean; sameName: boolean;
+};
+type SimilarGroup = { file: FileRow; others: SimilarFile[]; more: number };  // `file` is the oldest
+
+type CompareSide = { passageId: number; place: Place; text: TextPart[] };    // words that differ are hits
+type CompareRow = {
+  change: number | null;       // null: the same on both sides
+  left: CompareSide | null; right: CompareSide | null;
+  skipped: number;             // without sides: equal parts left out here
+};
+type Comparison = {
+  left: FileRow; right: FileRow; changes: number; rows: CompareRow[];
+  cut: boolean; partial: boolean;
+};
+
+type EmptyFolder = { id: number; displayPath: string };
+type GroupFile = { file: FileRow; addedMs: number; note: string | null };
+
+type SavedChoices = {          // what was chosen, never what was found
+  text: string; inside: boolean; type: string | null;
+  minSize: number | null; maxSize: number | null;
+  period: "today" | "week" | "month" | "year" | null;  // counted back from the day of the search
+  modifiedAfterMs: number | null; modifiedBeforeMs: number | null;
+  rootId: number | null; sort: Sort | null; descending: boolean;
+};
+type SavedSearch = {
+  id: number; name: string; search: SavedChoices;
+  folderGone: boolean;         // its folder was removed, so it must not be run
+};
+
 type FileRow = {
   id: number; name: string; displayFolder: string; extension: string;
   size: number; modifiedMs: number | null; missing: boolean; cloudOnly: boolean;
@@ -128,11 +195,30 @@ type FileDetails = FileRow & {
   openable: boolean;           // false for programs, scripts and unclear types
   copies: number;
   text: { problem: string | null; partial: boolean } | null;  // null when its text was not read
+  archive: boolean;            // `list_archive` can list it
+  groups: FileGroup[];         // its tags and collections
+  bookmarked: boolean;
+  note: string | null;
+};
+
+type ArchiveRow = {
+  name: string; extension: string; folder: boolean;
+  size: number;                // unpacked, as the ZIP claims; for a folder, everything below it
+  files: number;
+  modified: string | null;     // local time where it was packed; a ZIP stores no time zone
+  note: "nested" | "password" | "link" | "unsafe_name" | null;
+};
+type ArchivePage = {
+  problem: string | null;      // why the ZIP was refused; everything else is empty then
+  items: ArchiveRow[]; nextCursor: string | null;
+  files: number; size: number; // in the whole ZIP
+  nested: boolean;             // it holds other archives, which are never opened
+  complete: boolean;
 };
 
 type Place = {
   kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
-  number: number | null;       // from 1: the page, slide, row, paragraph or first line
+  number: number | null;       // from 1: the page, slide, row, paragraph or first line; null for a photo
   label: string | null;        // name of the sheet or heading, taken from the document
   confidence: number | null;   // 0 to 100, for text recognised from a picture
 };
@@ -142,7 +228,7 @@ type TextPage = {
   items: { id: number; place: Place; text: TextPart[] }[];
   hasEarlier: boolean; hasLater: boolean;
 };
-type TextSummary = { read: number; partial: number; problems: number };
+type TextSummary = { read: number; partial: number; problems: number; scans: boolean };  // scans: can read them
 
 type DuplicateSummary = {
   checkedMs: number | null;    // the last check that finished
@@ -169,8 +255,31 @@ type StorageSummary = {
   byRoot: { rootId: number; bytes: number }[];
 };
 
+type LooseFolder = { id: number; displayPath: string; files: number };
+
+type MovePlan = {
+  id: number; folder: string; by: "type" | "month"; more: boolean;
+  items: {
+    number: number; name: string; newFolder: string; newName: string;
+    renamed: boolean;            // the name is taken there, so the file would get a new one
+    problem: string | null;      // why it cannot be moved
+  }[];
+};
+
+type Change = {
+  id: number; by: "type" | "month"; folder: string; createdMs: number;
+  state: "moving" | "undoing" | "ended";
+  moved: number; kept: number; returned: number;  // where the files are now
+};
+
+type ChangeItem = {
+  id: number; from: string; to: string;  // inside the approved folder
+  state: "waiting" | "moving" | "moved" | "kept" | "returning" | "returned";
+  reason: string | null;
+};
+
 type RebuildResult = {
-  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean;
+  folders: number; foldersKept: boolean; rulesKept: boolean; settingsKept: boolean; libraryKept: boolean;
 };
 
 type Exclusion = {
@@ -195,6 +304,8 @@ type ErrorCode =
 - Reading documents adds `password_protected`, `damaged`, `wrong_type`, `not_text`, `unsupported`, `too_large`,
   `too_many_entries`, `suspicious_compression`, `hostile`, `timed_out`, `crashed` and `internal`. Such a file is not
   tried again until it changes.
+- A file that was not moved has `name_taken`, `changed`, `in_use`, `no_folder`, `disk_full`, `other_drive`,
+  `stopped`, or one of the reasons above.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.

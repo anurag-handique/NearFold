@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Bookmark, Star, Tag, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { useApp, useAppState, useFormats } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
@@ -17,12 +17,14 @@ type DetailsProps = {
   file: FileRow;
   /** What was searched for inside files, and the place that was chosen. */
   found?: { text: string; passageId: number };
+  /** Shows what is inside an archive. */
+  onLookInside(file: FileRow): void;
   onClose: (() => void) | undefined;
 };
 
-export function Details({ file, found, onClose }: DetailsProps) {
-  const { store, openStorage } = useApp();
-  const { texts } = useAppState();
+export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
+  const { store, openStorage, showDialog } = useApp();
+  const { texts, library } = useAppState();
   const formats = useFormats();
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
@@ -46,7 +48,8 @@ export function Details({ file, found, onClose }: DetailsProps) {
       current = false;
       clearTimeout(timer);
     };
-  }, [store, file.id, readable]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another tag shows at once
+  }, [store, file.id, readable, library]);
 
   const openable = details?.openable ?? true;
   const read = texts ? details?.text : null;
@@ -55,6 +58,21 @@ export function Details({ file, found, onClose }: DetailsProps) {
       <header>
         <FileIcon large extension={file.extension} />
         <h2>{file.name}</h2>
+        {details && (
+          <Button
+            look="icon"
+            icon={Star}
+            aria-label="Bookmark"
+            aria-pressed={details.bookmarked}
+            title={details.bookmarked ? "Remove the bookmark" : "Bookmark this file"}
+            onClick={() =>
+              void store.attempt(async () => {
+                await store.core.setBookmark(file.id, !details.bookmarked);
+                store.libraryChanged();
+              })
+            }
+          />
+        )}
         {onClose && <Button look="icon" icon={X} aria-label="Close details" onClick={onClose} />}
       </header>
       <div className="buttons">
@@ -67,6 +85,7 @@ export function Details({ file, found, onClose }: DetailsProps) {
           Show in folder
         </Button>
       </div>
+      {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its drive is not connected, so it can’t be opened.</p>}
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}
@@ -99,6 +118,28 @@ export function Details({ file, found, onClose }: DetailsProps) {
                 Show copies
               </Button>
             </dd>
+          </>
+        )}
+        {details && (
+          <>
+            <dt>Groups</dt>
+            <dd>
+              {details.groups.map((group) => (
+                <span key={group.id} className="group-name">
+                  {group.kind === "tag" ? <Tag className="icon" aria-label="Tag" /> : <Bookmark className="icon" aria-label="Collection" />}
+                  {group.name}
+                </span>
+              ))}
+              <Button look="link" onClick={() => showDialog({ name: "grouping", file })}>
+                {details.groups.length > 0 || details.note ? "Change" : "Add tags, collections or a note"}
+              </Button>
+            </dd>
+          </>
+        )}
+        {details?.note && (
+          <>
+            <dt>Note</dt>
+            <dd className="note">{details.note}</dd>
           </>
         )}
         <dt>Folder</dt>

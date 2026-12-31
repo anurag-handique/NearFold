@@ -6,6 +6,7 @@
 use super::{Item, Keep, Message, Scan, Wish};
 use crate::db;
 use crate::error::Result;
+use crate::groups;
 use crate::log::Event;
 use crate::platform::{self, Name};
 use crossbeam_channel::{Receiver, RecvTimeoutError};
@@ -367,6 +368,7 @@ impl<'a> Writer<'a> {
             (root, job),
         )?;
         self.apply_moves()?;
+        groups::note_places(&self.connection)?;
 
         // Gone last time and still gone: forget it. Gone for the first time: only mark it.
         self.connection.execute(
@@ -390,6 +392,7 @@ impl<'a> Writer<'a> {
             (root, job),
         )? > 0
         {}
+        groups::find_again(&self.connection)?;
         self.connection.execute(
             "DELETE FROM scan_jobs WHERE root_id = ?1 AND kind = 'scan' AND id NOT IN (
                  SELECT id FROM scan_jobs WHERE root_id = ?1 AND kind = 'scan' ORDER BY id DESC LIMIT ?2)",

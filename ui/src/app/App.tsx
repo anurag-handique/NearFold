@@ -1,10 +1,12 @@
 import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity } from "../features/activity/Activity";
+import { Collections } from "../features/collections/Collections";
 import { Dialogs } from "../features/dialogs/Dialogs";
 import { Files } from "../features/files/Files";
 import { NEW_SEARCH, type FileSearch } from "../features/files/query";
 import { Onboarding } from "../features/onboarding/Onboarding";
+import { Organise } from "../features/organise/Organise";
 import { Overview } from "../features/overview/Overview";
 import { Privacy } from "../features/privacy/Privacy";
 import { Settings } from "../features/settings/Settings";
@@ -16,24 +18,27 @@ import {
   AppContextValue,
   useApp,
   useAppState,
+  useKeys,
   useSetting,
   useStoreState,
   type AppContext,
   type DialogName,
   type Screen,
   type SettingsSection,
+  type ActivityView,
   type StorageView,
 } from "./context";
 import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
-import { SCREEN_KEYS } from "./shortcuts";
+import { SHORTCUTS, screenFor } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
-const SCREENS: readonly string[] = ["overview", "files", "storage", "activity", "privacy", "settings"];
+const SCREENS: readonly string[] = ["overview", "files", "storage", "organise", "activity", "privacy", "collections", "settings"];
 
-function firstScreen({ settings }: State): Screen {
+function firstScreen({ settings, organise }: State): Screen {
   const start = settingValue(settings, "general.startScreen");
   const screen = start === "last" ? settingValue(settings, "general.lastScreen") : start;
+  if (screen === "organise" && !organise) return "overview";
   return SCREENS.includes(screen) ? (screen as Screen) : "overview";
 }
 
@@ -56,14 +61,14 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
     <AppContextValue value={app}>
       <Appearance />
       <main className="alone alone-late">
-        <Message icon={LoaderCircle} title="Opening the index" text="This takes longer after a large scan." />
+        <Message alone icon={LoaderCircle} title="Opening the index" text="This takes longer after a large scan." />
       </main>
     </AppContextValue>
   );
@@ -73,7 +78,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -82,6 +87,7 @@ function Failed({ store }: { store: Store }) {
       <Appearance />
       <main className="alone">
         <Message
+          alone
           icon={TriangleAlert}
           tone="danger"
           title={damaged ? "The index is damaged" : "The index could not be opened"}
@@ -113,6 +119,7 @@ function Ready({ store }: { store: Store }) {
   const [screen, setScreen] = useState(() => firstScreen(store.getState()));
   const [section, setSection] = useState<SettingsSection>("general");
   const [storageView, setStorageView] = useState<StorageView>("types");
+  const [activityView, setActivityView] = useState<ActivityView>("history");
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const [search, setSearch] = useState(NEW_SEARCH);
   const [overlay, setOverlay] = useState(false);
@@ -131,6 +138,10 @@ function Ready({ store }: { store: Store }) {
       openStorage: (next) => {
         setStorageView(next);
         go("storage");
+      },
+      openActivity: (next) => {
+        setActivityView(next);
+        go("activity");
       },
       showDialog,
     };
@@ -162,6 +173,7 @@ function Ready({ store }: { store: Store }) {
         >
           {screen === "settings" && <Settings section={section} onSection={setSection} />}
           {screen === "storage" && <Storage view={storageView} onView={setStorageView} />}
+          {screen === "activity" && <Activity view={activityView} onView={setActivityView} />}
         </Frame>
       )}
       <Dialogs dialog={dialog} />
@@ -212,36 +224,37 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
   const pane = useSetting("appearance.detailsPane");
   const names = useSetting("appearance.sidebar");
   const narrow = useNarrow();
+  const { keys } = useKeys();
 
-  // Arriving on the Files screen with Ctrl+K, or straight after the first scan, puts the cursor in the box.
+  // Arriving on the Files screen with the shortcut, or straight after the first scan, puts the cursor in the box.
   const goToSearch = () => {
     searchBox.current?.focus();
     searchBox.current?.select();
   };
 
-  useShortcuts((keys) => {
+  useShortcuts((pressedKeys) => {
     if (dialogOpen) return undefined;
-    switch (keys) {
-      case "ctrl+k":
+    if (pressedKeys === "escape") {
+      if (overlay) return () => onOverlay(false);
+      if (screen === "files" && search.text) return () => onSearch({ text: "" });
+      return undefined;
+    }
+    const id = SHORTCUTS.find((each) => keys[each.id] === pressedKeys)?.id;
+    switch (id) {
+      case "search":
         return goToSearch;
-      case "ctrl+shift+k":
+      case "actions":
         return () => showDialog({ name: "actions" });
-      case "ctrl+i":
+      case "details":
         if (screen !== "files") return undefined;
         return () => (narrow ? onOverlay(!overlay) : pane.set(pane.value === "on" ? "off" : "on"));
-      case "ctrl+b":
+      case "names":
         return () => names.set(names.value === "names" ? "icons" : "names");
-      case "ctrl+shift+p":
+      case "pause":
         return () => void store.pauseOrResume();
-      case "ctrl+,":
-        return () => go("settings");
-      case "escape":
-        if (overlay) return () => onOverlay(false);
-        if (screen === "files" && search.text) return () => onSearch({ text: "" });
-        return undefined;
       default: {
-        const next = SCREEN_KEYS[keys.replace("ctrl+", "")];
-        return keys.startsWith("ctrl+") && next ? () => go(next) : undefined;
+        const next = id && screenFor(id);
+        return next && (() => go(next));
       }
     }
   });
@@ -265,8 +278,9 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
         {screen === "files" && (
           <Files search={search} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
         )}
-        {screen === "activity" && <Activity />}
+        {screen === "organise" && <Organise />}
         {screen === "privacy" && <Privacy />}
+        {screen === "collections" && <Collections />}
         {children}
       </main>
       <StatusBar />

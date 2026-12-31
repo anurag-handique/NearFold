@@ -11,6 +11,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0002_copies.sql"),
     include_str!("../../migrations/0003_queue.sql"),
     include_str!("../../migrations/0004_texts.sql"),
+    include_str!("../../migrations/0005_saved.sql"),
+    include_str!("../../migrations/0006_groups.sql"),
+    include_str!("../../migrations/0007_prints.sql"),
+    include_str!("../../migrations/0008_notes.sql"),
 ];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.
@@ -157,6 +161,69 @@ mod tests {
             )
             .unwrap();
         assert_eq!(contents, "off");
+    }
+
+    /// The first people to try Nearfold have version 4.
+    #[test]
+    fn a_version_4_index_keeps_everything_in_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("index.db");
+        let first = open_with(&path, &MIGRATIONS[..4]).unwrap();
+        first
+            .execute_batch(
+                "INSERT INTO scan_roots (id, path, added_ns) VALUES (1, 'C:/a', 5);
+                 INSERT INTO exclusions (root_id, kind, pattern) VALUES (1, 'extension', 'tmp');
+                 INSERT INTO directories VALUES (1, 1, NULL, '', NULL, 1);
+                 INSERT INTO files (id, dir_id, name, size, full_hash, added_scan)
+                     VALUES (7, 1, 'kept name.txt', 3, x'0102', 1);
+                 INSERT INTO documents VALUES (7, NULL, 0, 1);
+                 INSERT INTO passages (id, file_id, kind, number, text)
+                     VALUES (3, 7, 'lines', 1, 'a quince tree');
+                 INSERT INTO scan_jobs (id, root_id, state, kind, started_ns)
+                     VALUES (1, 1, 'paused', 'texts', 9);
+                 INSERT INTO app_settings VALUES ('appearance.theme', 'dark');",
+            )
+            .unwrap();
+        let tables = |connection: &Connection| -> Vec<(String, i64)> {
+            let names: Vec<String> = connection
+                .prepare(
+                    "SELECT name FROM sqlite_schema WHERE type = 'table'
+                     AND name NOT LIKE '%fts%' AND name NOT LIKE 'sqlite%' ORDER BY name",
+                )
+                .unwrap()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            names
+                .into_iter()
+                .map(|name| {
+                    let sql = format!("SELECT count(*) FROM {name}");
+                    let count = connection.query_row(&sql, [], |row| row.get(0)).unwrap();
+                    (name, count)
+                })
+                .collect()
+        };
+        let before = tables(&first);
+        drop(first);
+
+        let upgraded = open(&path).unwrap();
+        assert_eq!(version(&upgraded) as usize, MIGRATIONS.len());
+        let after = tables(&upgraded);
+        for (name, count) in &before {
+            assert!(after.contains(&(name.clone(), *count)), "{name}");
+        }
+        let found: String = upgraded
+            .query_row(
+                "SELECT f.name || hex(f.full_hash) || p.text || j.state || j.kind
+                 FROM passages_fts t JOIN passages p ON p.id = t.rowid
+                 JOIN files f ON f.id = p.file_id, scan_jobs j
+                 WHERE passages_fts MATCH 'quince'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, "kept name.txt0102a quince treepausedtexts");
     }
 
     #[test]

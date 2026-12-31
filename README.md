@@ -1,15 +1,24 @@
 # Nearfold
 
-A local-first desktop app that will find files in folders you choose. Free and open source, for
+A local-first desktop app that finds files in folders you choose. Free and open source, for
 Windows and Linux.
 
-**Status: early build.** On Windows you can choose folders, scan them, and find files by name or folder
+**Status: early build, not released.** On Windows you can choose folders, scan them, and find files by name or folder
 with filters for type, size, date and folder, open them with their usual app or show them in their
 folder. Programs and scripts are never opened. It shows what uses space, lists the largest files and finds
-exact copies, and it never deletes anything. It cannot search inside files yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
+exact copies, and it never deletes anything.
+
+It also searches the text inside PDF, Word, Excel, PowerPoint, text and code files, lists what is in a ZIP file, and
+finds music and videos by title, artist, length and format. If you switch it on, it reads scanned PDF pages and the
+text in JPG and PNG pictures, which can contain mistakes. You can save searches, give files tags, notes and
+bookmarks, and compare similar documents.
+
+There is no AI assistant yet, and the installer has not been tried on a PC. What is done is in
+[docs/FEATURES.md](docs/FEATURES.md), and the plan is in [docs/PLAN.md](docs/PLAN.md).
 
 The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,
-sizes, dates, and hashes of files checked for copies, not contents, and is not encrypted. "Delete index" in the app removes it.
+sizes, dates, hashes of files checked for copies, your tags and notes, and, while "Search inside documents" is on, the
+text of your documents. It is not encrypted. "Delete index" in the app removes it.
 
 ## Text inside documents
 

@@ -3,6 +3,7 @@
 
 mod commands;
 mod documents;
+mod hardware;
 #[cfg(windows)]
 mod web;
 mod window;
@@ -32,6 +33,10 @@ fn main() {
             commands::get_file,
             commands::open_file,
             commands::reveal_file,
+            commands::list_similar,
+            commands::compare_files,
+            commands::list_empty_folders,
+            commands::reveal_folder,
             commands::get_settings,
             commands::set_setting,
             commands::get_privacy_status,
@@ -51,6 +56,27 @@ fn main() {
             commands::get_text_summary,
             commands::read_text,
             commands::read_documents,
+            commands::list_archive,
+            commands::count_files,
+            commands::list_saved_searches,
+            commands::save_search,
+            commands::rename_saved_search,
+            commands::delete_saved_search,
+            commands::list_groups,
+            commands::list_group_files,
+            commands::add_group,
+            commands::rename_group,
+            commands::delete_group,
+            commands::set_file_groups,
+            commands::take_out_of_group,
+            commands::set_bookmark,
+            commands::list_loose_folders,
+            commands::plan_moves,
+            commands::approve_moves,
+            commands::undo_change,
+            commands::list_changes,
+            commands::list_change_items,
+            commands::get_hardware,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -61,9 +87,15 @@ fn main() {
                 SystemFolders::of_this_computer(),
                 Parts {
                     notify: Some(Arc::new(move |notice| window::notify(&handle, notice))),
-                    reader: std::env::current_exe()
-                        .ok()
-                        .and_then(|app| documents::Worker::beside(&app)),
+                    reader: std::env::current_exe().ok().and_then(|program| {
+                        let resources = app.path().resource_dir().ok();
+                        documents::Worker::beside(
+                            &program,
+                            resources.as_deref(),
+                            data.join("scanned-pages"),
+                        )
+                    }),
+                    look: Some(Arc::new(nearfold_core::surroundings)),
                 },
             )));
 
@@ -150,7 +182,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 35);
+        assert_eq!(permissions.len(), 60);
         assert!(capability.get("remote").is_none());
     }
 

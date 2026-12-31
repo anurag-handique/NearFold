@@ -3,16 +3,24 @@ import { formatCount, formatSize, formatWhen, type Formats } from "../shared/for
 
 export type FolderStatus = { tone: "good" | "warning" | "busy" | "plain"; text: string };
 
-/** What a job does, for a sentence, a title and a command. A scan is followed by the name of its folder. */
+/** What a job does, for a sentence, a title and a command. It is followed by the name of its folder, if it has one. */
 export const JOB_NAMES: Record<ScanJob["kind"], { doing: string; paused: string; short: string }> = {
   scan: { doing: "Scanning", paused: "Scan paused", short: "scanning" },
   copies: { doing: "Finding exact copies", paused: "Finding copies is paused", short: "finding copies" },
   texts: { doing: "Reading documents", paused: "Reading documents is paused", short: "reading documents" },
+  moves: { doing: "Moving files in", paused: "Moving files is paused", short: "moving files" },
 };
+
+/** Why a paused job waits, when the person did not pause it. */
+const HELD = {
+  quietHours: "Waiting until the quiet hours are over",
+  fullScreen: "Waiting while a full-screen app is open",
+};
+export const heldText = (job: ScanJob) => job.held && HELD[job.held];
 
 export function folderStatus(root: Root, jobs: readonly ScanJob[]): FolderStatus {
   // The scan itself knows first: the folder's own status can be a moment behind it.
-  const last = jobs.find((job) => job.rootId === root.id);
+  const last = jobs.find((job) => job.rootId === root.id && job.kind === "scan");
   if (last?.state === "running") return { tone: "busy", text: "Scanning" };
   if (last?.state === "paused") return { tone: "busy", text: "Paused" };
   if (last?.state === "queued") return { tone: "plain", text: "Waiting" };

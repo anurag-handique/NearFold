@@ -3,36 +3,12 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SystemFolders};
+use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SavedChoices, SystemFolders};
 use rusqlite::Connection;
 use std::fs;
-use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
-
-/// Overwrites the pages that hold a table or index, leaving the rest of the file as it was.
-fn damage(database: &Path, what: &str) {
-    let connection = Connection::open(database).unwrap();
-    connection
-        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
-        .unwrap();
-    let page: u32 = connection
-        .query_row(
-            "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
-            [what],
-            |row| row.get(0),
-        )
-        .unwrap();
-    let size: u32 = connection
-        .query_row("PRAGMA page_size", [], |row| row.get(0))
-        .unwrap();
-    drop(connection);
-    let mut file = fs::File::options().write(true).open(database).unwrap();
-    file.seek(SeekFrom::Start(u64::from(page - 1) * u64::from(size)))
-        .unwrap();
-    file.write_all(&vec![0x5a; size as usize]).unwrap();
-}
 
 #[test]
 fn a_rebuilt_index_keeps_folders_rules_and_settings() {
@@ -58,6 +34,20 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
         setup.engine.rebuild_index(true).unwrap_err().code,
         ErrorCode::InvalidInput
     );
+    let choices = SavedChoices {
+        text: "report".into(),
+        root_id: Some(root.id),
+        ..SavedChoices::default()
+    };
+    setup
+        .engine
+        .with(|index| index.save_search("Reports", &choices))
+        .unwrap();
+    let tagged = setup.find("")[0].clone();
+    setup
+        .engine
+        .with(|index| index.set_file_groups(tagged.id, &[], &["Keep".into()], "a word"))
+        .unwrap();
     let (rules, settings) = index(&setup);
     let files = snapshot(&setup.files);
     let Setup {
@@ -78,6 +68,7 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     let result = engine.rebuild_index(true).unwrap();
     assert_eq!(result.folders, 1);
     assert!(result.folders_kept && result.rules_kept && result.settings_kept);
+    assert!(result.library_kept);
     let setup = Setup {
         engine,
         temp,
@@ -92,6 +83,9 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     };
     assert_eq!(plain(&kept_rules), plain(&rules));
     assert_eq!(kept_settings, settings);
+    let searches = setup.engine.with(|index| index.list_saved_searches());
+    let searches = searches.unwrap();
+    assert_eq!((searches.len(), &searches[0].search), (1, &choices));
     let roots = setup.engine.with(|index| index.list_roots()).unwrap();
     assert_eq!(
         (roots[0].id, &roots[0].display_path, roots[0].files),
@@ -100,6 +94,14 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     assert_eq!(setup.scan(&root).state, JobState::Completed);
     assert_eq!(indexed(&setup.engine), on_disk(&setup.files));
     assert_eq!(snapshot(&setup.files), files);
+    // The scan has found the tagged file again.
+    let tag = setup.engine.with(|index| index.list_groups()).unwrap()[0].id;
+    let page = setup.engine.with(|index| index.list_group_files(tag, None));
+    let found = page.unwrap().items.remove(0).file;
+    assert_eq!(
+        (found.name, found.display_folder),
+        (tagged.name, tagged.display_folder)
+    );
 }
 
 #[test]

@@ -65,7 +65,10 @@ fn a_scanned_page_is_reported_when_ocr_is_off() {
 fn limits_on_size_pages_and_text_are_kept() {
     let bytes = document(&[text("One page"), text("Two pages"), text("Three")], &[]);
     let with = |limits| {
-        let options = Options { ocr: None, limits };
+        let options = Options {
+            limits,
+            ..Options::default()
+        };
         read_bytes(&bytes, &options)
     };
     let (result, pages) = with(Limits {
