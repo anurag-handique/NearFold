@@ -17,6 +17,8 @@ use std::time::Duration;
 
 /// Raise it when the worker reads documents better, so that they are read again.
 const VERSION: i64 = 1;
+/// The same for sound and video, which take no time to read again. Version 1 named MP3 twice.
+const MEDIA_VERSION: i64 = 2;
 
 pub struct Worker {
     program: PathBuf,
@@ -105,8 +107,11 @@ fn limits() -> Limits {
 }
 
 impl DocumentReader for Worker {
-    fn version(&self) -> i64 {
-        VERSION
+    fn version(&self, name: &str) -> i64 {
+        match kind_of(name) {
+            Some(Kind::Media) => MEDIA_VERSION,
+            _ => VERSION,
+        }
     }
 
     /// The list of files in a ZIP is not text of a document.
@@ -244,7 +249,8 @@ fn description(media: &worker::Media) -> Passage {
         );
     }
     if let Some(audio) = media.audio.first() {
-        format.extend(audio.codec.clone());
+        // For MP3 and FLAC, the file and the sound in it have the same name.
+        format.extend(audio.codec.clone().filter(|codec| *codec != media.format));
         format.extend(audio.channels.map(|channels| match channels {
             1 => "mono".to_owned(),
             2 => "stereo".to_owned(),
@@ -758,7 +764,7 @@ mod tests {
             title: name("Harbour lights"),
             artist: name("The Example Band"),
             audio: vec![worker::Audio {
-                codec: None,
+                codec: Some("MP3".into()),
                 channels: Some(2),
                 sample_rate: Some(44_100),
             }],

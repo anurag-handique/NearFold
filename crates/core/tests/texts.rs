@@ -16,6 +16,8 @@ use std::time::Duration;
 #[derive(Default)]
 struct Simple {
     version: i64,
+    /// The version for files whose name starts with "song".
+    songs: i64,
     documents: AtomicUsize,
     /// Reading hangs until it is told to stop.
     slow: AtomicBool,
@@ -24,8 +26,12 @@ struct Simple {
 }
 
 impl DocumentReader for Simple {
-    fn version(&self) -> i64 {
-        self.version
+    fn version(&self, name: &str) -> i64 {
+        if name.starts_with("song") {
+            self.songs
+        } else {
+            self.version
+        }
     }
 
     fn reads(&self, name: &str) -> bool {
@@ -315,6 +321,19 @@ fn only_new_and_changed_documents_are_read_again() {
     update(&setup);
     assert_eq!(better.documents.load(Ordering::Relaxed), 2);
     assert_eq!(places(&setup, "something").len(), 1);
+
+    // One that is better at some files reads only those again, once.
+    setup.write("song.doc", "la la la");
+    update(&setup);
+    let better = Arc::new(Simple {
+        version: 1,
+        songs: 1,
+        ..Simple::default()
+    });
+    let setup = reopen(setup, Some(Arc::clone(&better)));
+    assert_eq!(update(&setup).unwrap().files_seen, 1);
+    assert_eq!(better.documents.load(Ordering::Relaxed), 1);
+    assert!(update(&setup).is_none());
 }
 
 #[test]

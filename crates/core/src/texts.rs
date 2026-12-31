@@ -39,8 +39,8 @@ const END: char = '\u{3}';
 /// Reads the text out of one document at a time. The app supplies it; without one, nothing about document
 /// text is offered. Tests supply a simple one.
 pub trait DocumentReader: Send + Sync {
-    /// Raised when documents should be read again.
-    fn version(&self) -> i64;
+    /// Raised when files with a name like this should be read again.
+    fn version(&self, name: &str) -> i64;
     /// Whether text is read from files with this name.
     fn reads(&self, name: &str) -> bool;
     /// Whether pages that are only pictures can be read too.
@@ -101,15 +101,23 @@ const PASSING: &[&str] = &[
 const PLACED: &str =
     "files f JOIN directories d ON d.id = f.dir_id JOIN scan_roots r ON r.id = d.root_id";
 
-/// Files whose text was not looked at yet, or with an older reader.
-fn unread() -> String {
+/// Files that could be read, with the version of the reader that did so, if any.
+fn readable() -> String {
     format!(
-        "SELECT f.id, f.name FROM {PLACED} LEFT JOIN documents t ON t.file_id = f.id
+        "SELECT f.id, f.name, t.reader FROM {PLACED} LEFT JOIN documents t ON t.file_id = f.id
          WHERE f.missing_ns IS NULL AND f.size > 0 AND f.os_attributes & {} = 0
-             AND r.status <> 'unavailable' AND (t.file_id IS NULL OR t.reader < ?1)
+             AND r.status <> 'unavailable'
          ORDER BY f.modified_ns DESC",
         platform::CLOUD_ONLY
     )
+}
+
+/// Whether the text of a file was not looked at yet, or with an older reader.
+fn is_unread(row: &Row, reader: &dyn DocumentReader, photos: bool) -> rusqlite::Result<bool> {
+    let name = row.get_ref(1)?.as_str().unwrap_or_default();
+    let read_with: Option<i64> = row.get(2)?;
+    Ok((reader.reads(name) || photos && reader.reads_picture(name))
+        && read_with.is_none_or(|version| version < reader.version(name)))
 }
 
 pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) -> Result<bool> {
@@ -117,11 +125,10 @@ pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) ->
         return Ok(true);
     }
     let photos = !settings::photo_languages(connection)?.is_empty();
-    let mut select = connection.prepare(&unread())?;
-    let mut rows = select.query([reader.version()])?;
+    let mut select = connection.prepare(&readable())?;
+    let mut rows = select.query([])?;
     while let Some(row) = rows.next()? {
-        let name = row.get_ref(1)?.as_str().unwrap_or_default();
-        if reader.reads(name) || photos && reader.reads_picture(name) {
+        if is_unread(row, reader, photos)? {
             return Ok(true);
         }
     }
@@ -164,17 +171,16 @@ fn read_listed(
     connection: &Connection,
 ) -> Result<bool> {
     let photos = !settings::photo_languages(connection)?.is_empty();
-    let files: Vec<(i64, String)> = connection
-        .prepare(&unread())?
-        .query_map([reader.version()], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .filter(|row| {
-            row.as_ref().map_or(true, |(_, name): &(i64, String)| {
-                reader.reads(name) || photos && reader.reads_picture(name)
-            })
-        })
-        .collect::<rusqlite::Result<_>>()?;
+    let mut files: Vec<(i64, String)> = Vec::new();
+    let mut select = connection.prepare(&readable())?;
+    let mut rows = select.query([])?;
+    while let Some(row) = rows.next()? {
+        if is_unread(row, reader, photos)? {
+            files.push((row.get(0)?, row.get(1)?));
+        }
+    }
+    drop(rows);
     let control = &job.control;
-    let version = reader.version();
     control.total.store(
         control.files.load(Ordering::Relaxed) + files.len() as i64,
         Ordering::Relaxed,
@@ -217,7 +223,15 @@ fn read_listed(
         }
         let matters = (picture || depends(found, &passages)).then_some(&languages[..]);
         if !matches!(found, Err(reason) if PASSING.contains(&reason))
-            && !store(connection, id, &place, version, matters, found, &passages)?
+            && !store(
+                connection,
+                id,
+                &place,
+                reader.version(&name),
+                matters,
+                found,
+                &passages,
+            )?
         {
             return Ok(false);
         }
