@@ -372,7 +372,6 @@ WHEN EXISTS (SELECT 1 FROM rule_roots) AND new.missing_ns IS NULL
     ON CONFLICT (file_id) DO UPDATE SET is_new = max(is_new, excluded.is_new), noticed_ns = excluded.noticed_ns;
 END;
 
--- Version 15.
 -- DEV-01, DEV-02: definitions and comments in code files. Only adds things. They are made from the text and go
 -- with it. Files read before this get theirs in the next job that reads text, without being opened again.
 CREATE TABLE code_outlines (
