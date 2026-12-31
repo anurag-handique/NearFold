@@ -174,12 +174,12 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Product name | settled 30 December 2026 | Nearfold (was FilePilot; that name belongs to another app) |
 | Minimum Windows | settled 30 December 2026 | Windows 11 supported; Windows 10 best effort until tested (D-03) |
 | Linux targets and testing | settled 30 December 2026 | CI plus one Ubuntu LTS virtual machine; DEB and AppImage first, RPM later (D-04) |
-| Vector search | FTS5 only, or an extension | FTS5 only until Phase 3 |
+| Vector search | settled 31 December 2026 | sqlite-vec with exact search, next to FTS5 (D-05). Windows build, speed and memory still to be measured |
 | PDF and OCR | settled 30 December 2026 | pdf_oxide for text, hayro for page images, Tesseract for OCR (D-06, D-07). Speed and memory for scanned pages on Windows are in D-07; PDF text is still to be measured there |
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
 | Background monitoring | on or off by default | Off |
 | Model download | in-app, or user-supplied files | User-supplied first, in-app later |
 | Archives, audio/video | scope | ZIP in Phase 2; transcription after v1 |
 | macOS | later or never | Later; keep platform code isolated |
-| Model runtime | llama.cpp with GGUF, or ONNX Runtime | llama.cpp, decided at stage 3 |
+| Model runtime | settled 31 December 2026 | llama.cpp with GGUF, as a separate process. First models: Gemma 4 E2B, with Qwen3.5 4B as an option (D-08) |
 | Speech output | current Piper (GPL-3.0), or a permissive engine | Permissive engine, decided at stage 5 |
