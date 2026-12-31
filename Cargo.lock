@@ -2360,6 +2360,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-export"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-extract-office"
 version = "0.1.0"
 dependencies = [
