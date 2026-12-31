@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -12,18 +13,22 @@ const PREFIX: &str = "ocr-";
 const LOCK: &str = "lock";
 /// For folders without a lock. Longer than any document may take by default.
 const OLD: Duration = Duration::from_secs(24 * 60 * 60);
+/// How long to try to delete a folder that is in use, such as by a virus scanner.
+pub const PATIENCE: Duration = Duration::from_secs(20);
 
 /// A folder, and next to it an empty file that is locked for as long as this exists. The system lets go
 /// of the lock when the process ends in any way, so a folder without its lock is a leftover.
 pub struct Scratch {
     folder: PathBuf,
-    _lock: File,
+    /// Taken when this is dropped.
+    held: Option<(File, Counted)>,
 }
 
 impl Scratch {
     /// Makes a new empty folder in `parent`, and clears away any that were left behind.
     pub fn new(parent: &Path) -> io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
+        let counted = Counted::new();
         fs::create_dir_all(parent)?;
         clear_leftovers(parent);
         loop {
@@ -44,7 +49,7 @@ impl Scratch {
                 Ok(()) => {
                     return Ok(Self {
                         folder,
-                        _lock: lock,
+                        held: Some((lock, counted)),
                     });
                 }
                 Err(error) => {
@@ -69,11 +74,58 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // What cannot be deleted now is a leftover for the next document.
-        if delete(&self.folder, Duration::from_secs(1)) {
-            let _ = fs::remove_file(lock_of(&self.folder));
+        let held = self.held.take();
+        if delete_with_lock(&self.folder, Duration::from_secs(1)) {
+            return;
         }
+        // The next document need not wait for this. When it fails too, the folder is a leftover.
+        let folder = self.folder.clone();
+        let _ = thread::Builder::new().spawn(move || {
+            delete_with_lock(&folder, PATIENCE);
+            drop(held);
+        });
     }
+}
+
+/// The folders of this process that are in use or still being deleted.
+static COUNT: Mutex<usize> = Mutex::new(0);
+static CHANGED: Condvar = Condvar::new();
+
+fn count() -> MutexGuard<'static, usize> {
+    COUNT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct Counted;
+
+impl Counted {
+    fn new() -> Self {
+        *count() += 1;
+        Self
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        *count() -= 1;
+        CHANGED.notify_all();
+    }
+}
+
+/// Waits until this process has no temporary folders left, but not for ever. Call it before ending the
+/// process, after cancelling what [`extract`](crate::extract) is reading.
+pub fn wait_until_deleted() {
+    // A PDF reader that does not answer takes a little longer.
+    let _ = CHANGED.wait_timeout_while(count(), PATIENCE + Duration::from_secs(5), |count| {
+        *count > 0
+    });
+}
+
+fn delete_with_lock(folder: &Path, patience: Duration) -> bool {
+    let deleted = delete(folder, patience);
+    if deleted {
+        let _ = fs::remove_file(lock_of(folder));
+    }
+    deleted
 }
 
 fn lock_of(folder: &Path) -> PathBuf {
@@ -94,8 +146,9 @@ pub fn delete(folder: &Path, patience: Duration) -> bool {
     }
 }
 
-/// Deletes the folders of processes that are gone, and their lock files.
-fn clear_leftovers(parent: &Path) {
+/// Deletes what processes that are gone have left in `parent`, the temporary folder in
+/// [`Ocr`](crate::Ocr). Every PDF does this too, but the next one may never come.
+pub fn clear_leftovers(parent: &Path) {
     let Ok(entries) = fs::read_dir(parent) else {
         return;
     };
@@ -117,8 +170,8 @@ fn clear_leftovers(parent: &Path) {
             _ => is_old(&entry),
         };
         // Once only: the next document tries again.
-        if left_behind && delete(&folder, Duration::ZERO) {
-            let _ = fs::remove_file(lock_of(&folder));
+        if left_behind {
+            delete_with_lock(&folder, Duration::ZERO);
         }
     }
 }

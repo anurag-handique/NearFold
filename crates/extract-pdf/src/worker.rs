@@ -17,7 +17,6 @@ use std::path::PathBuf;
 use std::process;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
-use std::time::Duration;
 
 /// Deeply nested files use a lot of stack. Running out ends the process, so be generous.
 const STACK: usize = 64 * 1024 * 1024;
@@ -57,7 +56,7 @@ fn quit(code: i32) -> ! {
     // The caller does this too, unless it is gone. Then nobody waits for this process, so it can be
     // patient with a virus scanner that is still looking at a file.
     if let Some(folder) = SCRATCH.get() {
-        scratch::delete(folder, Duration::from_secs(20));
+        scratch::delete(folder, scratch::PATIENCE);
     }
     process::exit(code)
 }

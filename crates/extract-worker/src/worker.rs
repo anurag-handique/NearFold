@@ -83,11 +83,19 @@ pub fn run(limit_memory: impl Fn(usize) -> bool) {
                 Request::Setup(_) => break,
             }
         }
-        // The app closed the pipe or is gone. The PDF reader notices the same from this process.
+        // The app closed the pipe or is gone. The PDF reader may be too, and then only this process
+        // can delete the temporary files.
+        let current = current.lock().unwrap_or_else(PoisonError::into_inner);
+        current.1.store(true, Ordering::Relaxed);
+        pdf::wait_until_deleted();
         process::exit(3);
     });
 
     let work = thread::Builder::new().stack_size(STACK).spawn(move || {
+        // A worker that was killed could not do this itself.
+        if let Some(ocr) = &setup.ocr {
+            pdf::clear_leftovers(&ocr.temporary);
+        }
         for job in jobs {
             serve(&setup, &job);
         }
@@ -96,16 +104,20 @@ pub fn run(limit_memory: impl Fn(usize) -> bool) {
     process::exit(4);
 }
 
-/// The app is gone when this fails, so there is no point in going on.
+/// The app is gone when this fails, so there is no point in going on. Not for use while a PDF is read.
 fn say(reply: &Reply) {
-    let mut line = Vec::new();
-    let mut stdout = io::stdout().lock();
-    let said = write_line(&mut line, reply)
-        .and_then(|()| stdout.write_all(&line))
-        .and_then(|()| stdout.flush());
-    if said.is_err() {
+    if try_say(reply).is_err() {
+        pdf::wait_until_deleted();
         process::exit(3);
     }
+}
+
+fn try_say(reply: &Reply) -> io::Result<()> {
+    let mut line = Vec::new();
+    write_line(&mut line, reply)?;
+    let mut stdout = io::stdout().lock();
+    stdout.write_all(&line)?;
+    stdout.flush()
 }
 
 fn serve(setup: &Setup, job: &Job) {
@@ -113,6 +125,7 @@ fn serve(setup: &Setup, job: &Job) {
     say(&Reply::Started { id });
     let mut out = Out {
         id,
+        cancel: &job.cancel,
         items: Vec::new(),
         bytes: 0,
         count: 0,
@@ -136,14 +149,15 @@ fn serve(setup: &Setup, job: &Job) {
 }
 
 /// Collects items, because sending each row of a large sheet on its own is slow.
-struct Out {
+struct Out<'a> {
     id: u64,
+    cancel: &'a AtomicBool,
     items: Vec<Item>,
     bytes: usize,
     count: u64,
 }
 
-impl Out {
+impl Out<'_> {
     fn push(&mut self, item: Item) {
         self.bytes += ITEM
             + match &item {
@@ -160,10 +174,14 @@ impl Out {
     fn send(&mut self) {
         self.bytes = 0;
         if !self.items.is_empty() {
-            say(&Reply::Items {
+            let said = try_say(&Reply::Items {
                 id: self.id,
                 items: std::mem::take(&mut self.items),
             });
+            if said.is_err() {
+                // The app is gone. A PDF has to stop first, so that its temporary files are deleted.
+                self.cancel.store(true, Ordering::Relaxed);
+            }
         }
     }
 }
