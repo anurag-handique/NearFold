@@ -3,7 +3,7 @@
 use crate::http::{self, Body, Error};
 use nearfold_model_runner::platform::{self, Address, Confined};
 use nearfold_model_runner::wire::{Reply, Request, Setup, read_line, write_line};
-use nearfold_model_runner::{Failure, OLDEST_BUILD, Question};
+use nearfold_model_runner::{Failure, OLDEST_BUILD, Purpose, Question};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, BufReader, Read};
 use std::process::{Child, Stdio, exit};
@@ -95,11 +95,8 @@ impl Server {
             // One answer at a time, on the processor only.
             .args(["--parallel", "1", "--threads-http", "3"])
             .args(["--gpu-layers", "0", "--fit", "off"])
-            // It reports progress, and notices a cancelled question, after each part of this size.
-            .args(["--batch-size", "512"])
             // Nothing kept on the side, which would be more copies of questions in memory.
             .args(["--cache-ram", "0", "--ctx-checkpoints", "0"])
-            .args(["--jinja", "--reasoning-budget", "0"])
             .args(["--no-mmproj", "--offline", "--no-ui", "--log-disable"])
             .stdin(nothing()?)
             .stdout(nothing()?)
@@ -107,6 +104,17 @@ impl Server {
             .stderr(nothing()?)
             // Not an argument, because other users can see those.
             .env("LLAMA_API_KEY", &key);
+        match setup.purpose {
+            Purpose::Answers => command
+                // It reports progress, and notices a cancelled question, after each part of this size.
+                .args(["--batch-size", "512"])
+                .args(["--jinja", "--reasoning-budget", "0"]),
+            // A text must fit in one part.
+            Purpose::Search => command
+                .args(["--embeddings", "--pooling", "mean"])
+                .args(["--batch-size", &setup.context_tokens.to_string()])
+                .args(["--ubatch-size", &setup.context_tokens.to_string()]),
+        };
         let child = command.spawn().map_err(|_| Failure::NotAvailable)?;
         let mut server = Self {
             child,
@@ -165,8 +173,9 @@ impl Server {
 
     fn serve(mut self, requests: &Receiver<Request>, cancelled: &AtomicU64) -> ! {
         for request in requests {
-            let Request::Ask { id, question } = request else {
-                break;
+            let id = match &request {
+                Request::Ask { id, .. } | Request::Read { id, .. } => *id,
+                _ => break,
             };
             // Before it says "started", so that the app starts a new process for this question.
             if self.has_ended() {
@@ -174,7 +183,12 @@ impl Server {
             }
             say(&Reply::Started { id });
             let is_cancelled = || cancelled.load(Ordering::Relaxed) == id;
-            let reply = match self.answer(id, &question, is_cancelled) {
+            let result = match &request {
+                Request::Read { texts, .. } => self.read(id, texts, is_cancelled),
+                Request::Ask { question, .. } => self.answer(id, question, is_cancelled),
+                _ => break,
+            };
+            let reply = match result {
                 Ok(done) => done,
                 Err(failure) => {
                     if failure == Failure::Cancelled && !self.wait_until_idle() {
@@ -208,10 +222,6 @@ impl Server {
             body["response_format"] =
                 json!({ "type": "json_schema", "json_schema": { "schema": schema } });
         }
-        let explain = |error| match error {
-            Error::Cancelled => Failure::Cancelled,
-            Error::Broken => Failure::Crashed,
-        };
         let (status, body) = http::request(
             &self.address,
             "POST",
@@ -258,6 +268,44 @@ impl Server {
         Err(Failure::Crashed)
     }
 
+    /// One vector for each text, as long as the model makes them.
+    fn read(
+        &self,
+        id: u64,
+        texts: &[String],
+        is_cancelled: impl Fn() -> bool,
+    ) -> Result<Reply, Failure> {
+        let (status, body) = http::request(
+            &self.address,
+            "POST",
+            "/v1/embeddings",
+            Some(&self.key),
+            json!({ "input": texts }).to_string().as_bytes(),
+            &is_cancelled,
+        )
+        .map_err(explain)?;
+        let mut text = Vec::new();
+        let read = body.take(LONGEST_REPLY).read_to_end(&mut text);
+        if is_cancelled() {
+            return Err(Failure::Cancelled);
+        }
+        read.map_err(|_| Failure::Crashed)?;
+        let reply: Value = serde_json::from_slice(&text).map_err(|_| Failure::Crashed)?;
+        if status != 200 {
+            return Err(refusal(&reply["error"]));
+        }
+        let mut vectors = vec![Vec::new(); texts.len()];
+        for one in reply["data"].as_array().ok_or(Failure::Crashed)? {
+            let at = one["index"]
+                .as_u64()
+                .and_then(|at| usize::try_from(at).ok());
+            let place = at.and_then(|at| vectors.get_mut(at));
+            *place.ok_or(Failure::Crashed)? =
+                serde_json::from_value(one["embedding"].clone()).map_err(|_| Failure::Crashed)?;
+        }
+        Ok(Reply::Vectors { id, vectors })
+    }
+
     /// llama-server notices a closed connection between two steps of its work. The app has its own
     /// clock for this and ends the process if it takes too long.
     fn wait_until_idle(&mut self) -> bool {
@@ -294,10 +342,25 @@ impl End {
     }
 }
 
+fn explain(error: Error) -> Failure {
+    match error {
+        Error::Cancelled => Failure::Cancelled,
+        Error::Broken => Failure::Crashed,
+    }
+}
+
 /// Only the kind of error is passed on. Its text could quote the question.
 fn refusal(error: &Value) -> Failure {
     match error["type"].as_str() {
         Some("exceed_context_size_error") => Failure::TooLong,
+        // It says so about a text that is much too long, and goes on working.
+        Some("server_error")
+            if error["message"]
+                .as_str()
+                .is_some_and(|text| text.contains("too large to process")) =>
+        {
+            Failure::TooLong
+        }
         Some("server_error") => Failure::Crashed,
         _ => Failure::Rejected,
     }

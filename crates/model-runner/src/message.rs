@@ -31,6 +31,16 @@ pub struct Question {
     pub schema: Option<serde_json::Value>,
 }
 
+/// What a model is for. One file does one of the two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Purpose {
+    /// Writes answers: [`Runner::ask`](crate::Runner::ask).
+    Answers,
+    /// Turns text into lists of numbers for search by meaning: [`Runner::vectors`](crate::Runner::vectors).
+    Search,
+}
+
 /// `Debug` shows sizes only.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Answer {
@@ -87,7 +97,7 @@ pub enum Failure {
     NotConfined,
     /// llama-server ended while it opened the model. Too little memory is one possible reason.
     ModelNotLoaded,
-    /// The question does not fit in the model's context.
+    /// The question, or one of the texts, does not fit in the model's context.
     TooLong,
     /// llama-server refused the question, for example because of a schema that it cannot follow.
     Rejected,
@@ -145,6 +155,7 @@ pub struct Setup {
     pub stamp: Stamp,
     /// An empty folder for the socket. Linux only.
     pub folder: Option<String>,
+    pub purpose: Purpose,
     pub memory_bytes: u64,
     pub threads: u32,
     pub context_tokens: u32,
@@ -153,8 +164,18 @@ pub struct Setup {
 #[derive(Serialize, Deserialize)]
 pub enum Request {
     Setup(Setup),
-    Ask { id: u64, question: Question },
-    Cancel { id: u64 },
+    Ask {
+        id: u64,
+        question: Question,
+    },
+    /// Vectors for these texts, in the same order.
+    Read {
+        id: u64,
+        texts: Vec<String>,
+    },
+    Cancel {
+        id: u64,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -177,6 +198,10 @@ pub enum Reply {
         complete: bool,
         question_tokens: u32,
         answer_tokens: u32,
+    },
+    Vectors {
+        id: u64,
+        vectors: Vec<Vec<f32>>,
     },
     Failed {
         id: u64,

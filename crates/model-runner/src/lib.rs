@@ -5,6 +5,9 @@
 //!                        `------------------- locked down together ----------------------'
 //! ```
 //!
+//! It does one of two things, depending on the model: write answers ([`Runner::ask`]), or turn texts into
+//! vectors for search by meaning ([`Runner::vectors`]).
+//!
 //! A [`Runner`] opens only model files whose SHA-256 is on the shipped list ([`TRUSTED`]). It starts
 //! `nearfold-model-host`, built by this crate, which locks itself down and then starts llama-server
 //! inside. The app itself opens no connection: questions and answers go through pipes, and only the
@@ -37,8 +40,8 @@ pub mod platform;
 mod runner;
 mod trusted;
 
-pub use message::{Answer, Failure, Message, Question, Role};
-pub use runner::{Limits, Programs, Runner};
+pub use message::{Answer, Failure, Message, Purpose, Question, Role};
+pub use runner::{Limits, MAX_TEXTS, Programs, Runner};
 pub use trusted::{TRUSTED, TrustedModel};
 
 /// The oldest llama.cpp build that is accepted. Older ones have known holes in how they open models.

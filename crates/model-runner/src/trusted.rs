@@ -1,6 +1,6 @@
 //! The model files that may be opened, and the check that a file is one of them.
 
-use crate::message::{Failure, Stamp};
+use crate::message::{Failure, Purpose, Stamp};
 use crate::platform;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
@@ -11,23 +11,42 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TrustedModel {
     pub name: &'static str,
+    pub purpose: Purpose,
     pub size: u64,
     /// 64 lower-case hexadecimal digits.
     pub sha256: &'static str,
 }
 
-/// The two answer models of D-08, exactly the files that were tested (`research/local-ai`). llama.cpp
-/// has had holes in how it opens model files, so any other file is refused.
+/// llama.cpp has had holes in how it opens model files, so any other file is refused.
+///
+/// The two answer models of D-08 are exactly the files that were tested (`research/local-ai`). So is the
+/// 16-bit file of the search model, from Docker Hub's "ai" catalogue. The 8-bit one is the file of its
+/// maker on Hugging Face. It was not tried here: the 8-bit file that was tested was made from the 16-bit
+/// one, with the same size but another description inside.
 pub const TRUSTED: &[TrustedModel] = &[
     TrustedModel {
         name: "Gemma 4 E2B",
+        purpose: Purpose::Answers,
         size: 2_620_370_976,
         sha256: "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
     },
     TrustedModel {
         name: "Qwen3.5 4B",
+        purpose: Purpose::Answers,
         size: 2_740_937_888,
         sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    },
+    TrustedModel {
+        name: "nomic-embed-text-v2-moe",
+        purpose: Purpose::Search,
+        size: 512_225_120,
+        sha256: "06e7a7e594a26985523c18383aba4aad39fe6e14f08ffc6ab5b554e1ccdc3cff",
+    },
+    TrustedModel {
+        name: "nomic-embed-text-v2-moe (16-bit)",
+        purpose: Purpose::Search,
+        size: 957_680_480,
+        sha256: "a5db3381f2e514d3490a3a31fe70eb1a65e95016c85c6c2c23223b810806594f",
     },
 ];
 
@@ -36,6 +55,7 @@ pub const TRUSTED: &[TrustedModel] = &[
 pub struct Checked {
     pub path: PathBuf,
     pub stamp: Stamp,
+    pub purpose: Purpose,
     file: File,
 }
 
@@ -73,12 +93,12 @@ impl Checked {
             }
         }
         let digest: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-        if !candidates.any(|model| model.sha256 == digest) {
-            return Err(Failure::NotTrusted);
-        }
+        let known = candidates.find(|model| model.sha256 == digest);
+        let purpose = known.ok_or(Failure::NotTrusted)?.purpose;
         let checked = Self {
             path: path.to_owned(),
             stamp,
+            purpose,
             file,
         };
         if checked.is_unchanged() {
@@ -119,6 +139,7 @@ mod tests {
         // The example from the SHA-256 standard.
         let abc = [TrustedModel {
             name: "abc",
+            purpose: Purpose::Answers,
             size: 3,
             sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         }];
@@ -151,6 +172,7 @@ mod tests {
         fs::write(&path, "abc").unwrap();
         let abc = [TrustedModel {
             name: "abc",
+            purpose: Purpose::Answers,
             size: 3,
             sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         }];
