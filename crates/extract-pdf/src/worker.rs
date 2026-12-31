@@ -13,8 +13,9 @@ use pdf_oxide::extractors::warnings::WarningCategory;
 use pdf_oxide::page_read_options::{PageReadOptions, RunningArtifacts};
 use std::io::{self, BufRead, Read, Write};
 use std::panic::{self, AssertUnwindSafe};
+use std::path::PathBuf;
 use std::process;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
 /// Deeply nested files use a lot of stack. Running out ends the process, so be generous.
@@ -28,23 +29,36 @@ pub fn run(limit_memory: impl Fn(usize) -> bool) {
         process::exit(2);
     };
     // The caller closes the pipe to stop this worker, and so does its end.
-    let folder = request.scratch.clone();
+    if let Some(folder) = &request.scratch {
+        let _ = SCRATCH.set(folder.clone());
+    }
     thread::spawn(move || {
         let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
-        tesseract::stop();
-        // The caller does this too, unless it was the app that crashed.
-        if let Some(folder) = folder {
-            scratch::delete(&folder);
-        }
-        process::exit(3);
+        quit(3);
     });
     let work = thread::Builder::new()
         .stack_size(STACK)
         .spawn(move || serve(&request, bytes))
         .map(|thread| thread.join());
-    if !matches!(work, Ok(Ok(()))) {
-        process::exit(4);
+    quit(if matches!(work, Ok(Ok(()))) { 0 } else { 4 });
+}
+
+/// The folder for Tesseract's temporary files.
+static SCRATCH: OnceLock<PathBuf> = OnceLock::new();
+
+/// Ends Tesseract, deletes its files and then ends this process. When the caller is gone, two threads
+/// notice it at about the same time. The second one waits here, or it would end the process while the
+/// first is still deleting.
+fn quit(code: i32) -> ! {
+    static QUITTING: Mutex<()> = Mutex::new(());
+    let _first = QUITTING.lock();
+    tesseract::stop();
+    // The caller does this too, unless it is gone. Then nobody waits for this process, so it can be
+    // patient with a virus scanner that is still looking at a file.
+    if let Some(folder) = SCRATCH.get() {
+        scratch::delete(folder, scratch::PATIENCE);
     }
+    process::exit(code)
 }
 
 fn receive(limit_memory: &impl Fn(usize) -> bool) -> Option<(Request, Arc<Vec<u8>>)> {
@@ -86,8 +100,7 @@ fn say(reply: &Reply) {
         .and_then(|()| stdout.flush())
         .is_err()
     {
-        tesseract::stop();
-        process::exit(3);
+        quit(3);
     }
 }
 

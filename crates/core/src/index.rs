@@ -497,10 +497,10 @@ impl Index {
 
     /// `None` when this version does not read documents, so that nothing about it is offered.
     pub fn text_summary(&self) -> Result<Option<TextSummary>> {
-        if self.reads_documents().is_err() {
+        let Some(reader) = &self.queue.shared.reader else {
             return Ok(None);
-        }
-        texts::summary(&lock(&self.reader)).map(Some)
+        };
+        texts::summary(&lock(&self.reader), reader.reads_scans()).map(Some)
     }
 
     /// A document's text as it was stored. The file itself is not opened.
@@ -619,10 +619,16 @@ impl Index {
                 Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             let contents = |connection| settings::is_on(connection, settings::CONTENTS);
             let before = contents(&transaction)?;
+            let languages = settings::scan_languages(&transaction)?;
             action(&transaction)?;
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
                 texts::forget_all(&transaction)?;
+            }
+            let wanted = settings::scan_languages(&transaction)?;
+            // Switched off, the text that was found stays.
+            if !wanted.is_empty() && wanted != languages {
+                texts::read_scans_again(&transaction)?;
             }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,

@@ -46,7 +46,7 @@ pub use opening::{Launcher, SystemLauncher};
 pub use platform::surroundings;
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
-pub use texts::{DocumentReader, NOT_AVAILABLE};
+pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
 pub use types::*;
 
 /// The name shown to people. The one place in the Rust code where it is written.

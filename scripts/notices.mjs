@@ -82,6 +82,12 @@ const all = [...rustPackages(), ...npmPackages()];
 if (target.includes("windows")) {
   all.push({ name: "Microsoft Edge WebView2 SDK (loader)", version: "in webview2-com-sys", licence: "BSD-3-Clause", source: "https://www.nuget.org/packages/Microsoft.Web.WebView2", texts: [kept("webview2-sdk.txt")] });
 }
+// Built by scripts/tesseract.mjs, a program of its own beside the app.
+all.push(
+  { name: "Tesseract", version: "5.5.6", licence: "Apache-2.0", source: "https://github.com/tesseract-ocr/tesseract", texts: [kept("tesseract.txt")] },
+  { name: "Tesseract language data", version: "tessdata_fast 8816944", licence: "Apache-2.0", source: "https://github.com/tesseract-ocr/tessdata_fast", texts: [kept("tesseract.txt")] },
+  { name: "Leptonica", version: "1.87.0", licence: "BSD-2-Clause", source: "https://github.com/DanBloomberg/leptonica", texts: [kept("leptonica.txt")] },
+);
 all.sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 const without = all.filter((one) => one.texts.length === 0);

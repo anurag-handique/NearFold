@@ -20,6 +20,7 @@ mod wire;
 mod worker;
 
 pub use extract::extract;
+pub use scratch::{clear_leftovers, wait_until_deleted};
 #[doc(hidden)]
 pub use worker::run as run_worker;
 

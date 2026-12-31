@@ -1201,8 +1201,9 @@ td .note {
   margin-bottom: var(--space-2);
 }
 
+/* Side by side where there is room for the longest word, and below each other with large text. */
 .modes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   column-gap: var(--space-2);
 }
 
@@ -1241,6 +1242,7 @@ td .note {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
+  forced-color-adjust: none;
 }
 
 .themes label:has(:checked) .theme-picture {

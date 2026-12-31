@@ -67,6 +67,21 @@ test("a new person gets from Welcome to a finished scan of every folder", async 
   expect(core.jobs).toHaveLength(2);
 });
 
+test("reading the text of scanned files does not count them twice", async () => {
+  const core = new SampleCore({ files: 40 });
+  core.documents = new Map([[1, ["Text."]]]);
+  const user = await open(core);
+  await user.click(button("Get started"));
+  await user.click(button("Continue"));
+  await user.click(button("Add folder"));
+  await screen.findByText(DOCUMENTS);
+  await user.click(button("Start scan"));
+  await core.readDocuments();
+  await screen.findByRole("heading", { name: "Scan finished" }, { timeout: 4000 });
+  expect(core.jobs[0]).toMatchObject({ kind: "texts", state: "completed", filesSeen: 1 });
+  screen.getByText("40 files checked");
+});
+
 test("a refused folder is explained where it was chosen", async () => {
   const core = new SampleCore();
   core.picks = [DOCUMENTS, DOCUMENTS, null];
@@ -380,7 +395,7 @@ test("a damaged index is explained, and deleting it leads back to Welcome", asyn
     await reset();
   };
   const user = await open(core);
-  screen.getByRole("heading", { name: "The index is damaged" });
+  screen.getByRole("heading", { level: 1, name: "The index is damaged" });
   await user.click(button("Delete index…"));
   await user.click(button("Delete index"));
   await screen.findByRole("heading", { name: "Welcome to Nearfold" });
@@ -622,6 +637,38 @@ test("text is found inside documents, shown at its place and can be switched off
   expect(core.settings["search.contents"]).toBe("on");
   await user.click(rail().getByRole("button", { name: "Activity" }));
   await screen.findByText("Read new and changed documents");
+});
+
+test("a slow search inside files says that it is still looking", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("notes.md", "Pay the plumber.");
+  core.searchContents = () => new Promise(() => {});
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await user.click(screen.getByRole("radio", { name: "Inside files" }));
+  await user.type(screen.getByRole("textbox"), "pay");
+  await screen.findByText("Searching…");
+});
+
+test("scanned pages are read in the languages chosen, and only offered when that can work", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("Invoice-0412-Harbour-Print.pdf", "First page.");
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Search"));
+  const choice = screen.getByRole("combobox", { name: "Read scanned pages" });
+  expect(choice).toHaveProperty("value", "off");
+  await user.selectOptions(choice, "English and Hindi");
+  await waitFor(() => expect(core.jobs[0]?.kind).toBe("texts"));
+  expect(core.settings["scan.ocr"]).toBe("eng+hin");
+  await expectAccessible();
+  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  await waitFor(() => expect(screen.queryByRole("combobox", { name: "Read scanned pages" })).toBeNull());
+
+  core.scans = false;
+  await user.click(screen.getByRole("switch", { name: "Search inside documents" }));
+  await waitFor(() => expect(core.settings["search.contents"]).toBe("on"));
+  await waitFor(() => expect(screen.queryByRole("combobox", { name: "Read scanned pages" })).toBeNull());
 });
 
 test("nothing about document text is shown while documents are not read", async () => {

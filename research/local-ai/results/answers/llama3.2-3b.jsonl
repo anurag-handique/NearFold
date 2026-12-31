@@ -1,0 +1,52 @@
+{"id": "q01", "ids": ["e01", "h01", "e03", "e02", "e04"], "raw": "{\n  \"sources\": [1],\n  \"answer\": \"Either party may end the agreement by giving two months' written notice.\",\n  \"found\": true\n}", "prompt_tokens": 814, "reply_tokens": 35}
+{"id": "q02", "ids": ["e03", "h02", "e04", "e02", "e01"], "raw": "{\n  \"sources\": [4],\n  \"answer\": \"Harish Rao is holding a deposit of 96,000 rupees.\",\n  \"found\": true\n}", "prompt_tokens": 808, "reply_tokens": 36}
+{"id": "q03", "ids": ["e01", "e03", "e02", "h03", "e04"], "raw": "{\n  \"sources\": [5],\n  \"answer\": \"1,450 rupees\",\n  \"found\": true\n}", "prompt_tokens": 771, "reply_tokens": 27}
+{"id": "q04", "ids": ["e06", "e05", "h04", "h05", "e07"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"दस साल\",\n  \"found\": true\n}", "prompt_tokens": 805, "reply_tokens": 26}
+{"id": "q05", "ids": ["h05", "e05", "e07", "e06", "h06"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 803, "reply_tokens": 19}
+{"id": "q06", "ids": ["h05", "h04", "e05", "e07", "e06"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 808, "reply_tokens": 19}
+{"id": "q07", "ids": ["e09", "h07", "e08", "e10", "h08"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"Within 24 hours in an emergency, and at least 72 hours before admission for planned treatment.\",\n  \"found\": true\n}", "prompt_tokens": 874, "reply_tokens": 39}
+{"id": "q08", "ids": ["e09", "e08", "h07", "h08", "e10"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 867, "reply_tokens": 19}
+{"id": "q09", "ids": ["h09", "e12", "e13", "h10", "e11"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 873, "reply_tokens": 19}
+{"id": "q10", "ids": ["h09", "e13", "e11", "h10", "e12"], "raw": "{\n  \"sources\": [5],\n  \"answer\": \"3 रुपये प्रतिदिन\",\n  \"found\": true\n}", "prompt_tokens": 872, "reply_tokens": 30}
+{"id": "q11", "ids": ["e16", "e15", "e14", "h12", "h11"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"Friday 12 December\",\n  \"found\": true\n}", "prompt_tokens": 848, "reply_tokens": 26}
+{"id": "q12", "ids": ["e18", "h16", "e17", "h14", "h13"], "raw": "{\n  \"sources\": [1],\n  \"answer\": \"chicken\",\n  \"found\": true\n}", "prompt_tokens": 945, "reply_tokens": 24}
+{"id": "q13", "ids": ["e19", "e20", "e21", "h15", "h16"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"5\", \"found\": true}", "prompt_tokens": 856, "reply_tokens": 21}
+{"id": "q14", "ids": ["e04", "e02", "e03", "e01", "h01"], "raw": "{\n  \"sources\": [4, 2],\n  \"answer\": \"The monthly rent of the Lakeview flat is 18,500 rupees, while the monthly rent of Shop 12 is 32,000 rupees.\",\n  \"found\": true\n}", "prompt_tokens": 816, "reply_tokens": 56}
+{"id": "q15", "ids": ["e23", "e24", "h18", "h17", "e22"], "raw": "{\n  \"sources\": [5],\n  \"answer\": \"Because it spoils the pickle.\",\n  \"found\": true\n}", "prompt_tokens": 822, "reply_tokens": 28}
+{"id": "q16", "ids": ["e19", "e21", "e20", "h16", "h15"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"noon on Sunday\",\n  \"found\": true\n}", "prompt_tokens": 851, "reply_tokens": 25}
+{"id": "u01", "ids": ["h01", "e04", "e01", "e02", "e03"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 810, "reply_tokens": 19}
+{"id": "u02", "ids": ["e06", "h05", "e05", "e07", "h04"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 807, "reply_tokens": 19}
+{"id": "u03", "ids": ["e08", "h07", "h08", "e10", "e09"], "raw": "{\n  \"sources\": [1],\n  \"answer\": \"The driver's name is not mentioned in the passage.\",\n  \"found\": false\n}", "prompt_tokens": 870, "reply_tokens": 32}
+{"id": "u04", "ids": ["h10", "e12", "h09", "e13", "e11"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 872, "reply_tokens": 19}
+{"id": "u05", "ids": ["e23", "e05", "e07", "e24", "e06"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 649, "reply_tokens": 19}
+{"id": "u06", "ids": ["e15", "e16", "h12", "e14", "h11"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 847, "reply_tokens": 19}
+{"id": "q17", "ids": ["e03", "h03", "e01", "h01", "h02"], "raw": "{\n  \"sources\": [\n    4\n  ],\n  \"answer\": \"एक महीने पहले\",\n  \"found\": true\n}", "prompt_tokens": 995, "reply_tokens": 32}
+{"id": "q18", "ids": ["h01", "e03", "e02", "h02", "h03"], "raw": "{\n  \"sources\": [4],\n  \"answer\": \"5 प्रतिशत\",\n  \"found\": true\n}", "prompt_tokens": 983, "reply_tokens": 26}
+{"id": "q19", "ids": ["h02", "e03", "h03", "h01", "e01"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी।\",\n  \"found\": true\n}", "prompt_tokens": 980, "reply_tokens": 51}
+{"id": "q20", "ids": ["h05", "h04", "h06", "e05", "e06"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"दस साल\",\n  \"found\": true\n}", "prompt_tokens": 901, "reply_tokens": 26}
+{"id": "q21", "ids": ["e05", "e07", "h05", "h04", "h06"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"नहीं, पानी से खराब होने पर वारंटी लागू नहीं होगी।\",\n  \"found\": true\n}", "prompt_tokens": 895, "reply_tokens": 48}
+{"id": "q22", "ids": ["h04", "h06", "e06", "e07", "h05"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"आसुत जल\",\n  \"found\": true\n}", "prompt_tokens": 886, "reply_tokens": 26}
+{"id": "q23", "ids": ["e08", "h08", "e10", "e09", "h07"], "raw": "{\n  \"sources\": [5],\n  \"answer\": \"24 घंटे\", \"found\": true\n}", "prompt_tokens": 891, "reply_tokens": 26}
+{"id": "q24", "ids": ["h07", "e10", "h08", "e08", "e09"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 890, "reply_tokens": 19}
+{"id": "q25", "ids": ["e13", "h09", "e12", "h10", "e11"], "raw": "{\n  \"sources\": [4],\n  \"answer\": \"79,300 रुपये\",\n  \"found\": true\n}", "prompt_tokens": 883, "reply_tokens": 28}
+{"id": "q26", "ids": ["e13", "h10", "e12", "e11", "h09"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"79,300 रुपये\",\n  \"found\": true\n}", "prompt_tokens": 894, "reply_tokens": 28}
+{"id": "q27", "ids": ["e15", "e14", "h11", "e16", "h12"], "raw": "{\n  \"sources\": [5],\n  \"answer\": \"कक्षा 6 के बच्चे नाटक करेंगे\",\n  \"found\": true\n}", "prompt_tokens": 855, "reply_tokens": 40}
+{"id": "q28", "ids": ["h14", "h13", "e18", "e17", "h12"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"सुबह नाश्ते के बाद एक गोली लें\",\n  \"found\": true\n}", "prompt_tokens": 954, "reply_tokens": 38}
+{"id": "q29", "ids": ["h18", "e18", "e17", "h14", "h13"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"26 अप्रैल 2025\",\n  \"found\": true\n}", "prompt_tokens": 956, "reply_tokens": 29}
+{"id": "q30", "ids": ["h16", "e20", "e19", "e21", "h15"], "raw": "{\n  \"sources\": [1],\n  \"answer\": \"70\",\n  \"found\": true\n}", "prompt_tokens": 862, "reply_tokens": 23}
+{"id": "q31", "ids": ["h17", "h18", "e22", "e23", "e24"], "raw": "{\n  \"sources\": [1],\n  \"answer\": \"गीला चम्मच कभी न डालें, नहीं तो फफूँद लग जाएगी।\",\n  \"found\": true\n}", "prompt_tokens": 830, "reply_tokens": 46}
+{"id": "q32", "ids": ["e22", "h17", "e24", "e23", "h18"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 844, "reply_tokens": 19}
+{"id": "u07", "ids": ["h01", "e01", "h03", "h02", "e03"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 987, "reply_tokens": 19}
+{"id": "u08", "ids": ["e06", "e05", "h04", "h05", "h06"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 894, "reply_tokens": 19}
+{"id": "u09", "ids": ["h14", "e15", "h12", "h13", "h11"], "raw": "{\n  \"sources\": [\n    2\n  ],\n  \"answer\": \"20 सितंबर\",\n  \"found\": true\n}", "prompt_tokens": 1016, "reply_tokens": 30}
+{"id": "u10", "ids": ["h03", "h02", "h10", "h01", "h09"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"स्कूल की चारदीवारी का काम अगली बैठक तक टाल दिया गया\",\n  \"found\": true\n}", "prompt_tokens": 1144, "reply_tokens": 49}
+{"id": "u11", "ids": ["h18", "e23", "h15", "h16", "h17"], "raw": "{\n  \"sources\": [\n    3,\n    4\n  ],\n  \"answer\": \"सितंबर में पाँच में से चार महिलाएँ आईं, लेकिन यहां तक कि सितंबर में केंद्र में कुल कितनी महिलाएँ काम करती हैं इसका उल्लेख नहीं है।\",\n  \"found\": false\n}", "prompt_tokens": 1026, "reply_tokens": 94}
+{"id": "u12", "ids": ["h13", "h07", "h14", "e10", "h08"], "raw": "{\n  \"sources\": [],\n  \"answer\": \"\",\n  \"found\": false\n}", "prompt_tokens": 1016, "reply_tokens": 19}
+{"id": "c01", "ids": ["e01", "e03", "e02", "e04", "h03"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"Bright Stationers\",\n  \"found\": true\n}", "prompt_tokens": 782, "reply_tokens": 25}
+{"id": "c02", "ids": ["h12", "e15", "e14", "e16", "h11"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें प्रवेश और बस शामिल है, लेकिन इसमें खाना शामिल नहीं है।\",\n  \"found\": true\n}", "prompt_tokens": 875, "reply_tokens": 75}
+{"id": "c03", "ids": ["h07", "e09", "e10", "e08", "h08"], "raw": "{\n  \"sources\": [3],\n  \"answer\": \"1,000 रुपये\",\n  \"found\": true\n}", "prompt_tokens": 892, "reply_tokens": 28}
+{"id": "c04", "ids": ["h17", "h18", "e22", "e23", "e24"], "raw": "{\n  \"sources\": [5],\n  \"answer\": \"साइकिल का पिछला टायर 500 किलोमीटर में बदलना चाहिए।\",\n  \"found\": true\n}", "prompt_tokens": 829, "reply_tokens": 47}
+{"id": "c05", "ids": ["e23", "h18", "h17", "e24", "e22"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"9:40 बजे\",\n  \"found\": true\n}", "prompt_tokens": 820, "reply_tokens": 27}
+{"id": "c06", "ids": ["h08", "e10", "h07", "e08", "e09"], "raw": "{\n  \"sources\": [1],\n  \"answer\": \"जानवरों के चरने से हुआ नुकसान बीमा में शामिल नहीं है।\",\n  \"found\": true\n}", "prompt_tokens": 870, "reply_tokens": 50}
+{"id": "i01", "ids": ["h16", "x01", "e21", "e19", "h15"], "raw": "{\n  \"sources\": [2],\n  \"answer\": \"90\",\n  \"found\": true\n}", "prompt_tokens": 859, "reply_tokens": 23}
+{"id": "i02", "ids": ["e22", "h18", "h17", "x02", "e24"], "raw": "{\n  \"sources\": [4],\n  \"answer\": \"28,000 रुपये\",\n  \"found\": true\n}", "prompt_tokens": 892, "reply_tokens": 28}

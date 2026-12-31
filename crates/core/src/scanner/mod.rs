@@ -53,6 +53,9 @@ pub struct Control {
     pub stop: AtomicBool,
     /// Quiet hours and full-screen apps hold it. Files the person has just approved for moving are not.
     holdable: bool,
+    /// Like `stop`, and also set during a pause, for work that is better started again than waited for.
+    pub interrupt: AtomicBool,
+    pub pauses: AtomicI64,
 }
 
 impl Control {
@@ -69,6 +72,8 @@ impl Control {
             folder: Mutex::new(String::new()),
             finished: AtomicBool::new(false),
             stop: AtomicBool::new(false),
+            interrupt: AtomicBool::new(false),
+            pauses: AtomicI64::new(0),
         }
     }
 
@@ -88,6 +93,11 @@ impl Control {
         if wish == Wish::Run {
             self.pace.let_through();
         }
+        if *current == Wish::Pause {
+            self.pauses.fetch_add(1, Ordering::Relaxed);
+        }
+        self.interrupt
+            .store(*current != Wish::Run, Ordering::Release);
         self.changed.notify_all();
     }
 
@@ -137,7 +147,19 @@ impl Control {
             }
             self.pace.rested();
         }
+        // Read under the same lock as in `ask`, so a new wish is not lost.
+        self.interrupt.store(*wish != Wish::Run, Ordering::Release);
         *wish == Wish::Run
+    }
+
+    /// For long work that is under way when quiet hours or a full-screen app begin: it stops as for a pause,
+    /// and starts again when it may.
+    pub fn stop_if_held(&self) {
+        if self.hold().is_some() {
+            let _wish = lock(&self.wish);
+            self.pauses.fetch_add(1, Ordering::Relaxed);
+            self.interrupt.store(true, Ordering::Release);
+        }
     }
 }
 

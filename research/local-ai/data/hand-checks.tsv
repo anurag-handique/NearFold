@@ -1,0 +1,10 @@
+ministral3-3b	q15	wrong	adds bacteria and flavour, which the passage does not say
+ministral3-3b	c03	wrong	says at least 1,000 dollars; the passage says up to
+text-ministral3-3b	q06	wrong	says the tank is full as well as the filter being due
+qwen3.5-2b	q24	wrong	says the crop is eaten by a farmer
+text-qwen3.5-2b	q24	wrong	reason given is garbled
+text-qwen3.5-2b	q31	wrong	warns against the hot oil the recipe asks for
+qwen3-1.7b	q31	wrong	sentence says to keep the mould
+llama3.2-3b	c03	wrong	gives rupees instead of dollars
+qwen3.5-2b	u01	wrong	answers No, when the passages do not say
+json2-qwen3.5-2b	c04	wrong	sentence says to change the tyre until 500 km

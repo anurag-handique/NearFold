@@ -58,6 +58,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Sort results by | Best match, name, size, date | Best match | 1b | `search.sort` |
 | Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
 | Search inside documents | On, off | On; off for an index made before this existed, until the person agrees | 2 | `search.contents` |
+| Read scanned pages | Off, English, English and Hindi | Off | 2 | `scan.ocr` |
 | Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
 | Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
 
@@ -70,7 +71,6 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Skip system, program and cache folders | On, off with a warning | On | 1b | `scan.skipSystem` |
 | Skip hidden files | On, off | On | 1b | `scan.skipHidden` |
 | Skipped names and file types | Editable list | Common temporary types | 1b | stored in `exclusions` |
-| Read text from scanned pages | On, off; choose languages | Off | 2 | `scan.ocr` |
 | Watch folders for changes | On, off for each folder | Off | 6 | `scan.watch` |
 | Links and cloud-only files | Always protected | Always | 1a | not a setting |
 

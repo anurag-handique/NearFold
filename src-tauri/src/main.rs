@@ -85,9 +85,14 @@ fn main() {
                 SystemFolders::of_this_computer(),
                 Parts {
                     notify: Some(Arc::new(move |notice| window::notify(&handle, notice))),
-                    reader: std::env::current_exe()
-                        .ok()
-                        .and_then(|app| documents::Worker::beside(&app)),
+                    reader: std::env::current_exe().ok().and_then(|program| {
+                        let resources = app.path().resource_dir().ok();
+                        documents::Worker::beside(
+                            &program,
+                            resources.as_deref(),
+                            data.join("scanned-pages"),
+                        )
+                    }),
                     look: Some(Arc::new(nearfold_core::surroundings)),
                 },
             )));

@@ -224,6 +224,8 @@ export type TextSummary = {
   /** Those of them with some of the text missing. */
   partial: number;
   problems: number;
+  /** Scanned pages can be read, if the person chooses it. */
+  scans: boolean;
 };
 
 export type DuplicateSummary = {

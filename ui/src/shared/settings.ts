@@ -101,6 +101,15 @@ export const SETTINGS = {
   },
   "search.contents": { title: "Search inside documents", fallback: "on", choices: ON_OFF },
   "search.includeOffline": { title: "Include files from offline drives", fallback: "on", choices: ON_OFF },
+  "scan.ocr": {
+    title: "Read scanned pages",
+    fallback: "off",
+    choices: [
+      ["off", "Off"],
+      ["eng", "English"],
+      ["eng+hin", "English and Hindi"],
+    ],
+  },
   "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },
   "scan.skipHidden": { title: "Skip hidden files", fallback: "on", choices: ON_OFF },

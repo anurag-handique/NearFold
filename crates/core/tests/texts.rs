@@ -3,13 +3,13 @@ mod common;
 use common::*;
 use nearfold_core::{
     ContentHit, DocumentReader, Engine, ErrorCode, JobKind, JobState, NOT_AVAILABLE, Parts,
-    Passage, Place, PlaceKind, ScanJob, SearchQuery, SortBy, SystemFolders, TextPart,
+    Passage, Place, PlaceKind, ScanJob, SearchQuery, SortBy, Surroundings, SystemFolders, TextPart,
 };
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Stands in for the program that reads documents. Every paragraph of a .doc file here is a "page".
@@ -20,6 +20,7 @@ struct Simple {
     /// Reading hangs until it is told to stop.
     slow: AtomicBool,
     missing: bool,
+    scans: AtomicUsize,
 }
 
 impl DocumentReader for Simple {
@@ -31,10 +32,15 @@ impl DocumentReader for Simple {
         name.ends_with(".doc") || name.ends_with(".txt")
     }
 
+    fn reads_scans(&self) -> bool {
+        true
+    }
+
     fn read(
         &self,
         mut file: &File,
         name: &str,
+        languages: &[String],
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> Result<bool, &'static str> {
@@ -42,6 +48,16 @@ impl DocumentReader for Simple {
             return Err(NOT_AVAILABLE);
         }
         self.documents.fetch_add(1, Ordering::Relaxed);
+        // A scanned document that hands over page after page.
+        while name.starts_with("book") && self.slow.load(Ordering::Relaxed) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("cancelled");
+            }
+            let mut page = passage(PlaceKind::Page, 1, "half a book");
+            page.place.confidence = Some(80.0);
+            sink(page);
+            std::thread::sleep(Duration::from_millis(2));
+        }
         while self.slow.load(Ordering::Relaxed) {
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled");
@@ -53,6 +69,15 @@ impl DocumentReader for Simple {
         if text.starts_with("LOCKED") {
             sink(passage(PlaceKind::Page, 1, "half of it"));
             return Err("password_protected");
+        }
+        if text.starts_with("SCAN") {
+            self.scans.fetch_add(1, Ordering::Relaxed);
+            for language in languages {
+                let mut page = passage(PlaceKind::Page, 1, &format!("{language} {text}"));
+                page.place.confidence = Some(80.0);
+                sink(page);
+            }
+            return Ok(!languages.is_empty());
         }
         if name.ends_with(".txt") {
             sink(passage(PlaceKind::Lines, 1, &text));
@@ -700,4 +725,159 @@ fn a_document_keeps_its_text_and_tags_when_it_is_moved_and_moved_back() {
     holds("files");
     // Only the late one had to be read. Moving is not a change.
     assert_eq!(reader.documents.load(Ordering::Relaxed), read + 1);
+}
+
+fn choose_languages(setup: &Setup, value: &str) {
+    setup
+        .engine
+        .with(|index| index.set_setting("scan.ocr", value))
+        .unwrap();
+}
+
+fn read_documents(setup: &Setup) {
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    let job = wait(&setup.engine, job.id);
+    assert_eq!((job.state, job.errors), (JobState::Completed, 0));
+}
+
+#[test]
+fn scanned_pages_are_read_only_when_chosen_and_nothing_else_is_read_again() {
+    let (setup, reader) = setup();
+    setup.write("scan.doc", "SCAN lease");
+    setup.write("plain.doc", "a lease with stored text");
+    update(&setup).unwrap();
+    assert_eq!(places(&setup, "lease").len(), 1);
+    let summary = || {
+        let summary = setup.engine.with(|index| index.text_summary()).unwrap();
+        let summary = summary.unwrap();
+        assert!(summary.scans);
+        (summary.read, summary.partial, summary.problems)
+    };
+    assert_eq!(summary(), (2, 1, 0));
+
+    let count = || reader.documents.load(Ordering::Relaxed);
+    choose_languages(&setup, "eng");
+    read_documents(&setup);
+    assert_eq!(count(), 3);
+    assert_eq!(hits(&setup, "eng")[0].place.confidence, Some(80.0));
+    assert_eq!(summary(), (2, 0, 0));
+
+    choose_languages(&setup, "eng+hin");
+    read_documents(&setup);
+    assert_eq!((count(), hits(&setup, "hin").len()), (4, 1));
+
+    // The same choice again changes nothing, and neither does switching it off.
+    choose_languages(&setup, "eng+hin");
+    choose_languages(&setup, "off");
+    read_documents(&setup);
+    assert_eq!((count(), hits(&setup, "hin").len()), (4, 1));
+    assert!(
+        setup
+            .engine
+            .with(|index| index.set_setting("scan.ocr", "eng+--help"))
+            .is_err()
+    );
+}
+
+#[test]
+fn a_choice_made_while_a_scanned_page_is_read_still_counts() {
+    let (setup, reader) = setup();
+    choose_languages(&setup, "eng");
+    setup.write("scan.doc", "SCAN lease");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == 0 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    choose_languages(&setup, "eng+hin");
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    reader.slow.store(false, Ordering::Relaxed);
+    assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
+    assert_eq!(hits(&setup, "hin").len(), 1);
+}
+
+#[test]
+fn a_pause_does_not_wait_for_a_long_document_and_loses_nothing() {
+    let (setup, reader) = setup();
+    setup.write("long.doc", "the lease");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == 0 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    setup.engine.with(|index| index.pause_scan(job.id)).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    // Stopped: it is not being read any more, and does not start again by itself.
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 1);
+    reader.slow.store(false, Ordering::Relaxed);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(hits(&setup, "lease").is_empty());
+    setup
+        .engine
+        .with(|index| index.resume_scan(job.id))
+        .unwrap();
+    let job = wait(&setup.engine, job.id);
+    assert_eq!((job.state, job.errors), (JobState::Completed, 0));
+    assert_eq!(hits(&setup, "lease").len(), 1);
+}
+
+#[test]
+fn quiet_hours_stop_a_long_scanned_document_which_is_read_later() {
+    let around = Arc::new(Mutex::new(Surroundings {
+        on_battery: false,
+        full_screen: false,
+        minute: 600,
+    }));
+    let reader = Arc::new(Simple::default());
+    reader.slow.store(true, Ordering::Relaxed);
+    let Setup {
+        engine,
+        temp,
+        files,
+    } = Setup::new();
+    drop(engine);
+    let seen = Arc::clone(&around);
+    let parts = Parts {
+        reader: Some(Arc::clone(&reader) as Arc<dyn DocumentReader>),
+        look: Some(Arc::new(move || *seen.lock().unwrap())),
+        ..Parts::default()
+    };
+    let engine =
+        Engine::open_with(&temp.path().join("data"), SystemFolders::default(), parts).unwrap();
+    let setup = Setup {
+        engine,
+        temp,
+        files,
+    };
+    setup.write("book.doc", "the whole book");
+    setup
+        .engine
+        .with(|index| index.set_setting("performance.quietHours", "22:00-07:00"))
+        .unwrap();
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == 0 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    around.lock().unwrap().minute = 23 * 60;
+    let held = || setup.engine.with(|index| index.scan_job(job.id)).unwrap();
+    for _ in 0..500 {
+        if held().held.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(held().held.is_some());
+    std::thread::sleep(Duration::from_millis(1200));
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 1);
+    assert!(hits(&setup, "book").is_empty());
+    reader.slow.store(false, Ordering::Relaxed);
+    around.lock().unwrap().minute = 600;
+    assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 2);
+    assert_eq!(hits(&setup, "whole").len(), 1);
 }

@@ -141,15 +141,18 @@ type MessageProps = {
   tone?: "plain" | "warning" | "danger";
   title: string;
   text: string;
+  /** Nothing else is on the screen, so the title is the page's own heading. */
+  alone?: boolean;
   children?: ReactNode;
 };
 
 /** A whole-area message for empty, denied, disconnected and failed states. */
-export function Message({ icon: Icon, tone = "plain", title, text, children }: MessageProps) {
+export function Message({ icon: Icon, tone = "plain", title, text, alone, children }: MessageProps) {
+  const Title = alone ? "h1" : "h2";
   return (
     <div className={`message message-${tone}`} role={tone === "plain" ? "status" : "alert"}>
       <Icon className="icon" aria-hidden />
-      <h2>{title}</h2>
+      <Title>{title}</Title>
       <p className="muted">{text}</p>
       {children && <div className="message-actions">{children}</div>}
     </div>

@@ -104,9 +104,9 @@ Tesseract is chosen for stage 2 (D-07). None of the others is chosen yet.
 | Component | Licence | Note |
 |---|---|---|
 | llama.cpp, whisper.cpp | MIT | Each model has its own licence |
-| Tesseract | Apache-2.0 | 5.3.4 was the version tested, on Linux. Run as a separate program, see below |
-| tessdata_fast, English and Hindi | Apache-2.0 | Language data for Tesseract, 5.2 MB |
-| Leptonica, needed by Tesseract | BSD-2-Clause | Read from its `master` branch. Its text must ship with it. The picture libraries it uses are not yet reviewed |
+| Tesseract 5.5.6 | Apache-2.0 | Run as a separate program, see below |
+| tessdata_fast, commit 8816944: English, Hindi, and the direction of a page | Apache-2.0 | Data for Tesseract, 16 MB |
+| Leptonica 1.87.0, needed by Tesseract | BSD-2-Clause | Built without any picture library, because it is only given plain grey pictures |
 | SQLCipher | BSD-style | Only if database encryption is chosen |
 | Piper, current repository | GPL-3.0 | The original repository now only points to it. See D-15 in DECISIONS.md |
 | openWakeWord code | Apache-2.0 | |
@@ -114,7 +114,7 @@ Tesseract is chosen for stage 2 (D-07). None of the others is chosen yet.
 
 ## Tesseract, a separate program
 
-Decided by Darsana on 30 December 2026: Tesseract is not linked into Nearfold, and the `tesseract`
+Decided on 30 December 2026: Tesseract is not linked into Nearfold, and the `tesseract`
 package is not used. A bad scan can then be stopped without harming the reader. The rules, which
 `crates/extract-pdf` enforces:
 
@@ -125,11 +125,12 @@ package is not used. A bad scan can then be stopped without harming the reader. 
 - Windows error reports are off for it and for the PDF worker. Windows keeps that setting for each
   user under the program's file name, so the uninstaller must remove it (REL-01).
 
-Before the first installer with OCR (REL-01, REL-02), record here the exact version and source of the
-Tesseract that is shipped, and of every library that comes with it. The installer must include their
-licence texts and show the version (REL-04). No installer exists yet, so this is not done.
+`scripts/tesseract.mjs` builds it from the public source at the versions above, and refuses a download whose
+checksum differs. It leaves out the libraries for pictures, archives and the network that Tesseract can use, so
+the program consists of Tesseract, Leptonica and the C++ runtime. Their licence texts are in
+`scripts/licences/` and go into the installer.
 
 ## Not yet verified
 
-The licences of the libraries that come with Tesseract other than Leptonica, any other text-to-speech engine, and every model and voice
+Any other text-to-speech engine, and every model and voice
 licence. Model weights carry their own terms.

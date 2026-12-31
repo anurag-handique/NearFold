@@ -1,7 +1,9 @@
 // Runs every check and reports all failures, not only the first. Usage: npm run check
 import { spawn } from "node:child_process";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { homedir } from "node:os";
+
+const programs = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
 
 // Independent and light, so they run together.
 const light = [
@@ -21,6 +23,9 @@ const heavy = [
   ["Rust lint", "cargo clippy --workspace --all-targets --locked -- -D warnings"],
   ["Rust tests", "cargo test --workspace --locked"],
   ["Document programs", "cargo build --locked -p nearfold-extract-worker -p nearfold-extract-pdf --bins"],
+  // Downloads the public source of Tesseract once and builds it, which takes some minutes the first time.
+  ["Reader for scanned pages", `node scripts/tesseract.mjs "${programs}"`],
+  ["Scanned pages", "cargo test --locked -p nearfold-extract-pdf --test ocr -- --ignored"],
   ["Documents, end to end", "cargo test --locked -p nearfold -- --ignored"],
 ];
 
@@ -28,6 +33,9 @@ const heavy = [
 const env = { ...process.env };
 const pathName = Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
 env[pathName] = `${env[pathName] ?? ""}${delimiter}${join(homedir(), ".cargo", "bin")}`;
+
+env.NEARFOLD_TESSERACT = join(programs, `nearfold-tesseract${process.platform === "win32" ? ".exe" : ""}`);
+env.NEARFOLD_TESSDATA = join(programs, "tessdata");
 
 let failures = 0;
 

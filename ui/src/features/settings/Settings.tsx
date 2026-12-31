@@ -263,6 +263,7 @@ function SearchSection() {
   const { texts } = useAppState();
   const { value } = useSetting("search.contents");
   const { title } = SETTINGS["search.contents"];
+  const scans = useSetting("scan.ocr");
   return (
     <>
       <Group
@@ -283,6 +284,19 @@ function SearchSection() {
                 onChange={(next) => void store.setContents(next === "on")}
               />
             </Line>
+            {value === "on" && texts.scans && (
+              <Line
+                title={SETTINGS["scan.ocr"].title}
+                detail="Finds words in scanned PDFs. Slower, and some words may be wrong."
+              >
+                <Select
+                  label={SETTINGS["scan.ocr"].title}
+                  value={scans.value}
+                  choices={scans.choices}
+                  onChange={(next) => void store.setScans(next)}
+                />
+              </Line>
+            )}
             {value === "on" && (
               <Line
                 title={`${formatCount(texts.read, "document")} can be searched`}
@@ -295,7 +309,7 @@ function SearchSection() {
               />
             )}
           </Panel>
-          <p className="small muted">Switching this off removes the text from the index at once.</p>
+          <p className="small muted">Switching off search inside documents removes their text from the index at once.</p>
         </section>
       )}
     </>

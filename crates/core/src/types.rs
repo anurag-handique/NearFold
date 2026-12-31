@@ -514,6 +514,8 @@ pub struct TextSummary {
     pub partial: i64,
     /// Documents that could not be read.
     pub problems: i64,
+    /// Whether scanned pages can be read, if the person chooses it.
+    pub scans: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

@@ -61,6 +61,10 @@ pub fn extract(
             scratch: scratch.as_ref().map(|scratch| scratch.path().to_owned()),
             limits: *limits,
         };
+        if let Some(scratch) = &scratch {
+            // A worker that was asked to stop has deleted it.
+            scratch.renew().map_err(|_| Failure::NotAvailable)?;
+        }
         let mut running = Running::start(worker, file, &request)?;
         let problem = loop {
             let page_end = Instant::now() + limits.page_time;
