@@ -1,6 +1,6 @@
 [package]
 name = "nearfold-reports"
-description = "Writes a report about chosen files as Markdown or Word, with the sources of every point. No AI model and no interface dependency."
+description = "Writes a report about chosen files as Markdown, Word or PDF, with the sources of every point. No AI model and no interface dependency."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,11 +10,17 @@ publish.workspace = true
 [dependencies]
 # Without a named backend the zip package cannot compress; flate2 brings the same one as the readers use.
 flate2 = "1.2.0"
+# Puts the signs of Hindi together, as fonts ask for it.
+harfrust = "0.16.2"
+# Writes PDF pages. Its own text shaping is left out, because the package for it is no longer maintained.
+krilla = { version = "0.8.2", default-features = false }
 nearfold-export = { path = "../export" }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+unicode-linebreak = "0.1.5"
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
+pdf_oxide = { version = "0.3.82", default-features = false, features = ["legacy-crypto"] }
 quick-xml = "0.43.0"
 tempfile = "3"
 

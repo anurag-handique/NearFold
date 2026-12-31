@@ -3,6 +3,7 @@
 use crate::convert;
 use nearfold_extract_office as office;
 use nearfold_extract_pdf as pdf;
+use nearfold_extract_worker::kind_of;
 use nearfold_extract_worker::platform::{self, Input};
 use nearfold_extract_worker::protocol::{
     Bytes, Failure, Item, Kind, Name, Part, Place, Reply, Request, Rows, Setup, Summary, Task,
@@ -18,6 +19,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 use std::{env, panic, process, thread};
 
 /// Deeply nested files use a lot of stack. Running out ends the process, so be generous.
@@ -265,31 +267,15 @@ fn list_archive(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<S
 const ROW: usize = 1 << 20;
 
 fn read_tables(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Summary, Failure> {
+    if kind == Kind::Pdf {
+        return read_pdf_tables(setup, job, out);
+    }
     let kind = convert::office_kind(kind).ok_or(Failure::Internal)?;
     let limits = convert::table_limits(&setup.limits);
     let cancelled = || job.cancel.load(Ordering::Relaxed);
     let mut cut = false;
-    let summary = tables::read(&job.file, kind, &limits, &cancelled, &mut |mut table| {
-        let size = |row: &Vec<String>| row.iter().map(String::len).sum::<usize>();
-        if let Some(long) = table.rows.iter().position(|row| size(row) > ROW) {
-            table.rows.truncate(long);
-            table.truncated = true;
-            cut = true;
-        }
-        out.push(Item::Table(convert::table(&table)));
-        let mut rows = Vec::new();
-        let mut bytes = 0;
-        for row in table.rows {
-            bytes += size(&row) + row.len() * 3;
-            rows.push(row);
-            if bytes >= BATCH {
-                bytes = 0;
-                out.push(Item::Rows(Rows(std::mem::take(&mut rows))));
-            }
-        }
-        if !rows.is_empty() {
-            out.push(Item::Rows(Rows(rows)));
-        }
+    let summary = tables::read(&job.file, kind, &limits, &cancelled, &mut |table| {
+        cut |= push_table(table, out);
     })
     .map_err(convert::reason)?;
     Ok(Summary {
@@ -302,17 +288,95 @@ fn read_tables(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Su
     })
 }
 
+/// Sends one table, and says whether a row was too long to send it whole.
+fn push_table(mut table: tables::Table, out: &mut Out) -> bool {
+    let size = |row: &Vec<String>| row.iter().map(String::len).sum::<usize>();
+    let long = table.rows.iter().position(|row| size(row) > ROW);
+    if let Some(long) = long {
+        table.rows.truncate(long);
+        table.truncated = true;
+    }
+    out.push(Item::Table(convert::table(&table)));
+    let mut rows = Vec::new();
+    let mut bytes = 0;
+    for row in table.rows {
+        bytes += size(&row) + row.len() * 3;
+        rows.push(row);
+        if bytes >= BATCH {
+            bytes = 0;
+            out.push(Item::Rows(Rows(std::mem::take(&mut rows))));
+        }
+    }
+    if !rows.is_empty() {
+        out.push(Item::Rows(Rows(rows)));
+    }
+    long.is_some()
+}
+
+/// Pages that are pictures count as incomplete: a table there is not found.
+fn read_pdf_tables(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
+    let options = pdf::Options {
+        tables: true,
+        limits: convert::pdf_limits(&setup.limits.pdf),
+        ..pdf::Options::default()
+    };
+    let limits = convert::table_limits(&setup.limits);
+    let (mut tables, mut cells, mut bytes) =
+        (limits.tables, limits.cells, limits.file.output_bytes);
+    let mut summary = Summary::default();
+    let full = Cell::new(false);
+    let result = pdf::extract(&pdf_reader()?, &job.file, &options, &job.cancel, |page| {
+        if full.get() {
+            return;
+        }
+        summary.incomplete += u64::from(page.problem.is_some());
+        for (number, table) in (1..).zip(page.tables) {
+            let all = || table.rows.iter().flatten();
+            let own_cells = all().count();
+            let own_bytes: usize = all().map(String::len).sum();
+            if tables == 0 || own_cells > cells || own_bytes > bytes {
+                full.set(true);
+                // The only way to stop the reader early.
+                job.cancel.store(true, Ordering::Relaxed);
+                return;
+            }
+            tables -= 1;
+            cells -= own_cells;
+            bytes -= own_bytes;
+            summary.truncated |= push_table(convert::pdf_table(table, page.number, number), out);
+        }
+        out.send();
+    });
+    // What came before a time limit is good.
+    let ended = matches!(
+        result,
+        Err(pdf::Failure::TooManyPages | pdf::Failure::TimeLimit)
+    );
+    summary.truncated |= full.get() || ended;
+    match result {
+        Err(failure) if !full.get() && !ended => Err(convert::failure(failure)),
+        _ => Ok(summary),
+    }
+}
+
 /// Sends the text of a document only once all of it was read, so that nothing has to be taken back.
 fn read_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
     let limits = convert::zip_limits(&setup.limits);
     let cancelled = || job.cancel.load(Ordering::Relaxed);
+    let end = Instant::now() + limits.time;
     let mut summary = Summary::default();
     let mut current = Vec::new();
+    // Text of PDFs, which the ZIP reader does not see and so does not count.
+    let mut left = limits.output_bytes;
+    let mut lost_pdf = false;
     let report = zip::read_documents(
         &job.file,
         &limits,
         &cancelled,
-        &zip::by_name,
+        &|entry| match kind_of(entry.name.rsplit('/').next().unwrap_or_default()) {
+            Some(Kind::Pdf) => zip::Pick::Bytes,
+            _ => zip::by_name(entry),
+        },
         &mut |event| match event {
             zip::Event::Start { entry, .. } => {
                 current = vec![Item::Inside(Name(entry.name.clone()))];
@@ -321,10 +385,21 @@ fn read_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure>
                 place: convert::place(part.place),
                 text: part.text.to_owned(),
             })),
-            zip::Event::Bytes(_) => {}
+            zip::Event::Bytes(bytes) => {
+                let time = end.saturating_duration_since(Instant::now());
+                match read_packed_pdf(setup, job, bytes, time, &mut left, &mut current) {
+                    Ok(found) => {
+                        summary.truncated |= found.truncated;
+                        summary.incomplete += found.incomplete;
+                    }
+                    Err(_) => lost_pdf = true,
+                }
+            }
             zip::Event::End(result) => {
                 let read = std::mem::take(&mut current);
-                if let Ok(found) = result {
+                if std::mem::take(&mut lost_pdf) {
+                    summary.incomplete += 1;
+                } else if let Ok(found) = result {
                     if let Some(found) = found {
                         summary.truncated |= found.truncated;
                         summary.incomplete += found.skipped;
@@ -338,6 +413,60 @@ fn read_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure>
     summary.truncated |= report.stopped.is_some();
     summary.incomplete += report.failed;
     Ok(summary)
+}
+
+/// A PDF from a ZIP goes on to the PDF reader without touching the disk. That is why its scanned pages are not
+/// read: Tesseract would need a file for each.
+fn read_packed_pdf(
+    setup: &Setup,
+    job: &Job,
+    bytes: Vec<u8>,
+    time: Duration,
+    left: &mut usize,
+    items: &mut Vec<Item>,
+) -> Result<Summary, Failure> {
+    let usual = convert::pdf_limits(&setup.limits.pdf);
+    let options = pdf::Options {
+        limits: pdf::Limits {
+            total_time: usual.total_time.min(time),
+            page_text_bytes: usual.page_text_bytes.min(*left),
+            ..usual
+        },
+        ..pdf::Options::default()
+    };
+    let mut summary = Summary::default();
+    let result = pdf::extract_bytes(&pdf_reader()?, bytes, &options, &job.cancel, |page| {
+        if page.text.len() > *left {
+            summary.truncated = true;
+            return;
+        }
+        *left -= page.text.len();
+        summary.incomplete += u64::from(page.problem.is_some());
+        items.push(pdf_page(page));
+    });
+    match result {
+        Ok(_) => Ok(summary),
+        // The pages that were read are good.
+        Err(pdf::Failure::TimeLimit | pdf::Failure::TooManyPages) => {
+            summary.truncated = true;
+            Ok(summary)
+        }
+        Err(failure) => Err(convert::failure(failure)),
+    }
+}
+
+fn pdf_page(page: pdf::Page) -> Item {
+    Item::Text(Part {
+        place: Place::Page {
+            number: page.number,
+            confidence: match page.source {
+                pdf::Source::Text => None,
+                pdf::Source::Ocr { confidence } => Some(confidence),
+            },
+            problem: page.problem.map(convert::problem),
+        },
+        text: page.text,
+    })
 }
 
 fn unpack(
@@ -379,6 +508,7 @@ fn read_pdf(setup: &Setup, job: &Job, picture: bool, out: &mut Out) -> Result<Su
     let options = pdf::Options {
         ocr: setup.ocr.clone().map(convert::ocr),
         picture,
+        tables: false,
         limits: convert::pdf_limits(&setup.limits.pdf),
     };
     let mut left = setup.limits.output_bytes;
@@ -402,17 +532,7 @@ fn read_pdf(setup: &Setup, job: &Job, picture: bool, out: &mut Out) -> Result<Su
             }
             left -= page.text.len();
             summary.incomplete += u64::from(page.problem.is_some());
-            out.push(Item::Text(Part {
-                place: Place::Page {
-                    number: page.number,
-                    confidence: match page.source {
-                        pdf::Source::Text => None,
-                        pdf::Source::Ocr { confidence } => Some(confidence),
-                    },
-                    problem: page.problem.map(convert::problem),
-                },
-                text: page.text,
-            }));
+            out.push(pdf_page(page));
             // Pages can take seconds each, so none waits for the next.
             out.send();
         },

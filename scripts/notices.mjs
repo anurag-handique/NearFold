@@ -14,6 +14,7 @@ const [
 
 const texts = fileURLToPath(new URL("licences/", import.meta.url));
 const kept = (name) => readFileSync(join(texts, name), "utf8");
+const font = (name) => readFileSync(fileURLToPath(new URL(`../crates/reports/fonts/${name}`, import.meta.url)), "utf8");
 const LICENCE_FILE = /^((\w+_)?licen[sc]e|copying|copyright|notice|unlicense)/i;
 
 /** Packages that come without a licence file: a package with the same licence and authors, or a kept text. */
@@ -98,6 +99,9 @@ if (target.includes("windows")) {
 all.push(
   { name: "Tesseract", version: "5.5.6", licence: "Apache-2.0", source: "https://github.com/tesseract-ocr/tesseract", texts: [kept("tesseract.txt")] },
   { name: "Tesseract language data", version: "tessdata_fast 8816944", licence: "Apache-2.0", source: "https://github.com/tesseract-ocr/tessdata_fast", texts: [kept("tesseract.txt")] },
+  // Inside the app, for reports as PDF.
+  { name: "Noto Sans", version: "from notofonts.github.io", licence: "OFL-1.1", source: "https://github.com/notofonts/latin-greek-cyrillic", texts: [font("LICENSE-NotoSans.txt")] },
+  { name: "Noto Sans Devanagari", version: "from notofonts.github.io", licence: "OFL-1.1", source: "https://github.com/notofonts/devanagari", texts: [font("LICENSE-NotoSansDevanagari.txt")] },
   { name: "Leptonica", version: "1.87.0", licence: "BSD-2-Clause", source: "https://github.com/DanBloomberg/leptonica", texts: [kept("leptonica.txt")] },
 );
 all.sort((a, b) => a.name.localeCompare(b.name, "en"));

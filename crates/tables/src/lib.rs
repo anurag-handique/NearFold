@@ -4,9 +4,9 @@
 //! this crate only reads from the reader it is given, opens no path, writes no file and has no network
 //! code. Run it where documents are read, in the separate process.
 //!
-//! What it does not do: PDF, PowerPoint and the Office formats from before 2007 (`.doc`, `.xls`).
+//! What it does not do: PowerPoint and the Office formats from before 2007 (`.doc`, `.xls`).
 //! Tables in the headers, footers and notes of a Word file are left out. It never guesses which row is
-//! the heading, and never calculates a formula.
+//! the heading, and never calculates a formula. Tables of PDFs come from `nearfold-extract-pdf`.
 
 mod csv;
 mod excel;
@@ -45,7 +45,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use table::Out;
 
 pub use export::Export;
-pub use table::{Limits, Place, Summary, Table};
+pub use table::{Doubt, Limits, Place, Summary, Table};
 
 /// How `.doc`, `.xls` and password-protected Office files start.
 const OLD_CONTAINER: &[u8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";

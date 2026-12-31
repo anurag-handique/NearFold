@@ -21,6 +21,7 @@ export class SampleDocuments implements DocumentsCore {
         nested: false,
         uncalculated: 1,
         truncated: false,
+        doubt: null,
       },
       {
         number: 2,
@@ -35,6 +36,7 @@ export class SampleDocuments implements DocumentsCore {
         nested: false,
         uncalculated: 0,
         truncated: false,
+        doubt: null,
       },
     ],
   };

@@ -60,7 +60,7 @@ pub enum Event<'a> {
     },
     Text(Part<'a>),
     /// The whole item, once, for [`Pick::Bytes`].
-    Bytes(&'a [u8]),
+    Bytes(Vec<u8>),
     /// After an error, discard what came since `Start`. A summary comes for [`Pick::Read`] only.
     End(Result<Option<Summary>, Reason>),
 }
@@ -137,7 +137,7 @@ pub fn read_documents(
                 unpacked = unpacked.saturating_sub(bytes.len() as u64);
                 result?;
                 let Pick::Read(kind) = pick else {
-                    sink(Event::Bytes(&bytes));
+                    sink(Event::Bytes(bytes));
                     return Ok(None);
                 };
                 let left = limits.time.saturating_sub(started.elapsed());

@@ -17,11 +17,12 @@ mod image;
 mod photo;
 mod platform;
 mod scratch;
+mod tables;
 mod tesseract;
 mod wire;
 mod worker;
 
-pub use extract::extract;
+pub use extract::{extract, extract_bytes};
 pub use scratch::{clear_leftovers, wait_until_deleted};
 #[doc(hidden)]
 pub use worker::run as run_worker;
@@ -42,6 +43,30 @@ pub struct Page {
     pub source: Source,
     /// Set when the text may be missing or incomplete.
     pub problem: Option<Problem>,
+    /// Only with [`Options::tables`], and then `text` is empty.
+    #[serde(default)]
+    pub tables: Vec<FoundTable>,
+}
+
+/// A table as it looks on the page. Its cells are text from an untrusted file.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundTable {
+    pub rows: Vec<Vec<String>>,
+    /// Some cells are merged. Each gives its text once, in its first place.
+    pub merged: bool,
+    pub doubt: Option<Doubt>,
+}
+
+/// Why a table may be wrong. A PDF holds letters and lines at places on a page, not tables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Doubt {
+    /// Nothing is drawn between the columns, so they were worked out from the gaps in the text.
+    Gaps,
+    /// The rows do not have the same columns, or not all of the text there found a cell.
+    Uneven,
+    /// The file does not say what some of the letters are.
+    Letters,
 }
 
 /// Leaves the text out, so that it cannot reach a log or an error message by accident.
@@ -53,6 +78,7 @@ impl fmt::Debug for Page {
             .field("text_bytes", &self.text.len())
             .field("source", &self.source)
             .field("problem", &self.problem)
+            .field("tables", &self.tables.len())
             .finish()
     }
 }
@@ -115,6 +141,8 @@ pub struct Options {
     pub ocr: Option<Ocr>,
     /// The file is a JPEG or PNG picture instead of a PDF.
     pub picture: bool,
+    /// Hand over the tables of each page instead of its text. Pages that are pictures have none.
+    pub tables: bool,
     pub limits: Limits,
 }
 

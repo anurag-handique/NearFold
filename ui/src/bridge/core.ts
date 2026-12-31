@@ -177,7 +177,8 @@ export type Core = DocumentsCore & VaultCore & VoiceCore & {
   /** Rust opens the system's dialog. False means cancelled there or with `cancelExport`. */
   exportData(choices: ExportChoices): Promise<boolean>;
   cancelExport(): Promise<void>;
-  exportReport(groupId: number, files: boolean, notes: boolean, format: ReportFormat): Promise<boolean>;
+  /** How many letters a PDF shows as boxes, because its fonts do not have them. `null` means cancelled. */
+  exportReport(groupId: number, files: boolean, notes: boolean, format: ReportFormat): Promise<number | null>;
   getAutomaticStatus(): Promise<AutomaticStatus>;
   /** `null` pauses until `resumeAutomatic`. */
   pauseAutomatic(minutes: number | null): Promise<void>;

@@ -14,6 +14,8 @@ export type TableView = {
   /** Formulas without a saved result, which are blank here. */
   uncalculated: number;
   truncated: boolean;
+  /** Why a table from a PDF may be wrong. */
+  doubt: "gaps" | "uneven" | "letters" | null;
 };
 export type TableList = {
   /** Why the tables could not be read: a fixed word such as "damaged". */

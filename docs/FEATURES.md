@@ -127,9 +127,9 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [x] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
 - [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02. In the app as a map and as a table, with the keyboard, on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01. In the app as lists to look at, each with its reason. Nothing can be moved or deleted there; downloads lead to the organiser with its own preview. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
-- [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. In the app for Word, Excel and CSV files. Tables in PDFs are not covered. Not tried on Windows or on real documents.
+- [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. In the app for Word, Excel and CSV files. PDFs too: a table without lines, or one that does not add up, is marked as doubtful. Tables on scanned pages are not found. Not tried on Windows or on real documents.
 - [x] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01. Found as text, such as "3:45"; there is no filter by length.
-- [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. In the app. PDFs inside a ZIP are not covered. Not tried on Windows or on real documents.
+- [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. In the app, PDFs too, up to 64 MB each. Scanned pages and ZIP files inside a ZIP are not read. Not tried on Windows or on real documents.
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. In the app: a plan first, then a new folder. Not tried on Windows or on real documents.
 - [x] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
 - [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02. In the app: a ZIP file with the parts the person chooses, not encrypted. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
@@ -156,7 +156,7 @@ folder except its own folder of made-up files.
 - [x] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
 - [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
 - [x] **KNW-03 Bookmarks and notes on files** (could, UI). Notes are searchable and stay local. Needs KNW-01.
-- [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05. In the app for a tag or a collection: files and notes, as Word or Markdown. Summaries are not in it yet. There is no PDF. Not tried on Windows or in Microsoft Word yet.
+- [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05. In the app for a tag or a collection: files and notes, as Word, PDF or Markdown. A PDF holds Hindi with its own fonts; letters of other scripts, such as Chinese or Arabic, are boxes and are counted. Summaries are not in it yet. Not tried on Windows or in Microsoft Word yet.
 - [ ] **DEV-01 Group code by project and find configuration** (could, DOCS). Projects are found on the code corpus. Needs DOC-06. In the app under Knowledge, Code: Rust, JavaScript/TypeScript and Python projects with their settings files, from the names in the index. Java and others are not known. Checked on Linux with made-up projects. Not tried on Windows or by hand.
 
 ## Stage 5: Voice

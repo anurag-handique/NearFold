@@ -35,9 +35,10 @@ pub enum Kind {
 pub enum Task {
     /// Its text, or for a ZIP or RAR the list of what is inside.
     Read(Kind),
-    /// The tables of a Word, Excel or CSV file.
+    /// The tables of a Word, Excel, CSV or PDF file.
     Tables(Kind),
-    /// The text of the documents inside a ZIP. Archives inside it stay closed, and PDFs are left out.
+    /// The text of the documents inside a ZIP. Archives inside it stay closed, and scanned pages of
+    /// PDFs in it are not read.
     ZipDocuments,
     /// The bytes of chosen items of a ZIP, given by their position in its list, from 0.
     ZipItems { numbers: Vec<usize>, bytes: u64 },
@@ -176,6 +177,16 @@ pub struct Table {
     /// Formulas without a saved result.
     pub uncalculated: u64,
     pub truncated: bool,
+    pub doubt: Option<TableDoubt>,
+}
+
+/// Why a table from a PDF may be wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableDoubt {
+    Gaps,
+    Uneven,
+    Letters,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +206,10 @@ pub enum TablePlace {
         number: u64,
         paragraph: u64,
         after: Option<Name>,
+    },
+    Page {
+        page: u32,
+        number: u32,
     },
 }
 

@@ -1770,6 +1770,12 @@ test("a report is made from a collection, with a choice of parts and format", as
   await user.click(report.getByRole("button", { name: "Choose where to save" }));
   await screen.findByText("The report was saved.");
   expect(core.exports).toEqual([{ report: "Tax 2025", files: true, notes: false, format: "markdown" }]);
+
+  // Letters that a PDF cannot show are named, not lost in silence.
+  await user.click(await screen.findByRole("button", { name: "Export report" }));
+  await user.click(dialog().getByRole("radio", { name: "PDF" }));
+  await user.click(dialog().getByRole("button", { name: "Choose where to save" }));
+  await screen.findByText(/2 letters could not be written in a PDF/);
 });
 
 test("recent files show what was opened and leave private folders out", async () => {

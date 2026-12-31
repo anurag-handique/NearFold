@@ -6,14 +6,16 @@ use crate::engine::Engine;
 use crate::error::{Error, ErrorCode, Result};
 use crate::export::{check_ending, overwrite};
 use crate::scanner::lock;
-use crate::texts::{DocumentReader, clean};
+use crate::texts::{CANCELLED, DocumentReader, clean};
 use nearfold_export::save_file;
-use nearfold_tables::Table;
+use nearfold_tables::{Doubt, Table};
 use serde::Serialize;
+use std::cmp::Ordering;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering::Relaxed;
 
 /// What is shown of a file. An export has all of its table.
 const TABLES: usize = 200;
@@ -55,6 +57,8 @@ pub struct TableView {
     /// Formulas without a saved result, which are blank here.
     pub uncalculated: u64,
     pub truncated: bool,
+    /// Why a table from a PDF may be wrong: `gaps`, `uneven` or `letters`.
+    pub doubt: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -65,36 +69,47 @@ pub struct TableExport {
 }
 
 impl Engine {
-    /// The tables of a Word, Excel or CSV file, with the start of each.
+    /// The tables of a Word, Excel, CSV or PDF file, with the start of each.
     pub fn list_tables(&self, id: i64) -> Result<TableList> {
         let _one = lock(&self.tables);
         let (reader, peek, name) = self.table_source(id)?;
         let mut found = TableList::default();
         let mut more = false;
-        let read = read(&*reader, &peek, &name, &mut |part| match part {
-            TablePart::Start(_) if found.tables.len() == TABLES => more = true,
-            TablePart::Start(table) => found.tables.push(TableView {
-                number: found.tables.len() + 1,
-                place: clean(&table.place.to_string()).replace(char::is_whitespace, " "),
-                rows: 0,
-                columns: table.columns,
-                start: Vec::new(),
-                merged: table.merged,
-                nested: table.nested,
-                uncalculated: table.uncalculated,
-                truncated: table.truncated,
-            }),
-            TablePart::Rows(rows) => {
-                if let Some(table) = found.tables.last_mut().filter(|_| !more) {
-                    table.rows += rows.len();
-                    let left = ROWS - table.start.len();
-                    let width = table.columns.min(COLUMNS);
-                    table
-                        .start
-                        .extend(rows.iter().take(left).map(|row| shown(row, width)));
+        let read = read(
+            &*reader,
+            &peek,
+            &name,
+            &AtomicBool::new(false),
+            &mut |part| match part {
+                TablePart::Start(_) if found.tables.len() == TABLES => more = true,
+                TablePart::Start(table) => found.tables.push(TableView {
+                    number: found.tables.len() + 1,
+                    place: clean(&table.place.to_string()).replace(char::is_whitespace, " "),
+                    rows: 0,
+                    columns: table.columns,
+                    start: Vec::new(),
+                    merged: table.merged,
+                    nested: table.nested,
+                    uncalculated: table.uncalculated,
+                    truncated: table.truncated,
+                    doubt: table.doubt.map(|doubt| match doubt {
+                        Doubt::Gaps => "gaps",
+                        Doubt::Uneven => "uneven",
+                        Doubt::Letters => "letters",
+                    }),
+                }),
+                TablePart::Rows(rows) => {
+                    if let Some(table) = found.tables.last_mut().filter(|_| !more) {
+                        table.rows += rows.len();
+                        let left = ROWS - table.start.len();
+                        let width = table.columns.min(COLUMNS);
+                        table
+                            .start
+                            .extend(rows.iter().take(left).map(|row| shown(row, width)));
+                    }
                 }
-            }
-        });
+            },
+        );
         Ok(match read {
             Ok(complete) => TableList {
                 complete: complete && !more,
@@ -116,11 +131,15 @@ impl Engine {
         let (reader, peek, name) = self.table_source(id)?;
         let mut at = 0;
         let mut wanted: Option<Table> = None;
-        read(&*reader, &peek, &name, &mut |part| match part {
+        let enough = AtomicBool::new(false);
+        let done = read(&*reader, &peek, &name, &enough, &mut |part| match part {
             TablePart::Start(table) => {
                 at += 1;
-                if at == number {
-                    wanted = Some(table);
+                match at.cmp(&number) {
+                    Ordering::Less => {}
+                    Ordering::Equal => wanted = Some(table),
+                    // The rest of a long document is not needed.
+                    Ordering::Greater => enough.store(true, Relaxed),
                 }
             }
             TablePart::Rows(rows) if at == number => {
@@ -129,13 +148,13 @@ impl Engine {
                 }
             }
             TablePart::Rows(_) => {}
-        })
-        .map_err(|_| {
-            Error::new(
+        });
+        if done.is_err() && done != Err(CANCELLED) {
+            return Err(Error::new(
                 ErrorCode::Unavailable,
                 "The file could not be read any more. Scan its folder, then try again.",
-            )
-        })?;
+            ));
+        }
         let table = wanted.ok_or_else(|| {
             Error::new(ErrorCode::NotFound, "That table is no longer in the file.")
         })?;
@@ -174,14 +193,15 @@ fn read(
     reader: &dyn DocumentReader,
     peek: &Peek,
     name: &str,
+    cancel: &AtomicBool,
     sink: &mut dyn FnMut(TablePart),
 ) -> std::result::Result<bool, &'static str> {
     let file = peek.open()?;
-    let complete = reader.tables(&file, name, &AtomicBool::new(false), sink)?;
+    let complete = reader.tables(&file, name, cancel, sink);
     if !peek.unchanged(&file) {
         return Err("changed");
     }
-    Ok(complete)
+    complete
 }
 
 /// As wide as `width`, without control characters and not too long to show.

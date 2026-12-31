@@ -335,7 +335,8 @@ impl Engine {
         }
     }
 
-    /// Writes a report on a tag or a collection. The path comes from the system's dialog.
+    /// Writes a report on a tag or a collection. The path comes from the system's dialog. Returns how many
+    /// letters a PDF cannot show.
     pub fn export_report(
         &self,
         path: &Path,
@@ -343,7 +344,7 @@ impl Engine {
         files: bool,
         notes: bool,
         format: ReportFormat,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         self.with(|index| {
             let reader = index.own_reader()?;
             export::report(&reader, group, files, notes, format, path, &self.data)

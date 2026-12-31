@@ -236,3 +236,33 @@ Chosen while building, 1 January 2027. Anurag said not to wait for him.
 - **What that means:** Names, sizes and dates can be seen. Files in a RAR cannot be searched or taken out; the person's own program does that. If the names are encrypted, Nearfold says so.
 - **Checked against:** The list that another open source program (rarfile 4.5) gives for its own 60 test files. All names, sizes, folders, links and passwords agreed; dates in old files can be one second off, because they are stored in steps of two.
 - **Cost:** `crc32fast` for the checksums, which the ZIP package used already.
+
+## D-23 Tables in PDFs (DOC-08)
+
+Chosen while building, 1 January 2027.
+
+- **How:** The PDF engine that reads the text already (`pdf_oxide`) finds the tables, page by page, in the same locked-down program. Nothing was added.
+- **Saying when it is not sure:** A PDF holds letters at places, not tables. A table counts as exact only when lines or boxes stand between its columns, every row has the same columns and all of the text there found a cell. Any other is shown with a note, and the CSV file has the note too.
+- **The author's marks are not used:** Tagged PDFs say where their tables are, but the engine then dropped blank cells, which moved the next ones to the left. Measured on a page printed by Chromium.
+- **A table over several pages** is one table for each page, so that the page in the source is right.
+- **Measured:** 15 made-up pages, each with and without marks. All with lines were exact. All without lines had the right cells except a table of contents, and were marked. Prose, lists, columns and letters gave no table. About 20 to 60 ms a page.
+
+## D-24 PDFs inside ZIP files (ARC-02)
+
+Chosen while building, 1 January 2027.
+
+- **How:** The worker unpacks one PDF at a time into memory and reads it there, in the same locked-down process. Nothing is written to disk.
+- **Limits:** 64 MB for each PDF, one level deep (a ZIP inside a ZIP is not opened), and the same limits on time, unpacked size and text as for the rest of a ZIP.
+- **No scanned pages:** Tesseract is given files, and a file from inside a ZIP must not be left on the disk unprotected. Extract the PDF to have it read.
+- **Read again once:** ZIP files that were read before are read once more, because their PDFs were passed over then.
+- **Measured:** 100 PDFs of 5 pages in one ZIP took 9.3 seconds in a test build. They are read in the background, after names can be found.
+
+## D-25 Reports as PDF (KNW-08)
+
+Chosen while building, 1 January 2027.
+
+- **Chosen:** The app writes the PDF itself: `krilla` for the pages, `harfrust` to put the signs of Hindi together, and two fonts inside the app, Noto Sans and Noto Sans Devanagari (0.9 MB, OFL-1.1). The result is the same on Windows and Linux, needs no printer and can be tested.
+- **Not chosen:** Printing through the web view. It opens a window, differs between systems and puts the page through the interface.
+- **Not chosen:** `rustybuzz`, which `krilla` brings by default. It is no longer maintained; `harfrust` follows it and was three times as fast here.
+- **Letters that are missing:** Chinese, Arabic, other Indian scripts and emoji are not in the two fonts. They are drawn as boxes, and Nearfold says how many there are. Fonts for everything would add tens of megabytes. Word and Markdown keep every letter.
+- **Measured:** 5,000 files took 2.6 seconds in a test build and gave a file of 331 KB.

@@ -25,7 +25,7 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Export and reports](03-export-and-reports.md) | 2 |
 | [Recent files and private folders](04-recent-files.md) | 2 |
 | [Scheduled scans](05-scheduled-scans.md) | 3 |
-| [Tables](06-tables.md) | 2 |
+| [Tables](06-tables.md) | 6 |
 | [ZIP files](07-zip-files.md) | 6 |
 | [Versions](08-versions.md) | 2 |
 | [Names, dates and links](09-names-dates-links.md) | 7 |

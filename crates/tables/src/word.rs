@@ -243,5 +243,6 @@ fn finish(
         nested: table.nested,
         uncalculated: 0,
         truncated,
+        doubt: None,
     })
 }
