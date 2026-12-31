@@ -16,6 +16,43 @@ at about 26 seconds for a short answer on this machine. **Gemma 4 E2B** is the o
 on a real PC: nearly as accurate with the right reply form, and more than three times faster, but it
 made up more answers.
 
+## In plain words
+
+These three were the most dependable in the tests, not the fastest.
+
+**1. sqlite-vec finds passages by meaning (D-05).** Today's search matches words. This also finds a
+notice about a "lift" when you type "elevator out of service". It adds to word search and does not
+replace it.
+- *Measured:* for reworded English searches, word search put the right passage in its first three 7 to
+  10 times out of 21; search by meaning did so 21 times. sqlite-vec took 54 ms to search 100,000
+  passages and missed none of the closest matches. The other engines took 1.2 to 25 ms.
+- *Judgement:* 54 ms already feels instant. The closest rival, vec1, is faster but its makers do not
+  call it finished. The other fast ones miss some matches.
+- *Drawback:* the slowest tested, at 211 ms for 500,000 passages, and not tried on Windows.
+
+**2. llama.cpp runs the AI model on the computer, and GGUF is the file type the model comes in (D-08).**
+- *Measured:* with the same two models it took about 10 seconds an answer, against 22 to 23 for ONNX
+  Runtime, and 2.6 GB of memory against 3.2 to 3.4 GB. Every model tested came ready to use as GGUF.
+- *Drawback:* security holes in how it opens model files were published in December. Whether the tested
+  version has the fixes was not checked.
+
+**3. Qwen3.5 4B writes the answers.** Against its closest rival, Gemma 4 E2B, in the reply form that gave
+Gemma the most right answers:
+
+| | Qwen3.5 4B | Gemma 4 E2B |
+|---|---|---|
+| Right, of 52 | 49 | 47 |
+| Wrong or made up | 2 | 5 |
+| Hindi questions right, of 16 | 16 | 16 |
+| Said "not in these papers" when it should, of 12 | 11 | 8 |
+| Typical time per answer | 26 s | 7 s |
+| Peak memory | 4.2 GB | 3.9 GB |
+
+- *Judgement:* in an app about your own papers a made-up answer does more harm than a slow one, so Qwen
+  comes first. The gap is a few questions in a small test. If Qwen is as slow on a real PC, Gemma
+  could be the better default. With either, the app must check each answer against its source.
+- *Next step:* try both on a real PC before settling the model.
+
 ## D-08: runtime and format
 
 Same model, same six questions, 4 processor threads, both using every instruction the processor has:
@@ -220,5 +257,19 @@ folder with `llama-server`.
 5. `corpus.py`, `mkvec.py`, then `vec.py <engine> <count> <size>` time the engines; `robust.py` is the
    reliability test.
 
-Every reply is in `results/answers/`, the scores that reading overruled are in `data/hand-checks.tsv`, and
-file checksums are in `results/model-files.txt`.
+Exact versions, sources and build details are in [VERSIONS.md](VERSIONS.md). Where the results are:
+
+| File | What it holds |
+|---|---|
+| `data/` | The passages, questions and searches, and the scores that reading overruled (`hand-checks.tsv`) |
+| `results/answers/`, `scores.txt` | Every reply of every model, and the scores |
+| `results/answer-times.jsonl` | Time per question and peak memory in the full runs (native build, so not the speed table) |
+| `results/speed-avx2.jsonl`, `benchmark-avx2.jsonl` | The speed table, and the three repeats behind its token speeds |
+| `results/runtime-comparison.jsonl` | llama.cpp against ONNX Runtime |
+| `results/speed-runs/` | Every reply and time of the six-question speed runs |
+| `results/embedding-search.txt`, `vector-search.jsonl` | Search models, and vector engines |
+| `results/reliability.txt` | The reliability test and the Rust check |
+| `results/model-files.txt` | Size and SHA-256 of every model file |
+
+Not kept: the model files, and the numbers made from text for the engine tests. Both can be made again
+with the steps above.

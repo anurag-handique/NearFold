@@ -11,3 +11,16 @@ qwen3.5_0.8b-q4_K_M/Qwen3.5-0.8B-Q4_K_M.gguf 532517120 sha256:bd258782e35f7f458f
 qwen3.5_2b-q4_K_M/Qwen3.5-2B-Q4_K_M.gguf 1280835840 sha256:aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
 qwen3.5_4b-q4_K_M/Qwen3.5-4B-Q4_K_M.gguf 2740937888 sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
 qwen3_1.7b-q4_K_M/Qwen3-1.7B-Q4_K_M.gguf 1107409472 sha256:b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897
+
+# made here with llama-quantize (Q8_0) from the f16 files above
+nomic-q8.gguf 512225120 sha256:17f4b3e31c906e010c6b8d674390f4dbd9a74e70e2287b28333d84f770a375b1
+granite-emb-q8.gguf 303138016 sha256:6422a46afed20ad1c5a71b4954ba51f8b994f3d02e22a9d99fa93ef60845cb1f
+
+# original weights used for the ONNX conversions
+qwen3.5_2b-safetensors/model.safetensors-00001-of-00001.safetensors 4548221488 sha256:aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1
+qwen3_1.7b-safetensors/model-00001-of-00002.safetensors 3441185608 sha256:169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5
+qwen3_1.7b-safetensors/model-00002-of-00002.safetensors 622329984 sha256:912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9
+
+# made here from those weights with the ONNX Runtime GenAI model builder
+onnx-qwen3.5-2b/model.onnx.data 1249524992 sha256:490c19d8c8a2a3836821cecc678172e924755b5de629d3c209f57dd57520214c
+onnx-qwen3-1.7b/model.onnx.data 1096749056 sha256:89625ab96a0349bfbaa6d61a3d424a875cc352e0a2d0de85be0d7ecdc55ece17
