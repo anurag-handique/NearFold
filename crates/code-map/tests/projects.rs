@@ -99,6 +99,28 @@ fn installed_packages_and_build_results_are_not_projects() {
 }
 
 #[test]
+fn unity_downloaded_packages_are_not_projects() {
+    let files = [
+        "game/package.json",
+        "game/Library/PackageCache/com.unity.a@1.0.0/package.json",
+        "game/Library/PackageCache/com.unity.a@1.0.0/Editor/a.js",
+        // The user's own: a package kept in the project, and folders that only share a name.
+        "game/Packages/com.me.b/package.json",
+        "books/Library/c.py",
+        "other/PackageCache/package.json",
+    ];
+    let groups = group(&files);
+    assert_eq!(
+        folders(&groups),
+        ["game", "game/Packages/com.me.b", "other/PackageCache"]
+    );
+    for (file, info) in files.iter().zip(&groups.files) {
+        let generated = file.contains("Library/PackageCache/");
+        assert_eq!(info.role == Role::Generated, generated, "{file}");
+    }
+}
+
+#[test]
 fn a_list_of_packages_starts_a_project_only_on_its_own() {
     let files = [
         "a/requirements.txt",
