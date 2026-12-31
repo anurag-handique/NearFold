@@ -295,7 +295,7 @@ fn only_folders_with_nothing_in_them_are_called_empty() {
     setup.engine.reveal_folder(found[0].1, &notes).unwrap();
     assert_eq!(
         notes.take(),
-        [format!("show {}", setup.files.join("empty").display())]
+        [format!("show {}", display(&setup.files.join("empty")))]
     );
     // What happened since the scan counts.
     setup.write("empty/new.txt", "x");
@@ -312,7 +312,7 @@ fn only_folders_with_nothing_in_them_are_called_empty() {
         notes.take(),
         [format!(
             "show {}",
-            setup.files.join("nest").join("inner").display()
+            display(&setup.files.join("nest").join("inner"))
         )]
     );
 }
