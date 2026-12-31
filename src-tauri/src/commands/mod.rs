@@ -4,7 +4,7 @@
 pub mod automatic;
 pub mod documents;
 
-use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView};
+use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Task, WorkView};
 use crate::hardware::ThisPc;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
@@ -393,6 +393,7 @@ pub fn reset_index(app: State<'_, App>, ai: State<'_, Arc<Ai>>, confirm: bool) -
     app.engine()?.reset_index(confirm)?;
     // An answer names files and holds text of them.
     ai.drop_question();
+    ai.drop_work();
     Ok(())
 }
 
@@ -636,6 +637,24 @@ pub fn add_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, chosen_id: i64) -> R
     })
 }
 
+/// Downloads one model of the list, only when the person asks for it after seeing its size, licence and site.
+/// The address is fixed in the program; the interface gives only the model's ID.
+#[command(async)]
+pub fn download_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> {
+    ai.download(&model_id, move || {
+        if let Ok(engine) = handle.state::<App>().engine() {
+            // Refused when search by meaning is switched off, which is fine.
+            let _ = engine.with(|index| index.prepare_meaning_if_needed());
+        }
+    })
+}
+
+/// Deletes what a stopped download left.
+#[command(async)]
+pub fn discard_download(ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> {
+    ai.discard_download(&model_id)
+}
+
 #[command(async)]
 pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>) -> Result<()> {
     ai.cancel_adding()
@@ -675,9 +694,10 @@ pub fn ask_question(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
     question: String,
+    root_id: Option<i64>,
 ) -> Result<QuestionView> {
     let settings = app.engine()?.with(|index| index.get_settings())?;
-    ai.ask(&question, &settings, move |work| {
+    ai.ask(&question, root_id, &settings, move |work| {
         if let Ok(engine) = handle.state::<App>().engine() {
             work(engine);
         }
@@ -692,4 +712,47 @@ pub fn get_question(ai: State<'_, Arc<Ai>>) -> Result<Option<QuestionView>> {
 #[command(async)]
 pub fn drop_question(ai: State<'_, Arc<Ai>>) {
     ai.drop_question();
+}
+
+/// Starts on a suggestion, a summary or a request. The result comes with `get_ai_work`. Changes no file.
+#[command(async)]
+pub fn start_ai_work(
+    handle: AppHandle,
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    task: Task,
+) -> Result<WorkView> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    ai.start_work(task, &settings, move |work| {
+        if let Ok(engine) = handle.state::<App>().engine() {
+            work(engine);
+        }
+    })
+}
+
+#[command(async)]
+pub fn get_ai_work(ai: State<'_, Arc<Ai>>) -> Result<Option<WorkView>> {
+    ai.work()
+}
+
+#[command(async)]
+pub fn drop_ai_work(ai: State<'_, Arc<Ai>>) {
+    ai.drop_work();
+}
+
+#[command(async)]
+pub fn rename_suggested_folder(
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    work_id: i64,
+    folder: usize,
+    name: String,
+) -> Result<WorkView> {
+    ai.rename_folder(app.engine()?, work_id, folder, &name)
+}
+
+/// The plan for one new name. It is approved with `approve_moves`, like every other plan.
+#[command(async)]
+pub fn plan_rename(app: State<'_, App>, file_id: i64, name: String) -> Result<Plan> {
+    organiser(&app)?.plan_names(vec![(file_id, name)])
 }

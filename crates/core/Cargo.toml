@@ -11,17 +11,20 @@ publish.workspace = true
 blake3 = "1.8.9"
 crossbeam-channel = "0.5.17"
 infer = "0.22.0"
+nearfold-code-map = { path = "../code-map" }
 nearfold-export = { path = "../export" }
 nearfold-extract-office = { path = "../extract-office" }
 nearfold-fields = { path = "../fields" }
 nearfold-knowledge = { path = "../knowledge" }
 nearfold-recent = { path = "../recent" }
 nearfold-reports = { path = "../reports" }
+nearfold-rules = { path = "../rules" }
 nearfold-schedule = { path = "../schedule" }
 nearfold-storage-insights = { path = "../storage-insights" }
 nearfold-tables = { path = "../tables" }
 nearfold-vector-search = { path = "../vector-search" }
 nearfold-versions = { path = "../versions" }
+nearfold-watch = { path = "../watch" }
 nearfold-zip-read = { path = "../zip-read" }
 rusqlite = { version = "0.44.0", features = ["bundled", "functions"] }
 serde = { version = "1.0.230", features = ["derive"] }

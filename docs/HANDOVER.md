@@ -20,17 +20,20 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 - Tables, search inside ZIP files and extracting them, versions, and the Knowledge screen with names, dates, a timeline,
   reminders and checks, from `tables`, `zip-read`, `versions`, `fields` and `knowledge`. Checked on Linux with made-up
   files only.
-- Parts that nothing in the app uses yet: `code-map`, `suggest`, `rules` and `watch`, all in `crates/`, and in `assistant`
-  the summaries and the list of actions. Their READMEs say how to connect them.
-
-Watched folders, "where did my file go" and file rules were connected and tested once, then left out to come later:
-commit `55fac82` has that code. Its migration needs a new number.
+- Watched folders, "Where did my file go?" and file rules, from `watch` and `rules`, joined in `crates/core/src/automatic.rs`,
+  `recent.rs` and `file_rules.rs`. Checked on Linux with made-up files only.
+- Suggested names, tags and folders, summaries, requests and rules in the person's own words, from `suggest`, `assistant` and
+  `rules`, joined in `src-tauri/src/ai/work.rs` and `crates/core/src/assist.rs`. Checked on Linux with made-up model answers
+  only. **No real model has done any of these yet.**
+- The graph of connections, from `knowledge`, in `crates/core/src/knowledge.rs` and `ui/src/features/knowledge/Graph.tsx`.
+- Code: projects, settings files, definitions and comments, from `code-map`, joined in `crates/core/src/code.rs`. Outlines are
+  made at the end of the job that reads text. Checked on Linux with made-up projects only.
 
 ## Next: try AI on Windows, then connect the other parts
 
 1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
-   never paths. When summaries (AI-05) are connected, add them to the report dialog with their sources.
-2. The index is at version 13. A change to it needs a new migration in `crates/core/migrations`. Never change a migration
+   never paths. Summaries (AI-05) are not in the report dialog yet.
+2. The index is at version 15. A change to it needs a new migration in `crates/core/migrations`. Never change a migration
    that is in `main`.
 3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.
 4. Ask the owner before any model is downloaded. No model file is on the owner's PC now.

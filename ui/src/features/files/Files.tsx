@@ -16,6 +16,7 @@ import type { FileRow, Sort } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Menu } from "../../shared/Menu";
+import { FormerPlaces } from "../recent/FormerPlaces";
 import { Recent } from "../recent/Recent";
 import { useAddFolder } from "../use-add-folder";
 import { Archive } from "./Archive";
@@ -39,7 +40,7 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts, meaning } = useAppState();
-  const [open, setOpen] = useState<{ archive?: FileRow; recent?: true; search: FileSearch } | null>(null);
+  const [open, setOpen] = useState<{ archive?: FileRow; recent?: true; former?: string; search: FileSearch } | null>(null);
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (
@@ -53,7 +54,8 @@ export function Files(props: FilesProps) {
   // Another search leaves the archive, the recent files or the list of saved searches.
   if (open?.search === props.search) {
     const close = () => setOpen(null);
-    if (open.recent) return <Recent onClose={close} />;
+    if (open.former !== undefined) return <FormerPlaces text={open.former} onClose={close} />;
+    if (open.recent) return <Recent onClose={close} onFormer={() => setOpen({ former: "", search: props.search })} />;
     return open.archive ? (
       <Archive key={open.archive.id} file={open.archive} onClose={close} />
     ) : (
@@ -65,14 +67,15 @@ export function Files(props: FilesProps) {
     onLookInside: (archive: FileRow) => setOpen({ archive, search: props.search }),
     onManageSaved: () => setOpen({ search: props.search }),
     onRecent: () => setOpen({ recent: true, search: props.search }),
+    onFormer: (text: string) => setOpen({ former: text, search: props.search }),
   };
   if (texts && meaning && props.search.meaning) return <Inside byMeaning {...list} />;
   return texts && props.search.inside ? <Inside {...list} /> : <Names {...list} />;
 }
 
-export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void; onRecent(): void };
+export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void; onRecent(): void; onFormer(text: string): void };
 
-function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: ListProps) {
+function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent, onFormer }: ListProps) {
   const { store, showDialog } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
@@ -124,7 +127,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
         ) : rows === null ? (
           slow && <Placeholder />
         ) : rows.length === 0 ? (
-          <NoResults text={text} search={search} onChange={onChange} />
+          <NoResults text={text} search={search} onChange={onChange} onFormer={onFormer} />
         ) : (
           <FileTable
             ref={tableRef}
@@ -180,7 +183,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
   );
 }
 
-function NoResults({ text, search, onChange }: { text: string } & Pick<FilesProps, "search" | "onChange">) {
+function NoResults({ text, search, onChange, onFormer }: { text: string } & Pick<ListProps, "search" | "onChange" | "onFormer">) {
   const { jobs } = useAppState();
   const filtered = hasFilters(search);
   const scanning = jobs.some((job) => job.state === "running");
@@ -193,6 +196,7 @@ function NoResults({ text, search, onChange }: { text: string } & Pick<FilesProp
   return (
     <Message icon={FileSearchIcon} title={title} text={scanning ? `${advice} A scan is still running.` : advice}>
       {filtered && <Button onClick={() => onChange(NO_FILTERS)}>Clear filters</Button>}
+      {text.trim() !== "" && <Button onClick={() => onFormer(text.trim())}>Where did my file go?</Button>}
     </Message>
   );
 }

@@ -1,5 +1,5 @@
 import { ArrowRight, FolderTree, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useApp, useAppState } from "../../app/context";
 import { isOpen } from "../../app/store";
 import type { Core } from "../../bridge/core";
@@ -9,6 +9,9 @@ import { formatCount, formatNumber } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
 import { useAnswer } from "../use-answer";
 import { useChanges } from "./use-changes";
+import { useAssistant } from "../ask/use-work";
+import { Folders } from "./Folders";
+import { Rules } from "./Rules";
 import { SORTED, inStyle, moveReason } from "./words";
 
 const askFolders = (core: Core) => core.listLooseFolders();
@@ -18,8 +21,26 @@ const CHOICES = [
   ["month", "By month"],
 ] as const;
 
-/** Sorts the files of one folder into folders below it. Nothing moves before the person approves it. */
+const SORT = ["sort", "Sort a folder"] as const;
+const SUGGEST = ["suggest", "Suggest folders"] as const;
+const RULES = ["rules", "Rules"] as const;
+
+/** Moves files after the person approved each one: one folder at a time, or as their rules suggest. */
 export function Organise() {
+  const [view, setView] = useState("sort");
+  const { suggests } = useAssistant();
+  const head = (
+    <div className="spread storage-head">
+      <h1>Organise</h1>
+      <Segments label="What to organise" value={view} choices={suggests ? [SORT, SUGGEST, RULES] : [SORT, RULES]} onChange={setView} />
+    </div>
+  );
+  if (view === "suggest" && suggests) return <Folders head={head} />;
+  return view !== "rules" ? <Sort head={head} /> : <Rules head={head} />;
+}
+
+/** Sorts the files of one folder into folders below it. Nothing moves before the person approves it. */
+function Sort({ head }: { head: ReactNode }) {
   const { store } = useApp();
   const [plan, setPlan] = useState<MovePlan | null>(null);
   const [started, setStarted] = useState<number | null>(null);
@@ -50,10 +71,10 @@ export function Organise() {
       />
     );
   }
-  return <Choose onPlan={setPlan} />;
+  return <Choose head={head} onPlan={setPlan} />;
 }
 
-function Choose({ onPlan }: { onPlan(plan: MovePlan): void }) {
+function Choose({ head, onPlan }: { head: ReactNode; onPlan(plan: MovePlan): void }) {
   const { store } = useApp();
   const { answer, problem, retry } = useAnswer(askFolders);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -70,7 +91,7 @@ function Choose({ onPlan }: { onPlan(plan: MovePlan): void }) {
 
   return (
     <div className="page">
-      <h1>Organise</h1>
+      {head}
       <p className="muted">
         Sorts the files of one folder into folders inside it. You see every move first, and you can undo it later.
       </p>
@@ -113,12 +134,19 @@ function Choose({ onPlan }: { onPlan(plan: MovePlan): void }) {
 }
 
 type PreviewProps = {
+  /** Above the table, such as what the rules found. */
+  title?: string;
+  note?(item: PlanItem): string;
+  /** Above the table. */
+  before?: ReactNode;
+  /** Below the table. */
+  extra?: ReactNode;
   plan: MovePlan;
   onCancel(): void;
   onApprove(numbers: number[]): Promise<boolean>;
 };
 
-function Preview({ plan, onCancel, onApprove }: PreviewProps) {
+export function Preview({ plan, title, note, before, extra, onCancel, onApprove }: PreviewProps) {
   const possible = plan.items.filter((item) => item.problem === null);
   const plain = possible.filter((item) => !item.renamed);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(() => new Set(plain.map((item) => item.number)));
@@ -138,7 +166,7 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
       <div className="page">
         <h1>{`Organise ${name}`}</h1>
         <Panel>
-          <Message icon={FolderTree} title="Nothing to move" text="No file in this folder has a type that Nearfold sorts.">
+          <Message icon={FolderTree} title="Already organised" text="There is nothing to move. The files here are in a suitable folder, or are of a type that Nearfold leaves in place.">
             <Button onClick={onCancel}>Back</Button>
           </Message>
         </Panel>
@@ -147,8 +175,9 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
   }
   return (
     <div className="page">
-      <h1>{`Organise ${name}`}</h1>
+      <h1>{title ?? `Organise ${name}`}</h1>
       <p className="muted">Nothing has moved yet. Check each change, then approve.</p>
+      {before}
       <table className="skipped plan">
         <thead>
           <tr>
@@ -178,12 +207,12 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
                   onChange={() => toggle(item)}
                 />
               </td>
-              <td className="path">{item.name}</td>
+              <td className="path">{item.folder ? inStyle(`${item.folder}/${item.name}`, plan.folder) : item.name}</td>
               <td className="path">
                 {item.problem === null && (
                   <span className="with-icon">
                     <ArrowRight className="icon" aria-hidden />
-                    {inStyle(`${item.newFolder}/${item.newName}`, plan.folder)}
+                    {inStyle(item.newFolder ? `${item.newFolder}/${item.newName}` : item.newName, plan.folder)}
                   </span>
                 )}
               </td>
@@ -192,7 +221,7 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
                   ? moveReason(item.problem)
                   : item.renamed
                     ? "The name is taken there, so it would get a new one"
-                    : ""}
+                    : (note?.(item) ?? "")}
               </td>
             </tr>
           ))}
@@ -204,10 +233,11 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
           <span>
             {left > 0 &&
               `${formatCount(left, "file")} left out because the name is already taken there. Nearfold never overwrites. Tick a file to move it under the new name shown. `}
-            {plan.more && `Only the first ${formatNumber(plan.items.length)} files are listed. Organise the folder again for the rest.`}
+            {plan.more && `Only the first ${formatNumber(plan.items.length)} files are listed. Look again for the rest afterwards.`}
           </span>
         </p>
       )}
+      {extra}
       <div className="organise-end">
         <p className="muted">You can undo this from Activity.</p>
         <Button onClick={onCancel}>Cancel</Button>
@@ -226,7 +256,7 @@ function Preview({ plan, onCancel, onApprove }: PreviewProps) {
   );
 }
 
-function Result({ jobId, onDone }: { jobId: number; onDone(): void }) {
+export function Result({ jobId, onDone }: { jobId: number; onDone(): void }) {
   const { store, openActivity } = useApp();
   const { jobs } = useAppState();
   const { changes } = useChanges();

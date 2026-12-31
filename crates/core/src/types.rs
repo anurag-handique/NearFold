@@ -42,6 +42,8 @@ pub struct Root {
     pub last_scan_ms: Option<i64>,
     /// Files that can be found by searching.
     pub files: i64,
+    /// It is scanned by itself when something in it changes.
+    pub watched: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -117,8 +119,32 @@ pub struct ScanJob {
     pub current_folder: Option<String>,
     /// Why it is paused, when the person did not do that.
     pub held: Option<Hold>,
-    /// It started by itself, because it was time.
+    /// It started by itself: a watched folder changed, or it was time.
     pub automatic: bool,
+}
+
+/// How a watched folder is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WatchState {
+    Watching,
+    /// Not every change is noticed yet.
+    Starting,
+    Paused,
+    // For all that follow, the folder is scanned from time to time instead.
+    Gone,
+    /// A network or removable drive.
+    NotSupported,
+    /// The system does not watch more folders.
+    TooMany,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WatchedFolder {
+    pub root_id: i64,
+    pub state: WatchState,
 }
 
 /// Why a scheduled scan waits although it is time.
@@ -133,10 +159,12 @@ pub enum HeldScan {
     RetryLater,
 }
 
-/// Scans at set times.
+/// Scans that start by themselves.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomaticStatus {
+    /// Only the watched ones.
+    pub folders: Vec<WatchedFolder>,
     pub paused: bool,
     /// `None` while paused means until the person ends it.
     pub paused_until_ms: Option<i64>,
@@ -702,6 +730,25 @@ pub struct WindowPlace {
     pub maximized: bool,
 }
 
+/// A folder that a rule can name: the number of its approved folder and the path inside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RulePlace {
+    pub root: i64,
+    pub name: String,
+    pub path: String,
+}
+
+/// A rule that a model wrote from the person's words, to look at and edit. It is not kept.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelRule {
+    pub choices: RuleChoices,
+    /// Made from the rule itself.
+    pub text: String,
+    /// What in the rule the person did not ask for, or asked for in vain.
+    pub doubts: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SortBy {
@@ -709,6 +756,10 @@ pub enum SortBy {
     Type,
     /// Into folders such as 2025-03, by the date a file was last changed.
     Month,
+    /// As the person's own rules suggest.
+    Rules,
+    /// As an AI model suggested, or as the person asked it to.
+    Suggested,
 }
 
 impl SortBy {
@@ -716,12 +767,16 @@ impl SortBy {
         match self {
             Self::Type => "type",
             Self::Month => "month",
+            Self::Rules => "rules",
+            Self::Suggested => "suggested",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Self {
         match text {
             "month" => Self::Month,
+            "rules" => Self::Rules,
+            "suggested" => Self::Suggested,
             _ => Self::Type,
         }
     }
@@ -753,6 +808,8 @@ pub struct Plan {
 pub struct PlanItem {
     pub number: i64,
     pub name: String,
+    /// Where it is now, inside the folder that is organised. Empty for that folder itself.
+    pub folder: String,
     /// Inside the folder that is organised.
     pub new_folder: String,
     pub new_name: String,
@@ -950,6 +1007,174 @@ pub struct RecentFiles {
     pub remembers_opened: bool,
     /// Only the newest files were looked at, so the numbers can be too low.
     pub cut: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WhereNow {
+    Moved,
+    /// No longer listed, but `files` may be it.
+    Maybe,
+    /// Deleted, skipped or somewhere else: that cannot be told.
+    NotListed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HowSure {
+    /// The index followed it.
+    Followed,
+    SameFile,
+    /// Can be a copy that was there all along.
+    SameContents,
+    /// Not proof.
+    SameNameSizeAndDate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundAgain {
+    pub file: FileRow,
+    pub how_sure: HowSure,
+}
+
+/// A place where a file was, and where it may be now.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormerPlace {
+    pub name: String,
+    pub display_folder: String,
+    /// The scan that noticed it; it happened before that.
+    pub noticed_ms: i64,
+    pub now: WhereNow,
+    pub files: Vec<FoundAgain>,
+}
+
+/// What a file rule suggests.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum RuleAction {
+    /// To a folder inside the same approved folder. May hold {year} and {month}.
+    Move { to: String },
+    /// A new name without its type. Holds {name}, and may hold {year}, {month} and {day}.
+    Rename { name: String },
+    /// Only lists the file.
+    Tell,
+}
+
+/// A file rule as the person fills it in. Empty lists are no condition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RuleChoices {
+    pub name: String,
+    /// The folder to look in, by its number in the index.
+    pub folder: i64,
+    pub below: bool,
+    /// Also when a file only changed.
+    pub changed: bool,
+    pub types: Vec<String>,
+    pub name_words: Vec<String>,
+    pub text_words: Vec<String>,
+    pub larger_than: Option<u64>,
+    pub smaller_than: Option<u64>,
+    pub action: RuleAction,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileRule {
+    pub id: i64,
+    pub on: bool,
+    /// What it does, in a sentence made from the rule itself.
+    pub text: String,
+    /// `folder` is 0 when that folder is not listed now.
+    pub choices: RuleChoices,
+    /// Why it cannot work now.
+    pub problems: Vec<String>,
+    /// Names of rules that would send a file round and round together with this one.
+    pub circle: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileRules {
+    pub rules: Vec<FileRule>,
+    /// Rules that could not be read any more.
+    pub lost: usize,
+    /// The approved folders in which rules look now.
+    pub roots: Vec<RuleRoot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleRoot {
+    pub id: i64,
+    pub display_path: String,
+}
+
+/// A folder that a rule can look in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleFolder {
+    pub id: i64,
+    pub display_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleMatch {
+    pub file_id: i64,
+    pub name: String,
+    pub display_folder: String,
+    /// The folder it would go to; `None` when it stays.
+    pub new_folder: Option<String>,
+    pub new_name: Option<String>,
+    /// The name is taken there, so it would get a number.
+    pub renamed: bool,
+    pub problem: Option<String>,
+}
+
+/// What a rule would do with the files that are there now. Changes nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RulePreview {
+    pub id: i64,
+    pub text: String,
+    /// The first ones.
+    pub files: Vec<RuleMatch>,
+    pub matches: usize,
+    /// Files whose text is not known, so that they may match.
+    pub unknown: usize,
+    /// Stopped before the end, so the rule cannot be switched on with it.
+    pub cancelled: bool,
+}
+
+/// What the rules that are on suggest for new files.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleSuggestions {
+    /// To be approved like any other plan. An item's number is also its place in `files`.
+    pub plan: Plan,
+    /// The file and the rule of each item of the plan.
+    pub files: Vec<RuleReason>,
+    /// Files that a rule only tells about.
+    pub told: Vec<ToldFile>,
+    pub unknown: usize,
+    pub broken: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleReason {
+    pub file_id: i64,
+    pub rule: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToldFile {
+    pub rule: String,
+    pub file: FileRow,
 }
 
 /// A folder that recent files leaves out.

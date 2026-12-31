@@ -1,6 +1,6 @@
 # Watched folders (ADV-01) and "Where did my file go?" (ADV-02)
 
-Not connected to the app yet. Nothing is watched until the app asks for it.
+The app uses it through `crates/core/src/automatic.rs`. Nothing is watched until the person switches it on.
 
 ## Watching
 
@@ -33,7 +33,7 @@ The usual package, `notify`, is not used: its CC0 licence is not on our list. Wi
 
 ## Where did my file go?
 
-`trail.sql` is a table and four triggers for the index, to be added as a migration. A row is written when a scan
+Migration 0014 of the core has the table and four triggers that fill it. A row is written when a scan
 notices that a file moved, got a new name or is no longer listed. `where_is` searches the old names.
 
 | Answer | Meaning |

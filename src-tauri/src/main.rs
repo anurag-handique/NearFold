@@ -82,6 +82,8 @@ fn main() {
             commands::get_ai_status,
             commands::choose_model,
             commands::add_model,
+            commands::download_model,
+            commands::discard_download,
             commands::cancel_adding_model,
             commands::remove_model,
             commands::get_meaning_summary,
@@ -90,6 +92,11 @@ fn main() {
             commands::ask_question,
             commands::get_question,
             commands::drop_question,
+            commands::start_ai_work,
+            commands::get_ai_work,
+            commands::drop_ai_work,
+            commands::rename_suggested_folder,
+            commands::plan_rename,
             commands::get_space_map,
             commands::get_storage_history,
             commands::delete_storage_history,
@@ -99,6 +106,7 @@ fn main() {
             commands::cancel_export,
             commands::export_report,
             commands::automatic::get_automatic_status,
+            commands::automatic::set_watched,
             commands::automatic::pause_automatic,
             commands::automatic::resume_automatic,
             commands::automatic::get_recent_files,
@@ -115,7 +123,11 @@ fn main() {
             commands::documents::reveal_extracted,
             commands::documents::list_versions,
             commands::documents::set_versions_apart,
+            commands::documents::code_map,
+            commands::documents::code_configs,
+            commands::documents::search_code,
             commands::documents::knowledge_entities,
+            commands::documents::knowledge_graph,
             commands::documents::knowledge_entity,
             commands::documents::knowledge_timeline,
             commands::documents::knowledge_deadlines,
@@ -123,6 +135,17 @@ fn main() {
             commands::documents::set_reminder,
             commands::documents::check_documents,
             commands::documents::get_file_facts,
+            commands::automatic::find_former_places,
+            commands::automatic::list_rules,
+            commands::automatic::list_rule_folders,
+            commands::automatic::save_rule,
+            commands::automatic::delete_rule,
+            commands::automatic::preview_rule,
+            commands::automatic::cancel_rule_preview,
+            commands::automatic::turn_rule_on,
+            commands::automatic::turn_rule_off,
+            commands::automatic::get_rule_suggestions,
+            commands::automatic::dismiss_rule_files,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -256,7 +279,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 104);
+        assert_eq!(permissions.len(), 127);
         assert!(capability.get("remote").is_none());
     }
 

@@ -11,8 +11,8 @@ Status, 31 December 2026:
 - **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). Models can be
   added, search by meaning works, and questions about documents are answered with checked sources. All of it is off
   until the person switches it on and adds a model file. It was tried with the real models on Linux, not on Windows yet.
-  Names, dates and amounts are found in documents with fixed rules, without a model. Summaries and suggestions are separate
-  parts that the app does not use yet.
+  Names, dates and amounts are found in documents with fixed rules, without a model. Summaries, suggestions
+  and requests in own words are in the app, but no real model has been tried with them.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is switched
   on: it moves the files of one folder after approval, on one drive, and can undo it. Tables, reading
@@ -20,7 +20,7 @@ Status, 31 December 2026:
   the app, but nobody has tried them by hand on Windows.
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Scheduled scans, storage history, names and links, a timeline, reminders and checks are in the app, but nobody has tried them
-  by hand on Windows. Rules and watched folders are built as separate parts that the app does not use yet.
+  by hand on Windows. Rules and watched folders are in the app, and wait for a try on Windows.
 
 [FEATURES.md](FEATURES.md) shows what has been proven, and [untested/](untested/README.md) what nobody has tried by hand yet.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
@@ -102,7 +102,7 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
-      migrations/             0001_init.sql to 0013_knowledge.sql
+      migrations/             0001_init.sql to 0015_code.sql
       tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
     protocol/                 messages between the app and the reading process
     extract-worker/           the separate process that reads documents
@@ -112,7 +112,9 @@ filepilot/
     storage-insights/ export/ reports/         space map, storage history, suggestions, saved copies
     schedule/ recent/          when a scan is due, and what is recent
     tables/ zip-read/ versions/ fields/ knowledge/   tables, ZIP files, versions, names and dates
-    code-map/ suggest/ rules/ watch/                 built, not used by the app yet
+    suggest/                                         names, tags and folders that a model suggests
+    code-map/                                        projects, definitions and comments of code files
+    rules/ watch/                                    file rules, and folders that are watched
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
   ui/src/                     app shell, features/{overview,files,ask,collections,storage,activity,organise,privacy,settings}

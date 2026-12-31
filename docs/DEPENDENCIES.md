@@ -34,8 +34,10 @@ in `Cargo.lock` and `package-lock.json`.
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
 | sha2 (AI-01) | 0.11.3 | MIT OR Apache-2.0 | SHA-256 checksums of AI model files | Yes |
+| ureq, only `native-tls-no-default` (AI-01, D-19) | 3.6.1 | MIT OR Apache-2.0 | Downloads an AI model when the person asks. Brings `ureq-proto`, `utf8-zero`, `der` and `rustls-pki-types` | Yes |
+| native-tls (through ureq) | 0.2.18 | MIT OR Apache-2.0 | The system's TLS: `schannel` 0.1.31 (MIT) on Windows, `openssl` 0.10.83 (Apache-2.0) and the system's OpenSSL on Linux | Yes |
 | rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
-| rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Not yet: not connected to the app |
+| rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Watched folders on Linux |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
 | tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |
 | @tauri-apps/cli | 2.13.1 | Apache-2.0 OR MIT | Build | No |

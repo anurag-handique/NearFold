@@ -706,7 +706,7 @@ fn similar_documents_are_found_with_the_reason_and_compared() {
 fn a_document_keeps_its_text_and_tags_when_it_is_moved_and_moved_back() {
     let (setup, reader) = setup();
     setup.write("letter.txt", "a quince tree");
-    setup.write("other.txt", "a plum tree");
+    setup.write("other.csv", "a plum tree");
     update(&setup);
     let engine = &setup.engine;
     let file = setup.find("letter.txt")[0].id;

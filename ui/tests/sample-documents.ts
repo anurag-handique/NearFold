@@ -1,5 +1,5 @@
 import type { Page } from "../src/bridge/types";
-import type { DocumentsCore, ExtractPlan, ExtractReport, TableList, VersionGroup, CheckItem, CheckResult, Deadlines, Entities, Evidence, FileFacts, TimelineList } from "../src/bridge/documents";
+import type { CodeHit, CodeMap, CodeSearch, ConfigFile, DocumentsCore, GraphPoint, GraphView, ExtractPlan, ExtractReport, TableList, VersionGroup, CheckItem, CheckResult, Deadlines, Entities, Evidence, FileFacts, TimelineList } from "../src/bridge/documents";
 
 /** The part of the made-up core that answers about single documents. */
 export class SampleDocuments implements DocumentsCore {
@@ -74,6 +74,22 @@ export class SampleDocuments implements DocumentsCore {
   facts: FileFacts = { dates: [], amounts: [], organisations: [], related: [] };
   /** What the person said about dates, reminders and lists. */
   said: unknown[][] = [];
+  code: CodeMap = { projects: [], outlined: 0, waiting: 0, cut: false };
+  configs: ConfigFile[] = [];
+  codeHits: CodeHit[] = [];
+  codeAsked: unknown[] = [];
+  graphs: GraphView[] = [];
+  middles: GraphPoint[] = [];
+  knowledgeGraph = async (middle: GraphPoint) => {
+    this.middles.push(middle);
+    return this.graphs.find(({ nodes }) => JSON.stringify(nodes[0]?.point) === JSON.stringify(middle)) ?? { nodes: [], edges: [], cut: false };
+  };
+  codeMap = async () => this.code;
+  codeConfigs = async () => this.configs;
+  searchCode = async (text: string, what: CodeSearch, project: number | null) => {
+    this.codeAsked.push([text, what, project]);
+    return { items: this.codeHits.filter((hit) => (hit.what === "comment") === (what === "comments")), nextCursor: null };
+  };
   knowledgeEntities = async () => this.entities;
   knowledgeEntity = async () => this.evidence;
   knowledgeTimeline = async () => this.timeline;

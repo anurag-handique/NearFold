@@ -1,17 +1,24 @@
 //! AI on this PC: the model files the person added, search by meaning, and answers to questions. The models run
 //! in a separate, locked-down process; this file starts it and hands on what may be shown. Nothing here is
-//! offered when the programs for it are not next to the app, and nothing is downloaded.
+//! offered when the programs for it are not next to the app. A model is downloaded only when the person asks
+//! for that one model.
 
-use nearfold_assistant::{self as assistant, Preferences, Reply, Style};
+mod work;
+
+pub use work::{Task, WorkView};
+
+use nearfold_assistant::{self as assistant, Preferences, Reply};
 use nearfold_core::{
     CANCELLED, Engine, Error, ErrorCode, FileRow, FoundText, MeaningModel, NOT_AVAILABLE, Place,
     Result, TOO_LONG,
 };
+use nearfold_model_download as download;
 use nearfold_model_runner::{Failure, Limits, Programs, Purpose, Runner, TRUSTED, TrustedModel};
 use nearfold_model_store::{self as store, Checksum, Phase, Preview, Progress, Store};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::env::consts::EXE_SUFFIX;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -42,6 +49,8 @@ struct Inner {
     programs: Programs,
     threads: u32,
     store: Option<Store>,
+    /// Model files that are not complete yet, named by their SHA-256.
+    downloads: PathBuf,
     /// The models that can be used, by what they are for.
     models: Mutex<Vec<Usable>>,
     search: Seat,
@@ -50,6 +59,7 @@ struct Inner {
     waiting: AtomicUsize,
     adding: Mutex<Adding>,
     question: Mutex<Option<Asked>>,
+    work: Mutex<Option<work::Work>>,
 }
 
 #[derive(Clone)]
@@ -80,9 +90,27 @@ struct Adding {
 
 struct Job {
     model: &'static TrustedModel,
-    phase: Phase,
+    stage: Stage,
     done: u64,
     cancel: Arc<AtomicBool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Stage {
+    Downloading,
+    Copying,
+    /// Reading the file to compare its SHA-256.
+    Checking,
+}
+
+impl From<Phase> for Stage {
+    fn from(phase: Phase) -> Self {
+        match phase {
+            Phase::Copying => Self::Copying,
+            Phase::Checking => Self::Checking,
+        }
+    }
 }
 
 struct Asked {
@@ -99,6 +127,8 @@ pub struct AiStatus {
     adding: Option<AddingView>,
     /// Why the last file was not added.
     problem: Option<String>,
+    /// Where Nearfold keeps the models.
+    folder: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -115,9 +145,13 @@ struct ModelView {
     here: bool,
     /// There is a copy, but it was changed or damaged from outside.
     broken: bool,
+    /// The site that a download comes from, or `None` if this file can only be added by hand.
+    site: Option<&'static str>,
+    /// Bytes of an earlier download that stopped before the end.
+    partial: u64,
 }
 
-/// Where the person can get a file. Nearfold never does that by itself.
+/// What a model is and where its file comes from.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct About {
@@ -130,7 +164,7 @@ struct About {
 #[serde(rename_all = "camelCase")]
 struct AddingView {
     name: &'static str,
-    checking: bool,
+    stage: Stage,
     done: u64,
     total: u64,
 }
@@ -255,6 +289,21 @@ fn unavailable(message: &str) -> Error {
     Error::new(ErrorCode::Unavailable, message)
 }
 
+fn listed(id: &str) -> Result<&'static TrustedModel> {
+    TRUSTED
+        .iter()
+        .find(|model| model.sha256 == id)
+        .ok_or_else(|| Error::new(ErrorCode::NotFound, "Nearfold does not know this model."))
+}
+
+fn not_downloadable() -> Error {
+    unavailable("Nearfold cannot download this file. Add it yourself.")
+}
+
+fn not_written() -> Error {
+    unavailable("The model could not be written to this PC.")
+}
+
 fn missing() -> Error {
     Error::new(
         ErrorCode::NotFound,
@@ -340,7 +389,7 @@ impl Ai {
         adding.problem = None;
         adding.job = Some(Job {
             model,
-            phase: Phase::Copying,
+            stage: Stage::Copying,
             done: 0,
             cancel: Arc::clone(&cancel),
         });
@@ -360,6 +409,64 @@ impl Ai {
             }
         });
         Ok(())
+    }
+
+    /// Downloads one model of the list in the background, or goes on with a stopped download. Only the
+    /// person starts this. `then` is called when the model can be used.
+    pub fn download(&self, id: &str, then: impl FnOnce() + Send + 'static) -> Result<()> {
+        let inner = self.inner()?;
+        let store = inner.store()?;
+        let model = listed(id)?;
+        download::source(model.sha256).ok_or_else(not_downloadable)?;
+        let done = inner.partial(model);
+        if store
+            .free_space()
+            .is_some_and(|free| free < model.size.saturating_sub(done) + store::RESERVE)
+        {
+            return Err(unavailable("There is not enough free disk space."));
+        }
+        let mut adding = lock(&inner.adding);
+        if adding.job.is_some() {
+            return Err(unavailable("Another model is being added."));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        adding.problem = None;
+        adding.job = Some(Job {
+            model,
+            stage: Stage::Downloading,
+            done,
+            cancel: Arc::clone(&cancel),
+        });
+        drop(adding);
+        let inner = Arc::clone(inner);
+        thread::spawn(move || {
+            let result = inner.fetch(model, &cancel);
+            let ready = lock(&inner.models)
+                .iter()
+                .any(|usable| usable.model.sha256 == model.sha256);
+            let mut adding = lock(&inner.adding);
+            adding.job = None;
+            adding.problem = result.err().map(|error| error.message);
+            drop(adding);
+            if ready {
+                then();
+            }
+        });
+        Ok(())
+    }
+
+    /// Deletes what a stopped download left.
+    pub fn discard_download(&self, id: &str) -> Result<()> {
+        let inner = self.inner()?;
+        let model = listed(id)?;
+        let adding = lock(&inner.adding);
+        if adding.job.as_ref().is_some_and(|job| job.model == model) {
+            return Err(unavailable("Stop the download first."));
+        }
+        match fs::remove_file(inner.part(model)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(not_written()),
+            _ => Ok(()),
+        }
     }
 
     pub fn cancel_adding(&self) -> Result<()> {
@@ -391,6 +498,7 @@ impl Ai {
     pub fn ask(
         &self,
         question: &str,
+        root: Option<i64>,
         settings: &BTreeMap<&'static str, String>,
         engine: impl Fn(&dyn Fn(&Engine)) + Send + 'static,
     ) -> Result<QuestionView> {
@@ -412,8 +520,7 @@ impl Ai {
         let usable = inner
             .for_answers(setting("assistant.model"))
             .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a model for answers first."))?;
-        let style = Style::from_setting(setting("assistant.style")).unwrap_or_default();
-        let preferences = Preferences::new(style, "").unwrap_or_default();
+        let preferences = work::preferences(settings);
         let cancel = Arc::new(AtomicBool::new(false));
         let mut place = lock(&inner.question);
         let last = place.take();
@@ -443,7 +550,7 @@ impl Ai {
                 let found = engine.text_for_question(
                     &asked.question,
                     assistant::search_query(&asked.question).as_deref(),
-                    None,
+                    root,
                     FOUND,
                     &cancel,
                 );
@@ -479,6 +586,7 @@ impl Ai {
         let mut off = Vec::new();
         if !is_on("assistant.on") {
             self.drop_question();
+            self.drop_work();
             off.push(false);
         }
         if !is_on("search.meaning") {
@@ -510,12 +618,14 @@ impl Inner {
             // Two threads on one core get in each other's way here.
             threads: (threads / 2).clamp(2, 8) as u32,
             store: Store::open(folder).ok(),
+            downloads: folder.join("downloads"),
             models: Mutex::default(),
             search: Seat::default(),
             answers: Seat::default(),
             waiting: AtomicUsize::new(0),
             adding: Mutex::default(),
             question: Mutex::default(),
+            work: Mutex::default(),
         });
         inner.look();
         let weak = Arc::downgrade(&inner);
@@ -571,15 +681,20 @@ impl Inner {
                         .iter()
                         .any(|usable| usable.model.sha256 == model.sha256),
                     broken: broken.iter().any(|one| one.id.to_string() == model.sha256),
+                    site: download::source(model.sha256).map(|source| source.site),
+                    partial: self.partial(model),
                 })
                 .collect(),
             adding: adding.job.as_ref().map(|job| AddingView {
                 name: job.model.name,
-                checking: job.phase == Phase::Checking,
+                stage: job.stage,
                 done: job.done,
                 total: job.model.size,
             }),
             problem: adding.problem.clone(),
+            folder: plain(self.downloads.with_file_name("models"))
+                .to_string_lossy()
+                .into_owned(),
         }
     }
 
@@ -594,10 +709,69 @@ impl Inner {
         let cancelled = || cancel.load(Ordering::Relaxed);
         store.import(preview, expected, &cancelled, &mut |now: Progress| {
             if let Some(job) = &mut lock(&self.adding).job {
-                (job.phase, job.done) = (now.phase, now.done);
+                (job.stage, job.done) = (now.phase.into(), now.done);
             }
         })?;
         self.look();
+        Ok(())
+    }
+
+    fn part(&self, model: &TrustedModel) -> PathBuf {
+        self.downloads.join(model.sha256)
+    }
+
+    fn partial(&self, model: &TrustedModel) -> u64 {
+        let found = fs::symlink_metadata(self.part(model));
+        found.map_or(0, |found| if found.is_file() { found.len() } else { 0 })
+    }
+
+    /// Asks the site for what is missing of the file, checks it and moves it into the store.
+    fn fetch(&self, model: &'static TrustedModel, cancel: &AtomicBool) -> Result<()> {
+        let store = self.store()?;
+        let source = download::source(model.sha256).ok_or_else(not_downloadable)?;
+        let part = self.part(model);
+        fs::create_dir_all(&self.downloads).map_err(|_| not_written())?;
+        let cancelled = || cancel.load(Ordering::Relaxed);
+        download::fetch(&source, &part, model.size, &cancelled, &mut |done| {
+            if let Some(job) = &mut lock(&self.adding).job {
+                job.done = done;
+            }
+        })
+        .or_else(|error| match error {
+            download::Error::Cancelled => Ok(()),
+            download::Error::Offline => Err(unavailable(
+                "The download stopped. Check the connection, then press Resume.",
+            )),
+            download::Error::Refused => Err(unavailable(
+                "The site did not send the file. Try again later, or add the file yourself.",
+            )),
+            download::Error::Disk => Err(not_written()),
+        })?;
+        if cancelled() {
+            return Ok(());
+        }
+        let expected = model.sha256.parse().map_err(refused)?;
+        let checked = store.adopt(
+            &part,
+            about(model).file,
+            expected,
+            &cancelled,
+            &mut |now: Progress| {
+                if let Some(job) = &mut lock(&self.adding).job {
+                    (job.stage, job.done) = (now.phase.into(), now.done);
+                }
+            },
+        );
+        match checked {
+            Ok(_) => self.look(),
+            Err(store::Error::Cancelled) => {}
+            Err(store::Error::ChecksumMismatch) => {
+                return Err(unavailable(
+                    "The downloaded file is not the tested one, so it was deleted.",
+                ));
+            }
+            Err(error) => return Err(refused(error)),
+        }
         Ok(())
     }
 
@@ -666,15 +840,7 @@ impl Inner {
         preferences: &Preferences,
         cancel: &AtomicBool,
     ) -> QuestionView {
-        let passages: Vec<_> = found
-            .iter()
-            .map(|text| assistant::Passage {
-                id: text.id,
-                file: text.file.id,
-                title: text.title.clone(),
-                text: text.text.clone(),
-            })
-            .collect();
+        let passages: Vec<_> = found.iter().map(work::passage).collect();
         let reply = self.with(&self.answers, usable, |runner| {
             if !passages.is_empty() {
                 self.state(cancel, QuestionState::Starting);
@@ -688,18 +854,7 @@ impl Inner {
                 let sources: Option<Vec<_>> = answer
                     .sources
                     .into_iter()
-                    .map(|source| {
-                        let text = found
-                            .iter()
-                            .find(|text| text.id == source.id && text.file.id == source.file)?;
-                        Some(SourceView {
-                            number: source.number,
-                            passage_id: text.id,
-                            file: text.file.clone(),
-                            place: text.place.clone(),
-                            quote: source.quote,
-                        })
-                    })
+                    .map(|source| work::source_view(found, source))
                     .collect();
                 // An answer is never shown without all of its sources.
                 let Some(sources) = sources.filter(|sources| !sources.is_empty()) else {
@@ -951,10 +1106,17 @@ fn refused(error: store::Error) -> Error {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use nearfold_core::{JobKind, JobState, Parts, SearchQuery, SystemFolders};
     use std::fs;
+
+    #[test]
+    fn every_model_of_the_list_can_be_downloaded() {
+        for model in TRUSTED {
+            assert!(download::source(model.sha256).is_some(), "{}", model.name);
+        }
+    }
 
     #[test]
     fn without_its_programs_nothing_is_offered() {
@@ -999,7 +1161,7 @@ mod tests {
         let ai = made_up(temp.path());
         let ask = |on: &str, question: &str| {
             let settings = BTreeMap::from([("assistant.on", on.to_owned())]);
-            ai.ask(question, &settings, |_| ())
+            ai.ask(question, None, &settings, |_| ())
                 .map(|_| ())
                 .unwrap_err()
                 .code
@@ -1029,7 +1191,7 @@ mod tests {
         assert_eq!(shown.state, QuestionState::Failed);
     }
 
-    fn until<T>(seconds: u64, mut look: impl FnMut() -> Option<T>) -> T {
+    pub fn until<T>(seconds: u64, mut look: impl FnMut() -> Option<T>) -> T {
         let start = Instant::now();
         loop {
             if let Some(found) = look() {
@@ -1128,7 +1290,7 @@ mod tests {
         let settings = engine.with(|index| index.get_settings()).unwrap();
         let ask = |question: &str| {
             let engine = Arc::clone(&engine);
-            ai.ask(question, &settings, move |work| work(&engine))
+            ai.ask(question, None, &settings, move |work| work(&engine))
                 .unwrap();
             let start = Instant::now();
             let view = until(300, || {
@@ -1158,8 +1320,10 @@ mod tests {
         assert!(missing.statements.is_empty() && missing.why.is_some());
         // Stopping one leaves nothing behind.
         let other = Arc::clone(&engine);
-        ai.ask("Who repairs the lift?", &settings, move |work| work(&other))
-            .unwrap();
+        ai.ask("Who repairs the lift?", None, &settings, move |work| {
+            work(&other)
+        })
+        .unwrap();
         ai.drop_question();
         assert!(ai.question().unwrap().is_none());
         for model in ai.status().unwrap().models {
@@ -1174,7 +1338,7 @@ mod tests {
         );
     }
 
-    struct PlainText;
+    pub struct PlainText;
 
     impl nearfold_core::DocumentReader for PlainText {
         fn version(&self, _name: &str) -> i64 {

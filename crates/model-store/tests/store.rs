@@ -392,3 +392,33 @@ fn errors_and_debug_output_hold_no_paths_or_names() {
         );
     }
 }
+
+#[test]
+fn a_downloaded_file_is_moved_in_only_when_it_matches() {
+    let desk = Desk::new();
+    let bytes = Gguf::licensed().bytes();
+    let store = desk.store();
+    let expected: Checksum = LICENSED_SHA256.parse().unwrap();
+
+    let file = desk.file("download", &bytes);
+    let cancelled = store.adopt(&file, "model.gguf", expected, &|| true, &mut |_| {});
+    assert_eq!(cancelled.unwrap_err(), Error::Cancelled);
+    assert!(file.exists(), "a cancelled check keeps the download");
+
+    let imported = store
+        .adopt(&file, "model.gguf", expected, &|| false, &mut |_| {})
+        .unwrap();
+    assert_eq!(imported.model.expected_checksum, ChecksumStatus::Matched);
+    assert_eq!(imported.model.file_name, "model.gguf");
+    assert!(!file.exists(), "moved, so no second copy takes space");
+    assert!(verify(&store, expected).unwrap());
+    desk.assert_tidy(1);
+
+    let mut wrong = bytes;
+    *wrong.last_mut().unwrap() ^= 1;
+    let file = desk.file("download", &wrong);
+    let refused = store.adopt(&file, "model.gguf", expected, &|| false, &mut |_| {});
+    assert_eq!(refused.unwrap_err(), Error::ChecksumMismatch);
+    assert!(!file.exists(), "a wrong file is deleted");
+    desk.assert_tidy(1);
+}

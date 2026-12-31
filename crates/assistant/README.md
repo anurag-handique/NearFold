@@ -1,7 +1,7 @@
 # Assistant
 
-The part of Ask My Files between the search and the screen. It is not connected to the app yet, and has not run
-with a real model: the tests use made-up answers and saved ones.
+The part of Ask My Files between the search and the screen. The app uses it in `src-tauri/src/ai.rs` and
+`ai/work.rs`. Only the answers have run with a real model: the other tests use made-up answers and saved ones.
 
 | Function | Feature | What it does |
 | --- | --- | --- |

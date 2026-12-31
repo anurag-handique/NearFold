@@ -13,12 +13,14 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Text of documents, while "Search inside documents" is on | Documents in approved folders, by type. Files that usually hold passwords or keys are left out by name | The text itself, in the same database, up to 8 MiB for each document | No |
 | Short prints of document text, to find similar documents | The text in the index | Same database: hashes of words in groups of three, at most 1 KiB for each document. Deleted with the text | No |
 | Vectors: numbers that stand for the meaning of a passage, while "Search by meaning" is on | The text in the index | Same database. Deleted with the text. Something of the text can be guessed from them | No |
-| Questions and answers, while the assistant is on | What the person types, and passages from the index | Not stored: only the last one, in memory. They go through pipes to the locked-down AI process on this PC | No |
+| Questions, requests, summaries and suggestions, while the assistant is on | What the person types, passages from the index, and for some requests names of files and folders | Not stored: only the last one, in memory. Tags and names are kept once the person accepts them. They go through pipes to the locked-down AI process on this PC | No |
 | AI model files | The file the person picks | A checked copy in `ai-models` in the app data folder, until it is removed | No |
 | Record of moved files (stage 4) | Files the person approved for moving | Old and new paths in `changes.db`, beside the index. "Delete index" deletes it too | No |
 | Storage history | Sizes in the index, after each scan that finishes | Number of files and bytes for each approved folder and type, with the folder's path, in `history.db` beside the index. A rebuild keeps it. "Delete history" and "Delete index" delete it | No |
 | Files opened from Nearfold, while "Remember files I open" is on (it is on at first) | Opening a file from Nearfold. What is opened in other programs is not seen | Same database: the file, the last time and a count. Deleted by "Clear", by switching it off, and when the file leaves the index or comes under a skip rule or private folder | No |
 | Private folders: their paths | What the person picks | Same database. They only keep files out of Recent files: search still finds them | No |
+| Former places, while "Remember where files were" is on (it is on at first) | A scan that finds a file moved, renamed or gone | Same database: the old name and folder, also of files that are gone, for up to 180 days and 50,000 entries. Deleted by switching it off, by removing the folder, and for private folders | No |
+| File rules, and which new files they have not looked at yet | Rules the person makes | Same database. A rule holds folders and words the person typed | No |
 | Time since the last key press or mouse movement, on Windows, while a schedule waits for the person to be away | Windows gives one number for the whole PC; no keys are read | Not stored | No |
 | Exported data and reports | What the person ticks | A file at the place they choose in the system's dialog. Not encrypted, and Nearfold does not keep track of it; the dialog says so | No |
 | Settings and scan errors | App | Same database | No |
@@ -50,6 +52,8 @@ index file, such as an old backup of it, can then read that text, even after the
 | Crafted file with settings | Read only after the person picks it, at most 256 KiB, every key and value checked against the known list, and refused as a whole if one is wrong. It cannot add a folder or remove a skip rule. Changes that protect less are shown apart and need their own yes |
 | Names on a locked screen | Notifications hold counts only. A folder's name appears only if the person switches that on; file names never. On Linux the text goes to the desktop through `notify-send`, without a shell |
 | Prompt injection | Passages are marked as data for the model. Its answer is plain text and cannot start anything, and is shown only when `answer-check` finds each statement in the passage it names. A document that says something false can still give a false answer, so the sources are always shown |
+| Code files | They are read as text and never run. Definitions and comments are found by rules with limits on time and size (`crates/code-map`). For an explanation, `.env` files and the like, installed packages and build results are left out, but a password written into ordinary code could still reach the model, which has no internet |
+| A model that proposes changes | It can only choose from a fixed list, and a change is only ever a plan. Requests and folder suggestions get no document text. Names and folders are built or checked in the program (`crates/suggest`, `crates/core/src/assist.rs`), the type of a file cannot change, and the person approves each plan, which can be undone |
 | A wrong answer | The check above, or "not enough in your documents". It is not proof: in the test on Linux 2 of 35 shown answers were wrong |
 | Crafted model file | Only files whose SHA-256 is on the shipped list are opened. A changed copy is refused |
 | AI process taken over or using too much | `nearfold-model-host` and `llama-server` run with no internet, can read only the model and their own and system files, have a memory limit, and end with the app. Linux: Landlock and seccomp. Windows: an AppContainer without rights and a job object. Without the lock-down nothing starts. Drives without access rights (FAT, exFAT) on Windows are untested |
@@ -64,8 +68,20 @@ index file, such as an old backup of it, can then read that text, even after the
 
 ## Network
 
-The app's own code opens no connections and has no update check or telemetry. The AI programs talk to each other
+The app has no update check and no telemetry. Its own code opens a connection for one thing: downloading an AI
+model after the person pressed **Download** and agreed (`crates/model-download`, D-19). Nothing else starts it, not
+the start of the app, not switching AI on, not a document or a question. The AI programs talk to each other
 over a local connection with an access key: a socket file on Linux, `127.0.0.1` inside the AppContainer on Windows. The web component that shows the
 window did contact Microsoft by itself on Windows, until it was started with its network use switched off. The
 measurements, before and after, are in [NETWORK.md](NETWORK.md). The switches are Chromium's and not promised to
 last, so the check has to be repeated for each release and after larger WebView2 updates.
+
+### Downloading a model
+
+| Threat | Control |
+|---|---|
+| A wrong, changed or harmful file | The SHA-256 is compared with the shipped list before the file is used; a file that does not match is deleted. The runner checks it again each time it opens it |
+| Another address, chosen by a document, the interface or a redirect | The addresses are fixed in the program and the interface gives only a model's ID. Redirects are followed only over HTTPS to `huggingface.co` and `hf.co` hosts |
+| Something about the person is sent | The request names the model file only. No account, cookie or identifier, and the program name is not sent. The site sees the PC's internet address and the time, as with any download, and which model was asked for |
+| A connection is read or changed on the way | HTTPS with the system's TLS and certificates |
+| A server that sends too much, too little or nothing | Stopped above the model's size; given up after a minute of silence; the free disk space is looked at first |

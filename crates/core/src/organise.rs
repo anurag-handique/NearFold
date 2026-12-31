@@ -17,7 +17,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 pub const FILES: &[&str] = &["changes.db-wal", "changes.db-shm", "changes.db"];
@@ -63,20 +63,39 @@ fn home(extension: &str) -> Option<&'static str> {
         .map(|(name, _)| *name)
 }
 
+/// The names of a folder and of every folder around it, to tell which files are sorted already. A file in
+/// a folder named for its type, however deep, must not get another folder of that name inside it.
+fn names_around(folder: &Path) -> HashSet<String> {
+    let mut names: HashSet<String> = folder
+        .components()
+        .filter_map(|part| match part {
+            Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+            _ => None,
+        })
+        .collect();
+    // What Windows and most Linux desktops call their folder for audio.
+    if names.contains("music") {
+        names.insert("audio".to_owned());
+    }
+    names
+}
+
 /// What was planned, kept in memory until the person approves it.
 pub struct Draft {
     pub shown: Plan,
-    root: String,
-    volume: Option<String>,
-    moves: Vec<Move>,
+    /// The approved folder, and one move for each item that is shown.
+    pub root: String,
+    pub volume: Option<String>,
+    pub moves: Vec<Move>,
 }
 
-struct Move {
-    from: String,
-    to: String,
-    size: i64,
-    modified_ns: Option<i64>,
-    file_id: Option<Vec<u8>>,
+/// Both paths are inside the approved folder, with '/' between names.
+pub struct Move {
+    pub from: String,
+    pub to: String,
+    pub size: i64,
+    pub modified_ns: Option<i64>,
+    pub file_id: Option<Vec<u8>>,
 }
 
 /// Folders that hold files of their own, the fullest first.
@@ -100,14 +119,23 @@ pub fn loose_folders(index: &Connection) -> Result<Vec<LooseFolder>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Looks at the index and the disk and says what would move where. Changes nothing.
-pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
-    let (root, volume, relative): (String, Option<String>, String) = index
+/// A folder that was looked at just now.
+pub struct Place {
+    pub root_id: i64,
+    pub root: String,
+    pub volume: Option<String>,
+    /// Inside the approved folder, with '/' between names.
+    pub relative: String,
+    pub at: PathBuf,
+}
+
+pub fn folder(index: &Connection, id: i64) -> Result<Place> {
+    let (root_id, root, volume, relative): (i64, String, Option<String>, String) = index
         .query_row(
-            "SELECT r.path, r.volume_id, d.rel_path FROM directories d
+            "SELECT r.id, r.path, r.volume_id, d.rel_path FROM directories d
              JOIN scan_roots r ON r.id = d.root_id WHERE d.id = ?1 AND d.rel_raw IS NULL",
-            [folder],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()?
         .ok_or_else(|| {
@@ -122,6 +150,33 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
     if !same(&found, &at) {
         return Err(gone());
     }
+    Ok(Place {
+        root_id,
+        root,
+        volume,
+        relative,
+        at,
+    })
+}
+
+/// Programs, shortcuts, code and unknown types stay where they are, with the name they have.
+pub fn may_move(extension: &str) -> bool {
+    home(extension).is_some()
+}
+
+/// Looks at the index and the disk and says what would move where. Changes nothing.
+pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
+    if matches!(by, SortBy::Rules | SortBy::Suggested) {
+        return Err(Error::invalid("Choose how to sort the files."));
+    }
+    let Place {
+        root,
+        volume,
+        relative,
+        at,
+        ..
+    } = self::folder(index, folder)?;
+    let around = names_around(&at);
     // Names are compared with everything that is there, not only with what the index lists.
     let mut taken: HashMap<String, HashSet<String>> = HashMap::new();
     let (mut items, mut moves) = (Vec::new(), Vec::new());
@@ -133,21 +188,33 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
     )?;
     let mut rows = select.query([folder])?;
     let mut more = false;
+    // A folder that holds one kind of file only is sorted already: moving them all one level down
+    // separates nothing.
+    let (mut kind, mut mixed) = (None::<String>, false);
     while let Some(row) = rows.next()? {
         let (name, extension): (String, String) = (row.get(0)?, row.get(1)?);
         let to = match by {
             SortBy::Type => home(&extension).map(str::to_owned),
             // Only files that have a home, here too: a program must not lose the files beside it.
             SortBy::Month => home(&extension).and(row.get::<_, Option<String>>(6)?),
+            SortBy::Rules | SortBy::Suggested => None,
         };
         let Some(to) = to else { continue };
         // The names of Office's lock files.
         if name.starts_with("~$") {
             continue;
         }
+        mixed |= *kind.get_or_insert_with(|| to.clone()) != to;
+        if around.contains(&to.to_lowercase()) {
+            continue;
+        }
         if items.len() as i64 == MAX_ITEMS {
             more = true;
-            break;
+            // Looks on until it knows that there is more than one kind.
+            if mixed {
+                break;
+            }
+            continue;
         }
         let target = at.join(&to);
         let names = match taken.entry(to.clone()) {
@@ -166,6 +233,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
         items.push(PlanItem {
             number: items.len() as i64,
             name: name.clone(),
+            folder: String::new(),
             new_folder: to.clone(),
             new_name: new_name.clone(),
             renamed,
@@ -178,6 +246,9 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
             modified_ns: row.get(3)?,
             file_id: row.get(4)?,
         });
+    }
+    if !mixed {
+        (items, moves, more) = (Vec::new(), Vec::new(), false);
     }
     Ok(Draft {
         shown: Plan {
@@ -194,7 +265,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
 }
 
 /// Every name in a folder that may not exist yet.
-fn names_in(folder: &Path) -> Result<HashSet<String>> {
+pub fn names_in(folder: &Path) -> Result<HashSet<String>> {
     match platform::inspect(folder) {
         Ok(found) if found.kind == Kind::Folder && same(&found.path, folder) => {}
         Ok(_) => {
@@ -215,7 +286,7 @@ fn names_in(folder: &Path) -> Result<HashSet<String>> {
 }
 
 /// "a.txt", "a (2).txt", "a (3).txt".
-fn next_name(name: &str, last: &str) -> String {
+pub fn next_name(name: &str, last: &str) -> String {
     let (stem, extension) = match name.rfind('.') {
         Some(dot) if dot > 0 => name.split_at(dot),
         _ => (name, ""),
@@ -233,7 +304,7 @@ fn next_name(name: &str, last: &str) -> String {
     format!("{stem} ({}){extension}", number + 1)
 }
 
-fn join(folder: &str, name: &str) -> String {
+pub fn join(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_owned()
     } else {
@@ -248,7 +319,7 @@ fn gone() -> Error {
     )
 }
 
-fn real_root(root: &str, volume: Option<&str>) -> Result<PathBuf> {
+pub fn real_root(root: &str, volume: Option<&str>) -> Result<PathBuf> {
     policy::check_root(Path::new(root), volume).map_err(|_| {
         Error::new(
             ErrorCode::Unavailable,
@@ -359,6 +430,25 @@ pub fn approve(data: &Path, draft: &Draft, numbers: &[i64]) -> Result<(i64, Stri
     }
     transaction.commit()?;
     Ok((change, draft.root.clone()))
+}
+
+/// Files of an approved folder that are where Nearfold last put them, and unchanged since: their path for
+/// comparing, size and date.
+pub fn handled(data: &Path, root: &str) -> Result<HashSet<(String, i64, Option<i64>)>> {
+    let Some(journal) = open(data, false)? else {
+        return Ok(HashSet::new());
+    };
+    Ok(journal
+        .prepare(
+            "SELECT iif(i.state = 'returned', i.from_path, i.to_path), i.size, i.modified_ns
+             FROM items i JOIN changes c ON c.id = i.change_id
+             WHERE c.root = ?1 AND i.state IN ('moved', 'returned')",
+        )?
+        .query_map([root], |row| {
+            let path: String = row.get(0)?;
+            Ok((platform::compare_key(&path), row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 /// Asks for a change to be undone. Returns the approved folder it belongs to.

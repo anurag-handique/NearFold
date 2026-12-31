@@ -7,6 +7,7 @@ import { FileIcon, fileTypeName } from "../../shared/file-types";
 import { formatCount, formatDateTime, formatSize } from "../../shared/format";
 import { pathParts } from "../../shared/paths";
 import { skipReason } from "../scan-text";
+import { useAssistant } from "../ask/use-work";
 import { Preview } from "./Preview";
 import { useFileActions } from "./use-file-actions";
 
@@ -53,6 +54,7 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
 
   const openable = details?.openable ?? true;
   const read = texts ? details?.text : null;
+  const { helps, suggests } = useAssistant();
   return (
     <aside className="panel details" aria-label="Details">
       <header>
@@ -88,6 +90,12 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
       {texts && readable && !details?.archive && <Button onClick={() => showDialog({ name: "facts", file })}>Names and dates</Button>}
       {details?.tables && readable && <Button onClick={() => showDialog({ name: "tables", file })}>Show tables</Button>}
+      {helps && readable && read && !read.problem && (
+        <div className="buttons">
+          <Button onClick={() => showDialog({ name: "summary", file })}>Summarise</Button>
+          {suggests && <Button onClick={() => showDialog({ name: "suggest", file })}>Suggest a name and tags</Button>}
+        </div>
+      )}
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its folder is not connected or can’t be read, so it can’t be opened.</p>}
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}

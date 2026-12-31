@@ -122,7 +122,37 @@ export type FileFacts = {
   related: { file: FileRow; because: string[] }[];
 };
 
+/** What the graph can show in its middle. */
+export type GraphPoint =
+  | { kind: "file"; fileId: number }
+  | { kind: "name"; of: EntityKind; key: string }
+  | { kind: "date"; fileId: number; key: string }
+  | { kind: "group"; groupId: number };
+export type GraphNode = { point: GraphPoint; label: string; step: number };
+/** `one` and `other` are places in `nodes`. Without evidence, the file is in the group. */
+export type GraphEdge = { one: number; other: number; evidence: Evidence | null; sure: boolean };
+export type GraphView = { nodes: GraphNode[]; edges: GraphEdge[]; cut: boolean };
+export type CodeProject = {
+  folderId: number;
+  name: string;
+  displayPath: string;
+  madeFor: ("rust" | "node" | "python")[];
+  files: number;
+  codeFiles: number;
+  configs: number;
+  inside: number | null;
+};
+export type CodeMap = { projects: CodeProject[]; outlined: number; waiting: number; cut: boolean };
+export type ConfigFile = { file: FileRow; what: string };
+export type CodeHit = { file: FileRow; what: string; text: string; inside: string | null; line: number };
+export type CodeSearch = "definitions" | "comments";
+
 export type KnowledgeCore = {
+  knowledgeGraph(middle: GraphPoint): Promise<GraphView>;
+  codeMap(): Promise<CodeMap>;
+  /** Of one project, by its folder, or of all. */
+  codeConfigs(project: number | null): Promise<ConfigFile[]>;
+  searchCode(text: string, what: CodeSearch, project: number | null, cursor: string | null): Promise<Page<CodeHit>>;
   knowledgeEntities(kind: EntityKind): Promise<Entities>;
   knowledgeEntity(kind: EntityKind, key: string): Promise<Evidence[]>;
   knowledgeTimeline(all: boolean): Promise<TimelineList>;

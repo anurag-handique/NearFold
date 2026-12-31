@@ -60,7 +60,10 @@ export function Privacy() {
                 title={`${PRODUCT_NAME} features that use the network`}
                 detail="No account, tracking or update check in this version"
               >
-                <strong>{status.networkFeatures.join(", ") || "None"}</strong>
+                <strong>
+                  {[...status.networkFeatures, ...(ai ? ["Model download, only when you press Download"] : [])].join(", ") ||
+                    "None"}
+                </strong>
               </Line>
               {ai && (
                 <Line

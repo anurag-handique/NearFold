@@ -75,7 +75,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Skip system, program and cache folders | On, off with a warning | On | 1b | `scan.skipSystem` |
 | Skip hidden files | On, off | On | 1b | `scan.skipHidden` |
 | Skipped names and file types | Editable list | Common temporary types | 1b | stored in `exclusions` |
-| Watch folders for changes | On, off for each folder | Off | 6 | `scan.watch` |
+| Watch folders for changes | On, off for each folder | Off | 6 | stored in `scan_roots` |
 | Links and cloud-only files | Always protected | Always | 1a | not a setting |
 
 ## Performance
@@ -116,12 +116,14 @@ could not be read and are more than at the last scan of that folder, a job that 
 |---|---|---|---|---|
 | Hide folder names in logs | On, off | On | 1b | `privacy.redactLogs` |
 | Remember files I open | On, off, with a clear button. Off also clears the list | On, decided in D-16 | 4 | `privacy.rememberOpened` |
+| Remember where files were | On, off. Off also clears what is remembered | On, like D-16 | 6 | `privacy.rememberMoved` |
 | Private folders | Add, remove. Recent files leaves them out; search does not | None | 4 | stored in `private_folders` |
 | Delete the index | Button with confirmation | | 1b | action |
 | Move the index to another drive | Button | | 6 | action |
 | Export settings, import settings | Buttons | | 2 | action |
 | Check for updates | On, off | Off | 7 | `privacy.updateCheck` |
-| Allow model downloads | Ask each time, never | Never | 3 | `privacy.modelDownloads` |
+
+Downloading an AI model is not a setting: each download is asked for, with its size, licence and site (D-19).
 
 Deleting the index also deletes the folder list, the skip rules and these settings.
 
@@ -148,17 +150,17 @@ or text editing uses are refused with the reason. The value names only what was 
 | Answer questions about your files | On, off; needs a model | Off | `assistant.on` |
 | Model | Fast (Gemma 4 E2B), Careful (Qwen3.5 4B) | Fast | `assistant.model` |
 | Answer style | Short, Normal, Detailed | Normal | `assistant.style` |
+| How answers should sound | Text, up to 2,000 characters | Empty | `assistant.preferences` |
+| Suggest names and folders | Never, ask first | Never | `assistant.suggestChanges` |
 
 Not built yet:
 
 | Setting | Choices | Default | Key |
 |---|---|---|---|
-| Your preferences | Text, up to 2,000 characters | Empty | `assistant.preferences` |
 | Unload when idle for (now always 5 minutes) | 5, 10, 30 minutes, never | 5 minutes | `assistant.unload` |
 | Keep question history (now never kept) | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
-| Suggest moving or renaming files (stage 4) | Never, ask first | Never | `assistant.suggestChanges` |
 
-"Your preferences" shapes tone and format only. It cannot grant permissions or switch off approval.
+"How answers should sound" shapes tone and format only. It cannot grant permissions or switch off approval.
 
 ## Voice (stage 5)
 

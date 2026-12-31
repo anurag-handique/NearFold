@@ -1,7 +1,7 @@
 # Suggestions for names, tags and folders (AI-07, ORG-05)
 
 Makes the question for the AI model, and turns its answer into a proposal. It opens no file, moves nothing and
-has no network code. It is not connected to the app yet, and has been tested with made-up answers only.
+has no network code. The app uses it in `src-tauri/src/ai/work.rs`. It has been tested with made-up answers only.
 
 ```rust
 // AI-07: one file
@@ -47,12 +47,11 @@ told only the request and how many files each group has, so no file name or docu
 - Files that are in use, only in the cloud, of a type that should stay, or without a clear place are listed as left alone.
 - One folder name that could be a path, or that Windows does not allow, refuses the whole answer.
 
-## What the app must still do
+## What the app does
 
 - Ask only if `assistant.suggestChanges` is not "Never".
 - **Send every rename and move through the organiser's planner, preview and approval.** This crate does not look at
-  the disk: names that are taken, links and files that changed are the planner's work. The planner on
-  `stage-2-photos` sorts by type or month only, so it needs a way in for these proposals.
+  the disk: names that are taken, links and files that changed are the planner's work (`crates/core/src/assist.rs`).
 - Show the reason, and leave suggestions with low confidence unselected.
 
 ## Not known yet

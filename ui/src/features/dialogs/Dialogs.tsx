@@ -5,6 +5,8 @@ import { Button, Line, Panel, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { formatCount, formatSize } from "../../shared/format";
 import { settingText } from "../../shared/settings";
+import { Suggest } from "../ask/Suggest";
+import { SummaryDialog } from "../ask/Summary";
 import { Grouping } from "../collections/Grouping";
 import { Extract } from "../documents/Extract";
 import { Facts } from "../knowledge/Facts";
@@ -46,6 +48,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <ImportSettings preview={dialog.preview} onClose={close} />;
     case "addModel":
       return <AddModel chosen={dialog.chosen} onClose={close} />;
+    case "downloadModel":
+      return <DownloadModel model={dialog.model} onClose={close} />;
     case "removeModel":
       return <RemoveModel model={dialog.model} onClose={close} />;
     case "resetSettings":
@@ -58,6 +62,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <Tables file={dialog.file} onClose={close} />;
     case "facts":
       return <Facts file={dialog.file} onClose={close} />;
+    case "suggest":
+      return <Suggest file={dialog.file} onClose={close} />;
+    case "summary":
+      return <SummaryDialog file={dialog.file} onClose={close} />;
     case "extract":
       return <Extract plan={dialog.plan} onClose={close} />;
   }
@@ -77,6 +85,15 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
   const { store, showDialog } = useApp();
   return (
     <Dialog wide title={`Manage ${root.displayPath}`} onClose={onClose}>
+      <Panel>
+        <Line
+          title="Watch for changes"
+          detail="Scans this folder by itself soon after something in it changes, while Nearfold is open."
+        >
+          <Switch label="Watch for changes" value={root.watched ? "on" : "off"} onChange={(next) => void store.setWatched(root.id, next === "on")} />
+        </Line>
+      </Panel>
+      <h3>Skipped here</h3>
       <SkipRules rootId={root.id} />
       <div className="dialog-footer">
         <Button onClick={() => showDialog({ name: "remove", rootId: root.id })}>Remove folder</Button>
@@ -247,12 +264,37 @@ function AddModel({ chosen, onClose }: { chosen: ChosenModel; onClose(): void })
   );
 }
 
+function DownloadModel({ model, onClose }: { model: AiModel; onClose(): void }) {
+  const { store } = useApp();
+  const { ai } = useAppState();
+  return (
+    <Confirm
+      title={`Download ${model.name}?`}
+      text={`This uses the network. Nearfold asks ${model.site} for this one file and sends nothing about you or your files. The file is used only if it is exactly the one that was tested. You can stop and go on later.`}
+      action="Download"
+      look="main"
+      run={() => store.downloadModel(model.id)}
+      onClose={onClose}
+    >
+      <Panel>
+        <Line
+          title="Size"
+          detail={`${formatSize(model.size)}${model.partial > 0 ? `, of which ${formatSize(model.partial)} is here` : ""}`}
+        />
+        <Line title="Licence" detail={`${model.licence}. ${model.maker}`} />
+        <Line title="From" detail={model.site} />
+        <Line title="Saved to" detail={<span className="path">{ai?.folder}</span>} />
+      </Panel>
+    </Confirm>
+  );
+}
+
 function RemoveModel({ model, onClose }: { model: AiModel; onClose(): void }) {
   const { store } = useApp();
   return (
     <Confirm
       title={`Remove ${model.name}?`}
-      text={`Deletes Nearfold’s own copy, ${formatSize(model.size)}. The file you added it from stays. ${
+      text={`Deletes Nearfold’s own copy, ${formatSize(model.size)}. A file you added it from stays. ${
         model.purpose === "search" ? "Search by meaning" : "Asking questions"
       } needs a model to work.`}
       action="Remove model"

@@ -1,37 +1,47 @@
 import type { Core } from "../src/bridge/core";
 import type {
+  AiOutcome,
   AiStatus,
+  AiTask,
+  AiWork,
   AppError,
   ArchivePage,
   ArchiveRow,
   AutomaticStatus,
   Category,
-  Comparison,
-  ContentHit,
   Change,
   ChangeItem,
   ChosenModel,
+  Comparison,
+  ContentHit,
   DuplicateGroup,
   ErrorCode,
   Exclusion,
   ExportChoices,
   FileDetails,
   FileGroup,
-  Hardware,
+  FileRule,
+  FileRules,
+  FormerPlace,
   GroupKind,
+  Hardware,
   ImportPreview,
   MovePlan,
+  PlanItem,
   PrivateFolder,
   Question,
   RecentFile,
   ReportFormat,
-  SortBy,
   Root,
+  RuleChoices,
+  RulePreview,
+  RuleSuggestions,
   SavedChoices,
   SavedSearch,
   ScanError,
   ScanJob,
   SearchQuery,
+  SortBy,
   SpaceItem,
   SpaceLevel,
   SpaceMap,
@@ -151,7 +161,7 @@ export class SampleCore extends SampleDocuments implements Core {
 
   #add(displayPath: string): Root {
     this.#ids += 1;
-    const root: Root = { id: this.#ids, displayPath, status: "ready", lastScanMs: null, files: 0 };
+    const root: Root = { id: this.#ids, displayPath, status: "ready", lastScanMs: null, files: 0, watched: false };
     this.roots.push(root);
     return root;
   }
@@ -237,8 +247,11 @@ export class SampleCore extends SampleDocuments implements Core {
       licence: "Apache-2.0",
       here: added.includes(name),
       broken: false,
+      site: "Hugging Face",
+      partial: 0,
     });
     this.ai = {
+      folder: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\ai-models\\models",
       models: [
         model("Gemma 4 E2B", "answers", 2_620_370_976, "Google, packed by Unsloth", "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"),
         model("Qwen3.5 4B", "answers", 2_740_937_888, "Alibaba, packed by Unsloth", "Qwen3.5-4B-Q4_K_M.gguf"),
@@ -270,9 +283,21 @@ export class SampleCore extends SampleDocuments implements Core {
   };
   addModel = async () => {
     const model = this.ai?.models.find((each) => each.name === this.pickedModel);
-    if (this.ai && model) this.ai.adding = { name: model.name, checking: false, done: 0, total: model.size };
+    if (this.ai && model) this.ai.adding = { name: model.name, stage: "copying", done: 0, total: model.size };
+  };
+  downloadModel = async (modelId: string) => {
+    const model = this.ai?.models.find((each) => each.id === modelId);
+    if (this.ai && model)
+      this.ai.adding = { name: model.name, stage: "downloading", done: model.partial, total: model.size };
+  };
+  discardDownload = async (modelId: string) => {
+    for (const model of this.ai?.models ?? []) if (model.id === modelId) model.partial = 0;
   };
   cancelAddingModel = async () => {
+    const adding = this.ai?.adding;
+    // A stopped download keeps what arrived.
+    for (const model of this.ai?.models ?? [])
+      if (adding?.stage === "downloading" && model.name === adding.name) model.partial = adding.done;
     if (this.ai) this.ai.adding = null;
   };
   removeModel = async (modelId: string) => {
@@ -302,7 +327,52 @@ export class SampleCore extends SampleDocuments implements Core {
   reply: Partial<Question> = {};
   question: Question | null = null;
   looks = 0;
-  askQuestion = async (question: string) => {
+  /** What the model makes of a task. Without it, the work fails. */
+  outcome: ((task: AiTask) => AiOutcome) | null = null;
+  tasks: AiTask[] = [];
+  aiWork: AiWork | null = null;
+  startAiWork = async (task: AiTask) => {
+    this.tasks.push(task);
+    this.#ids += 1;
+    this.aiWork = { id: this.#ids, state: "starting", model: "Gemma 4 E2B", done: 0, total: 2, problem: null, result: null };
+    return { ...this.aiWork };
+  };
+  getAiWork = async () => {
+    const work = this.aiWork;
+    if (work?.state === "starting") this.aiWork = { ...work, state: "working", done: 1 };
+    else if (work?.state === "working") {
+      const result = this.outcome?.(this.tasks.at(-1)!) ?? null;
+      this.aiWork = { ...work, state: result ? "done" : "failed", result, problem: result ? null : "The model took too long." };
+    }
+    return this.aiWork && { ...this.aiWork };
+  };
+  dropAiWork = async () => {
+    this.aiWork = null;
+  };
+  renameSuggestedFolder = async (_workId: number, folder: number, name: string) => {
+    const result = this.aiWork?.result;
+    if (!this.aiWork || result?.kind !== "folders") throw fail("NOT_FOUND", "Ask for the suggestion again.");
+    if (/[/\\]/.test(name)) throw fail("INVALID_INPUT", "A folder cannot have this name.");
+    const old = result.folders[folder]!.path;
+    const plan = this.makePlan(result.plan.folder, result.plan.items.map((item) => (item.newFolder === old ? { ...item, newFolder: name } : item)));
+    const folders = result.folders.map((each) => (each.number === folder ? { ...each, name, path: name } : each));
+    this.aiWork = { ...this.aiWork, result: { ...result, plan, folders } };
+    return this.aiWork;
+  };
+  /** A plan that can be approved. */
+  makePlan(folder: string, items: PlanItem[]): MovePlan {
+    this.#ids += 1;
+    this.#plan = { id: this.#ids, folder, by: "suggested", items, more: false };
+    return this.#plan;
+  }
+  planRename = async (fileId: number, name: string) => {
+    const file = this.#file(fileId);
+    const item = { number: 0, name: file.name, folder: "", newFolder: "", newName: name, renamed: this.taken.has(name), problem: null };
+    return this.makePlan(file.displayFolder, [item]);
+  };
+  askedIn: number | null = null;
+  askQuestion = async (question: string, rootId: number | null = null) => {
+    this.askedIn = rootId;
     this.looks = 0;
     this.question = {
       id: (this.question?.id ?? 0) + 1,
@@ -726,6 +796,7 @@ export class SampleCore extends SampleDocuments implements Core {
         return {
           number,
           name: file.name,
+          folder: "",
           newFolder: by === "month" ? "2025-02" : file.extension === "jpg" ? "Pictures" : "Documents",
           newName: renamed ? file.name.replace(/(\.\w+)$/, " (2)$1") : file.name,
           renamed,
@@ -733,8 +804,9 @@ export class SampleCore extends SampleDocuments implements Core {
         };
       });
     this.#ids += 1;
-    this.#plan = { id: this.#ids, folder: folder.displayPath, by, items, more: false };
-    return this.#plan;
+    const plan: MovePlan = { id: this.#ids, folder: folder.displayPath, by, items, more: false };
+    this.#plan = plan;
+    return plan;
   };
   approveMoves = async (planId: number, numbers: number[]) => {
     const plan = this.#plan;
@@ -1037,8 +1109,108 @@ export class SampleCore extends SampleDocuments implements Core {
     this.exports.push({ report: this.groups.find(({ id }) => id === groupId)?.name, files, notes, format });
     return true;
   };
-  automatic: AutomaticStatus = { paused: false, pausedUntilMs: null, scheduled: false, running: false, nextMs: null, held: null };
-  getAutomaticStatus = async () => ({ ...this.automatic });
+  automatic: AutomaticStatus = { folders: [], paused: false, pausedUntilMs: null, scheduled: false, running: false, nextMs: null, held: null };
+  getAutomaticStatus = async () => ({
+    ...this.automatic,
+    folders: this.roots
+      .filter((root) => root.watched)
+      .map((root) => ({ rootId: root.id, state: this.automatic.paused ? ("paused" as const) : ("watching" as const) })),
+  });
+  setWatched = async (rootId: number, on: boolean) => {
+    const root = this.#root(rootId);
+    root.watched = on;
+    return { ...root };
+  };
+
+  formerPlaces: FormerPlace[] = [];
+  findFormerPlaces = async (text: string) =>
+    this.formerPlaces.filter((place) => place.name.toLowerCase().includes(text.toLowerCase()));
+
+  // Rules
+  rules: FileRule[] = [];
+  /** Files that the rules say nothing about any more. */
+  dismissed: number[] = [];
+  #rulePreview: { id: number; choices: string } | null = null;
+  listRules = async (): Promise<FileRules> => {
+    const on = new Set(this.rules.filter((rule) => rule.on).map((rule) => rule.choices.folder));
+    return { rules: [...this.rules], lost: 0, roots: this.roots.filter((root) => on.has(root.id)) };
+  };
+  listRuleFolders = async () => this.roots.map(({ id, displayPath }) => ({ id, displayPath }));
+  saveRule = async (ruleId: number | null, choices: RuleChoices) => {
+    if (choices.name.trim() === "") throw fail("INVALID_INPUT", "Give the rule a name.");
+    this.#ids += 1;
+    const id = ruleId ?? this.#ids;
+    const rule: FileRule = { id, on: false, text: `When a file appears in ${this.#root(choices.folder).displayPath}.`, choices, problems: [], circle: [] };
+    this.rules = [...this.rules.filter((each) => each.id !== id), rule];
+    return id;
+  };
+  deleteRule = async (ruleId: number) => {
+    this.rules = this.rules.filter((rule) => rule.id !== ruleId);
+  };
+  #matching = (choices: RuleChoices) =>
+    this.files.filter(
+      (file) =>
+        file.displayFolder === this.#root(choices.folder).displayPath &&
+        !this.dismissed.includes(file.id) &&
+        (choices.types.length === 0 || choices.types.includes(file.extension)),
+    );
+  previewRule = async (choices: RuleChoices): Promise<RulePreview> => {
+    this.#ids += 1;
+    this.#rulePreview = { id: this.#ids, choices: JSON.stringify(choices) };
+    const files = this.#matching(choices);
+    const { action } = choices;
+    return {
+      id: this.#ids,
+      text: "",
+      files: files.slice(0, 100).map((file) => ({
+        fileId: file.id,
+        name: file.name,
+        displayFolder: file.displayFolder,
+        newFolder: action.kind === "move" ? action.to : null,
+        newName: action.kind === "tell" ? null : file.name,
+        renamed: false,
+        problem: null,
+      })),
+      matches: files.length,
+      unknown: 0,
+      cancelled: false,
+    };
+  };
+  cancelRulePreview = async () => {};
+  turnRuleOn = async (ruleId: number, previewId: number) => {
+    const rule = this.rules.find((each) => each.id === ruleId);
+    if (this.#rulePreview?.id !== previewId || this.#rulePreview.choices !== JSON.stringify(rule?.choices)) {
+      throw fail("INVALID_INPUT", "The rule was changed since its preview. Preview it again.");
+    }
+    this.rules = this.rules.map((each) => (each.id === ruleId ? { ...each, on: true } : each));
+  };
+  turnRuleOff = async (ruleId: number) => {
+    this.rules = this.rules.map((each) => (each.id === ruleId ? { ...each, on: false } : each));
+  };
+  getRuleSuggestions = async (rootId: number): Promise<RuleSuggestions> => {
+    const items: PlanItem[] = [];
+    const files: RuleSuggestions["files"] = [];
+    const told: RuleSuggestions["told"] = [];
+    for (const { on, choices } of this.rules) {
+      if (!on || choices.folder !== rootId) continue;
+      for (const file of this.#matching(choices)) {
+        if (choices.action.kind === "tell") {
+          told.push({ rule: choices.name, file });
+          continue;
+        }
+        files.push({ fileId: file.id, rule: choices.name });
+        const newFolder = choices.action.kind === "move" ? choices.action.to : "";
+        items.push({ number: items.length, name: file.name, folder: "", newFolder, newName: file.name, renamed: false, problem: null });
+      }
+    }
+    this.#ids += 1;
+    const plan: MovePlan = { id: this.#ids, folder: this.#root(rootId).displayPath, by: "rules", items, more: false };
+    this.#plan = plan;
+    return { plan, files, told, unknown: 0, broken: [] };
+  };
+  dismissRuleFiles = async (fileIds: number[]) => {
+    this.dismissed.push(...fileIds);
+  };
   pauseAutomatic = async (minutes: number | null) => {
     this.automatic.paused = true;
     this.automatic.pausedUntilMs = minutes === null ? null : this.#now + minutes * 60_000;

@@ -66,17 +66,28 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `list_changes` | `cursor?` | `Page<Change>` | Every change, newest first, 50 at a time. Finds out first how far a stopped move got |
 | `list_change_items` | `changeId`, `cursor?` | `Page<ChangeItem>` | Every file of a change, and why one was not moved |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
-| `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next ten commands are refused |
+| `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next twelve commands are refused |
 | `choose_model` | none | `ChosenModel` or `null` | Rust opens the system's file picker. Copies nothing yet. A file whose size is not that of a model on the list is refused |
 | `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` says how far it is, or why the file was refused |
-| `cancel_adding_model` | none | nothing | |
+| `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match |
+| `discard_download` | `modelId` | nothing | Deletes what a stopped download left |
+| `cancel_adding_model` | none | nothing | Also pauses a download; what arrived is kept |
 | `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Nearfold's own copy, never the file it came from |
 | `get_meaning_summary` | none | `MeaningSummary` or `null` | How many documents can be found by meaning |
 | `prepare_meaning` | none | `ScanJob` | Makes the vectors for new and changed documents. Also happens by itself after documents were read. Needs `search.meaning` and a search model |
 | `search_meaning` | `SearchQuery` | `Page<ContentHit>` | The closest places first, one page only. Passages below a likeness of 0.3 are left out. The filters work as in `search_contents` |
-| `ask_question` | `question` | `Question` | Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
+| `ask_question` | `question`, `rootId?` | `Question` | In one approved folder, or in all. Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
 | `get_question` | none | `Question` or `null` | The last question and how far it is. An answer is in it only after `answer-check` supported every statement |
 | `drop_question` | none | nothing | Stops the work on it and forgets it |
+| `knowledge_graph` | `middle: GraphPoint` | `GraphView` | What is around a file, name, date, tag or collection, in two steps and at most 18 boxes. Every connection has its line, or is a tag or collection. Empty when the middle is gone |
+| `code_map` | none | `CodeMap` | Projects in the approved folders, from names in the index |
+| `code_configs` | `project?` | `ConfigFile[]` | Settings files of one project, by its folder, or of all. At most 500 |
+| `search_code` | `text`, `what`, `project?`, `cursor?` | `Page<CodeHit>` | Definitions or comments, 50 at a time |
+| `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
+| `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
+| `drop_ai_work` | none | nothing | Stops it and forgets it |
+| `rename_suggested_folder` | `workId`, `folder`, `name` | `AiWork` | Another name for a suggested folder, and a new plan |
+| `plan_rename` | `fileId`, `name` | `Plan` | The plan for one new name. The type of the file must stay. Approved with `approve_moves` |
 | `get_space_map` | `level` | `SpaceMap` | One level: every type, every folder, or inside one of them, the largest first. At most 30 boxes, the last one for the rest, with their places on a map of 220 by 100 |
 | `get_storage_history` | none | `StorageHistory` | Only what was measured after scans that finished, from `history.db` |
 | `delete_storage_history` | `confirm: true` | nothing | Deletes `history.db`, never user files |
@@ -86,6 +97,15 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_automatic_status` | none | `AutomaticStatus` | The schedule: the next scan, why it waits, and whether it is paused |
 | `pause_automatic` | `minutes` or null | nothing | Null pauses until `resume_automatic`. A scan that the schedule started stops |
 | `resume_automatic` | none | nothing | |
+| `set_watched` | `rootId`, `on` | `Root` | Scans the folder soon after something in it changes, while the app is open. Pausing pauses this too |
+| `find_former_places` | `text` | `FormerPlace[]` | Files whose name holds the text and that a scan found moved, renamed or gone. Without private folders |
+| `list_rules`, `list_rule_folders` | none | `FileRules` or null, `RuleFolder[]` | Null without the organiser |
+| `save_rule` | `ruleId` or null, `choices` | the rule's ID | A new or changed rule is off |
+| `delete_rule`, `turn_rule_off` | `ruleId` | nothing | |
+| `preview_rule`, `cancel_rule_preview` | `choices`, none | `RulePreview`, nothing | Tries the rule on the files that are there. Changes nothing |
+| `turn_rule_on` | `ruleId`, `previewId` | nothing | Refused without a complete preview of exactly this rule |
+| `get_rule_suggestions` | `rootId` | `RuleSuggestions` | New files that a rule matches. Its plan is approved with `approve_moves` |
+| `dismiss_rule_files` | `fileIds` | nothing | Rules speak of these files again only when they change |
 | `get_recent_files` | none | `RecentFiles` | Files opened from Nearfold, changed or new, by day. Without private folders |
 | `forget_opened_files` | none | nothing | Clears the record of opened files |
 | `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |
@@ -360,9 +380,10 @@ type ErrorCode =
 The app never opens a model and has no connection to one. `src-tauri/src/ai.rs` asks `crates/model-runner`, which
 starts `nearfold-model-host`; that locks itself down and starts `llama-server` inside. Both must be next to the app
 (`llama-server` in the folder `llama`); without them the feature is hidden. A model gets the question and passages
-from the index, never a file, a name or a path. Its answer is text: it cannot start a command. The types `AiStatus`, `ChosenModel`,
-`MeaningSummary` and `Question` are in `ui/src/bridge/types.ts`, like those of the space map, history,
-suggestions and exports. A question and its answer are kept in memory only
+from the index, never a file or a path. File names go to it only for a suggested name and for a request in the person's
+own words, and folder names also for a rule. Its answer is text: it cannot start a command. The types `AiStatus`, `ChosenModel`,
+`MeaningSummary`, `Question`, `AiTask` and `AiWork` are in `ui/src/bridge/types.ts`, like those of the space map, history,
+suggestions and exports. A question, other work and their results are kept in memory only
 and never logged. A model that is not used is closed after 5 minutes.
 
 ## Rules

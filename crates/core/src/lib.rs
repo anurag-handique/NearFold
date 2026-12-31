@@ -11,7 +11,9 @@
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
+mod assist;
 mod automatic;
+mod code;
 mod compare;
 mod content;
 mod copies;
@@ -21,6 +23,7 @@ mod engine;
 mod error;
 mod export;
 mod extract;
+mod file_rules;
 mod groups;
 mod index;
 mod insights;
@@ -47,22 +50,27 @@ mod transfer;
 mod types;
 mod versions;
 
+pub use assist::{Place as NewPlace, ReadFile, TextOf};
 pub use automatic::{Clock, IdleTime};
+pub use code::{CodeHit, CodeMap, CodeProject, CodeSearch, ConfigFile};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
 pub use extract::{ExtractPlan, ExtractProgress, ExtractReport, SkippedItem, Unpacked};
 pub use index::Index;
 pub use knowledge::{
     CheckItem, CheckResult, DateRow, DeadlineRow, Deadlines, Entities, EntityRow, Evidence,
-    FactValue, FileFacts, NoticeRow, OpenDate, RelatedFile, TimelineList,
+    FactValue, FileFacts, GraphEdge, GraphNode, GraphPoint, GraphView, NoticeRow, OpenDate,
+    RelatedFile, TimelineList,
 };
 pub use meaning::{MeaningModel, TOO_LONG};
+pub use nearfold_rules::MODEL_EXAMPLE as MODEL_RULE_EXAMPLE;
 pub use nearfold_schedule::Time;
 pub use nearfold_storage_insights::{
     Category,
     cleanup::{Kind as SuggestionKind, Suggestion},
     map::{Level as SpaceLevel, SpaceMap},
 };
+pub use nearfold_watch::Timing as WatchTiming;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
 pub use platform::{idle_seconds, surroundings};

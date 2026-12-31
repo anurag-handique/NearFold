@@ -17,7 +17,11 @@ fn stored(data: &Path) -> Vec<u8> {
             if path.is_dir() {
                 waiting.push(path);
             } else if path.file_name().unwrap() != "index.lock" {
-                bytes.extend(fs::read(path).unwrap());
+                // A journal of a database can go away in between.
+                match fs::read(path) {
+                    Ok(read) => bytes.extend(read),
+                    Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::NotFound),
+                }
             }
         }
     }
@@ -242,7 +246,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 40 } else { 38 });
+    assert_eq!(settings.len(), if cfg!(windows) { 43 } else { 41 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))

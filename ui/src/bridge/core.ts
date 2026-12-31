@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AiStatus,
+  AiTask,
+  AiWork,
   AppError,
   ArchivePage,
   AutomaticStatus,
@@ -18,6 +20,8 @@ import type {
   EmptyFolder,
   Hardware,
   FileDetails,
+  FileRules,
+  FormerPlace,
   FileGroup,
   FileRow,
   GroupFile,
@@ -34,6 +38,10 @@ import type {
   RecentFiles,
   ReportFormat,
   Root,
+  RuleChoices,
+  RuleFolder,
+  RulePreview,
+  RuleSuggestions,
   SavedChoices,
   SavedSearch,
   ScanError,
@@ -136,6 +144,9 @@ export type Core = DocumentsCore & {
   /** Copies the chosen file in the background; `getAiStatus` says how far it is. */
   addModel(chosenId: number): Promise<void>;
   cancelAddingModel(): Promise<void>;
+  /** Uses the network. Downloads one model of the list in the background, or goes on with it. */
+  downloadModel(modelId: string): Promise<void>;
+  discardDownload(modelId: string): Promise<void>;
   /** Deletes Nearfold's own copy, never the file it came from. */
   removeModel(modelId: string): Promise<void>;
   /** Null when this version cannot search by meaning. */
@@ -144,9 +155,17 @@ export type Core = DocumentsCore & {
   /** Places in documents that are close in meaning, the closest first. */
   searchMeaning(query: SearchQuery): Promise<Page<ContentHit>>;
   /** Starts on a question and forgets the one before. `getQuestion` has the answer later. */
-  askQuestion(question: string): Promise<Question>;
+  /** In one approved folder, or in all of them. */
+  askQuestion(question: string, rootId: number | null): Promise<Question>;
   getQuestion(): Promise<Question | null>;
   dropQuestion(): Promise<void>;
+  /** Starts and forgets the work before. `getAiWork` has the result later. */
+  startAiWork(task: AiTask): Promise<AiWork>;
+  getAiWork(): Promise<AiWork | null>;
+  dropAiWork(): Promise<void>;
+  renameSuggestedFolder(workId: number, folder: number, name: string): Promise<AiWork>;
+  /** The plan for a new name, approved with `approveMoves`. */
+  planRename(fileId: number, name: string): Promise<MovePlan>;
   getSpaceMap(level: SpaceLevel): Promise<SpaceMap>;
   getStorageHistory(): Promise<StorageHistory>;
   /** Deletes the measurements, never a file of the person's. */
@@ -167,6 +186,25 @@ export type Core = DocumentsCore & {
   /** Opens the system's folder picker. False when the person cancelled. */
   addPrivateFolder(): Promise<boolean>;
   removePrivateFolder(folderId: number): Promise<void>;
+  setWatched(rootId: number, on: boolean): Promise<Root>;
+  /** Where files with this in their name were, and where they may be now. */
+  findFormerPlaces(text: string): Promise<FormerPlace[]>;
+  /** Null when this version cannot move files. */
+  listRules(): Promise<FileRules | null>;
+  listRuleFolders(): Promise<RuleFolder[]>;
+  /** A new or changed rule is off. Returns its ID. */
+  saveRule(ruleId: number | null, choices: RuleChoices): Promise<number>;
+  deleteRule(ruleId: number): Promise<void>;
+  /** Changes nothing. */
+  previewRule(choices: RuleChoices): Promise<RulePreview>;
+  cancelRulePreview(): Promise<void>;
+  /** Needs a complete preview of exactly this rule. */
+  turnRuleOn(ruleId: number, previewId: number): Promise<void>;
+  turnRuleOff(ruleId: number): Promise<void>;
+  /** For new files in one approved folder. Changes nothing. */
+  getRuleSuggestions(rootId: number): Promise<RuleSuggestions>;
+  /** The rules speak of these files again only when they change. */
+  dismissRuleFiles(fileIds: number[]): Promise<void>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -235,13 +273,20 @@ export const tauriCore: Core = {
   chooseModel: () => invoke("choose_model"),
   addModel: (chosenId) => invoke("add_model", { chosenId }),
   cancelAddingModel: () => invoke("cancel_adding_model"),
+  downloadModel: (modelId) => invoke("download_model", { modelId }),
+  discardDownload: (modelId) => invoke("discard_download", { modelId }),
   removeModel: (modelId) => invoke("remove_model", { modelId, confirm: true }),
   getMeaningSummary: () => invoke("get_meaning_summary"),
   prepareMeaning: () => invoke("prepare_meaning"),
   searchMeaning: (query) => invoke("search_meaning", { query }),
-  askQuestion: (question) => invoke("ask_question", { question }),
+  askQuestion: (question, rootId) => invoke("ask_question", { question, rootId }),
   getQuestion: () => invoke("get_question"),
   dropQuestion: () => invoke("drop_question"),
+  startAiWork: (task) => invoke("start_ai_work", { task }),
+  getAiWork: () => invoke("get_ai_work"),
+  dropAiWork: () => invoke("drop_ai_work"),
+  renameSuggestedFolder: (workId, folder, name) => invoke("rename_suggested_folder", { workId, folder, name }),
+  planRename: (fileId, name) => invoke("plan_rename", { fileId, name }),
   getSpaceMap: (level) => invoke("get_space_map", { level }),
   getStorageHistory: () => invoke("get_storage_history"),
   deleteStorageHistory: () => invoke("delete_storage_history", { confirm: true }),
@@ -258,6 +303,18 @@ export const tauriCore: Core = {
   listPrivateFolders: () => invoke("list_private_folders"),
   addPrivateFolder: () => invoke("add_private_folder"),
   removePrivateFolder: (folderId) => invoke("remove_private_folder", { folderId }),
+  setWatched: (rootId, on) => invoke("set_watched", { rootId, on }),
+  findFormerPlaces: (text) => invoke("find_former_places", { text }),
+  listRules: () => invoke("list_rules"),
+  listRuleFolders: () => invoke("list_rule_folders"),
+  saveRule: (ruleId, choices) => invoke("save_rule", { ruleId, choices }),
+  deleteRule: (ruleId) => invoke("delete_rule", { ruleId }),
+  previewRule: (choices) => invoke("preview_rule", { choices }),
+  cancelRulePreview: () => invoke("cancel_rule_preview"),
+  turnRuleOn: (ruleId, previewId) => invoke("turn_rule_on", { ruleId, previewId }),
+  turnRuleOff: (ruleId) => invoke("turn_rule_off", { ruleId }),
+  getRuleSuggestions: (rootId) => invoke("get_rule_suggestions", { rootId }),
+  dismissRuleFiles: (fileIds) => invoke("dismiss_rule_files", { fileIds }),
   listTables: (fileId) => invoke("list_tables", { fileId }),
   exportTable: (fileId, number) => invoke("export_table", { fileId, number }),
   planExtract: (fileId, chosen) => invoke("plan_extract", { fileId, chosen }),
@@ -265,6 +322,10 @@ export const tauriCore: Core = {
   cancelExtract: () => invoke("cancel_extract"),
   getExtractProgress: () => invoke("get_extract_progress"),
   revealExtracted: () => invoke("reveal_extracted"),
+  knowledgeGraph: (middle) => invoke("knowledge_graph", { middle }),
+  codeMap: () => invoke("code_map"),
+  codeConfigs: (project) => invoke("code_configs", { project }),
+  searchCode: (text, what, project, cursor) => invoke("search_code", { text, what, project, cursor }),
   knowledgeEntities: (kind) => invoke("knowledge_entities", { kind }),
   knowledgeEntity: (kind, key) => invoke("knowledge_entity", { kind, key }),
   knowledgeTimeline: (all) => invoke("knowledge_timeline", { all }),

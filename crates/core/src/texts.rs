@@ -5,6 +5,7 @@
 //! its place, and is only ever shown as plain text.
 
 use crate::archive;
+use crate::code;
 use crate::copies::Peek;
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
@@ -158,7 +159,7 @@ fn is_unread(row: &Row, reader: &dyn DocumentReader, photos: bool) -> rusqlite::
 }
 
 pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) -> Result<bool> {
-    if similar::any_without(connection)? {
+    if similar::any_without(connection)? || code::any_without(connection)? {
         return Ok(true);
     }
     let photos = !settings::photo_languages(connection)?.is_empty();
@@ -198,7 +199,8 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
         }
         // Changed on the way, so some documents may have to be read once more.
         if before == chosen()? {
-            return Ok(true);
+            // After reading, so that it does not hold up the search in text.
+            return code::add_missing(&connection, || job.control.may_continue());
         }
     }
 }
@@ -486,6 +488,7 @@ pub fn forget_all(transaction: &Connection) -> Result<()> {
         [],
         |row| row.get(0),
     )?;
+    code::forget_all(transaction)?;
     transaction.execute_batch(&format!(
         "DROP TRIGGER passages_ad;
          DELETE FROM passages;
@@ -527,7 +530,7 @@ pub fn state_of(connection: &Connection, file: i64) -> Result<Option<DocumentTex
 
 /// What was typed, in SQLite's own search language. Words in quotation marks must follow each other. All
 /// of it must be in the same passage. The last word may be unfinished. `None` when there is no word in it.
-fn expression(typed: &str) -> Result<Option<String>> {
+pub fn expression(typed: &str) -> Result<Option<String>> {
     let typed = typed.replace(char::is_control, " ");
     let mut phrases: Vec<(String, bool)> = Vec::new();
     for (at, part) in typed.split('"').enumerate() {
