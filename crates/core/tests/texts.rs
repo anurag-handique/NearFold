@@ -8,7 +8,7 @@ use nearfold_core::{
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,6 +23,8 @@ struct Simple {
     slow: AtomicBool,
     missing: bool,
     scans: AtomicUsize,
+    /// In bytes; 0 for none.
+    memory: AtomicU64,
 }
 
 impl DocumentReader for Simple {
@@ -40,6 +42,10 @@ impl DocumentReader for Simple {
 
     fn reads_scans(&self) -> bool {
         true
+    }
+
+    fn limit_memory(&self, bytes: Option<u64>) {
+        self.memory.store(bytes.unwrap_or(0), Ordering::Relaxed);
     }
 
     fn reads_picture(&self, name: &str) -> bool {
@@ -76,6 +82,15 @@ impl DocumentReader for Simple {
         }
         let mut text = String::new();
         file.read_to_string(&mut text).map_err(|_| "unreadable")?;
+        // Needs 400 MB, and reads half of it with less when it is a "HALF" one.
+        let memory = self.memory.load(Ordering::Relaxed);
+        if text.starts_with("LARGE") && memory != 0 && memory < 400 << 20 {
+            return Err("crashed");
+        }
+        if text.starts_with("HALF") && memory != 0 && memory < 400 << 20 {
+            sink(passage(PlaceKind::Page, 1, "half"));
+            return Ok(false);
+        }
         if text.starts_with("LOCKED") {
             sink(passage(PlaceKind::Page, 1, "half of it"));
             return Err("password_protected");
@@ -942,4 +957,48 @@ fn quiet_hours_stop_a_long_scanned_document_which_is_read_later() {
     assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
     assert_eq!(reader.documents.load(Ordering::Relaxed), 2);
     assert_eq!(hits(&setup, "whole").len(), 1);
+}
+
+#[test]
+fn documents_that_needed_more_memory_are_read_again_when_they_may_use_more() {
+    let (setup, reader) = setup();
+    let limit = |value: &str| {
+        setup
+            .engine
+            .with(|index| index.set_setting("performance.memoryLimit", value))
+    };
+    assert_eq!(limit("256").unwrap()["performance.memoryLimit"], "256");
+    for bad in ["", "0", "300", "-1", "256 "] {
+        assert!(limit(bad).is_err(), "{bad}");
+    }
+    setup.write("a.doc", "LARGE lease");
+    setup.write("b.doc", "HALF lease");
+    setup.write("c.doc", "small lease");
+    setup.write("d.doc", "LOCKED");
+    let job = update(&setup).unwrap();
+    assert_eq!((job.state, job.errors), (JobState::Completed, 2));
+    assert_eq!(reader.memory.load(Ordering::Relaxed), 256 << 20);
+    let named = |text: &str| -> Vec<String> {
+        places(&setup, text)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    };
+    assert_eq!(named("lease"), ["c.doc"]);
+    // The same or less cannot help, so nothing is read again.
+    let count = || reader.documents.load(Ordering::Relaxed);
+    limit("256").unwrap();
+    assert!(update(&setup).is_none());
+    assert_eq!(count(), 4);
+    // Only the two that were short of memory are.
+    limit("512").unwrap();
+    let job = update(&setup).unwrap();
+    assert_eq!((job.state, job.errors), (JobState::Completed, 0));
+    assert_eq!(count(), 6);
+    assert_eq!(named("lease"), ["a.doc", "b.doc", "c.doc"]);
+    limit("256").unwrap();
+    assert!(update(&setup).is_none());
+    limit("auto").unwrap();
+    assert!(update(&setup).is_none());
+    assert_eq!(count(), 6);
 }

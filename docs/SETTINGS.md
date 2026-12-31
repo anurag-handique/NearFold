@@ -83,13 +83,15 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Use Eco on battery | On, off | On | 4 | `performance.ecoOnBattery` |
 | Pause when a full-screen app is open (Windows only) | On, off | On | 4 | `performance.pauseFullScreen` |
 | Quiet hours | Off, or a start and end time such as `22:00-07:00` | Off | 4 | `performance.quietHours` |
-| Memory for background work | Set by mode, or a fixed limit | Set by mode | 6 | `performance.memoryLimit` |
+| Memory for reading documents | Automatic, 1 GB, 512 MB, 256 MB | Automatic | 4 | `performance.memoryLimit` |
 | Read one drive at a time | On, off | On | 2 | `performance.oneDrive` |
 
 What each mode does is in [CONTRACTS.md](CONTRACTS.md), and its measured load is in
-[PLAN.md](PLAN.md). Files the person has just approved for moving are moved even in quiet hours. A limit on
-memory is not built and not shown. Neither is "Read one drive at a time": one job runs at a time already, but
-a check for copies can still read files on two drives together.
+[PLAN.md](PLAN.md). Files the person has just approved for moving are moved even in quiet hours. The limit
+on memory is for each of the programs that read documents, and up to three of them work on one scanned PDF. It
+can only lower what they may use without it: 1.5 GB for PDF pages and 1 GB for the others. It does not count the
+app itself. "Read one drive at a time" is not built and not shown: one job runs at a time already, but a check
+for copies can still read files on two drives together.
 
 ## Notifications
 

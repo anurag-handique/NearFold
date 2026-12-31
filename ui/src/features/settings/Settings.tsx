@@ -449,6 +449,17 @@ function Performance() {
         </Panel>
         <p className="small muted">When work waits, Resume lets it go on until the quiet hours are over or the full-screen app is closed.</p>
       </section>
+      <Group
+        title="Memory"
+        lines={[
+          {
+            setting: "performance.memoryLimit",
+            detail:
+              "The most each program that reads documents may use. With less, large files may be left out or read in part. With more, they are tried again at the next scan.",
+            control: "select",
+          },
+        ]}
+      />
       <ThisPc />
     </>
   );
