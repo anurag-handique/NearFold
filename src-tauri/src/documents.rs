@@ -27,9 +27,10 @@ pub struct Worker {
     current: Mutex<Current>,
 }
 
-/// A worker process is set up once, so other languages need another one.
+/// A worker process is set up once, so other languages or limits need another one.
 struct Current {
     languages: Vec<String>,
+    memory: Option<u64>,
     extractor: Extractor,
 }
 
@@ -63,12 +64,13 @@ impl Worker {
             temporary,
             languages: Vec::new(),
         });
-        let extractor = Extractor::new(reader.clone(), limits(), None);
+        let extractor = Extractor::new(reader.clone(), limits(None), None);
         Some(Arc::new(Self {
             program: reader,
             scans,
             current: Mutex::new(Current {
                 languages: Vec::new(),
+                memory: None,
                 extractor,
             }),
         }))
@@ -79,13 +81,13 @@ impl Worker {
     }
 
     /// Starts nothing yet.
-    fn new_extractor(&self, languages: &[String]) -> Extractor {
+    fn new_extractor(&self, languages: &[String], memory: Option<u64>) -> Extractor {
         let ocr = self.scans.as_ref().filter(|_| !languages.is_empty());
         let ocr = ocr.map(|scans| Ocr {
             languages: languages.to_vec(),
             ..scans.clone()
         });
-        Extractor::new(self.program.clone(), limits(), ocr)
+        Extractor::new(self.program.clone(), limits(memory), ocr)
     }
 }
 
@@ -94,15 +96,23 @@ const LANGUAGES: [&str; 3] = ["eng.traineddata", "hin.traineddata", "osd.trained
 
 /// Other work waits while one document is read, so a single one may not take an hour. A clean scanned page
 /// takes a second or two, and what was read in this time is kept.
-fn limits() -> Limits {
+///
+/// `memory` can only lower what each program may use.
+fn limits(memory: Option<u64>) -> Limits {
+    let most = |usual: u64| memory.map_or(usual, |memory| memory.min(usual));
+    let small = |usual: usize| usize::try_from(most(usual as u64)).unwrap_or(usual);
+    let usual = Limits::default();
     Limits {
+        memory_bytes: small(usual.memory_bytes),
         // A little more than the core keeps, so that it notices when some is left out.
         output_bytes: 9 << 20,
         pdf: PdfLimits {
             total_time: Duration::from_secs(20 * 60),
-            ..PdfLimits::default()
+            memory_bytes: small(usual.pdf.memory_bytes),
+            ocr_memory_bytes: most(usual.pdf.ocr_memory_bytes),
+            ..usual.pdf
         },
-        ..Limits::default()
+        ..usual
     }
 }
 
@@ -139,7 +149,7 @@ impl DocumentReader for Worker {
         let mut current = self.current();
         if current.languages != languages {
             // Dropping the old one ends its process.
-            current.extractor = self.new_extractor(languages);
+            current.extractor = self.new_extractor(languages, current.memory);
             current.languages = languages.to_vec();
         }
         let mut pages = false;
@@ -170,10 +180,18 @@ impl DocumentReader for Worker {
             })
     }
 
+    fn limit_memory(&self, bytes: Option<u64>) {
+        let mut current = self.current();
+        if current.memory != bytes {
+            current.extractor = self.new_extractor(&current.languages, bytes);
+            current.memory = bytes;
+        }
+    }
+
     /// The worker is not kept in memory while there is nothing to read.
     fn rest(&self) {
         let mut current = self.current();
-        current.extractor = self.new_extractor(&current.languages);
+        current.extractor = self.new_extractor(&current.languages, current.memory);
     }
 
     fn lists(&self, name: &str) -> bool {
@@ -694,6 +712,10 @@ mod tests {
                 .iter()
                 .all(|passage| passage.place.confidence > Some(80.0))
         );
+        // The smallest choice in Settings is enough for ordinary pages.
+        reader.limit_memory(Some(256 << 20));
+        let (result, found) = read(&["eng", "hin"]);
+        assert_eq!((result, found.len()), (Ok(true), 4));
         // A photo, taken with the phone on its side.
         assert!(reader.reads_picture("IMG_0412.JPG") && !reader.reads("IMG_0412.JPG"));
         let photo = File::open(Path::new(scan).with_file_name("photo.jpg")).unwrap();

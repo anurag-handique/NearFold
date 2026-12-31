@@ -625,6 +625,7 @@ impl Index {
             let contents = |connection| settings::is_on(connection, settings::CONTENTS);
             let before = contents(&transaction)?;
             let languages = settings::scan_languages(&transaction)?;
+            let memory = settings::memory_limit(&transaction)?;
             action(&transaction)?;
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
@@ -634,6 +635,10 @@ impl Index {
             // Switched off, the text that was found stays.
             if !wanted.is_empty() && wanted != languages {
                 texts::read_scans_again(&transaction, self.queue.shared.reader.as_deref())?;
+            }
+            let most = |limit: Option<u64>| limit.unwrap_or(u64::MAX);
+            if most(settings::memory_limit(&transaction)?) > most(memory) {
+                texts::read_short_again(&transaction)?;
             }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,

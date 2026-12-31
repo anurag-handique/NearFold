@@ -84,6 +84,9 @@ a full-screen app is open, jobs wait: they are `paused` with the reason in `held
 `resume_scan` lets work go on until that cause is over. A running job looks at the PC once a second. Moves the
 person approved are not held.
 
+`performance.memoryLimit` reaches the program that reads documents with the next document. A document that
+needs more is noted as `crashed` or read only in part, and is read again after the limit was raised.
+
 When the queue runs empty, the core decides whether that is worth a notification and hands it to the app,
 which shows it unless its window is in front (`crates/core/src/notices.rs`). No command sends one, and the
 interface cannot. Windows shows it from an icon near the clock that goes away with it; choosing it brings
@@ -95,7 +98,7 @@ interface must not start a scan by itself: it could read what the person had lef
 
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
-`general.rememberWindow`, `performance.mode`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
+`general.rememberWindow`, `performance.mode`, `performance.memoryLimit`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
 `privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone` and
 `general.lastScreen` are remembered and not shown.
 
