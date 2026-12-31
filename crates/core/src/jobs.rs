@@ -459,12 +459,6 @@ impl Shared {
                 let started = Instant::now();
                 self.run(connection, job, task);
                 let done = Ended::load(connection, job, started.elapsed()).ok();
-                if done.as_ref().is_some_and(Ended::is_finished_scan) {
-                    self.record_history(connection);
-                    if let Err(error) = recent::forget_hidden(connection, &self.system) {
-                        self.log.write(Event::Failed { code: error.code });
-                    }
-                }
                 if done.as_ref().is_some_and(Ended::is_finished_scan)
                     && let Err(error) = self.read_new_texts(connection)
                 {
@@ -474,6 +468,14 @@ impl Shared {
                     && let Err(error) = self.prepare_meaning(connection)
                 {
                     self.log.write(Event::Failed { code: error.code });
+                }
+                // After the next jobs are in the queue: writing the history can take a while, and in that
+                // time it would look as if nothing was left to do.
+                if done.as_ref().is_some_and(Ended::is_finished_scan) {
+                    self.record_history(connection);
+                    if let Err(error) = recent::forget_hidden(connection, &self.system) {
+                        self.log.write(Event::Failed { code: error.code });
+                    }
                 }
                 ended.extend(done.filter(|done| {
                     done.is_worth_telling() || self.damaged.load(Ordering::Acquire)
