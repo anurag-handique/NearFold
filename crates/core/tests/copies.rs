@@ -262,7 +262,6 @@ fn it_pauses_cancels_and_goes_on_after_a_restart() {
     let refused = setup.engine.with(|index| index.remove_root(root.id));
     assert_eq!(refused.unwrap_err().code, ErrorCode::AlreadyRunning);
     index(&|index| index.resume_scan(job.id));
-    std::thread::sleep(Duration::from_millis(60));
     index(&|index| index.cancel_scan(job.id));
     let cancelled = wait(&setup.engine, job.id);
     assert_eq!(cancelled.state, JobState::Cancelled);
