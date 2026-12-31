@@ -66,6 +66,21 @@ test("a new person gets from Welcome to a finished scan of every folder", async 
   expect(core.jobs).toHaveLength(2);
 });
 
+test("reading the text of scanned files does not count them twice", async () => {
+  const core = new SampleCore({ files: 40 });
+  core.documents = new Map([[1, ["Text."]]]);
+  const user = await open(core);
+  await user.click(button("Get started"));
+  await user.click(button("Continue"));
+  await user.click(button("Add folder"));
+  await screen.findByText(DOCUMENTS);
+  await user.click(button("Start scan"));
+  await core.readDocuments();
+  await screen.findByRole("heading", { name: "Scan finished" }, { timeout: 4000 });
+  expect(core.jobs[0]).toMatchObject({ kind: "texts", state: "completed", filesSeen: 1 });
+  screen.getByText("40 files checked");
+});
+
 test("a refused folder is explained where it was chosen", async () => {
   const core = new SampleCore();
   core.picks = [DOCUMENTS, DOCUMENTS, null];

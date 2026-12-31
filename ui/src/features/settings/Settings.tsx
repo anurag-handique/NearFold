@@ -287,7 +287,7 @@ function SearchSection() {
             {value === "on" && texts.scans && (
               <Line
                 title={SETTINGS["scan.ocr"].title}
-                detail="Finds words in PDFs that are pictures of pages. Slower, and some words may be wrong."
+                detail="Finds words in scanned PDFs. Slower, and some words may be wrong."
               >
                 <Select
                   label={SETTINGS["scan.ocr"].title}
@@ -309,7 +309,7 @@ function SearchSection() {
               />
             )}
           </Panel>
-          <p className="small muted">Switching this off removes the text from the index at once.</p>
+          <p className="small muted">Switching off search inside documents removes their text from the index at once.</p>
         </section>
       )}
     </>

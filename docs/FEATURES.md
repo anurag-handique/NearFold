@@ -86,7 +86,7 @@ of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
 - [ ] **DOC-02 Text, Markdown and CSV** (MVP, must, DOCS). Common encodings are read correctly. Needs DOC-01.
 - [ ] **DOC-03 PDF text with page numbers** (MVP, must, DOCS). Each result names its page. Needs DOC-01.
 - [ ] **DOC-04 Word, Excel and PowerPoint** (MVP, must, DOCS). Each result names its section, sheet or slide. Needs DOC-01.
-- [ ] **DOC-05 OCR for images and scanned PDFs** (optional in MVP, should, DOCS). Confidence is stored and shown. Needs DOC-03.
+- [ ] **DOC-05 OCR for images and scanned PDFs** (optional in MVP, should, DOCS). Confidence is stored and shown. Needs DOC-03. Scanned PDFs are read; photos and other pictures are not yet.
 - [ ] **DOC-06 Source code and configuration files** (should, DOCS). Searchable; never executed. Needs DOC-02.
 - [x] **DOC-07 Quick preview of text and pages** (should, UI). Shows no active content from the file. Needs SRC-05. Text only: pages are not drawn.
 - [ ] **ARC-01 List ZIP contents without extracting** (should, DOCS). Oversized, nested and hostile archives are refused safely. Needs DOC-01.

@@ -57,7 +57,7 @@ function StepPage({ title, intro, mark, children }: StepProps) {
 
 function Welcome({ onNext }: { onNext(): void }) {
   return (
-    <StepPage mark="large" title={`Welcome to ${PRODUCT_NAME}`} intro="Find any file on this PC by its name.">
+    <StepPage mark="large" title={`Welcome to ${PRODUCT_NAME}`} intro="Find any file on this PC by its name or the words inside it.">
       <Panel>
         <Line icon={Search} title="Search in one place" detail="PDFs, Office files, photos and code" />
         <Line icon={SlidersHorizontal} title="Narrow it down" detail="Filter by type, size, date and folder" />
@@ -186,7 +186,8 @@ const ENDED: Partial<Record<ScanJob["state"], string>> = {
 function FirstScan({ onDone }: { onDone(): void }) {
   const { jobs, notice } = useAppState();
   const job = openJobs(jobs)[0];
-  const checked = jobs.reduce((total, each) => total + each.filesSeen, 0);
+  // Reading the text of the same files afterwards does not count them again.
+  const checked = jobs.filter(({ kind }) => kind === "scan").reduce((total, each) => total + each.filesSeen, 0);
   const working = job !== undefined;
   const ended = notice?.kind === "error" ? notice.text : ENDED[jobs[0]?.state ?? "failed"];
   return (
