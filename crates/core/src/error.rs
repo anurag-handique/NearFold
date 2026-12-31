@@ -64,6 +64,11 @@ impl From<rusqlite::Error> for Error {
                 ErrorCode::Unavailable,
                 "The drive that holds the index is full. Your files are not affected.",
             ),
+            // On a drive with almost no space left, SQLite says one of these instead.
+            Some(Sqlite::SystemIoFailure | Sqlite::CannotOpen) => Self::new(
+                ErrorCode::Unavailable,
+                "The drive that holds the index could not be used. It may be full. Your files are not affected.",
+            ),
             Some(Sqlite::DatabaseBusy | Sqlite::DatabaseLocked) => {
                 Self::new(ErrorCode::Unavailable, "The index is busy. Try again.")
             }

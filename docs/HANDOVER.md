@@ -8,9 +8,8 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 - The app: scanning, search by name and inside documents, scanned PDF pages and photos, details of music and
   videos, ZIP lists, copies and storage, saved searches, tags, collections, notes, similar documents, activity
   and quiet hours. The owner tried the main parts on Windows.
-- The organiser, which moves files, is built and still **switched off**: it needs the Cargo feature `organise`.
-  The owner tried it on made-up files on 31 December 2026 and said **yes to switching it on in the normal app**, after
-  the full checks and after tests with a full drive and with a move between two drives.
+- The organiser, which moves files after approval. It is **switched on** since 31 December 2026: `organise` is a default
+  Cargo feature of the app, so `--no-default-features` makes an app without it. The owner tried it on made-up files.
 - AI, all off by default: adding model files, search by meaning, and questions with checked sources. The code is in
   `src-tauri/src/ai.rs` and `ui/src/features/ask`. Tried with the real models on Linux only.
 - Parts that nothing in the app uses yet: `fields`, `code-map`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
@@ -37,7 +36,6 @@ the old limit. On the owner's PC the real server with a made-up tiny model then 
 
 | Branch | What it is | State |
 |---|---|---|
-| `stage-4-organiser-trial` | `node scripts/organiser-trial.mjs` makes an app that can move only its own made-up files. Also a limit on memory for reading documents (RES-03) | Its own tests passed on Linux, and the organiser tests on Windows. Run the full check, test a full drive and two drives, switch the organiser on in normal builds, merge it, and tick ORG-01 to ORG-04, PRV-05 and RES-03 |
 | `claude/project-thread-t9s5yu` | A workflow that builds a test installer with the organiser on | Not made or checked here. That app can move real files after approval |
 
 The other branches are older, and their work is in `main`, except experiments that were given up. Look at
@@ -47,6 +45,8 @@ The other branches are older, and their work is in `main`, except experiments th
 
 - `npm ci`, then `npm run check` runs everything. The first time takes long, because it builds Tesseract.
   `cargo-deny` has to be installed: `cargo install cargo-deny --locked`.
+- `node scripts/drives.mjs` moves files on a full drive and between two drives. It attaches small drives of its own, so
+  it needs an administrator on Windows, and root or sudo on Linux. GitHub runs it too.
 - GitHub runs the same on Windows and Linux for each pull request and for `main`. It keeps compiled libraries
   from `main`, skips changes to documents only, and makes the release build only on `main`.
 - `npm run build` makes the program and `npm run bundle` the installer: [RELEASE.md](RELEASE.md).

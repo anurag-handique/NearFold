@@ -5,7 +5,8 @@ mod common;
 
 use common::*;
 use nearfold_core::{
-    ChangeState, Engine, ErrorCode, JobKind, JobState, Plan, ScanJob, SearchQuery, SortBy,
+    ChangeState, Engine, ErrorCode, JobKind, JobState, Parts, Plan, ScanJob, SearchQuery, SortBy,
+    SystemFolders,
 };
 use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -687,4 +688,44 @@ fn every_change_is_listed_newest_first_page_by_page() {
     assert_eq!((ids, pages), ((1..=105).rev().collect(), 3));
     let error = setup.engine.list_changes(Some("x")).unwrap_err();
     assert_eq!(error.code, ErrorCode::InvalidInput);
+}
+
+/// A version for trying things on made-up files refuses every other folder.
+#[test]
+fn a_test_version_can_only_use_its_own_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let (only, other) = (temp.path().join("made up"), temp.path().join("other"));
+    for folder in [&only, &other] {
+        fs::create_dir_all(folder.join("inside")).unwrap();
+        fs::write(folder.join("a.pdf"), "a").unwrap();
+        fs::write(folder.join("b.txt"), "b").unwrap();
+    }
+    let data = temp.path().join("data");
+    // Added before by a version without the limit.
+    let engine = Engine::open(&data, SystemFolders::default()).unwrap();
+    let root = engine.with(|index| index.add_root(&other)).unwrap();
+    let job = engine.with(|index| index.start_scan(root.id)).unwrap();
+    wait(&engine, job.id);
+    drop(engine);
+    let parts = Parts {
+        only: Some(only.clone()),
+        ..Parts::default()
+    };
+    let engine = Engine::open_with(&data, SystemFolders::default(), parts).unwrap();
+    let shown = plan(&engine, SortBy::Type);
+    let refused = engine.approve_moves(shown.id, &all(&shown)).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::NotAllowed);
+    assert!(other.join("a.pdf").is_file() && other.join("b.txt").is_file());
+    engine.with(|index| index.remove_root(root.id)).unwrap();
+    for wrong in [&other, &only.join("inside"), &temp.path().to_path_buf()] {
+        let refused = engine.with(|index| index.add_root(wrong)).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::NotAllowed, "{}", wrong.display());
+    }
+    let root = engine.with(|index| index.add_root(&only)).unwrap();
+    let job = engine.with(|index| index.start_scan(root.id)).unwrap();
+    wait(&engine, job.id);
+    let shown = plan(&engine, SortBy::Type);
+    let job = run(&engine, &shown, &all(&shown));
+    assert_eq!(job.state, JobState::Completed);
+    assert!(only.join("Documents").join("a.pdf").is_file());
 }

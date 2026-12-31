@@ -167,6 +167,7 @@ pub struct Shared {
     pub notify: Option<Notify>,
     pub reader: Option<Arc<dyn DocumentReader>>,
     pub meaning: Option<Arc<dyn MeaningModel>>,
+    pub only: Option<PathBuf>,
     pub log: Arc<Log>,
 }
 
@@ -227,6 +228,7 @@ impl Queue {
             notify: parts.notify,
             reader: parts.reader,
             meaning: parts.meaning,
+            only: parts.only,
             log,
         });
         let worker = Arc::clone(&shared);

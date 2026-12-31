@@ -64,6 +64,9 @@ pub trait DocumentReader: Send + Sync {
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> std::result::Result<bool, &'static str>;
+    /// The most memory in bytes that each program it starts may use from now on, or none to leave it to the
+    /// reader. A document that needs more is not read, or only in part.
+    fn limit_memory(&self, _bytes: Option<u64>) {}
     /// Nothing more to read for now.
     fn rest(&self) {}
     /// Whether the contents of files with this name can be listed.
@@ -86,6 +89,8 @@ pub trait DocumentReader: Send + Sync {
 pub const NOT_AVAILABLE: &str = "not_available";
 /// Stopped on request, so nothing is known about the document.
 pub const CANCELLED: &str = "cancelled";
+/// The program that read the document stopped, perhaps because it needed more memory than allowed.
+const CRASHED: &str = "crashed";
 /// Older than every version of a reader.
 const READ_AGAIN: i64 = -1;
 /// Reasons that may be over at the next try, so they are not remembered.
@@ -153,6 +158,7 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
             Ok((
                 settings::scan_languages(&connection)?,
                 settings::photo_languages(&connection)?,
+                settings::memory_limit(&connection)?,
             ))
         };
         let before = chosen()?;
@@ -198,16 +204,20 @@ fn read_listed(
             continue;
         }
         // A long scan can take minutes, so a pause does not wait for its end. It is read again afterwards.
-        let (languages, found, passages) = loop {
+        let (chosen, found, passages) = loop {
             let pauses = control.pauses.load(Ordering::Relaxed);
             if !control.may_continue() {
                 return Ok(false);
             }
-            let languages = settings::scan_languages(connection)?;
-            let (found, passages) = read_one(job, reader, &place, &name, &languages);
+            let chosen = Chosen {
+                languages: settings::scan_languages(connection)?,
+                memory: settings::memory_limit(connection)?,
+            };
+            reader.limit_memory(chosen.memory);
+            let (found, passages) = read_one(job, reader, &place, &name, &chosen.languages);
             let paused = control.pauses.load(Ordering::Relaxed) > pauses;
             if found != Err(CANCELLED) || !paused || control.stop.load(Ordering::Acquire) {
-                break (languages, found, passages);
+                break (chosen, found, passages);
             }
         };
         if control.stop.load(Ordering::Acquire) {
@@ -222,14 +232,17 @@ fn read_listed(
         if let Err(reason) = found {
             job.note(connection, &place.shown_path(), reason)?;
         }
-        let matters = (picture || depends(found, &passages)).then_some(&languages[..]);
+        let depends = Depends {
+            languages: picture || depends(found, &passages),
+            memory: matches!(found, Ok(false) | Err(CRASHED)),
+        };
         if !matches!(found, Err(reason) if PASSING.contains(&reason))
             && !store(
                 connection,
                 id,
                 &place,
                 reader.version(&name),
-                matters,
+                (&chosen, depends),
                 found,
                 &passages,
             )?
@@ -241,6 +254,18 @@ fn read_listed(
         job.give_way();
     }
     Ok(true)
+}
+
+/// The settings that a document was read with.
+struct Chosen {
+    languages: Vec<String>,
+    memory: Option<u64>,
+}
+
+/// Which of them could have given another text.
+struct Depends {
+    languages: bool,
+    memory: bool,
 }
 
 /// Whether all of the text is there, or why there is none.
@@ -301,14 +326,14 @@ fn clean(text: &str) -> String {
         .collect()
 }
 
-/// Replaces what is known about the document's text. `languages` are given when others could find another text.
+/// Replaces what is known about the document's text. `chosen` is what it was read with.
 /// False when text is no longer wanted.
 fn store(
     connection: &Connection,
     file: i64,
     place: &Peek,
     version: i64,
-    languages: Option<&[String]>,
+    (chosen, depends): (&Chosen, Depends),
     found: Found,
     passages: &[Passage],
 ) -> Result<bool> {
@@ -318,11 +343,10 @@ fn store(
     if !settings::is_on(&transaction, settings::CONTENTS)? {
         return Ok(false);
     }
-    // Read with an older choice of languages: kept for now, and read again if that can matter.
-    let version = match languages {
-        Some(languages) if languages != settings::scan_languages(&transaction)? => READ_AGAIN,
-        _ => version,
-    };
+    // Read with an older choice: kept for now, and read again if that can matter.
+    let old = depends.languages && chosen.languages != settings::scan_languages(&transaction)?
+        || depends.memory && chosen.memory != settings::memory_limit(&transaction)?;
+    let version = if old { READ_AGAIN } else { version };
     transaction.execute("DELETE FROM documents WHERE file_id = ?1", [file])?;
     let added = transaction.execute(
         "INSERT INTO documents (file_id, problem, partial, reader)
@@ -389,6 +413,15 @@ pub fn read_scans_again(
         "UPDATE documents SET reader = ?1 WHERE problem IS NULL AND (partial OR EXISTS (
              SELECT 1 FROM passages p WHERE p.file_id = documents.file_id AND p.confidence IS NOT NULL))",
         [READ_AGAIN],
+    )?;
+    Ok(())
+}
+
+/// With more memory allowed, documents that could not be read, or only in part, may work.
+pub fn read_short_again(transaction: &Connection) -> Result<()> {
+    transaction.execute(
+        "UPDATE documents SET reader = ?1 WHERE partial OR problem = ?2",
+        (READ_AGAIN, CRASHED),
     )?;
     Ok(())
 }

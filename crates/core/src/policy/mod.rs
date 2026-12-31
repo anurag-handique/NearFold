@@ -107,6 +107,22 @@ pub fn approve_root(
     Ok(canonical)
 }
 
+/// Refuses every folder but `only`, when there is one.
+pub fn check_only(folder: &Path, only: Option<&Path>) -> Result<()> {
+    let Some(only) = only else { return Ok(()) };
+    let same = match (fs::canonicalize(folder), fs::canonicalize(only)) {
+        (Ok(folder), Ok(only)) => folder == only,
+        _ => false,
+    };
+    if same {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::NotAllowed,
+        "This is a test version. It works only with its own made-up files.",
+    ))
+}
+
 /// Confirms that an approved folder is still there, on the same drive, and not a link elsewhere.
 pub fn check_root(path: &Path, volume: Option<&str>) -> std::result::Result<PathBuf, &'static str> {
     let canonical = fs::canonicalize(path).map_err(|error| match error.kind() {

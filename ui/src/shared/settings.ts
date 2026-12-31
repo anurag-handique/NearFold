@@ -145,6 +145,16 @@ export const SETTINGS = {
   "performance.ecoOnBattery": { title: "Use Eco on battery", fallback: "on", choices: ON_OFF },
   "performance.pauseFullScreen": { title: "Pause when a full-screen app is open", fallback: "on", choices: ON_OFF },
   "performance.quietHours": { title: "Quiet hours", fallback: "off", choices: [["off", "Off"]] },
+  "performance.memoryLimit": {
+    title: "Memory for reading documents",
+    fallback: "auto",
+    choices: [
+      ["auto", "Automatic"],
+      ["1024", "1 GB"],
+      ["512", "512 MB"],
+      ["256", "256 MB"],
+    ],
+  },
   "notify.scanDone": { title: "A long scan has finished", fallback: "off", choices: ON_OFF },
   "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },

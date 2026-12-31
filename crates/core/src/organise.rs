@@ -831,6 +831,28 @@ mod tests {
         });
     }
 
+    /// What the whole promise rests on: the system says no, instead of copying and deleting.
+    #[test]
+    #[ignore = "needs a second drive: node scripts/drives.mjs"]
+    fn drive_to_drive_moves_are_refused_by_the_system() {
+        let drive =
+            std::env::var_os("NEARFOLD_DRIVE").expect("run it with node scripts/drives.mjs");
+        let here = tempfile::tempdir().unwrap();
+        let there = tempfile::tempdir_in(drive).unwrap();
+        for (from, to) in [(here.path(), there.path()), (there.path(), here.path())] {
+            let (from, to) = (from.join("a.txt"), to.join("b.txt"));
+            fs::write(&from, "contents").unwrap();
+            let (file, _) = platform::take_to_move(&from).unwrap();
+            let error = platform::move_held(&file, &from, &to).unwrap_err();
+            println!("from one drive to another: {error}");
+            assert_eq!(error.kind(), io::ErrorKind::CrossesDevices);
+            drop(file);
+            assert_eq!(fs::read(&from).unwrap(), b"contents");
+            assert!(!to.exists());
+            fs::remove_file(&from).unwrap();
+        }
+    }
+
     #[test]
     fn a_taken_name_gets_the_next_free_number() {
         assert_eq!(next_name("a.txt", "a.txt"), "a (2).txt");

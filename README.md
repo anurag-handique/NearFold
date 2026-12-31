@@ -63,6 +63,11 @@ because it fetches the current security advisories.
 cargo run --release -p nearfold-corpus -- --files 1000 --out C:\path\to\new-folder
 ```
 
+## Contributing and security
+
+How to set up, check and send a change: [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem in
+private: [SECURITY.md](SECURITY.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
+
 ## Licence
 
 MIT or Apache-2.0, at your choice. See [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).

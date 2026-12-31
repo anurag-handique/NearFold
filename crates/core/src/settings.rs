@@ -28,6 +28,8 @@ const ECO_ON_BATTERY: &str = "performance.ecoOnBattery";
 /// Linux has no simple way to ask, so there it is not a setting.
 #[cfg(windows)]
 const PAUSE_FULL_SCREEN: &str = "performance.pauseFullScreen";
+/// The most memory, in MB, for each of the programs that read documents. By itself: what the reader is made for.
+const MEMORY: &str = "performance.memoryLimit";
 /// "off", or a start and an end such as "09:00-18:00".
 const QUIET_HOURS: &str = "performance.quietHours";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
@@ -77,6 +79,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     #[cfg(windows)]
     (PAUSE_FULL_SCREEN, ON),
     (QUIET_HOURS, &["off"]),
+    (MEMORY, &["auto", "1024", "512", "256"]),
     (NOTIFY_DONE, OFF),
     (NOTIFY_PROBLEMS, ON),
     (NOTIFY_NAMES, OFF),
@@ -197,6 +200,14 @@ pub fn limits(connection: &Connection) -> Result<Limits> {
         pause_full_screen: false,
         quiet: read(connection, QUIET_HOURS)?.and_then(|value| quiet_hours(&value)),
     })
+}
+
+/// The most memory in bytes for each program that reads documents, if the person chose a limit.
+pub fn memory_limit(connection: &Connection) -> Result<Option<u64>> {
+    Ok(read(connection, MEMORY)?
+        .filter(|value| is_valid(MEMORY, value))
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(|megabytes| megabytes << 20))
 }
 
 /// The languages for scanned pages, the most likely first. Empty when those are not read.

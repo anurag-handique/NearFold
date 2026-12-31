@@ -31,6 +31,9 @@ impl App {
 #[command(async)]
 pub fn add_root(app: State<'_, App>, window: WebviewWindow) -> Result<Option<Root>> {
     let engine = app.engine()?;
+    if let Some(only) = crate::trial_folder(crate::MADE_UP_FILES) {
+        return engine.with(|index| index.add_root(&only)).map(Some);
+    }
     let picked = window
         .dialog()
         .file()

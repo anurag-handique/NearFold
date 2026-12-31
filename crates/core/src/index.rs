@@ -121,6 +121,7 @@ impl Index {
                 .query_map([], |row| row.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             let approved = policy::approve_root(chosen, &existing, &shared.system, &shared.data)?;
+            policy::check_only(&approved, shared.only.as_deref())?;
             if approved.to_str().is_none() {
                 return Err(Error::invalid(
                     "That folder's name has characters Nearfold cannot use.",
@@ -415,6 +416,10 @@ impl Index {
                     "That folder is not in Nearfold any more. Add it again first.",
                 )
             })?;
+        policy::check_only(
+            Path::new(&root.display_path),
+            self.queue.shared.only.as_deref(),
+        )?;
         self.add_job(JobKind::Moves, Some(root.id))
     }
 
@@ -701,6 +706,7 @@ impl Index {
             let before = contents(&transaction)?;
             let meant = settings::is_on(&transaction, settings::MEANING)?;
             let languages = settings::scan_languages(&transaction)?;
+            let memory = settings::memory_limit(&transaction)?;
             action(&transaction)?;
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
@@ -713,6 +719,10 @@ impl Index {
             // Switched off, the text that was found stays.
             if !wanted.is_empty() && wanted != languages {
                 texts::read_scans_again(&transaction, self.queue.shared.reader.as_deref())?;
+            }
+            let most = |limit: Option<u64>| limit.unwrap_or(u64::MAX);
+            if most(settings::memory_limit(&transaction)?) > most(memory) {
+                texts::read_short_again(&transaction)?;
             }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,

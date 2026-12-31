@@ -320,6 +320,16 @@ test("what this PC has is shown, and what the system did not say is not guessed"
   screen.getByText("1.0 GB, 0 bytes free");
 });
 
+test("memory for reading documents can be limited", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: { ...quiet, "performance.memoryLimit": "auto" } });
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(await screen.findByRole("button", { name: "Performance" }));
+  await user.selectOptions(screen.getByLabelText("Memory for reading documents"), "512 MB");
+  expect(core.settings["performance.memoryLimit"]).toBe("512");
+  await expectAccessible();
+});
+
 test("quiet hours are saved as whole times only", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   const user = await open(core);

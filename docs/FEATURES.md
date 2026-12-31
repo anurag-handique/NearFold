@@ -132,19 +132,27 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [x] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01. Found as text, such as "3:45"; there is no filter by length.
 - [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. Built as a separate part (`crates/zip-read`). Not connected to the app. PDFs inside a ZIP are not covered.
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. Built as a separate part (`crates/zip-read`). Not connected to the app.
-- [ ] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04. Scans, alerts and earlier changes are shown. The list of moved files appears when the organiser is switched on.
+- [x] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
 - [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02.
-- [ ] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month.
-- [ ] **ORG-02 Organiser screen and approval** (must, UI). Items can be excluded one by one before approval. Needs ORG-01.
-- [ ] **ORG-03 Run approved moves and renames** (must, SAFE). Rechecks each file first; never overwrites. Needs ORG-01.
-- [ ] **ORG-04 Operation log and undo** (must, SAFE). Undo restores the corpus, including after a forced stop. Needs ORG-03.
+- [x] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month.
+- [x] **ORG-02 Organiser screen and approval** (must, UI). Items can be excluded one by one before approval. Needs ORG-01.
+- [x] **ORG-03 Run approved moves and renames** (must, SAFE). Rechecks each file first; never overwrites. Needs ORG-01.
+- [x] **ORG-04 Operation log and undo** (must, SAFE). Undo restores the corpus, including after a forced stop. Needs ORG-03.
 
-ORG-01 to ORG-04 are built and tested with made-up files on Windows. The owner tried them on made-up files on
-31 December 2026 and said yes to switching them on in the normal app, after the full checks and after tests with a
-full drive and two drives. Until that is done they stay unticked and switched off. Tests cover taken
-names, links, files in use, changed and deleted files, a journal that cannot be written at each step, and a
-process killed while moving and while undoing. Not tried: a drive that is really full, a second drive, a
-drive that is not NTFS, and Linux.
+ORG-01 to ORG-04 are switched on in the normal app since 31 December 2026, after the owner tried them on made-up
+files and said yes. A move is only ever a rename on one drive. Tests on Windows and Linux cover taken names, links,
+files in use (Windows), changed and deleted files, a journal that cannot be written at each step, and a process
+killed while moving and while undoing. `node scripts/drives.mjs` runs more tests on small drives of its own:
+
+- On a full drive, a file whose new folder cannot be made stays, with "The drive is full". It can be moved later.
+- When the drive with the index is full, nothing moves, or the move stops part of the way. What had moved was in the
+  list each time and could be undone.
+- The system refuses to move a file to another drive. When a folder inside the chosen one is another drive, Windows
+  makes no plan, because it treats that folder as a link; on Linux those files stay, with "On another drive".
+
+These ran with NTFS and FAT32 on Windows and with ext4 on Linux. Not tried: a drive that is unplugged during a move,
+a network drive, and a PC that loses power. `node scripts/organiser-trial.mjs` still makes a version that refuses every
+folder except its own folder of made-up files.
 - [ ] **ORG-05 Suggested folder structure in plain language** (should, AI). Output passes the same planner and checks. Needs ORG-01, AI-07. Built as a separate part (`crates/suggest`). Not connected to the app, and not run with a real model.
 - [x] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
 - [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
@@ -166,7 +174,7 @@ drive that is not NTFS, and Linux.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
 - [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
-- [ ] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01. Quiet hours, battery and full-screen apps work. A limit on memory is built on the branch `stage-4-organiser-trial`, not in main.
+- [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. Built as a separate part that only suggests (`crates/rules`). Not connected to the app.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. Built as a separate part (`crates/knowledge`). Not connected to the app, and not measured on real documents.
 - [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. The connections are built (`crates/knowledge`). There is no screen, and nothing is connected to the app.
@@ -238,7 +246,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 - [x] Stage 1c: results recorded for 1k, 10k and 100k files (QLT-02)
 - [x] Stage 2: a search hit names its page, sheet or slide and opens the source (SRC-05)
 - [ ] Stage 3: every answer cites passages or says it cannot tell (AI-03, QLT-04) Works on Linux; 2 of 35 shown answers were wrong in the test, and Windows is still to be tried.
-- [ ] Stage 4: no write happens without approval; undo works after a forced stop (ORG-03, ORG-04) Built, tested and approved by the owner; to be switched on after the last tests.
+- [x] Stage 4: no write happens without approval; undo works after a forced stop (ORG-03, ORG-04)
 - [ ] Stage 5: a file search works by voice with networking off (VOI-03, VOI-04)
 - [ ] Stage 6: each advanced feature can be switched off without side effects (ADV-01, ADV-05)
 - [ ] Before publishing: web address and trademark check for Nearfold
