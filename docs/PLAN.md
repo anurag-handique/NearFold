@@ -14,7 +14,7 @@ Status, 31 December 2026:
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is built
   and approved by the owner, and is switched on after the last tests. Tables, reading inside ZIP files, versions of
   a document and suggestions are built as separate parts that the app does not use yet.
-- **Stages 5 to 7** are a proposal. Quiet hours and the pauses on battery and for full-screen apps, from stage 6, work.
+- **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Links between documents, rules and watched folders are built as separate parts that the app does not use yet.
 
 [FEATURES.md](FEATURES.md) shows what has been proven.

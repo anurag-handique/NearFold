@@ -166,7 +166,7 @@ drive that is not NTFS, and Linux.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
 - [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
-- [ ] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01. Quiet hours, battery and full-screen apps work. A limit on memory is built on the branch `stage-4-organiser-trial`, not in main.
+- [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. Built as a separate part that only suggests (`crates/rules`). Not connected to the app.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. Built as a separate part (`crates/knowledge`). Not connected to the app, and not measured on real documents.
 - [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. The connections are built (`crates/knowledge`). There is no screen, and nothing is connected to the app.
