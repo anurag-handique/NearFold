@@ -142,7 +142,8 @@ CREATE TABLE passages (
     number      INTEGER,                    -- counted from 1
     label       TEXT,                       -- name of the sheet, or the heading above
     confidence  REAL,                       -- 0 to 100, only for text recognised from a picture
-    text        TEXT    NOT NULL
+    text        TEXT    NOT NULL,
+    inside      TEXT                        -- the full name of the document inside the ZIP. NULL for any other file
 );
 CREATE INDEX passages_file ON passages(file_id);
 
@@ -322,4 +323,12 @@ WHEN EXISTS (SELECT 1 FROM rule_roots) AND new.missing_ns IS NULL
            CAST(unixepoch('subsec') * 1000 AS INTEGER) * 1000000
     FROM directories d JOIN rule_roots r ON r.root_id = d.root_id WHERE d.id = new.dir_id
     ON CONFLICT (file_id) DO UPDATE SET is_new = max(is_new, excluded.is_new), noticed_ns = excluded.noticed_ns;
+END;
+
+-- Skip rules hold inside ZIP files too, so another rule means that they are read again after the next scan.
+CREATE TRIGGER exclusions_ai AFTER INSERT ON exclusions BEGIN
+    UPDATE documents SET reader = -1 WHERE file_id IN (SELECT id FROM files WHERE ext = 'zip');
+END;
+CREATE TRIGGER exclusions_ad AFTER DELETE ON exclusions BEGIN
+    UPDATE documents SET reader = -1 WHERE file_id IN (SELECT id FROM files WHERE ext = 'zip');
 END;

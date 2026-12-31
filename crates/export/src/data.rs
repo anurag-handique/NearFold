@@ -57,7 +57,8 @@ const FILES: &[Part] = &[(
 
 const TEXT: &[Part] = &[(
     "text.jsonl",
-    "SELECT r.path AS folder, d.rel_path AS place, f.name, p.kind, p.number, p.label, p.confidence, p.text
+    "SELECT r.path AS folder, d.rel_path AS place, f.name, p.inside AS inside_zip, p.kind,
+            p.number, p.label, p.confidence, p.text
      FROM passages p JOIN files f ON f.id = p.file_id JOIN directories d ON d.id = f.dir_id
      JOIN scan_roots r ON r.id = d.root_id
      ORDER BY p.file_id, p.id",

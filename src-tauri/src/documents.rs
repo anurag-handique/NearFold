@@ -125,9 +125,8 @@ impl DocumentReader for Worker {
         }
     }
 
-    /// The list of files in a ZIP is not text of a document.
     fn reads(&self, name: &str) -> bool {
-        kind_of(name).is_some_and(|kind| !matches!(kind, Kind::Zip | Kind::Picture))
+        kind_of(name).is_some_and(|kind| kind != Kind::Picture)
     }
 
     fn reads_scans(&self) -> bool {
@@ -154,9 +153,18 @@ impl DocumentReader for Worker {
             current.languages = languages.to_vec();
         }
         let mut pages = false;
+        let mut inside = None;
+        // For a ZIP, the documents in it.
+        let task = match kind {
+            Kind::Zip => Task::ZipDocuments,
+            kind => Task::Read(kind),
+        };
         current
             .extractor
-            .extract(file, kind, cancel, |item| {
+            .run(file, &task, cancel, |item| {
+                if let Item::Inside(name) = &item {
+                    inside = Some(name.0.clone());
+                }
                 if let Item::Media(media) = &item {
                     sink(description(media));
                 }
@@ -167,6 +175,7 @@ impl DocumentReader for Worker {
                     if kind == Kind::Picture {
                         place.number = None;
                     }
+                    place.inside.clone_from(&inside);
                     sink(Passage {
                         place,
                         text: part.text,
@@ -354,6 +363,7 @@ fn description(media: &worker::Media) -> Passage {
             number: None,
             label: Some(label.to_owned()),
             confidence: None,
+            inside: None,
         },
         text: lines.join("\n"),
     }
@@ -419,6 +429,7 @@ fn place(from: worker::Place) -> Place {
         number: number.and_then(|number| i64::try_from(number).ok()),
         label: label.map(|worker::Name(label)| label),
         confidence,
+        inside: None,
     }
 }
 
@@ -735,6 +746,45 @@ mod tests {
     fn id_of(engine: &Engine, name: &str) -> i64 {
         let rows = indexed(engine);
         rows.iter().find(|row| row.name == name).unwrap().id
+    }
+
+    /// Documents inside a ZIP are found, except where a skip rule says otherwise.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn documents_in_real_zips_are_found_and_skip_rules_hold() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let mut zip = zip::ZipWriter::new(File::create(folder.join("old.zip")).unwrap());
+        for (name, text) in [
+            ("2024/pie.txt", "One\nA quince pie"),
+            ("node_modules/x.txt", "quince"),
+            ("private/y.txt", "quince"),
+            ("keys/.env", "quince"),
+        ] {
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(name, options).unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        let engine = open(temp.path());
+        engine
+            .with(|index| {
+                index.add_exclusion(None, nearfold_core::ExclusionKind::DirName, "private")
+            })
+            .unwrap();
+        assert_eq!(scan(&engine, &folder, JobKind::Texts).errors, 0);
+        let query = SearchQuery {
+            text: "quince".into(),
+            ..SearchQuery::default()
+        };
+        let page = engine.with(|index| index.search_contents(&query)).unwrap();
+        let [hit] = &page.items[..] else {
+            panic!("{:?}", page.items);
+        };
+        assert_eq!(hit.file.name, "old.zip");
+        assert_eq!(hit.place.inside.as_deref(), Some("2024/pie.txt"));
+        assert_eq!(hit.place.number, Some(2));
     }
 
     /// Tables through the real worker, to a CSV file.

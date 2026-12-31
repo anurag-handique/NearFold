@@ -125,7 +125,9 @@ pub fn add_missing(connection: &Connection, may_continue: impl Fn() -> bool) -> 
             return Ok(false);
         }
         let texts: Vec<String> = connection
-            .prepare_cached("SELECT text FROM passages WHERE file_id = ?1 ORDER BY id")?
+            .prepare_cached(
+                "SELECT text FROM passages WHERE file_id = ?1 AND inside IS NULL ORDER BY id",
+            )?
             .query_map([file], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         store(connection, file, &print(texts.iter().map(String::as_str)))?;

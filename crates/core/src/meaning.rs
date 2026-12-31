@@ -214,7 +214,7 @@ fn cut(text: &str) -> usize {
 /// The next parts of a document: at least `AT_ONCE` if there are that many, and never half of a passage.
 fn next_parts(connection: &Connection, file: i64) -> Result<Vec<Part>> {
     let mut select = connection.prepare_cached(
-        "SELECT p.id, p.kind, p.text FROM passages p
+        "SELECT p.id, p.kind, p.text, p.inside FROM passages p
          WHERE p.file_id = ?1
              AND p.id > (SELECT ifnull(max(s.last), 0) FROM passage_parts s WHERE s.file_id = ?1)
          ORDER BY p.id",
@@ -222,10 +222,15 @@ fn next_parts(connection: &Connection, file: i64) -> Result<Vec<Part>> {
     let mut rows = select.query([file])?;
     let mut parts: Vec<Part> = Vec::new();
     let mut open = false;
+    // In a ZIP, one part never holds text of two documents.
+    let mut document: Option<String> = None;
     while let Some(row) = rows.next()? {
         let id: i64 = row.get(0)?;
         let joins = may_join(row.get_ref(1)?.as_str().unwrap_or_default());
         let text: String = row.get(2)?;
+        let inside: Option<String> = row.get(3)?;
+        open &= inside == document;
+        document = inside;
         if let Some(part) = parts.last_mut().filter(|_| open && joins)
             && part.text.len() + 1 + text.len() <= PART
         {
@@ -260,7 +265,7 @@ fn title(connection: &Connection, file: i64, name: &str) -> Result<String> {
     let first: Option<String> = connection
         .prepare_cached(
             "SELECT substr(text, 1, 400) FROM passages
-             WHERE file_id = ?1 AND kind NOT IN ('row', 'sheet') ORDER BY id LIMIT 1",
+             WHERE file_id = ?1 AND inside IS NULL AND kind NOT IN ('row', 'sheet') ORDER BY id LIMIT 1",
         )?
         .query_row([file], |row| row.get(0))
         .optional()?;
@@ -565,7 +570,7 @@ pub fn search(
                 .query_row([found.file], search::read_row)?,
             place: moment
                 .prepare_cached(
-                    "SELECT kind, number, label, confidence FROM passages WHERE id = ?1",
+                    "SELECT kind, number, label, confidence, inside FROM passages WHERE id = ?1",
                 )?
                 .query_row([id], |row| read_place(row, 0))?,
             snippet: beginning(&text),
@@ -663,7 +668,7 @@ pub fn for_question(
                 file: row,
                 place: moment
                     .prepare_cached(
-                        "SELECT kind, number, label, confidence FROM passages WHERE id = ?1",
+                        "SELECT kind, number, label, confidence, inside FROM passages WHERE id = ?1",
                     )?
                     .query_row([id], |row| read_place(row, 0))?,
                 text,

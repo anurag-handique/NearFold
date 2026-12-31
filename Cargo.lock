@@ -2307,6 +2307,7 @@ dependencies = [
  "tempfile",
  "webview2-com",
  "windows",
+ "zip",
 ]
 
 [[package]]

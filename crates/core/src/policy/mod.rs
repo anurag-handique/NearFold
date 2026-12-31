@@ -287,6 +287,45 @@ impl Policy {
     }
 }
 
+/// The skip rules that hold for documents inside a ZIP file: names of folders and file types.
+pub struct InsideRules {
+    names: HashSet<String>,
+    extensions: HashSet<String>,
+}
+
+impl InsideRules {
+    /// For the ZIP files of the approved folder that holds `file`.
+    pub fn load(connection: &Connection, file: i64) -> Result<Self> {
+        let root: i64 = connection.query_row(
+            "SELECT d.root_id FROM files f JOIN directories d ON d.id = f.dir_id WHERE f.id = ?1",
+            [file],
+            |row| row.get(0),
+        )?;
+        let (mut names, mut extensions) = (HashSet::new(), HashSet::new());
+        for rule in list_exclusions(connection)? {
+            if rule.root_id.is_some_and(|id| id != root) {
+                continue;
+            }
+            match rule.kind {
+                ExclusionKind::DirName => names.insert(platform::compare_key(&rule.pattern)),
+                ExclusionKind::Extension => extensions.insert(rule.pattern),
+                ExclusionKind::Path => false,
+            };
+        }
+        Ok(Self { names, extensions })
+    }
+
+    /// `name` is the full name of an item, with `/` between folders.
+    pub fn skips(&self, name: &str) -> bool {
+        let (folders, file) = name.rsplit_once('/').unwrap_or(("", name));
+        let extension = file.rsplit_once('.').map_or("", |(_, extension)| extension);
+        self.extensions.contains(&extension.to_lowercase())
+            || folders
+                .split('/')
+                .any(|folder| self.names.contains(&platform::compare_key(folder)))
+    }
+}
+
 fn path_key(path: &Path) -> String {
     platform::compare_key(&platform::display_path(path))
 }

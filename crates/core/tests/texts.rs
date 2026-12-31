@@ -122,6 +122,7 @@ fn passage(kind: PlaceKind, number: i64, text: &str) -> Passage {
             number: Some(number),
             label: None,
             confidence: None,
+            inside: None,
         },
         text: text.to_owned(),
     }

@@ -172,7 +172,7 @@ export class SampleCore extends SampleDocuments implements Core {
   #passages = (id: number) =>
     (this.documents?.get(id) ?? []).map((text, index) => ({
       id: id * 1000 + index,
-      place: { kind: "page" as const, number: index + 1, label: null, confidence: null },
+      place: { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
       text,
     }));
   searchContents = async (query: SearchQuery) => {

@@ -209,6 +209,8 @@ export type Place = {
   label: string | null;
   /** From 0 to 100, for text read from a picture. */
   confidence: number | null;
+  /** The full name of the document inside a ZIP file. */
+  inside: string | null;
 };
 
 export type TextPart = { text: string; hit: boolean };

@@ -1168,7 +1168,7 @@ function withQuestions(...models: string[]) {
   core.giveAi(...models);
   const [file] = core.files;
   if (!file) throw new Error("no file");
-  return { core, file, place: { kind: "page", number: 2, label: null, confidence: null } as const };
+  return { core, file, place: { kind: "page", number: 2, label: null, confidence: null, inside: null } as const };
 }
 
 test("asking is off at first, and an answer is always shown with its sources", async () => {
