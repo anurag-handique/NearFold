@@ -1,0 +1,55 @@
+[package]
+name = "nearfold-model-runner"
+description = "Runs llama.cpp as a separate, locked-down process: start, ask, cancel, limits and restart. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Lets a test use a model file that is not on the shipped list. Never turn it on in the app.
+test-models = []
+
+[dependencies]
+getrandom = "0.4.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = "0.4.8"
+libc = "0.2.192"
+rustix = { version = "1.1.7", features = ["fs", "process"] }
+seccompiler = "0.5.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_ErrorReporting",
+    "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+nearfold-model-runner = { path = ".", features = ["test-models"] }
+tempfile = "3"
+
+[[bin]]
+name = "nearfold-model-host"
+path = "src/main.rs"
+
+# Has its own `main`, because copies of it play llama-server and an app that is killed.
+[[test]]
+name = "runner"
+path = "tests/runner/main.rs"
+harness = false
+
+[lints]
+workspace = true
