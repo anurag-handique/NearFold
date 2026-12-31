@@ -42,6 +42,18 @@ pub struct Table {
     pub uncalculated: u64,
     /// A limit was reached, so the end of the table is missing.
     pub truncated: bool,
+    pub doubt: Option<Doubt>,
+}
+
+/// Why a table from a PDF may be wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doubt {
+    /// No lines between the columns: they were worked out from the gaps in the text.
+    Gaps,
+    /// The rows do not fit together, or some of the text found no cell.
+    Uneven,
+    /// The file does not say what some of the letters are.
+    Letters,
 }
 
 /// Leaves the text out, so that it cannot reach a log by accident.
@@ -55,6 +67,7 @@ impl fmt::Debug for Table {
             .field("nested", &self.nested)
             .field("uncalculated", &self.uncalculated)
             .field("truncated", &self.truncated)
+            .field("doubt", &self.doubt)
             .finish_non_exhaustive()
     }
 }
@@ -80,6 +93,8 @@ pub enum Place {
         /// The start of the last text above the table, which often names it.
         after: Option<String>,
     },
+    /// A page of a PDF, and which table on it.
+    Page { page: u32, number: u32 },
 }
 
 impl fmt::Display for Place {
@@ -92,6 +107,7 @@ impl fmt::Display for Place {
                 name.iter()
                     .try_for_each(|name| write!(f, ", table \"{name}\""))
             }
+            Self::Page { page, number } => write!(f, "Page {page}, table {number}"),
             Self::Document { number, after, .. } => {
                 write!(f, "Table {number}")?;
                 after

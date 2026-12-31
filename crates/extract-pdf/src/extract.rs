@@ -57,6 +57,7 @@ pub fn extract(
         let request = Request {
             bytes: metadata.len(),
             picture: options.picture,
+            tables: options.tables,
             first_page: next,
             ocr: options.ocr.clone(),
             scratch: scratch.as_ref().map(|scratch| scratch.path().to_owned()),
@@ -108,6 +109,7 @@ pub fn extract(
             text: String::new(),
             source: Source::Text,
             problem: Some(problem),
+            tables: Vec::new(),
         });
         next += 1;
         if next > count {

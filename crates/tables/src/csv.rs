@@ -65,6 +65,7 @@ pub fn read(
         nested: false,
         uncalculated: 0,
         truncated,
+        doubt: None,
     })
 }
 

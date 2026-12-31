@@ -265,31 +265,15 @@ fn list_archive(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<S
 const ROW: usize = 1 << 20;
 
 fn read_tables(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Summary, Failure> {
+    if kind == Kind::Pdf {
+        return read_pdf_tables(setup, job, out);
+    }
     let kind = convert::office_kind(kind).ok_or(Failure::Internal)?;
     let limits = convert::table_limits(&setup.limits);
     let cancelled = || job.cancel.load(Ordering::Relaxed);
     let mut cut = false;
-    let summary = tables::read(&job.file, kind, &limits, &cancelled, &mut |mut table| {
-        let size = |row: &Vec<String>| row.iter().map(String::len).sum::<usize>();
-        if let Some(long) = table.rows.iter().position(|row| size(row) > ROW) {
-            table.rows.truncate(long);
-            table.truncated = true;
-            cut = true;
-        }
-        out.push(Item::Table(convert::table(&table)));
-        let mut rows = Vec::new();
-        let mut bytes = 0;
-        for row in table.rows {
-            bytes += size(&row) + row.len() * 3;
-            rows.push(row);
-            if bytes >= BATCH {
-                bytes = 0;
-                out.push(Item::Rows(Rows(std::mem::take(&mut rows))));
-            }
-        }
-        if !rows.is_empty() {
-            out.push(Item::Rows(Rows(rows)));
-        }
+    let summary = tables::read(&job.file, kind, &limits, &cancelled, &mut |table| {
+        cut |= push_table(table, out);
     })
     .map_err(convert::reason)?;
     Ok(Summary {
@@ -300,6 +284,77 @@ fn read_tables(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Su
         encoding_guessed: summary.encoding_guessed,
         replaced: summary.replaced,
     })
+}
+
+/// Sends one table, and says whether a row was too long to send it whole.
+fn push_table(mut table: tables::Table, out: &mut Out) -> bool {
+    let size = |row: &Vec<String>| row.iter().map(String::len).sum::<usize>();
+    let long = table.rows.iter().position(|row| size(row) > ROW);
+    if let Some(long) = long {
+        table.rows.truncate(long);
+        table.truncated = true;
+    }
+    out.push(Item::Table(convert::table(&table)));
+    let mut rows = Vec::new();
+    let mut bytes = 0;
+    for row in table.rows {
+        bytes += size(&row) + row.len() * 3;
+        rows.push(row);
+        if bytes >= BATCH {
+            bytes = 0;
+            out.push(Item::Rows(Rows(std::mem::take(&mut rows))));
+        }
+    }
+    if !rows.is_empty() {
+        out.push(Item::Rows(Rows(rows)));
+    }
+    long.is_some()
+}
+
+/// Pages that are pictures count as incomplete: a table there is not found.
+fn read_pdf_tables(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
+    let options = pdf::Options {
+        tables: true,
+        limits: convert::pdf_limits(&setup.limits.pdf),
+        ..pdf::Options::default()
+    };
+    let limits = convert::table_limits(&setup.limits);
+    let (mut tables, mut cells, mut bytes) =
+        (limits.tables, limits.cells, limits.file.output_bytes);
+    let mut summary = Summary::default();
+    let full = Cell::new(false);
+    let result = pdf::extract(&pdf_reader()?, &job.file, &options, &job.cancel, |page| {
+        if full.get() {
+            return;
+        }
+        summary.incomplete += u64::from(page.problem.is_some());
+        for (number, table) in (1..).zip(page.tables) {
+            let all = || table.rows.iter().flatten();
+            let own_cells = all().count();
+            let own_bytes: usize = all().map(String::len).sum();
+            if tables == 0 || own_cells > cells || own_bytes > bytes {
+                full.set(true);
+                // The only way to stop the reader early.
+                job.cancel.store(true, Ordering::Relaxed);
+                return;
+            }
+            tables -= 1;
+            cells -= own_cells;
+            bytes -= own_bytes;
+            summary.truncated |= push_table(convert::pdf_table(table, page.number, number), out);
+        }
+        out.send();
+    });
+    // What came before a time limit is good.
+    let ended = matches!(
+        result,
+        Err(pdf::Failure::TooManyPages | pdf::Failure::TimeLimit)
+    );
+    summary.truncated |= full.get() || ended;
+    match result {
+        Err(failure) if !full.get() && !ended => Err(convert::failure(failure)),
+        _ => Ok(summary),
+    }
 }
 
 /// Sends the text of a document only once all of it was read, so that nothing has to be taken back.
@@ -379,6 +434,7 @@ fn read_pdf(setup: &Setup, job: &Job, picture: bool, out: &mut Out) -> Result<Su
     let options = pdf::Options {
         ocr: setup.ocr.clone().map(convert::ocr),
         picture,
+        tables: false,
         limits: convert::pdf_limits(&setup.limits.pdf),
     };
     let mut left = setup.limits.output_bytes;

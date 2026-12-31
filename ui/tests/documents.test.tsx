@@ -58,6 +58,17 @@ test("a file without tables, or with a fault, says so", async () => {
   await screen.findByText("Damaged, or not a complete document.");
 });
 
+test("a doubtful table from a PDF says so before it is saved", async () => {
+  const { core, user } = await open();
+  const [table] = core.tables.tables;
+  if (table) core.tables = { problem: null, complete: false, tables: [{ ...table, place: "Page 3, table 1", doubt: "gaps" }] };
+  await user.keyboard("{Control>}k{/Control}Invoice-tracker.xlsx");
+  await user.click(await screen.findByRole("button", { name: "Show tables" }));
+  await screen.findByText(/no lines between its columns.*Compare it with the PDF/);
+  screen.getByText(/Some tables of this file may be missing/);
+  await expectAccessible();
+});
+
 test("chosen items of a ZIP are extracted only after the plan is approved", async () => {
   const { core, user } = await open();
   await user.keyboard("{Control>}k{/Control}invoices-2024.zip");

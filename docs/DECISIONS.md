@@ -236,3 +236,13 @@ Chosen while building, 1 January 2027. Anurag said not to wait for him.
 - **What that means:** Names, sizes and dates can be seen. Files in a RAR cannot be searched or taken out; the person's own program does that. If the names are encrypted, Nearfold says so.
 - **Checked against:** The list that another open source program (rarfile 4.5) gives for its own 60 test files. All names, sizes, folders, links and passwords agreed; dates in old files can be one second off, because they are stored in steps of two.
 - **Cost:** `crc32fast` for the checksums, which the ZIP package used already.
+
+## D-23 Tables in PDFs (DOC-08)
+
+Chosen while building, 1 January 2027.
+
+- **How:** The PDF engine that reads the text already (`pdf_oxide`) finds the tables, page by page, in the same locked-down program. Nothing was added.
+- **Saying when it is not sure:** A PDF holds letters at places, not tables. A table counts as exact only when lines or boxes stand between its columns, every row has the same columns and all of the text there found a cell. Any other is shown with a note, and the CSV file has the note too.
+- **The author's marks are not used:** Tagged PDFs say where their tables are, but the engine then dropped blank cells, which moved the next ones to the left. Measured on a page printed by Chromium.
+- **A table over several pages** is one table for each page, so that the page in the source is right.
+- **Measured:** 15 made-up pages, each with and without marks. All with lines were exact. All without lines had the right cells except a table of contents, and were marked. Prose, lists, columns and letters gave no table. About 20 to 60 ms a page.

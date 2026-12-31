@@ -48,7 +48,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
   kept, and speech models are downloaded only when you agree. Not tried with a real microphone yet.
 - Find projects among your code, with their settings files, and search functions, types and comments in Rust, TypeScript,
   JavaScript and Python. With a model, have a project explained. Code is never run.
-- Show the tables of Word, Excel and CSV files and save one as CSV. Search the text of documents inside ZIP
+- Show the tables of Word, Excel, CSV and PDF files and save one as CSV. Search the text of documents inside ZIP
   files, and extract a ZIP file into a new folder after seeing the plan.
 - See likely versions of a document, with the reason for each, and the names, dates and amounts in your documents,
   always with the line they come from. A timeline, reminders you make yourself, and checks of your documents

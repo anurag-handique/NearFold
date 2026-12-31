@@ -8,6 +8,12 @@ import { Dialog } from "../../shared/Dialog";
 import { formatCount } from "../../shared/format";
 import { skipReason } from "../scan-text";
 
+const DOUBTS: Record<NonNullable<TableView["doubt"]>, string> = {
+  gaps: "This table has no lines between its columns, so they were worked out from the gaps. Compare it with the PDF. The CSV file says this too.",
+  uneven: "This table could not be read reliably: cells may be missing or in the wrong place. Compare it with the PDF. The CSV file says this too.",
+  letters: "The PDF does not say what some letters of this table are. Compare it with the PDF. The CSV file says this too.",
+};
+
 /** The tables of one document, read again when this opens. */
 export function Tables({ file, onClose }: { file: FileRow; onClose(): void }) {
   const { store } = useApp();
@@ -47,7 +53,11 @@ export function Tables({ file, onClose }: { file: FileRow; onClose(): void }) {
       ) : !found ? (
         <output className="muted">Looking for tables…</output>
       ) : !table ? (
-        <Message icon={TableIcon} title="No tables found" text="Tables that are only a picture, or lines set apart with spaces, are not found." />
+        <Message
+          icon={TableIcon}
+          title="No tables found"
+          text={`${found.complete ? "" : "Some pages are pictures or could not be read, and tables there are not found. "}Tables that are only a picture, or lines set apart with spaces, are not found.`}
+        />
       ) : (
         <>
           {found.tables.length > 1 ? (
@@ -61,6 +71,12 @@ export function Tables({ file, onClose }: { file: FileRow; onClose(): void }) {
             <p className="muted">{table.place}</p>
           )}
           <Cells table={table} />
+          {table.doubt && (
+            <p className="small with-icon">
+              <TriangleAlert className="icon" aria-hidden />
+              {DOUBTS[table.doubt]}
+            </p>
+          )}
           <p className="small muted">{`${notes(table)}${found.complete ? "" : " Some tables of this file may be missing."}`}</p>
         </>
       )}
