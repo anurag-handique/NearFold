@@ -2364,6 +2364,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-export"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-extract-office"
 version = "0.1.0"
 dependencies = [
@@ -2476,11 +2487,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-reports"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "nearfold-export",
+ "quick-xml 0.43.0",
+ "rusqlite",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-rules"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "nearfold-storage-insights"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]
