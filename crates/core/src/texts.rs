@@ -13,6 +13,7 @@ use crate::platform;
 use crate::search::{self, Binds};
 use crate::settings;
 use crate::similar;
+use crate::tables::TablePart;
 use crate::types::{
     ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
     SearchQuery, TextPage, TextPart, TextSummary,
@@ -80,6 +81,21 @@ pub trait DocumentReader: Send + Sync {
         _file: &File,
         _cancel: &AtomicBool,
         _sink: &mut dyn FnMut(ArchiveItem),
+    ) -> std::result::Result<bool, &'static str> {
+        Err(NOT_AVAILABLE)
+    }
+    /// Whether tables can be found in files with this name.
+    fn has_tables(&self, _name: &str) -> bool {
+        false
+    }
+    /// Hands over every table of a document in order, each followed by its rows. Answers as `read` does. Can
+    /// be asked while a document is read.
+    fn tables(
+        &self,
+        _file: &File,
+        _name: &str,
+        _cancel: &AtomicBool,
+        _sink: &mut dyn FnMut(TablePart),
     ) -> std::result::Result<bool, &'static str> {
         Err(NOT_AVAILABLE)
     }
@@ -320,7 +336,7 @@ fn read_one(
 }
 
 /// Without control characters, which mean nothing in text and could hide something.
-fn clean(text: &str) -> String {
+pub fn clean(text: &str) -> String {
     text.chars()
         .filter(|letter| !letter.is_control() || matches!(letter, '\n' | '\t'))
         .collect()

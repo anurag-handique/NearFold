@@ -208,6 +208,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
             copies: 0,
             text: None,
             archive: false,
+            tables: false,
             groups: Vec::new(),
             bookmarked: false,
             note: None,

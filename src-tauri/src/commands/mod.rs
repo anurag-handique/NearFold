@@ -1,6 +1,8 @@
 //! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
+pub mod documents;
+
 use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView};
 use crate::hardware::ThisPc;
 use nearfold_core::{

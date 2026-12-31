@@ -49,9 +49,10 @@ import type {
   TextPage,
   TextSummary,
 } from "./types";
+import { documentsCore, type DocumentsCore } from "./documents";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
-export type Core = {
+export type Core = DocumentsCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -236,6 +237,7 @@ export const tauriCore: Core = {
   exportData: (choices) => invoke("export_data", { choices }),
   cancelExport: () => invoke("cancel_export"),
   exportReport: (groupId, files, notes, format) => invoke("export_report", { groupId, files, notes, format }),
+  ...documentsCore,
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

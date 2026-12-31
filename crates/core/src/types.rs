@@ -257,6 +257,8 @@ pub struct FileDetails {
     pub text: Option<DocumentText>,
     /// What is inside it can be listed.
     pub archive: bool,
+    /// Tables can be looked for in it.
+    pub tables: bool,
     /// Its tags and collections. `files` is not counted here.
     pub groups: Vec<FileGroup>,
     pub bookmarked: bool,

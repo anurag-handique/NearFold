@@ -7,7 +7,7 @@
 //! this crate stores the text it finds. It never changes what is in a file. `organise` moves files to other
 //! folders, after the person approved each move; nothing else changes where files are. The only files it
 //! writes are its own index, journal, storage history and log, in the data folder it is given, and a file with
-//! settings, exported data or a report where the person asks for one. When the person asks to
+//! settings, exported data, a table or a report where the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
@@ -37,6 +37,7 @@ mod search;
 mod settings;
 mod similar;
 mod storage;
+mod tables;
 mod texts;
 mod transfer;
 mod types;
@@ -55,6 +56,7 @@ pub use opening::{Launcher, SystemLauncher};
 pub use platform::surroundings;
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
+pub use tables::{TableExport, TableList, TablePart, TableView};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
 pub use types::*;
 

@@ -517,6 +517,9 @@ impl Index {
         details.archive = self
             .documents()
             .is_some_and(|reader| reader.lists(&details.file.name));
+        details.tables = self
+            .documents()
+            .is_some_and(|reader| reader.has_tables(&details.file.name));
         Ok(details)
     }
 

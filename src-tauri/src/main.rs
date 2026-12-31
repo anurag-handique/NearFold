@@ -98,6 +98,8 @@ fn main() {
             commands::export_data,
             commands::cancel_export,
             commands::export_report,
+            commands::documents::list_tables,
+            commands::documents::export_table,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -229,7 +231,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 79);
+        assert_eq!(permissions.len(), 81);
         assert!(capability.get("remote").is_none());
     }
 

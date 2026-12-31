@@ -5,10 +5,12 @@ use nearfold_extract_office as office;
 use nearfold_extract_pdf as pdf;
 use nearfold_extract_worker::platform::{self, Input};
 use nearfold_extract_worker::protocol::{
-    Failure, Item, Kind, Part, Place, Reply, Request, Setup, Summary, VERSION, read_line,
-    write_line,
+    Bytes, Failure, Item, Kind, Name, Part, Place, Reply, Request, Rows, Setup, Summary, Task,
+    VERSION, read_line, write_line,
 };
 use nearfold_media_info as media;
+use nearfold_tables as tables;
+use nearfold_zip_read as zip;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufReader, Write};
@@ -20,7 +22,7 @@ use std::{env, panic, process, thread};
 
 /// Deeply nested files use a lot of stack. Running out ends the process, so be generous.
 const STACK: usize = 64 << 20;
-/// Requests are short: the longest holds a few paths.
+/// Requests are short: the longest holds the numbers of the items to unpack.
 const LONGEST: u64 = 1 << 20;
 /// Items are sent together once they are about this large.
 const BATCH: usize = 64 << 10;
@@ -29,7 +31,7 @@ const ITEM: usize = 200;
 
 struct Job {
     id: u64,
-    kind: Kind,
+    task: Task,
     file: File,
     cancel: Arc<AtomicBool>,
 }
@@ -60,7 +62,7 @@ pub fn run(limit_memory: impl Fn(usize) -> bool) {
         while let Some(request) = read_line(&mut input, LONGEST) {
             let mut current = current.lock().unwrap_or_else(PoisonError::into_inner);
             match request {
-                Request::Extract { id, kind, file } => {
+                Request::Extract { id, task, file } => {
                     let Some(file) = input.get_mut().take_file(file) else {
                         break;
                     };
@@ -68,7 +70,7 @@ pub fn run(limit_memory: impl Fn(usize) -> bool) {
                     *current = (id, Arc::clone(&cancel));
                     let job = Job {
                         id,
-                        kind,
+                        task,
                         file,
                         cancel,
                     };
@@ -131,11 +133,15 @@ fn serve(setup: &Setup, job: &Job) {
         bytes: 0,
         count: 0,
     };
-    let result = match job.kind {
-        Kind::Pdf | Kind::Picture => read_pdf(setup, job, &mut out),
-        Kind::Media => describe(setup, job, &mut out),
-        Kind::Zip => list_zip(setup, job, &mut out),
-        kind => read_office(setup, job, kind, &mut out),
+    let result = match &job.task {
+        Task::Read(Kind::Pdf) => read_pdf(setup, job, false, &mut out),
+        Task::Read(Kind::Picture) => read_pdf(setup, job, true, &mut out),
+        Task::Read(Kind::Media) => describe(setup, job, &mut out),
+        Task::Read(Kind::Zip) => list_zip(setup, job, &mut out),
+        &Task::Read(kind) => read_office(setup, job, kind, &mut out),
+        &Task::Tables(kind) => read_tables(setup, job, kind, &mut out),
+        Task::ZipDocuments => read_zip(setup, job, &mut out),
+        Task::ZipItems { numbers, bytes } => unpack(setup, job, numbers, *bytes, &mut out),
     };
     out.send();
     say(&match result {
@@ -165,8 +171,11 @@ impl Out<'_> {
             + match &item {
                 Item::Text(part) => part.text.len(),
                 Item::Entry(entry) => entry.name.0.len(),
-                // At most a few KB, and there is only one.
-                Item::Media(_) => 0,
+                Item::Rows(rows) => rows.size().1,
+                Item::Bytes { bytes, .. } => bytes.0.len(),
+                Item::Inside(name) => name.0.len(),
+                // At most a few KB.
+                Item::Media(_) | Item::Table(_) | Item::ItemEnd { .. } => 0,
             };
         self.items.push(item);
         self.count += 1;
@@ -244,10 +253,124 @@ fn list_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure>
     Ok(Summary::default())
 }
 
-fn read_pdf(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
+/// The most text in one row of a table. No program shows more, and a message must not grow without end.
+const ROW: usize = 1 << 20;
+
+fn read_tables(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Summary, Failure> {
+    let kind = convert::office_kind(kind).ok_or(Failure::Internal)?;
+    let limits = convert::table_limits(&setup.limits);
+    let cancelled = || job.cancel.load(Ordering::Relaxed);
+    let mut cut = false;
+    let summary = tables::read(&job.file, kind, &limits, &cancelled, &mut |mut table| {
+        let size = |row: &Vec<String>| row.iter().map(String::len).sum::<usize>();
+        if let Some(long) = table.rows.iter().position(|row| size(row) > ROW) {
+            table.rows.truncate(long);
+            table.truncated = true;
+            cut = true;
+        }
+        out.push(Item::Table(convert::table(&table)));
+        let mut rows = Vec::new();
+        let mut bytes = 0;
+        for row in table.rows {
+            bytes += size(&row) + row.len() * 3;
+            rows.push(row);
+            if bytes >= BATCH {
+                bytes = 0;
+                out.push(Item::Rows(Rows(std::mem::take(&mut rows))));
+            }
+        }
+        if !rows.is_empty() {
+            out.push(Item::Rows(Rows(rows)));
+        }
+    })
+    .map_err(convert::reason)?;
+    Ok(Summary {
+        items: 0,
+        truncated: summary.truncated || cut,
+        incomplete: summary.skipped,
+        encoding: None,
+        encoding_guessed: summary.encoding_guessed,
+        replaced: summary.replaced,
+    })
+}
+
+/// Sends the text of a document only once all of it was read, so that nothing has to be taken back.
+fn read_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
+    let limits = convert::zip_limits(&setup.limits);
+    let cancelled = || job.cancel.load(Ordering::Relaxed);
+    let mut summary = Summary::default();
+    let mut current = Vec::new();
+    let report = zip::read_documents(
+        &job.file,
+        &limits,
+        &cancelled,
+        &zip::by_name,
+        &mut |event| match event {
+            zip::Event::Start { entry, .. } => {
+                current = vec![Item::Inside(Name(entry.name.clone()))];
+            }
+            zip::Event::Text(part) => current.push(Item::Text(Part {
+                place: convert::place(part.place),
+                text: part.text.to_owned(),
+            })),
+            zip::Event::Bytes(_) => {}
+            zip::Event::End(result) => {
+                let read = std::mem::take(&mut current);
+                if let Ok(found) = result {
+                    if let Some(found) = found {
+                        summary.truncated |= found.truncated;
+                        summary.incomplete += found.skipped;
+                    }
+                    read.into_iter().for_each(|item| out.push(item));
+                }
+            }
+        },
+    )
+    .map_err(convert::reason)?;
+    summary.truncated |= report.stopped.is_some();
+    summary.incomplete += report.failed;
+    Ok(summary)
+}
+
+fn unpack(
+    setup: &Setup,
+    job: &Job,
+    numbers: &[usize],
+    bytes: u64,
+    out: &mut Out,
+) -> Result<Summary, Failure> {
+    let limits = zip::UnpackLimits {
+        list: convert::office_limits(&setup.limits),
+        bytes,
+        time: setup.limits.unpack_time,
+    };
+    let cancelled = || job.cancel.load(Ordering::Relaxed);
+    zip::stream(
+        &job.file,
+        numbers,
+        &limits,
+        &cancelled,
+        &mut |number, piece| {
+            out.push(match piece {
+                zip::Piece::Bytes(bytes) => Item::Bytes {
+                    number,
+                    bytes: Bytes(bytes.to_vec()),
+                },
+                zip::Piece::End(result) => Item::ItemEnd {
+                    number,
+                    failure: result.err().map(convert::reason),
+                },
+            });
+        },
+    )
+    .map_err(convert::reason)?;
+    Ok(Summary::default())
+}
+
+fn read_pdf(setup: &Setup, job: &Job, picture: bool, out: &mut Out) -> Result<Summary, Failure> {
     let options = pdf::Options {
         ocr: setup.ocr.clone().map(convert::ocr),
-        picture: job.kind == Kind::Picture,
+        picture,
         limits: convert::pdf_limits(&setup.limits.pdf),
     };
     let mut left = setup.limits.output_bytes;

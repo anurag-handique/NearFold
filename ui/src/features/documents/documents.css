@@ -1,0 +1,25 @@
+/* Tables, ZIP files, versions and links between documents */
+
+.table-cells {
+  max-height: 50vh;
+  margin-block: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: auto;
+}
+
+.table-cells table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-cells td {
+  max-width: 20rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-block-start: 0;
+  border-inline-start: 0;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  white-space: pre-wrap;
+}

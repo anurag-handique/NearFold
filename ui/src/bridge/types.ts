@@ -168,6 +168,8 @@ export type FileDetails = FileRow & {
   text: { problem: string | null; partial: boolean } | null;
   /** What is inside it can be listed. */
   archive: boolean;
+  /** Tables can be looked for in it. */
+  tables: boolean;
   /** Its tags and collections. Their files are not counted here. */
   groups: FileGroup[];
   bookmarked: boolean;

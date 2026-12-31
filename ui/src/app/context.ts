@@ -23,7 +23,8 @@ export type DialogName =
   | { name: "removeModel"; model: AiModel }
   | { name: "resetSettings" }
   | { name: "deleteIndex" }
-  | { name: "rebuildIndex" };
+  | { name: "rebuildIndex" }
+  | { name: "tables"; file: FileRow };
 
 export type AppContext = {
   store: Store;

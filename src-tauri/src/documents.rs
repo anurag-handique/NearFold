@@ -2,12 +2,13 @@
 //! translates between the two; nothing in the app itself ever parses a document.
 
 use nearfold_core::{
-    ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind,
+    ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind, TablePart,
 };
 use nearfold_extract_worker::protocol::{
-    self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits,
+    self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
 };
 use nearfold_extract_worker::{Extractor, kind_of};
+use nearfold_tables::{Place as TablePlace, Table};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -217,6 +218,67 @@ impl DocumentReader for Worker {
             })
             .map(|summary| !summary.truncated)
             .map_err(code)
+    }
+
+    fn has_tables(&self, name: &str) -> bool {
+        // The older formats have no reader for tables.
+        let old = |ending: &str| {
+            ["doc", "dot", "xls", "xlt"]
+                .iter()
+                .any(|old| ending.eq_ignore_ascii_case(old))
+        };
+        matches!(kind_of(name), Some(Kind::Word | Kind::Excel | Kind::Csv))
+            && name
+                .rsplit_once('.')
+                .is_some_and(|(_, ending)| !old(ending))
+    }
+
+    /// Like `list`, in a process of its own.
+    fn tables(
+        &self,
+        file: &File,
+        name: &str,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(TablePart),
+    ) -> Result<bool, &'static str> {
+        let kind = kind_of(name).ok_or(Failure::Unsupported.code())?;
+        Extractor::new(self.program.clone(), Limits::default(), None)
+            .run(file, &Task::Tables(kind), cancel, |item| match item {
+                Item::Table(table) => sink(TablePart::Start(empty_table(table))),
+                Item::Rows(rows) => sink(TablePart::Rows(rows.0)),
+                _ => {}
+            })
+            .map(|summary| !summary.truncated && summary.incomplete == 0)
+            .map_err(code)
+    }
+}
+
+fn empty_table(from: worker::Table) -> Table {
+    use worker::TablePlace as From;
+    Table {
+        place: match from.place {
+            From::Rows { first, last } => TablePlace::Rows { first, last },
+            From::Sheet { sheet, range, name } => TablePlace::Sheet {
+                sheet: sheet.0,
+                range,
+                name: name.map(|name| name.0),
+            },
+            From::Document {
+                number,
+                paragraph,
+                after,
+            } => TablePlace::Document {
+                number,
+                paragraph,
+                after: after.map(|name| name.0),
+            },
+        },
+        columns: from.columns,
+        rows: Vec::new(),
+        merged: from.merged,
+        nested: from.nested,
+        uncalculated: from.uncalculated,
+        truncated: from.truncated,
     }
 }
 
@@ -668,6 +730,63 @@ mod tests {
         }
         found.sort();
         found
+    }
+
+    fn id_of(engine: &Engine, name: &str) -> i64 {
+        let rows = indexed(engine);
+        rows.iter().find(|row| row.name == name).unwrap().id
+    }
+
+    /// Tables through the real worker, to a CSV file.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn real_tables_are_shown_and_saved() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("costs.csv"), "Region,Sum\n=1+1,\"4,12,000\"\n").unwrap();
+        let sheet = nearfold_hostile_corpus::all()
+            .into_iter()
+            .find(|file| file.path == "office/ordinary.xlsx")
+            .unwrap();
+        fs::write(folder.join("sheet.xlsx"), sheet.bytes).unwrap();
+        fs::write(folder.join("broken.docx"), "PK\x03\x04").unwrap();
+        fs::write(folder.join("notes.txt"), "a,b").unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Texts);
+        let id = id_of(&engine, "costs.csv");
+        assert!(engine.with(|index| index.get_file(id)).unwrap().tables);
+        let list = engine.list_tables(id).unwrap();
+        assert_eq!(
+            (list.problem, list.complete, list.tables.len()),
+            (None, true, 1)
+        );
+        let table = &list.tables[0];
+        assert_eq!((table.rows, table.columns), (2, 2));
+        assert_eq!(table.place, "Rows 1 to 2");
+        assert_eq!(table.start[0], ["Region", "Sum"]);
+
+        let name = engine.table_file_name(id, 1).unwrap();
+        assert_eq!(name, "costs table 1.csv");
+        let target = temp.path().join(name);
+        assert_eq!(engine.export_table(id, 1, &target).unwrap().guarded, 1);
+        let saved = fs::read_to_string(&target).unwrap();
+        assert!(
+            saved.starts_with("\u{feff}Region,Sum\r\n'=1+1,\"4,12,000\"\r\n"),
+            "{saved}"
+        );
+        assert!(saved.contains("Source,costs.csv,"));
+        let sheet = engine.list_tables(id_of(&engine, "sheet.xlsx")).unwrap();
+        assert!(sheet.tables[0].place.starts_with("Sheet \""));
+        // Neither a table that is not there nor a place in Nearfold's own folder.
+        let other = temp.path().join("other.csv");
+        assert!(engine.export_table(id, 2, &other).is_err() && !other.exists());
+        let own = temp.path().join("data").join("t.csv");
+        assert!(engine.export_table(id, 1, &own).is_err() && !own.exists());
+
+        let broken = engine.list_tables(id_of(&engine, "broken.docx")).unwrap();
+        assert!(broken.problem.is_some() && broken.tables.is_empty());
+        assert!(engine.list_tables(id_of(&engine, "notes.txt")).is_err());
     }
 
     /// Pictures of pages, in English, in Hindi, and one that lies on its side.

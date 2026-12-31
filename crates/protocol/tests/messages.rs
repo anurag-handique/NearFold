@@ -48,7 +48,31 @@ fn items() -> Vec<Item> {
                 text: SECRET.to_owned(),
             })
         })
-        .chain([Item::Entry(entry)])
+        .chain([
+            Item::Entry(entry),
+            Item::Inside(name()),
+            Item::Table(Table {
+                place: TablePlace::Sheet {
+                    sheet: name(),
+                    range: "A1:B2".into(),
+                    name: Some(name()),
+                },
+                columns: 2,
+                merged: true,
+                nested: false,
+                uncalculated: 1,
+                truncated: false,
+            }),
+            Item::Rows(Rows(vec![vec![SECRET.to_owned(), String::new()]])),
+            Item::Bytes {
+                number: 3,
+                bytes: Bytes(SECRET.as_bytes().to_vec()),
+            },
+            Item::ItemEnd {
+                number: 3,
+                failure: Some(Failure::Damaged),
+            },
+        ])
         .collect()
 }
 

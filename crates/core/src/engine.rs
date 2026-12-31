@@ -62,6 +62,8 @@ pub struct Engine {
     draft: Mutex<(i64, Option<Draft>)>,
     /// How to stop the export that runs.
     export: Mutex<Option<Arc<Stop>>>,
+    /// Held while the tables of a file are read, so that asking twice does not read it twice at once.
+    pub(crate) tables: Mutex<()>,
 }
 
 impl Engine {
@@ -96,6 +98,7 @@ impl Engine {
             archive: Mutex::new(None),
             draft: Mutex::new((0, None)),
             export: Mutex::new(None),
+            tables: Mutex::new(()),
         })
     }
 
@@ -109,6 +112,11 @@ impl Engine {
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) =
             Err(Error::new(ErrorCode::Unavailable, "Nearfold is closing."));
+    }
+
+    /// Nearfold's own folder.
+    pub(crate) fn data(&self) -> &Path {
+        &self.data
     }
 
     fn open_index(&self) -> Result<Index> {

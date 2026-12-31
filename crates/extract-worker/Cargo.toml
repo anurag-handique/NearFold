@@ -13,6 +13,8 @@ nearfold-extract-office = { path = "../extract-office" }
 nearfold-extract-pdf = { path = "../extract-pdf" }
 nearfold-media-info = { path = "../media-info" }
 nearfold-protocol = { path = "../protocol" }
+nearfold-tables = { path = "../tables" }
+nearfold-zip-read = { path = "../zip-read" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1.1.7", features = ["net", "process"] }
@@ -28,6 +30,7 @@ windows-sys = { version = "0.101.0", features = [
 
 [dev-dependencies]
 tempfile = "3"
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
 
 # No tests inside these. An empty test program would still hold the whole PDF engine, about 500 MB.
 [lib]

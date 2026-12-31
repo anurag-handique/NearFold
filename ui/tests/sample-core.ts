@@ -40,6 +40,7 @@ import type {
 } from "../src/bridge/types";
 import { highlight } from "../src/shared/highlight";
 import { SETTINGS } from "../src/shared/settings";
+import { SampleDocuments } from "./sample-documents";
 
 /**
  * A stand-in for the Rust core, with made-up files. For tests and the development page only: the app
@@ -106,7 +107,7 @@ function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
   return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
 }
 
-export class SampleCore implements Core {
+export class SampleCore extends SampleDocuments implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
   changesPage = 50;
@@ -134,6 +135,7 @@ export class SampleCore implements Core {
   rebuilt = { rulesKept: true };
 
   constructor({ folders = [], files = 40, settings, speed = 40, scanned = true, now = Date.now() }: SampleOptions = {}) {
+    super();
     this.settings = { ...(settings ?? allSettings()) };
     this.#filesPerRoot = files;
     this.#speed = speed;
@@ -417,6 +419,7 @@ export class SampleCore implements Core {
         copies: 0,
         text: null,
         archive: extension === "zip",
+        tables: extension === "xlsx" || extension === "docx",
         groups: [],
         bookmarked: false,
         note: null,

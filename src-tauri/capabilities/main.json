@@ -82,6 +82,8 @@
     "allow-list-suggestion-items",
     "allow-export-data",
     "allow-cancel-export",
-    "allow-export-report"
+    "allow-export-report",
+    "allow-list-tables",
+    "allow-export-table"
   ]
 }

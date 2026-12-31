@@ -9,8 +9,9 @@
 //! - The name in front of an item's data must match the one in the directory.
 //! - Nothing inside is run, and links are never created or followed.
 //!
-//! [`read_documents`] belongs in the separate process that reads documents. [`plan`] and [`unpack`]
-//! need to reach the person's folder, and belong behind the approval.
+//! [`read_documents`] and [`stream`] belong in the separate process that reads documents. [`plan_listed`] and
+//! [`Writer`] need to reach the person's folder, and belong behind the approval. [`plan`] and [`unpack`] do
+//! both in one process.
 
 mod item;
 mod platform;
@@ -31,5 +32,6 @@ mod types {
 pub use platform::Mark;
 pub use read::{Event, Pick, ReadLimits, ReadReport, by_name, read_documents};
 pub use unpack::{
-    Error, Failure, Plan, Planned, Problem, UnpackLimits, UnpackReport, plan, unpack,
+    Error, Failure, Piece, Plan, Planned, Problem, Start, UnpackLimits, UnpackReport, Writer, plan,
+    plan_listed, stream, unpack,
 };

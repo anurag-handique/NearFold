@@ -4,9 +4,11 @@ use nearfold_extract_office as office;
 use nearfold_extract_pdf as pdf;
 use nearfold_extract_worker::protocol::{
     Audio, Failure, Kind, Limits, Media, Modified, Name, NoteKind, Ocr, PageProblem, PdfLimits,
-    Place, Video, ZipEntry,
+    Place, Table, TablePlace, Video, ZipEntry,
 };
 use nearfold_media_info as media;
+use nearfold_tables as tables;
+use nearfold_zip_read as zip;
 
 pub fn office_kind(kind: Kind) -> Option<office::Kind> {
     Some(match kind {
@@ -29,6 +31,62 @@ pub fn office_limits(limits: &Limits) -> office::Limits {
         unpacked_bytes: limits.unpacked_bytes,
         output_bytes: limits.output_bytes,
         zip_entries: limits.zip_entries,
+    }
+}
+
+pub fn table_limits(limits: &Limits) -> tables::Limits {
+    tables::Limits {
+        file: office_limits(limits),
+        cells: limits.cells,
+        tables: limits.tables,
+    }
+}
+
+pub fn zip_limits(limits: &Limits) -> zip::ReadLimits {
+    let usual = zip::ReadLimits::default();
+    zip::ReadLimits {
+        document: office::Limits {
+            unpacked_bytes: limits.unpacked_bytes.min(usual.document.unpacked_bytes),
+            ..office_limits(limits)
+        },
+        unpacked_bytes: limits.unpacked_bytes,
+        output_bytes: limits.output_bytes,
+        time: limits.zip_time,
+        ..usual
+    }
+}
+
+/// Everything but the cells.
+pub fn table(table: &tables::Table) -> Table {
+    use tables::Place as From;
+    let name = |name: &Option<String>| name.clone().map(Name);
+    Table {
+        place: match &table.place {
+            &From::Rows { first, last } => TablePlace::Rows { first, last },
+            From::Sheet {
+                sheet,
+                range,
+                name: own,
+            } => TablePlace::Sheet {
+                sheet: Name(sheet.clone()),
+                range: range.clone(),
+                name: name(own),
+            },
+            From::Document {
+                number,
+                paragraph,
+                after,
+            } => TablePlace::Document {
+                number: *number,
+                paragraph: *paragraph,
+                after: name(after),
+            },
+        },
+        columns: table.columns,
+        merged: table.merged,
+        nested: table.nested,
+        uncalculated: table.uncalculated,
+        truncated: table.truncated,
     }
 }
 

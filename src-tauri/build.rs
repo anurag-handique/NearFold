@@ -80,6 +80,8 @@ fn main() {
         "export_data",
         "cancel_export",
         "export_report",
+        "list_tables",
+        "export_table",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");
