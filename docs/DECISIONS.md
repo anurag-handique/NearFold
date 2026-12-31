@@ -129,6 +129,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** whisper.cpp is MIT; its models are extra downloads.
 - **Recommendation:** Leave for stage 6.
 - **Needed by:** Stage 5.
+- **Decided:** Not part of the first release. The owner asked for it on 1 January 2027, and it is built (D-26).
 
 ## D-12 Database encryption
 
@@ -145,6 +146,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** notify is CC0-1.0, which grants no patent rights.
 - **Recommendation:** Off.
 - **Needed by:** Stage 6.
+- **Built:** Off, and switched on for each folder. `notify` is not used.
 
 ## D-14 macOS
 
