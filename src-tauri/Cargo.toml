@@ -8,7 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-# Moving files. Off until the owner has reviewed it; see docs/FEATURES.md, ORG-01 to ORG-04.
+default = ["organise"]
+# Moving files after approval; see docs/FEATURES.md, ORG-01 to ORG-04. A build without it shows nothing about it.
 organise = []
 # For reviewing it: the app keeps everything beside its program and can only use its folder of made-up files.
 organise-trial = ["organise"]

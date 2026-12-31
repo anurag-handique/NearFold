@@ -11,8 +11,8 @@ Status, 31 December 2026:
   the locked-down process for the model, the search by meaning, the finder of dates and amounts, the test questions,
   the check of answers, and the part that asks and summarises are built as separate parts, and nothing in the app uses them: there is no assistant yet.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
-  documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is built
-  and approved by the owner, and is switched on after the last tests. Tables, reading inside ZIP files, versions of
+  documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is switched
+  on: it moves the files of one folder after approval, on one drive, and can undo it. Tables, reading inside ZIP files, versions of
   a document and suggestions are built as separate parts that the app does not use yet.
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Links between documents, rules and watched folders are built as separate parts that the app does not use yet.
