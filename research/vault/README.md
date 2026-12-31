@@ -1,7 +1,9 @@
 # Encrypted vault (ADV-05): safety plan, before any code
 
 Written 31 December 2026. A proposal: nothing here is built or tested. Facts about packages and Windows come from the
-pages linked, read on that day; the rest is design judgement. This is not a security audit.
+pages linked, read on that day; the rest is design judgement. This is not a security audit. Package claims were checked
+again later that day (see "What was checked again"). The owner's decisions are D-17 in
+[DECISIONS.md](../../docs/DECISIONS.md).
 
 ## The short version
 
@@ -104,7 +106,9 @@ Moving a file into a vault does **not** remove every trace of it. Likely places:
 
 So: **do not offer "secure delete" and do not promise it.** Say in the approval dialog that other copies may exist,
 and name these. For real protection of what was already on the disk, advise full-disk encryption (BitLocker or device
-encryption; LUKS on Linux). Refuse to take files from a synced folder without a second warning, because the service
+encryption; LUKS on Linux). Windows Home has no BitLocker. It has
+[device encryption](https://support.microsoft.com/en-us/windows/0c453637-bc88-5f74-5105-741561aae838) on supported
+hardware only, which turns itself on with a Microsoft or work account and not with a local one. Refuse to take files from a synced folder without a second warning, because the service
 already has them.
 
 **Opening a file in the vault** needs plain text somewhere. Handing it to another program leaves temporary files that
@@ -124,11 +128,11 @@ in memory.
 
 | Package | For | Licence | Notes |
 |---|---|---|---|
-| [argon2](https://github.com/RustCrypto/password-hashes/tree/master/argon2) | Password to key | MIT or Apache-2.0 | No audit statement found |
-| [chacha20poly1305](https://github.com/RustCrypto/AEADs/blob/master/chacha20poly1305/README.md) | Encryption | MIT or Apache-2.0 | Its page reports one audit by NCC Group with no significant findings. Check that the version used is the audited line |
-| [aead-stream](https://docs.rs/aead-stream/latest) | Large files in pieces | MIT or Apache-2.0 | No audit statement found |
+| [argon2](https://github.com/RustCrypto/password-hashes/tree/master/argon2) | Password to key | MIT or Apache-2.0 | 0.6.0 (August 2026). No audit statement found |
+| [chacha20poly1305](https://github.com/RustCrypto/AEADs/blob/master/chacha20poly1305/README.md) | Encryption | MIT or Apache-2.0 | 0.11.0 (June 2026). One [NCC Group audit](https://www.nccgroup.com/research/public-report-rustcrypto-aesgcm-and-chacha20pluspoly1305-implementation-review/) with no significant findings, published February 2020, so **of much older code**. No audit of 0.11 found |
+| [aead-stream](https://docs.rs/aead-stream/latest) | Large files in pieces | MIT or Apache-2.0 | 0.6.0 (June 2026). No audit statement found |
 | zeroize, getrandom, blake3 | Wiping keys, random numbers, hashes | In the project's lock file already | zeroize cannot reach copies the system made |
-| [age](https://docs.rs/age/latest/age/) | A ready-made file format with password support | MIT or Apache-2.0 | Calls every version before 1.0 a testing release |
+| [age](https://docs.rs/age/latest/age/) | A ready-made file format with password support | MIT or Apache-2.0 | 0.13.0 (December 2026). Calls every version before 1.0 a testing release |
 | [libsodium](https://doc.libsodium.org) | A well-established C library with the same building blocks | ISC | ISC is not on `deny.toml`'s list; adds a C build |
 | [VeraCrypt](https://github.com/veracrypt/VeraCrypt) | A separate, finished encrypted-disk program | Apache-2.0 and TrueCrypt 3.0 | Not to be built in; the TrueCrypt licence needs review |
 | [Cryptomator](https://github.com/cryptomator/cryptomator) | A separate, finished vault program | GPL-3.0 | Cannot be linked into an MIT/Apache app |
@@ -136,6 +140,14 @@ in memory.
 **Proposed:** the three RustCrypto packages. They fit the licence list and need no C build. The weak point is not the
 cipher but our own format and crash handling, so have someone who knows cryptography read the design and code before
 it is released, and publish the format.
+
+## What was checked again
+
+31 December 2026. The versions above are from crates.io; each needs Rust 1.87 or older and the project asks for 1.95.
+The [RustSec database](https://github.com/rustsec/advisory-db) as of that day had no advisory for argon2,
+chacha20poly1305 or aead-stream, and one for age from 2024 with fixed versions. The licence files of cpal, Cryptomator,
+VeraCrypt and libsodium match the table and the voice note. Not checked again: the RFC 9106 settings and the Microsoft
+pages on ReplaceFileW, `cipher /w` and shadow copies.
 
 ## Before release
 
