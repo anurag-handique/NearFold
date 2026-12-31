@@ -3,7 +3,6 @@
 
 use crate::db;
 use crate::error::Result;
-use crate::file_rules;
 use crate::policy::{self, ExclusionKind};
 use crate::settings;
 use crate::types::RebuildResult;
@@ -17,8 +16,7 @@ const NEW: &str = "index-new.db";
 pub const FILES: &[&str] = &["index.db-wal", "index.db-shm", "index.db"];
 const NEW_FILES: &[&str] = &["index-new.db-wal", "index-new.db-shm", NEW];
 
-/// The last value says whether it was watched.
-type Folder = (i64, String, Option<String>, i64, bool);
+type Folder = (i64, String, Option<String>, i64);
 type Rule = (Option<i64>, String, String);
 /// Name, choices, whether it was limited to a folder, and that folder.
 type Search = (String, String, bool, Option<i64>);
@@ -50,6 +48,7 @@ struct Saved {
     /// Group, marked file and when it was added.
     links: (Vec<(i64, i64, i64)>, bool),
     notes: (Vec<Note>, bool),
+    private: (Vec<String>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -83,20 +82,8 @@ fn read(path: &Path) -> Result<Saved> {
     Ok(Saved {
         folders: rows(
             &old,
-            if version < 10 {
-                "SELECT id, path, volume_id, added_ns, 0 FROM scan_roots"
-            } else {
-                "SELECT id, path, volume_id, added_ns, watched FROM scan_roots"
-            },
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
-            },
+            "SELECT id, path, volume_id, added_ns FROM scan_roots",
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         ),
         rules: rows(
             &old,
@@ -151,6 +138,9 @@ fn read(path: &Path) -> Result<Saved> {
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
         }),
+        private: since(10, version, || {
+            rows(&old, "SELECT path FROM private_folders", |row| row.get(0))
+        }),
     })
 }
 
@@ -186,12 +176,12 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     let new = db::open(path)?;
     let transaction = new.unchecked_transaction()?;
     let (mut folders, mut rules_kept) = (0, saved.rules.1);
-    for (id, path, volume, added, watched) in &saved.folders.0 {
+    for (id, path, volume, added) in &saved.folders.0 {
         if *id > 0 && Path::new(path).is_absolute() && !path.contains('\0') {
             folders += transaction.execute(
-                "INSERT OR IGNORE INTO scan_roots (id, path, volume_id, added_ns, watched)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                (id, path, volume, added, watched),
+                "INSERT OR IGNORE INTO scan_roots (id, path, volume_id, added_ns)
+                 VALUES (?1, ?2, ?3, ?4)",
+                (id, path, volume, added),
             )?;
         }
     }
@@ -221,7 +211,16 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     }
     for (key, value) in &saved.settings.0 {
         settings::restore(&transaction, key, value)?;
-        file_rules::restore(&transaction, key, value)?;
+    }
+    for path in &saved.private.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO private_folders (path) VALUES (?1)",
+            [path],
+        )?;
+    }
+    if !saved.private.1 {
+        // Some may be missing, so nothing more is noted until the person switches it on again.
+        settings::set(&transaction, settings::REMEMBER_OPENED, "off")?;
     }
     for (name, search, in_folder, root) in &saved.searches.0 {
         // The folder's number is the same as before, if the folder was kept.
@@ -273,7 +272,7 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
         folders: folders as i64,
         folders_kept: saved.folders.1,
         rules_kept,
-        settings_kept: saved.settings.1,
+        settings_kept: saved.settings.1 && saved.private.1,
         library_kept: saved.searches.1
             && saved.groups.1
             && saved.marked.1

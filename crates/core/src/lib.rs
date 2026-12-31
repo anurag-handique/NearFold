@@ -20,7 +20,6 @@ mod empty;
 mod engine;
 mod error;
 mod export;
-mod file_rules;
 mod groups;
 mod index;
 mod insights;
@@ -55,7 +54,6 @@ pub use nearfold_storage_insights::{
     cleanup::{Kind as SuggestionKind, Suggestion},
     map::{Level as SpaceLevel, SpaceMap},
 };
-pub use nearfold_watch::Timing as WatchTiming;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
 pub use platform::{idle_seconds, surroundings};

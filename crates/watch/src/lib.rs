@@ -16,7 +16,7 @@ mod watcher;
 mod windows;
 
 pub use ignore::Ignore;
-pub use trail::{Answer, Evidence, Match, Now, clear, forget, tidy, where_is};
+pub use trail::{Answer, Evidence, Match, Now, TRAIL_SQL, clear, forget, tidy, where_is};
 pub use watcher::{Bell, CheckEnd, Ended, Report, Source, Status, Timing, Watcher};
 
 use std::path::Path;

@@ -41,8 +41,6 @@ const SCHEDULE_IDLE: &str = "scan.scheduleIdle";
 const SCHEDULE_BATTERY: &str = "scan.scheduleBattery";
 /// Whether it is remembered which files were opened from Nearfold.
 pub const REMEMBER_OPENED: &str = "privacy.rememberOpened";
-/// Whether it is remembered where files were before they moved or went away.
-pub const REMEMBER_MOVED: &str = "privacy.rememberMoved";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
 pub const NOTIFY_PROBLEMS: &str = "notify.problems";
 pub const NOTIFY_NAMES: &str = "notify.showNames";
@@ -89,8 +87,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (SCHEDULE_IDLE, &["off", "5", "15", "30", "60"]),
     (SCHEDULE_BATTERY, OFF),
     (REDACT_LOGS, ON),
-    (REMEMBER_OPENED, OFF),
-    (REMEMBER_MOVED, ON),
+    (REMEMBER_OPENED, ON),
     (MODE, &["balanced", "eco", "performance"]),
     (ECO_ON_BATTERY, ON),
     #[cfg(windows)]
@@ -164,7 +161,7 @@ fn time_of_day(text: &str) -> Option<u16> {
 fn frequency(value: &str) -> Option<Frequency> {
     let (kind, rest) = value.split_once(':').unwrap_or((value, ""));
     let frequency = match kind {
-        "off" if rest.is_empty() => Frequency::Off,
+        "off" if value == "off" => Frequency::Off,
         "hours" => {
             let hours = rest.parse::<u16>().ok()?;
             if hours.to_string() != rest {
@@ -398,7 +395,7 @@ mod tests {
         ] {
             assert!(!is_valid(SCHEDULE, bad), "{bad}");
         }
-        assert!(is_weaker(REMEMBER_OPENED, "on") && !is_weaker(REMEMBER_MOVED, "on"));
+        assert!(is_weaker(REMEMBER_OPENED, "on") && !is_weaker(REMEMBER_OPENED, "off"));
     }
 
     #[test]

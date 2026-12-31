@@ -33,7 +33,7 @@ The usual package, `notify`, is not used: its CC0 licence is not on our list. Wi
 
 ## Where did my file go?
 
-Migration 0010 of the core has the table and four triggers that fill it. A row is written when a scan
+`trail.sql` is a table and four triggers for the index, to be added as a migration. A row is written when a scan
 notices that a file moved, got a new name or is no longer listed. `where_is` searches the old names.
 
 | Answer | Meaning |

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// The skip rules. Always put Nearfold's own data folder in `folders`: a scan writes there, so without it
 /// every scan could lead to the next one.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct Ignore {
     /// Full paths, in the same form as the watched folder's.
     pub folders: Vec<PathBuf>,

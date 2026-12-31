@@ -190,7 +190,6 @@ impl Drop for Room<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
     Person,
-    Watch,
     Schedule,
 }
 
@@ -198,7 +197,6 @@ impl Origin {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Person => "person",
-            Self::Watch => "watch",
             Self::Schedule => "schedule",
         }
     }
@@ -245,7 +243,7 @@ impl Queue {
         )?;
         connection.execute_batch(
             "UPDATE scan_jobs SET state = 'interrupted' WHERE state = 'running';
-             -- Watching and the schedule decide anew what is needed.
+             -- The schedule decides anew what is needed.
              UPDATE scan_jobs SET state = 'interrupted'
                  WHERE origin <> 'person' AND state IN ('queued', 'paused');
              -- Files only move while the person is there, so what was left of a move does not go on by itself.
@@ -253,7 +251,7 @@ impl Queue {
                  WHERE kind = 'moves' AND state IN ('queued', 'paused');
              UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
         )?;
-        let (automatic, watcher) = Automatic::new(parts.clock, parts.idle, parts.watch_timing);
+        let automatic = Automatic::new(parts.clock, parts.idle);
         let shared = Arc::new(Shared {
             path,
             data,
@@ -280,7 +278,7 @@ impl Queue {
             automatic: Some(
                 std::thread::Builder::new()
                     .name("automatic".into())
-                    .spawn(move || automatic::run(&starter, watcher, &own))?,
+                    .spawn(move || automatic::run(&starter, &own))?,
             ),
             shared,
             worker: Some(
@@ -463,7 +461,7 @@ impl Shared {
                 let done = Ended::load(connection, job, started.elapsed()).ok();
                 if done.as_ref().is_some_and(Ended::is_finished_scan) {
                     self.record_history(connection);
-                    if let Err(error) = recent::after_scan(connection, &self.system) {
+                    if let Err(error) = recent::forget_hidden(connection, &self.system) {
                         self.log.write(Event::Failed { code: error.code });
                     }
                 }

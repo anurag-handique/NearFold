@@ -1,11 +1,11 @@
-//! Scans that start by themselves, recent files and former places. Only made-up files, in temporary folders.
+//! Scans at set times, and recent files. Only made-up files, in temporary folders.
 
 mod common;
 
 use common::*;
 use nearfold_core::{
-    AutomaticStatus, Engine, ExclusionKind, HeldScan, JobState, Launcher, Parts, RecentKind,
-    ScanJob, SystemFolders, Time, WatchState, WatchTiming, WhereNow,
+    AutomaticStatus, Engine, ExclusionKind, HeldScan, Launcher, Parts, RecentKind, ScanJob,
+    SystemFolders, Time,
 };
 use std::fs;
 use std::io;
@@ -55,17 +55,6 @@ fn with(parts: Parts) -> Setup {
     }
 }
 
-fn quick() -> Parts {
-    Parts {
-        watch_timing: Some(WatchTiming {
-            quiet: Duration::from_millis(50),
-            gap: Duration::from_millis(50),
-            ..WatchTiming::default()
-        }),
-        ..Parts::default()
-    }
-}
-
 /// A clock that only moves when told to, and a way to have the schedule look at it.
 fn clock() -> (Arc<AtomicI64>, Parts) {
     let now = std::time::SystemTime::now()
@@ -88,115 +77,6 @@ fn later(engine: &Engine, clock: &AtomicI64, seconds: i64) {
     // Any change of settings makes it look.
     set(engine, "appearance.theme", "dark");
     std::thread::sleep(Duration::from_millis(150));
-}
-
-#[test]
-fn a_watched_folder_is_scanned_when_it_changes_and_only_then() {
-    let setup = with(quick());
-    setup.write("one.txt", "1");
-    let root = setup.add();
-    assert!(!root.watched);
-    std::thread::sleep(Duration::from_millis(200));
-    assert!(jobs(&setup.engine).is_empty(), "nothing starts unasked");
-
-    let watched = setup
-        .engine
-        .with(|index| index.set_watched(root.id, true))
-        .unwrap();
-    assert!(watched.watched);
-    until("watching finds what is there", || {
-        (setup.names("one") == ["one.txt"]).then_some(())
-    });
-    until("it watches", || {
-        (status(&setup.engine).folders.first()?.state == WatchState::Watching).then_some(())
-    });
-    setup.write("two.txt", "2");
-    until("a new file is found", || {
-        (setup.names("two") == ["two.txt"]).then_some(())
-    });
-    // The index was written to all the time, beside the folder, and that must not start scans.
-    until("it is quiet", || {
-        jobs(&setup.engine)
-            .iter()
-            .all(|job| job.state == JobState::Completed)
-            .then_some(())
-    });
-    std::thread::sleep(Duration::from_millis(300));
-    let before = jobs(&setup.engine);
-    assert!(before.iter().all(|job| job.automatic));
-    std::thread::sleep(Duration::from_millis(700));
-    assert_eq!(
-        jobs(&setup.engine).len(),
-        before.len(),
-        "a scan led to a scan"
-    );
-
-    setup
-        .engine
-        .with(|index| index.set_watched(root.id, false))
-        .unwrap();
-    until("it stops", || {
-        status(&setup.engine).folders.is_empty().then_some(())
-    });
-    setup.write("three.txt", "3");
-    std::thread::sleep(Duration::from_millis(500));
-    assert!(setup.names("three").is_empty());
-}
-
-#[test]
-fn a_data_folder_inside_the_watched_one_starts_no_scans() {
-    let setup = with(quick());
-    setup.write("one.txt", "1");
-    // The approved folder holds the data folder too.
-    let root = setup
-        .engine
-        .with(|index| index.add_root(setup.temp.path()))
-        .unwrap();
-    setup
-        .engine
-        .with(|index| index.set_watched(root.id, true))
-        .unwrap();
-    until("found", || (setup.names("one").len() == 1).then_some(()));
-    std::thread::sleep(Duration::from_millis(500));
-    let before = jobs(&setup.engine).len();
-    std::thread::sleep(Duration::from_millis(1000));
-    assert_eq!(jobs(&setup.engine).len(), before);
-}
-
-#[test]
-fn while_paused_nothing_starts_and_afterwards_it_catches_up() {
-    let setup = with(quick());
-    let root = setup.add();
-    let engine = &setup.engine;
-    engine
-        .with(|index| index.set_watched(root.id, true))
-        .unwrap();
-    until("first scan", || {
-        (jobs(engine).first()?.state == JobState::Completed).then_some(())
-    });
-    engine.with(|index| index.pause_automatic(None)).unwrap();
-    until("paused", || {
-        let status = status(engine);
-        (status.paused && status.folders[0].state == WatchState::Paused).then_some(())
-    });
-    assert_eq!(status(engine).paused_until_ms, None);
-    setup.write("new.txt", "new");
-    std::thread::sleep(Duration::from_millis(500));
-    assert!(setup.names("new").is_empty());
-    // The person can always scan.
-    assert_eq!(setup.scan(&root).state, JobState::Completed);
-    setup.write("later.txt", "later");
-    engine.with(|index| index.resume_automatic()).unwrap();
-    until("caught up", || {
-        (setup.names("later").len() == 1).then_some(())
-    });
-    for wrong in [0, 7 * 24 * 60 + 1] {
-        assert!(
-            engine
-                .with(|index| index.pause_automatic(Some(wrong)))
-                .is_err()
-        );
-    }
 }
 
 #[test]
@@ -272,7 +152,7 @@ impl Launcher for Opens {
 }
 
 #[test]
-fn recent_files_show_what_changed_and_opened_ones_only_when_asked_for() {
+fn recent_files_show_what_changed_and_what_was_opened() {
     let setup = Setup::new();
     let engine = &setup.engine;
     setup.write("Work/plan.txt", "plan");
@@ -283,16 +163,15 @@ fn recent_files_show_what_changed_and_opened_ones_only_when_asked_for() {
     let root = setup.add();
     setup.scan(&root);
     let recent = || engine.with(|index| index.recent_files()).unwrap();
-    let list = recent();
-    let shown: usize = list.groups.iter().map(|group| group.files.len()).sum();
-    let more: u32 = list
+    let count = || -> usize { recent().groups.iter().map(|group| group.files.len()).sum() };
+    let more: u32 = recent()
         .groups
         .iter()
         .flat_map(|group| &group.more)
         .map(|more| more.files)
         .sum();
-    assert_eq!((shown, more), (6, 3), "five of the many, and the plan");
-    assert!(!list.cut && !list.remembers_opened);
+    assert_eq!((count(), more), (6, 3), "five of the many, and the plan");
+    assert!(!recent().cut && recent().remembers_opened);
 
     let plan = setup.find("plan")[0].id;
     let opened = || {
@@ -302,56 +181,89 @@ fn recent_files_show_what_changed_and_opened_ones_only_when_asked_for() {
             .flat_map(|group| &group.files)
             .any(|file| file.kind == RecentKind::Opened)
     };
-    engine.open_file(plan, &Opens).unwrap();
-    assert!(!opened(), "off unless the person wants it");
-    set(engine, "privacy.rememberOpened", "on");
+    assert!(!opened());
     engine.open_file(plan, &Opens).unwrap();
     engine.open_file(plan, &Opens).unwrap();
     assert!(opened());
     assert_eq!(recent().often[0].file.id, plan);
+    engine.with(|index| index.forget_opened_files()).unwrap();
+    assert!(!opened() && recent().often.is_empty());
+
+    engine.open_file(plan, &Opens).unwrap();
     set(engine, "privacy.rememberOpened", "off");
     set(engine, "privacy.rememberOpened", "on");
     assert!(!opened(), "switching it off forgets");
+    set(engine, "privacy.rememberOpened", "off");
+    engine.open_file(plan, &Opens).unwrap();
+    set(engine, "privacy.rememberOpened", "on");
+    assert!(!opened(), "nothing is noted while it is off");
 
     // A skip rule hides a file at once, before the next scan.
     engine
         .with(|index| index.add_exclusion(None, ExclusionKind::DirName, "Many"))
         .unwrap();
-    let files = recent()
-        .groups
-        .iter()
-        .map(|group| group.files.len())
-        .sum::<usize>();
-    assert_eq!(files, 1);
+    assert_eq!(count(), 1);
 }
 
 #[test]
-fn former_places_are_found_and_forgotten() {
+fn private_folders_stay_out_of_recent_files_and_out_of_the_record() {
     let setup = Setup::new();
     let engine = &setup.engine;
-    let old = setup.write("Old/letter.txt", "dear");
-    setup.write("Old/secret.txt", "private");
+    setup.write("Diary/deep/day.txt", "x");
+    setup.write("Diary2/other.txt", "x");
     let root = setup.add();
     setup.scan(&root);
-    fs::create_dir(setup.files.join("New")).unwrap();
-    fs::rename(&old, setup.files.join("New/letter.txt")).unwrap();
-    fs::remove_file(setup.files.join("Old/secret.txt")).unwrap();
-    setup.scan(&root);
-    let ask = |text: &str| engine.with(|index| index.where_is(text)).unwrap();
-    let letter = ask("letter");
-    assert_eq!(letter[0].now, WhereNow::Moved);
-    assert!(letter[0].display_folder.ends_with("Old"));
-    assert!(letter[0].files[0].file.display_folder.ends_with("New"));
-    assert_eq!(ask("secret")[0].now, WhereNow::NotListed);
-    assert!(engine.with(|index| index.where_is(" ")).is_err());
-
+    let day = setup.find("day")[0].id;
+    engine.open_file(day, &Opens).unwrap();
+    let names = || -> Vec<String> {
+        let recent = engine.with(|index| index.recent_files()).unwrap();
+        let files = recent.groups.into_iter().flat_map(|group| group.files);
+        files.map(|file| file.file.name).collect()
+    };
+    assert_eq!(names().len(), 2);
+    let add = |path: &Path| engine.with(|index| index.add_private_folder(path));
+    add(&setup.files.join("Diary")).unwrap();
+    assert_eq!(names(), ["other.txt"]);
+    assert!(add(&setup.files.join("Diary2/../Diary")).is_err(), "twice");
+    assert!(add(&setup.files.join("Diary/deep/day.txt")).is_err());
+    assert!(add(&setup.files.join("nothing")).is_err());
+    // Search is not affected.
+    assert_eq!(setup.names("day"), ["day.txt"]);
+    engine.open_file(day, &Opens).unwrap();
+    let list = engine.with(|index| index.list_private_folders()).unwrap();
     engine
-        .with(|index| index.add_exclusion(None, ExclusionKind::DirName, "Old"))
+        .with(|index| index.remove_private_folder(list[0].id))
         .unwrap();
-    assert!(ask("secret").is_empty(), "a skip rule leaves no names");
-    fs::remove_file(setup.files.join("New/letter.txt")).unwrap();
+    let recent = engine.with(|index| index.recent_files()).unwrap();
+    let mut files = recent.groups.iter().flat_map(|group| &group.files);
+    assert!(
+        files.all(|file| file.kind != RecentKind::Opened),
+        "never noted"
+    );
+    assert_eq!(names().len(), 2);
+}
+
+#[test]
+fn a_rebuilt_index_keeps_private_folders() {
+    let setup = Setup::new();
+    setup.write("Diary/day.txt", "x");
+    let root = setup.add();
     setup.scan(&root);
-    assert_eq!(ask("letter").len(), 1);
-    set(engine, "privacy.rememberMoved", "off");
-    assert!(ask("letter").is_empty());
+    setup
+        .engine
+        .with(|index| index.add_private_folder(&setup.files.join("Diary")))
+        .unwrap();
+    let Setup {
+        engine,
+        temp,
+        files,
+    } = setup;
+    drop(engine);
+    damage(&temp.path().join("data/index.db"), "files");
+    let engine = open(temp.path());
+    let _ = engine.with(|index| index.search_files(&Default::default()));
+    engine.rebuild_index(true).unwrap();
+    let kept = engine.with(|index| index.list_private_folders()).unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].display_path, display(&files.join("Diary")));
 }

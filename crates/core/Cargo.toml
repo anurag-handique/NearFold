@@ -14,11 +14,9 @@ infer = "0.22.0"
 nearfold-export = { path = "../export" }
 nearfold-recent = { path = "../recent" }
 nearfold-reports = { path = "../reports" }
-nearfold-rules = { path = "../rules" }
 nearfold-schedule = { path = "../schedule" }
 nearfold-storage-insights = { path = "../storage-insights" }
 nearfold-vector-search = { path = "../vector-search" }
-nearfold-watch = { path = "../watch" }
 rusqlite = { version = "0.44.0", features = ["bundled", "functions"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
