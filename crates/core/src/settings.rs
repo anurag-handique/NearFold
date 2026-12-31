@@ -19,6 +19,11 @@ pub const CONTENTS: &str = "search.contents";
 pub const MEANING: &str = "search.meaning";
 /// Whether questions can be put to an AI model on this PC. Only the app applies it and the next two.
 const ASSISTANT: &str = "assistant.on";
+/// Whether the assistant may propose moving and renaming files.
+const SUGGEST_CHANGES: &str = "assistant.suggestChanges";
+/// The person's own words about how answers should sound.
+const PREFERENCES: &str = "assistant.preferences";
+const MOST_PREFERENCES: usize = 2000;
 /// The languages in which scanned pages are read, by Tesseract's codes, or "off".
 pub const SCANS: &str = "scan.ocr";
 /// Whether photos and other pictures are read too, in the same languages.
@@ -79,6 +84,8 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (ASSISTANT, OFF),
     ("assistant.model", &["fast", "careful"]),
     ("assistant.style", &["normal", "short", "detailed"]),
+    (PREFERENCES, &[""]),
+    (SUGGEST_CHANGES, &["never", "ask"]),
     ("scan.onOpen", ON),
     (SCANS, &["off", "eng", "eng+hin"]),
     (PHOTOS, OFF),
@@ -130,6 +137,7 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
         .contains(&key)
             && value == "on"
         || key == SCANS && value != "off"
+        || key == SUGGEST_CHANGES && value == "ask"
 }
 
 /// Puts every choice back to its default. What the app remembers for itself stays.
@@ -147,6 +155,7 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
     }
     choices.contains(&value)
         || key == SHORTCUTS && are_shortcuts(value)
+        || key == PREFERENCES && value.chars().count() <= MOST_PREFERENCES
         || key == QUIET_HOURS && quiet_hours(value).is_some()
         || key == SCHEDULE && frequency(value).is_some()
 }

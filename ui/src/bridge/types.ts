@@ -340,6 +340,64 @@ export type Question = {
   problem: string | null;
 };
 
+/** Work for the model that answers. It only reads and proposes; files change through a plan that the person approves. */
+export type AiTask =
+  | { kind: "suggest"; fileId: number }
+  | { kind: "folders"; folderId: number; request: string; read: boolean }
+  | { kind: "summariseFiles"; fileIds: number[] }
+  | { kind: "summariseFolder"; folderId: number }
+  | { kind: "request"; text: string }
+  | { kind: "rule"; text: string };
+export type SuggestedFolder = { number: number; name: string; path: string; exists: boolean; files: number };
+export type AiOutcome =
+  | {
+      kind: "suggestion";
+      file: FileRow;
+      category: string | null;
+      tags: string[];
+      name: string | null;
+      /** How much of it was found in the text. Not a measured chance of being right. */
+      confidence: "low" | "medium" | "high";
+      reason: string;
+    }
+  | {
+      kind: "folders";
+      folders: SuggestedFolder[];
+      plan: MovePlan;
+      /** One for each item of the plan. */
+      reasons: { matched: "word" | "category" | "type" | "date"; word: string | null; date: "text" | "lastChange" | null }[];
+      left: { name: string; why: string }[];
+      /** Documents that were read. The others were judged by name, type and date. */
+      read: number;
+      more: boolean;
+    }
+  | {
+      kind: "summary";
+      title: string;
+      points: { text: string; source: number }[];
+      sources: Question["sources"];
+      /** Parts of the text that the model read, of all. */
+      read: number;
+      total: number;
+      more: boolean;
+      heldBack: number;
+    }
+  | { kind: "findFiles"; text: string }
+  | { kind: "findText"; text: string }
+  | { kind: "ask"; question: string }
+  | { kind: "changes"; plan: MovePlan }
+  | { kind: "rule"; rule: { choices: RuleChoices; text: string; doubts: string[] } }
+  | { kind: "nothing"; why: string };
+export type AiWork = {
+  id: number;
+  state: "starting" | "working" | "done" | "failed";
+  model: string;
+  done: number;
+  total: number;
+  problem: string | null;
+  result: AiOutcome | null;
+};
+
 export type DuplicateSummary = {
   checkedMs: number | null;
   /** Files were added or changed since the last check. */
@@ -482,7 +540,7 @@ export type ErrorCode =
 
 export type AppError = { code: ErrorCode; message: string };
 
-export type SortBy = "type" | "month" | "rules";
+export type SortBy = "type" | "month" | "rules" | "suggested";
 export type LooseFolder = { id: number; displayPath: string; files: number };
 export type PlanItem = {
   number: number;

@@ -123,6 +123,15 @@ export const SETTINGS = {
       ["detailed", "Detailed"],
     ],
   },
+  "assistant.preferences": { title: "How answers should sound", fallback: "", choices: [["", "No wishes"]] },
+  "assistant.suggestChanges": {
+    title: "Suggest names and folders",
+    fallback: "never",
+    choices: [
+      ["never", "Never"],
+      ["ask", "Ask first"],
+    ],
+  },
   "scan.ocr": {
     title: "Read scanned pages",
     fallback: "off",

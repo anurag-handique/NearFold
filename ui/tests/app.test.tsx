@@ -1239,6 +1239,188 @@ test("without the organiser nothing about it is shown", async () => {
   expect(screen.queryByRole("radio", { name: "Changes" })).toBeNull();
 });
 
+function assistant(settings: Record<string, string> = {}) {
+  const core = new SampleCore({
+    folders: [DOCUMENTS, DOWNLOADS],
+    files: 12,
+    settings: { ...quiet, "assistant.on": "on", "assistant.suggestChanges": "ask", ...settings },
+  });
+  core.organise = true;
+  core.giveAi("Gemma 4 E2B");
+  return core;
+}
+
+test("a suggested name and tags are only kept after the person agreed", async () => {
+  const core = assistant();
+  core.write("Invoice-0412-Harbour-Print.pdf", "Invoice of Acme.");
+  const file = core.files.find(({ name }) => name === "Invoice-0412-Harbour-Print.pdf")!;
+  core.outcome = () => ({
+    kind: "suggestion",
+    file,
+    category: "invoice",
+    tags: ["acme", "water"],
+    name: "Invoice Acme 2025-08.pdf",
+    confidence: "high",
+    reason: "The text contains “Invoice”.",
+  });
+  const user = await open(core);
+  await user.type(screen.getByRole("textbox", { name: "Search files by name or folder" }), "Invoice-0412");
+  await user.click(await screen.findByText("Invoice-0412-Harbour-Print.pdf"));
+  await user.click(await screen.findByRole("button", { name: "Suggest a name and tags" }));
+  await screen.findByText("The text contains “Invoice”.", undefined, { timeout: 4000 });
+  await expectAccessible();
+  await user.click(screen.getByRole("checkbox", { name: "Tag: water" }));
+  await user.click(button("Check the new name"));
+  await screen.findByText("Invoice-0412-Harbour-Print.pdf → Invoice Acme 2025-08.pdf");
+  expect(core.changes).toEqual([]);
+  expect((await core.getFile(file.id)).groups).toEqual([]);
+  await user.click(button("Rename and add tags"));
+  await waitFor(() => expect(core.changes[0]?.by).toBe("suggested"));
+  expect((await core.getFile(file.id)).groups.map(({ name }) => name)).toEqual(["acme"]);
+});
+
+test("suggested folders can get other names, and nothing moves before the person approves", async () => {
+  const core = assistant();
+  core.outcome = () => ({
+    kind: "folders",
+    folders: [{ number: 0, name: "Bills", path: "Bills", exists: false, files: 1 }],
+    plan: core.makePlan(DOCUMENTS, [
+      { number: 0, name: "a.pdf", folder: "", newFolder: "Bills", newName: "a.pdf", renamed: false, problem: null },
+    ]),
+    reasons: [{ matched: "category", word: "invoice", date: null }],
+    left: [{ name: "tool.exe", why: "keeps_place" }],
+    read: 1,
+    more: false,
+  });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Organise" }));
+  await user.click(screen.getByRole("radio", { name: "Suggest folders" }));
+  await user.type(await screen.findByRole("textbox", { name: "How to sort it" }), "by kind");
+  await expectAccessible();
+  await user.click(button("Suggest folders"));
+  await screen.findByRole("heading", { name: "Suggested folders" }, { timeout: 4000 });
+  expect(core.tasks).toMatchObject([{ kind: "folders", request: "by kind", read: true }]);
+  screen.getByText("Looks like: invoice");
+  screen.getByText("tool.exe, of a type that keeps its place");
+  await expectAccessible();
+  const name = screen.getByRole("textbox", { name: "Name of the folder Bills" });
+  await user.clear(name);
+  await user.type(name, "a/b");
+  await user.click(button("Rename"));
+  await screen.findByText("A folder cannot have this name.");
+  await user.clear(screen.getByRole("textbox", { name: "Name of the folder Bills" }));
+  await user.type(screen.getByRole("textbox", { name: "Name of the folder Bills" }), "Invoices");
+  await user.click(button("Rename"));
+  await screen.findByRole("textbox", { name: "Name of the folder Invoices" });
+  expect(core.changes).toEqual([]);
+  await user.click(button("Move 1 file"));
+  await screen.findByRole("heading", { name: "1 file moved" });
+  expect((await core.listChangeItems(core.changes[0]!.id)).items[0]?.to).toBe("Invoices/a.pdf");
+});
+
+test("a request leads to a search, a question or a plan, and a question can stay in one folder", async () => {
+  const core = assistant();
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Folder to look in" }), DOWNLOADS);
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "How much?");
+  await user.click(button("Get answer"));
+  await waitFor(() => expect(core.askedIn).toBe(core.roots[1]!.id));
+  await user.click(screen.getByRole("radio", { name: "Do something" }));
+  await expectAccessible();
+
+  core.outcome = () => ({ kind: "nothing", why: "change_not_asked" });
+  await user.type(screen.getByRole("textbox", { name: "Your request" }), "Hm");
+  await user.click(button("Go"));
+  await screen.findByText(/did not clearly ask for it/, undefined, { timeout: 4000 });
+
+  core.outcome = () => ({
+    kind: "changes",
+    plan: core.makePlan(DOCUMENTS, [
+      { number: 0, name: "lease.pdf", folder: "", newFolder: "", newName: "Lease.pdf", renamed: false, problem: null },
+    ]),
+  });
+  await user.click(button("Go"));
+  await screen.findByRole("heading", { name: "What would change" }, { timeout: 4000 });
+  expect(core.changes).toEqual([]);
+  await user.click(button("Cancel"));
+
+  core.outcome = () => ({ kind: "findText", text: "lease" });
+  await user.type(screen.getByRole("textbox", { name: "Your request" }), "Find lease");
+  await user.click(button("Go"));
+  await user.click(await screen.findByRole("button", { name: "Show results" }, { timeout: 4000 }));
+  expect(screen.getByRole("textbox", { name: "Search files by name or folder" })).toHaveProperty("value", "lease");
+}, 15_000);
+
+test("a summary says what it covers, and a failure says why", async () => {
+  const core = assistant();
+  core.write("notes.md", "The rent is 18,500 rupees.");
+  const file = core.files.find(({ name }) => name === "notes.md")!;
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.click(screen.getByRole("radio", { name: "Summarise a folder" }));
+  await user.click(await screen.findByRole("button", { name: "Summarise" }));
+  await screen.findByText("The model took too long.", undefined, { timeout: 4000 });
+  core.outcome = () => ({
+    kind: "summary",
+    title: DOCUMENTS,
+    points: [{ text: "The rent is 18,500 rupees.", source: 1 }],
+    sources: [
+      {
+        number: 1,
+        passageId: 1,
+        file,
+        place: { kind: "lines", number: 1, label: null, confidence: null, inside: null },
+        quote: "The rent is 18,500 rupees.",
+      },
+    ],
+    read: 2,
+    total: 9,
+    more: false,
+    heldBack: 1,
+  });
+  await user.click(button("Summarise"));
+  await screen.findByText("This covers only a part: 2 of 9 parts of the text.", undefined, { timeout: 4000 });
+  screen.getByText(/1 point left out/);
+  await expectAccessible();
+});
+
+test("a rule in the person's own words only fills in the form", async () => {
+  const core = assistant();
+  core.outcome = () => ({
+    kind: "rule",
+    rule: {
+      choices: {
+        name: "New PDF files",
+        folder: core.roots[1]!.id,
+        below: false,
+        changed: false,
+        types: ["pdf"],
+        nameWords: [],
+        textWords: [],
+        largerThan: null,
+        smallerThan: null,
+        action: { kind: "move", to: "Papers" },
+      },
+      text: "",
+      doubts: ["Rules look at new files, not at a time such as “friday”."],
+    },
+  });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Organise" }));
+  await user.click(screen.getByRole("radio", { name: "Rules" }));
+  await user.click(await screen.findByRole("button", { name: "New rule" }));
+  await user.type(screen.getByRole("textbox", { name: "The rule in your own words" }), "pdf to Papers every Friday");
+  await user.click(button("Fill in the form"));
+  await screen.findByText(/not at a time such as/, undefined, { timeout: 4000 });
+  expect(screen.getByRole("textbox", { name: "File types" })).toHaveProperty("value", "pdf");
+  await expectAccessible();
+  expect(core.rules).toEqual([]);
+  await user.click(button("Save, turned off"));
+  await screen.findByRole("switch", { name: "Use New PDF files" });
+  expect(core.rules[0]?.on).toBe(false);
+});
+
 test("without its programs, nothing about AI is shown", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.write("notes.md", "Text.");

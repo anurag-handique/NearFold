@@ -11,6 +11,7 @@
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
+mod assist;
 mod automatic;
 mod compare;
 mod content;
@@ -48,6 +49,7 @@ mod transfer;
 mod types;
 mod versions;
 
+pub use assist::{Place as NewPlace, ReadFile, TextOf};
 pub use automatic::{Clock, IdleTime};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
@@ -58,6 +60,7 @@ pub use knowledge::{
     FactValue, FileFacts, NoticeRow, OpenDate, RelatedFile, TimelineList,
 };
 pub use meaning::{MeaningModel, TOO_LONG};
+pub use nearfold_rules::MODEL_EXAMPLE as MODEL_RULE_EXAMPLE;
 pub use nearfold_schedule::Time;
 pub use nearfold_storage_insights::{
     Category,

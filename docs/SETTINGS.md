@@ -150,17 +150,17 @@ or text editing uses are refused with the reason. The value names only what was 
 | Answer questions about your files | On, off; needs a model | Off | `assistant.on` |
 | Model | Fast (Gemma 4 E2B), Careful (Qwen3.5 4B) | Fast | `assistant.model` |
 | Answer style | Short, Normal, Detailed | Normal | `assistant.style` |
+| How answers should sound | Text, up to 2,000 characters | Empty | `assistant.preferences` |
+| Suggest names and folders | Never, ask first | Never | `assistant.suggestChanges` |
 
 Not built yet:
 
 | Setting | Choices | Default | Key |
 |---|---|---|---|
-| Your preferences | Text, up to 2,000 characters | Empty | `assistant.preferences` |
 | Unload when idle for (now always 5 minutes) | 5, 10, 30 minutes, never | 5 minutes | `assistant.unload` |
 | Keep question history (now never kept) | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
-| Suggest moving or renaming files (stage 4) | Never, ask first | Never | `assistant.suggestChanges` |
 
-"Your preferences" shapes tone and format only. It cannot grant permissions or switch off approval.
+"How answers should sound" shapes tone and format only. It cannot grant permissions or switch off approval.
 
 ## Voice (stage 5)
 

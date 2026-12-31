@@ -28,7 +28,9 @@ export type DialogName =
   | { name: "rebuildIndex" }
   | { name: "tables"; file: FileRow }
   | { name: "extract"; plan: ExtractPlan }
-  | { name: "facts"; file: FileRow };
+  | { name: "facts"; file: FileRow }
+  | { name: "suggest"; file: FileRow }
+  | { name: "summary"; file: FileRow };
 
 export type AppContext = {
   store: Store;
@@ -36,6 +38,8 @@ export type AppContext = {
   openSettings(section: SettingsSection): void;
   openStorage(view: StorageView): void;
   openActivity(view: ActivityView): void;
+  /** Shows Files with this search. */
+  openSearch(search: { text: string; inside: boolean }): void;
   showDialog(dialog: DialogName | null): void;
 };
 

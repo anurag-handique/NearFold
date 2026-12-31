@@ -92,6 +92,11 @@ fn main() {
             commands::ask_question,
             commands::get_question,
             commands::drop_question,
+            commands::start_ai_work,
+            commands::get_ai_work,
+            commands::drop_ai_work,
+            commands::rename_suggested_folder,
+            commands::plan_rename,
             commands::get_space_map,
             commands::get_storage_history,
             commands::delete_storage_history,
@@ -270,7 +275,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 118);
+        assert_eq!(permissions.len(), 123);
         assert!(capability.get("remote").is_none());
     }
 

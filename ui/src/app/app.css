@@ -1201,6 +1201,32 @@ td .note {
   height: auto;
 }
 
+.rule-words {
+  margin-bottom: var(--space-3);
+}
+
+.suggested-folders {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.suggested-folders label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.suggested-folders input {
+  flex: 0 1 16rem;
+}
+
+.preferences {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
 .rule-matches {
   max-height: 14rem;
   margin-top: var(--space-3);
@@ -1657,7 +1683,8 @@ td .note {
   gap: var(--space-2);
 }
 
-.ask-form textarea {
+.ask-form textarea,
+.preferences textarea {
   flex: 1;
   padding: var(--space-2) 0.625rem;
   border: 1px solid var(--control-border);

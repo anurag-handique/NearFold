@@ -3,7 +3,11 @@
 //! offered when the programs for it are not next to the app. A model is downloaded only when the person asks
 //! for that one model.
 
-use nearfold_assistant::{self as assistant, Preferences, Reply, Style};
+mod work;
+
+pub use work::{Task, WorkView};
+
+use nearfold_assistant::{self as assistant, Preferences, Reply};
 use nearfold_core::{
     CANCELLED, Engine, Error, ErrorCode, FileRow, FoundText, MeaningModel, NOT_AVAILABLE, Place,
     Result, TOO_LONG,
@@ -55,6 +59,7 @@ struct Inner {
     waiting: AtomicUsize,
     adding: Mutex<Adding>,
     question: Mutex<Option<Asked>>,
+    work: Mutex<Option<work::Work>>,
 }
 
 #[derive(Clone)]
@@ -493,6 +498,7 @@ impl Ai {
     pub fn ask(
         &self,
         question: &str,
+        root: Option<i64>,
         settings: &BTreeMap<&'static str, String>,
         engine: impl Fn(&dyn Fn(&Engine)) + Send + 'static,
     ) -> Result<QuestionView> {
@@ -514,8 +520,7 @@ impl Ai {
         let usable = inner
             .for_answers(setting("assistant.model"))
             .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a model for answers first."))?;
-        let style = Style::from_setting(setting("assistant.style")).unwrap_or_default();
-        let preferences = Preferences::new(style, "").unwrap_or_default();
+        let preferences = work::preferences(settings);
         let cancel = Arc::new(AtomicBool::new(false));
         let mut place = lock(&inner.question);
         let last = place.take();
@@ -545,7 +550,7 @@ impl Ai {
                 let found = engine.text_for_question(
                     &asked.question,
                     assistant::search_query(&asked.question).as_deref(),
-                    None,
+                    root,
                     FOUND,
                     &cancel,
                 );
@@ -581,6 +586,7 @@ impl Ai {
         let mut off = Vec::new();
         if !is_on("assistant.on") {
             self.drop_question();
+            self.drop_work();
             off.push(false);
         }
         if !is_on("search.meaning") {
@@ -619,6 +625,7 @@ impl Inner {
             waiting: AtomicUsize::new(0),
             adding: Mutex::default(),
             question: Mutex::default(),
+            work: Mutex::default(),
         });
         inner.look();
         let weak = Arc::downgrade(&inner);
@@ -833,15 +840,7 @@ impl Inner {
         preferences: &Preferences,
         cancel: &AtomicBool,
     ) -> QuestionView {
-        let passages: Vec<_> = found
-            .iter()
-            .map(|text| assistant::Passage {
-                id: text.id,
-                file: text.file.id,
-                title: text.title.clone(),
-                text: text.text.clone(),
-            })
-            .collect();
+        let passages: Vec<_> = found.iter().map(work::passage).collect();
         let reply = self.with(&self.answers, usable, |runner| {
             if !passages.is_empty() {
                 self.state(cancel, QuestionState::Starting);
@@ -855,18 +854,7 @@ impl Inner {
                 let sources: Option<Vec<_>> = answer
                     .sources
                     .into_iter()
-                    .map(|source| {
-                        let text = found
-                            .iter()
-                            .find(|text| text.id == source.id && text.file.id == source.file)?;
-                        Some(SourceView {
-                            number: source.number,
-                            passage_id: text.id,
-                            file: text.file.clone(),
-                            place: text.place.clone(),
-                            quote: source.quote,
-                        })
-                    })
+                    .map(|source| work::source_view(found, source))
                     .collect();
                 // An answer is never shown without all of its sources.
                 let Some(sources) = sources.filter(|sources| !sources.is_empty()) else {
@@ -1118,7 +1106,7 @@ fn refused(error: store::Error) -> Error {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use nearfold_core::{JobKind, JobState, Parts, SearchQuery, SystemFolders};
     use std::fs;
@@ -1173,7 +1161,7 @@ mod tests {
         let ai = made_up(temp.path());
         let ask = |on: &str, question: &str| {
             let settings = BTreeMap::from([("assistant.on", on.to_owned())]);
-            ai.ask(question, &settings, |_| ())
+            ai.ask(question, None, &settings, |_| ())
                 .map(|_| ())
                 .unwrap_err()
                 .code
@@ -1203,7 +1191,7 @@ mod tests {
         assert_eq!(shown.state, QuestionState::Failed);
     }
 
-    fn until<T>(seconds: u64, mut look: impl FnMut() -> Option<T>) -> T {
+    pub fn until<T>(seconds: u64, mut look: impl FnMut() -> Option<T>) -> T {
         let start = Instant::now();
         loop {
             if let Some(found) = look() {
@@ -1302,7 +1290,7 @@ mod tests {
         let settings = engine.with(|index| index.get_settings()).unwrap();
         let ask = |question: &str| {
             let engine = Arc::clone(&engine);
-            ai.ask(question, &settings, move |work| work(&engine))
+            ai.ask(question, None, &settings, move |work| work(&engine))
                 .unwrap();
             let start = Instant::now();
             let view = until(300, || {
@@ -1332,8 +1320,10 @@ mod tests {
         assert!(missing.statements.is_empty() && missing.why.is_some());
         // Stopping one leaves nothing behind.
         let other = Arc::clone(&engine);
-        ai.ask("Who repairs the lift?", &settings, move |work| work(&other))
-            .unwrap();
+        ai.ask("Who repairs the lift?", None, &settings, move |work| {
+            work(&other)
+        })
+        .unwrap();
         ai.drop_question();
         assert!(ai.question().unwrap().is_none());
         for model in ai.status().unwrap().models {
@@ -1348,7 +1338,7 @@ mod tests {
         );
     }
 
-    struct PlainText;
+    pub struct PlainText;
 
     impl nearfold_core::DocumentReader for PlainText {
         fn version(&self, _name: &str) -> i64 {

@@ -59,7 +59,8 @@ needs a design before feature DUP-04.
 ## 7. Ask My Files (stage 3, built)
 
 The last question is kept in memory only. The parts are `src-tauri/src/ai.rs`, `crates/assistant`, `crates/answer-check`
-and `crates/model-runner`; the model runs in a separate, locked-down process.
+and `crates/model-runner`; summaries, suggestions and requests are in `src-tauri/src/ai/work.rs`, `crates/suggest` and
+`crates/core/src/assist.rs`. The model runs in a separate, locked-down process.
 
 Checking that a citation exists does not prove that it supports the claim. QLT-04 measures that part.
 

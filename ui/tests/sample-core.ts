@@ -1,6 +1,9 @@
 import type { Core } from "../src/bridge/core";
 import type {
+  AiOutcome,
   AiStatus,
+  AiTask,
+  AiWork,
   AppError,
   ArchivePage,
   ArchiveRow,
@@ -324,7 +327,52 @@ export class SampleCore extends SampleDocuments implements Core {
   reply: Partial<Question> = {};
   question: Question | null = null;
   looks = 0;
-  askQuestion = async (question: string) => {
+  /** What the model makes of a task. Without it, the work fails. */
+  outcome: ((task: AiTask) => AiOutcome) | null = null;
+  tasks: AiTask[] = [];
+  aiWork: AiWork | null = null;
+  startAiWork = async (task: AiTask) => {
+    this.tasks.push(task);
+    this.#ids += 1;
+    this.aiWork = { id: this.#ids, state: "starting", model: "Gemma 4 E2B", done: 0, total: 2, problem: null, result: null };
+    return { ...this.aiWork };
+  };
+  getAiWork = async () => {
+    const work = this.aiWork;
+    if (work?.state === "starting") this.aiWork = { ...work, state: "working", done: 1 };
+    else if (work?.state === "working") {
+      const result = this.outcome?.(this.tasks.at(-1)!) ?? null;
+      this.aiWork = { ...work, state: result ? "done" : "failed", result, problem: result ? null : "The model took too long." };
+    }
+    return this.aiWork && { ...this.aiWork };
+  };
+  dropAiWork = async () => {
+    this.aiWork = null;
+  };
+  renameSuggestedFolder = async (_workId: number, folder: number, name: string) => {
+    const result = this.aiWork?.result;
+    if (!this.aiWork || result?.kind !== "folders") throw fail("NOT_FOUND", "Ask for the suggestion again.");
+    if (/[/\\]/.test(name)) throw fail("INVALID_INPUT", "A folder cannot have this name.");
+    const old = result.folders[folder]!.path;
+    const plan = this.makePlan(result.plan.folder, result.plan.items.map((item) => (item.newFolder === old ? { ...item, newFolder: name } : item)));
+    const folders = result.folders.map((each) => (each.number === folder ? { ...each, name, path: name } : each));
+    this.aiWork = { ...this.aiWork, result: { ...result, plan, folders } };
+    return this.aiWork;
+  };
+  /** A plan that can be approved. */
+  makePlan(folder: string, items: PlanItem[]): MovePlan {
+    this.#ids += 1;
+    this.#plan = { id: this.#ids, folder, by: "suggested", items, more: false };
+    return this.#plan;
+  }
+  planRename = async (fileId: number, name: string) => {
+    const file = this.#file(fileId);
+    const item = { number: 0, name: file.name, folder: "", newFolder: "", newName: name, renamed: this.taken.has(name), problem: null };
+    return this.makePlan(file.displayFolder, [item]);
+  };
+  askedIn: number | null = null;
+  askQuestion = async (question: string, rootId: number | null = null) => {
+    this.askedIn = rootId;
     this.looks = 0;
     this.question = {
       id: (this.question?.id ?? 0) + 1,

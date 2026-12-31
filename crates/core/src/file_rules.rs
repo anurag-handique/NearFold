@@ -8,12 +8,12 @@ use crate::platform;
 use crate::recent::one_file;
 use crate::settings;
 use crate::types::{
-    FileRule, FileRules, Plan, PlanItem, RuleAction, RuleChoices, RuleFolder, RuleMatch,
-    RulePreview, RuleReason, RuleRoot, RuleSuggestions, SortBy, ToldFile,
+    FileRule, FileRules, ModelRule, Plan, PlanItem, RuleAction, RuleChoices, RuleFolder, RuleMatch,
+    RulePlace, RulePreview, RuleReason, RuleRoot, RuleSuggestions, SortBy, ToldFile,
 };
 use nearfold_rules::{
-    Action, Blocked, Condition, Facts, File, Folder, Happened, NotTurnedOn, Preview, Problem,
-    Proposed, Root, Rule, RuleSet, When,
+    Action, Blocked, Condition, Doubt, Facts, File, Folder, Happened, NotTurnedOn, Preview,
+    Problem, Proposed, Root, Rule, RuleSet, When,
 };
 use rusqlite::{Connection, OptionalExtension, Params, Transaction, TransactionBehavior};
 use std::cell::RefCell;
@@ -24,6 +24,7 @@ use std::sync::atomic::AtomicBool;
 /// Not a setting: the rules, as `RuleSet` writes them.
 const SAVED: &str = "rules.saved";
 const FOLDERS: i64 = 500;
+const MODEL_FOLDERS: i64 = 40;
 
 const FILE: &str = "SELECT f.id, d.root_id, d.rel_path, f.name, f.size, f.os_attributes,
         strftime('%Y %m %d', f.modified_ns / 1000000000, 'unixepoch', 'localtime')";
@@ -159,6 +160,52 @@ pub fn folders(connection: &Connection) -> Result<Vec<RuleFolder>> {
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The approved folders and those with the most files, for a model.
+pub fn places(connection: &Connection) -> Result<Vec<RulePlace>> {
+    let mut select = connection.prepare_cached(
+        "SELECT r.id, r.path, d.rel_path FROM directories d JOIN scan_roots r ON r.id = d.root_id
+         WHERE d.rel_raw IS NULL AND r.status <> 'unavailable'
+         ORDER BY d.rel_path <> '',
+             (SELECT count(*) FROM files f WHERE f.dir_id = d.id AND f.missing_ns IS NULL) DESC
+         LIMIT ?1",
+    )?;
+    let rows = select.query_map([MODEL_FOLDERS], |row| {
+        Ok(RulePlace {
+            root: row.get(0)?,
+            name: row.get(1)?,
+            path: row.get(2)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn from_model(
+    connection: &Connection,
+    request: &str,
+    answer: &str,
+) -> Result<Option<ModelRule>> {
+    let roots = roots(connection)?;
+    let Ok(rule) = nearfold_rules::read_model_rule(answer, &roots) else {
+        return Ok(None);
+    };
+    let doubts = nearfold_rules::doubts(request, &rule, &roots)
+        .into_iter()
+        .map(|doubt| match doubt {
+            Doubt::NotMentioned(what) => format!("You did not mention “{what}”."),
+            Doubt::Exception(word) => format!("A rule cannot follow “{word}”."),
+            Doubt::CannotDo(word) => format!("No rule can do this: “{word}”."),
+            Doubt::Schedule(word) => {
+                format!("Rules look at new files, not at a time such as “{word}”.")
+            }
+        })
+        .collect();
+    Ok(Some(ModelRule {
+        choices: choices(connection, &rule)?,
+        text: nearfold_rules::describe(&rule, &roots),
+        doubts,
+    }))
 }
 
 /// The rule that the person filled in, not checked yet.

@@ -1,6 +1,7 @@
 //! Owns the data folder: opens the index, keeps a second copy of the app out, and resets.
 
 use crate::archive::{self, Listing};
+use crate::assist::{self, Place as NewPlace, ReadFile, TextOf};
 use crate::automatic::{Clock, IdleTime};
 use crate::compare;
 use crate::empty;
@@ -25,8 +26,9 @@ use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
 use crate::types::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, EmptyFolder, ExportChoices, FoundText,
-    ImportPreview, LooseFolder, Page, Plan, RebuildResult, ReportFormat, RuleChoices, RulePreview,
-    RuleSuggestions, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageSummary,
+    ImportPreview, LooseFolder, ModelRule, Page, Plan, RebuildResult, ReportFormat, RuleChoices,
+    RulePlace, RulePreview, RuleSuggestions, ScanJob, SearchQuery, SimilarGroup, SortBy,
+    StorageSummary,
 };
 use nearfold_watch::Timing as WatchTiming;
 use std::collections::BTreeMap;
@@ -377,6 +379,77 @@ impl Engine {
     /// Folders that can be organised.
     pub fn loose_folders(&self) -> Result<Vec<LooseFolder>> {
         self.with(|index| index.loose_folders())
+    }
+
+    /// The plan for places that an AI model suggested and the person looked at. Changes nothing.
+    pub fn plan_places(&self, folder: i64, places: &[NewPlace]) -> Result<Plan> {
+        let mut last = lock(&self.draft);
+        let draft =
+            self.with(|index| assist::plan(&index.own_reader()?, last.0 + 1, folder, places))?;
+        let shown = draft.shown.clone();
+        *last = (shown.id, Some(draft));
+        Ok(shown)
+    }
+
+    /// The plan for new names, from the person or from a model. Changes nothing.
+    pub fn plan_names(&self, names: Vec<(i64, String)>) -> Result<Plan> {
+        let files: Vec<i64> = names.iter().map(|(file, _)| *file).collect();
+        let top = self.with(|index| assist::top_of(&index.own_reader()?, &files))?;
+        let places: Vec<_> = names
+            .into_iter()
+            .map(|(file, name)| NewPlace {
+                file,
+                folder: None,
+                name: Some(name),
+            })
+            .collect();
+        self.plan_places(top, &places)
+    }
+
+    /// The plan for moving files into one folder that is there. Changes nothing.
+    pub fn plan_into(&self, files: &[i64], folder: i64) -> Result<Plan> {
+        let (top, places) =
+            self.with(|index| assist::into_folder(&index.own_reader()?, files, folder))?;
+        self.plan_places(top, &places)
+    }
+
+    /// Folders with one of these words in their name, for a request in the person's own words.
+    pub fn folders_named(&self, words: &[String], most: usize) -> Result<Vec<(i64, String)>> {
+        self.with(|index| assist::folders_named(&index.own_reader()?, words, most))
+    }
+
+    /// Folders that a model may name in a rule.
+    pub fn folders_for_rule(&self) -> Result<Vec<RulePlace>> {
+        self.with(|index| file_rules::places(&index.own_reader()?))
+    }
+
+    /// Reads a rule that a model wrote, to show it in the form. Nothing is kept. `None` if it is no rule.
+    pub fn read_model_rule(&self, request: &str, answer: &str) -> Result<Option<ModelRule>> {
+        self.with(|index| file_rules::from_model(&index.own_reader()?, request, answer))
+    }
+
+    /// A file and up to `most` bytes of its text. The text never goes to the interface as it is.
+    pub fn read_for_suggestion(&self, file: i64, most: usize) -> Result<ReadFile> {
+        self.with(|index| assist::read_file(&index.own_reader()?, file, most))
+    }
+
+    /// The files directly in a folder, the names of the folders in it, and whether there are more files.
+    pub fn read_loose_files(
+        &self,
+        folder: i64,
+        most: usize,
+    ) -> Result<(Vec<ReadFile>, Vec<String>, bool)> {
+        self.with(|index| assist::loose_files(&index.own_reader()?, folder, most))
+    }
+
+    /// Text for a summary, and whether there is more than this.
+    pub fn read_for_summary(&self, of: &TextOf) -> Result<(Vec<FoundText>, bool)> {
+        self.with(|index| assist::passages(&index.own_reader()?, of))
+    }
+
+    /// The path of a folder as it is shown.
+    pub fn folder_name(&self, folder: i64) -> Result<String> {
+        self.with(|index| assist::folder_name(&index.own_reader()?, folder))
     }
 
     /// Says what would move where. Changes nothing.

@@ -145,7 +145,7 @@ fn is_path(path: &str) -> bool {
 }
 
 /// One name of a folder or file that Windows and Linux both accept, so that rules mean the same on both.
-pub(crate) fn is_part(part: &str) -> bool {
+pub fn is_part(part: &str) -> bool {
     let first = part
         .split('.')
         .next()

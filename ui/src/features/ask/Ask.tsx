@@ -1,11 +1,12 @@
 import { FolderOpen, MessageCircleQuestionMark, TriangleAlert } from "lucide-react";
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { FileRow, Question } from "../../bridge/types";
-import { Button, Message, Panel, Progress } from "../../shared/controls";
+import { Button, Message, Panel, Progress, Segments, Select } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
 import { placeName } from "../files/places";
 import { useFileActions } from "../files/use-file-actions";
+import { FolderSummary, Requests } from "./Requests";
 
 const POLL_MS = 400;
 const MOST_LETTERS = 1000;
@@ -61,12 +62,43 @@ export function Ask() {
   if (roots.length === 0) {
     return <Message alone icon={FolderOpen} title="No folders added" text="Answers come from the documents in your folders. Add a folder in Files first." />;
   }
-  return <Questions key={store.getState().phase} />;
+  return <Modes key={store.getState().phase} />;
 }
 
-function Questions() {
+const MODES = [
+  ["ask", "Answer a question"],
+  ["request", "Do something"],
+  ["summary", "Summarise a folder"],
+] as const;
+
+function Modes() {
+  const [mode, setMode] = useState("ask");
+  const [first, setFirst] = useState("");
+  const head = (
+    <div className="spread storage-head">
+      <h1>Ask</h1>
+      <Segments label="What to do" value={mode} choices={MODES} onChange={setMode} />
+    </div>
+  );
+  if (mode === "summary") return <FolderSummary head={head} />;
+  if (mode === "ask") return <Questions head={head} first={first} />;
+  return (
+    <Requests
+      head={head}
+      onAsk={(question) => {
+        setFirst(question);
+        setMode("ask");
+      }}
+    />
+  );
+}
+
+/** `first` is what the person wrote elsewhere on this screen. They still press the button. */
+function Questions({ head, first }: { head: ReactNode; first: string }) {
   const { store } = useApp();
-  const [text, setText] = useState("");
+  const { roots } = useAppState();
+  const [root, setRoot] = useState("all");
+  const [text, setText] = useState(first);
   const [asked, setAsked] = useState<Question | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const working = asked !== null && asked.state in WORKING;
@@ -102,7 +134,7 @@ function Questions() {
     if (!text.trim() || working) return;
     setProblem(null);
     try {
-      setAsked(await store.core.askQuestion(text));
+      setAsked(await store.core.askQuestion(text, roots.some(({ id }) => String(id) === root) ? Number(root) : null));
     } catch (error) {
       setProblem(store.explain(error).message);
     }
@@ -114,7 +146,7 @@ function Questions() {
 
   return (
     <div className="page ask">
-      <h1>Ask</h1>
+      {head}
       <form
         className="ask-form"
         onSubmit={(event: FormEvent) => {
@@ -143,6 +175,14 @@ function Questions() {
           </Button>
         )}
       </form>
+      {roots.length > 1 && (
+        <Select
+          label="Folder to look in"
+          value={root}
+          choices={[["all", "In all folders"], ...roots.map(({ id, displayPath }) => [String(id), displayPath] as const)]}
+          onChange={setRoot}
+        />
+      )}
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -234,7 +274,7 @@ function NotEnough({ asked }: { asked: Question }) {
 
 type PlaceProps = { number?: number; file: FileRow; place: string; children?: React.ReactNode };
 
-function Place({ number, file, place, children }: PlaceProps) {
+export function Place({ number, file, place, children }: PlaceProps) {
   const actions = useFileActions();
   return (
     <div className="line ask-place">

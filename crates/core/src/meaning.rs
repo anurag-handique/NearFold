@@ -261,7 +261,7 @@ fn next_parts(connection: &Connection, file: i64) -> Result<Vec<Part>> {
 }
 
 /// What a document is about: its first line if that looks like a heading, or else the name of the file.
-fn title(connection: &Connection, file: i64, name: &str) -> Result<String> {
+pub fn title(connection: &Connection, file: i64, name: &str) -> Result<String> {
     let first: Option<String> = connection
         .prepare_cached(
             "SELECT substr(text, 1, 400) FROM passages

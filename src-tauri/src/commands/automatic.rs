@@ -51,7 +51,7 @@ pub fn list_rules(app: State<'_, App>) -> Result<Option<FileRules>> {
 
 #[command(async)]
 pub fn list_rule_folders(app: State<'_, App>) -> Result<Vec<RuleFolder>> {
-    organiser(&app)?.with(|index| index.rule_folders())
+    app.engine()?.with(|index| index.rule_folders())
 }
 
 /// Keeps a new rule, or a changed one. It is off until `turn_rule_on`.
