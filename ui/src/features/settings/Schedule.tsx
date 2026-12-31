@@ -66,7 +66,7 @@ export function Schedule() {
   const change = (action: () => Promise<unknown>) => void store.attempt(action).then(read);
   return (
     <>
-      <Line title="Scan by itself" detail="Every folder, while Nearfold is open. A time that was missed is made up for once.">
+      <Line title="Scan by itself" detail="Every folder, while Nearfold is open.">
         <Select label="How often to scan" value={kind} choices={KINDS} onChange={(next) => set(USUAL[next] ?? "off")} />
         {kind === "hours" && (
           <Select
