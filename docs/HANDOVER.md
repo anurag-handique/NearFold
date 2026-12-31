@@ -63,7 +63,7 @@ The other branches are older, and their work is in `main`, except experiments th
 
 ## What a person still has to test
 
-The list is in [UNTESTED.md](UNTESTED.md). Every merge into `main` keeps it up to date.
+The list is in [untested/](untested/README.md). Every merge into `main` keeps it up to date.
 
 ## Traps
 
