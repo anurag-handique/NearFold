@@ -5,21 +5,24 @@ import {
   FolderOpen,
   Info,
   RefreshCw,
+  Tag,
   TriangleAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
 import { useNarrow } from "../../app/appearance";
-import { useApp, useAppState, useSetting } from "../../app/context";
+import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
 import type { FileRow, Sort } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Menu } from "../../shared/Menu";
 import { useAddFolder } from "../use-add-folder";
+import { Archive } from "./Archive";
 import { Details } from "./Details";
 import { FileTable } from "./FileTable";
 import { Filters, SortMenu, WhereToSearch } from "./Filters";
 import { Inside } from "./Inside";
 import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
+import { Saved, SavedMenu } from "./Saved";
 import { useFileActions } from "./use-file-actions";
 import { useResults } from "./use-results";
 
@@ -34,6 +37,7 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts } = useAppState();
+  const [open, setOpen] = useState<{ archive: FileRow | null; search: FileSearch } | null>(null);
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (
@@ -44,16 +48,33 @@ export function Files(props: FilesProps) {
       </Message>
     );
   }
-  return texts && props.search.inside ? <Inside {...props} /> : <Names {...props} />;
+  // Another search leaves the archive or the list of saved searches.
+  if (open?.search === props.search) {
+    const close = () => setOpen(null);
+    return open.archive ? (
+      <Archive key={open.archive.id} file={open.archive} onClose={close} />
+    ) : (
+      <Saved search={props.search} onRun={props.onChange} onClose={close} />
+    );
+  }
+  const list = {
+    ...props,
+    onLookInside: (archive: FileRow) => setOpen({ archive, search: props.search }),
+    onManageSaved: () => setOpen({ archive: null, search: props.search }),
+  };
+  return texts && props.search.inside ? <Inside {...list} /> : <Names {...list} />;
 }
 
-function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
-  const { store } = useApp();
+export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void };
+
+function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
+  const { store, showDialog } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
   const pane = useSetting("appearance.detailsPane");
   const narrow = useNarrow();
   const actions = useFileActions();
+  const { show } = useKeys();
   const query = useMemo(() => toQuery(search, sort), [search, sort]);
   const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchFiles);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -84,6 +105,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
                 Update list
               </Button>
             )}
+            <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
             <SortMenu search={search} onChange={onChange} />
           </span>
         </div>
@@ -114,7 +136,12 @@ function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
         )}
       </div>
       {showPane && selected && (
-        <Details key={selected.id} file={selected} onClose={narrow ? () => onOverlay(false) : undefined} />
+        <Details
+          key={selected.id}
+          file={selected}
+          onLookInside={onLookInside}
+          onClose={narrow ? () => onOverlay(false) : undefined}
+        />
       )}
       {menu && (
         <Menu
@@ -127,10 +154,15 @@ function Names({ search, onChange, overlay, onOverlay, tableRef }: FilesProps) {
               {
                 label: "Show in folder",
                 icon: FolderOpen,
-                keys: "Ctrl+Enter",
+                keys: show("reveal"),
                 onSelect: () => void actions.reveal(menu.file),
               },
               { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(menu.file) },
+              {
+                label: "Tags, collections and note…",
+                icon: Tag,
+                onSelect: () => showDialog({ name: "grouping", file: menu.file }),
+              },
               { label: "Details", icon: Info, onSelect: showDetails },
             ],
           ]}

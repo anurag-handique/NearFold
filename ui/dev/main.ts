@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
-// ?copies for a finished check for copies, ?import for a file with settings to import, or ?texts for
-// documents whose text can be searched.
+// ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
+// documents whose text can be searched, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -23,6 +23,42 @@ if (options.has("texts")) {
   core.write("notes.md", "Ask Harbour Print about the late payment before Friday.");
   core.write("Site-plan-A1.pdf", "Payment stages follow the site plan: foundations, walls, roof.");
 }
+if (options.has("library")) {
+  // Tags, collections, a saved search and similar documents.
+  const [first, second, third] = core.files.map(({ id }) => id);
+  const receipts = await core.addGroup("tag", "receipts");
+  const tax = await core.addGroup("collection", "Tax 2025");
+  await core.addGroup("collection", "Office move");
+  await core.setFileGroups(first ?? 0, [receipts, tax], ["urgent"], "Warranty runs until November 2027.");
+  await core.setBookmark(first ?? 0, true);
+  await core.setBookmark(third ?? 0, true);
+  for (const id of [second, third]) await core.setFileGroups(id ?? 0, [tax], [], "");
+  await core.saveSearch("Invoices this week", {
+    text: "invoice",
+    inside: false,
+    type: "pdf",
+    minSize: null,
+    maxSize: null,
+    period: "week",
+    modifiedAfterMs: null,
+    modifiedBeforeMs: null,
+    rootId: null,
+    sort: null,
+    descending: false,
+  });
+  core.write("notes.md", "1. Goal", "The work ends in February.", "No paid services.");
+  core.write("Invoice-template.docx", "1. Goal", "The work ends in March.", "No paid services.", "Risks: low-memory PCs.");
+  core.similar = [
+    ["notes.md", "Invoice-template.docx", 85],
+    ["Site-plan-A1.pdf", "Internet-invoice-Jul.pdf", 100],
+  ];
+  for (const file of core.files.slice(3, 9)) file.modifiedMs = new Date(2021, 3, 9).getTime();
+}
+if (options.has("organise")) {
+  core.organise = true;
+  const names = core.files.filter((file) => file.displayFolder === core.roots[1]?.displayPath).map((file) => file.name);
+  core.taken = new Set(names.slice(2, 4));
+}
 if (options.has("import")) {
   core.importFile = {
     settings: { "appearance.density": "compact", "performance.mode": "eco", "scan.skipHidden": "off" },
@@ -40,5 +76,13 @@ if (failure === "damaged") {
 }
 if (failure === "search") {
   core.searchFiles = () => Promise.reject(fail("UNAVAILABLE", "The index is busy. Try again."));
+}
+// Any other question to the core by its name, such as ?fail=getStorageSummary. "wait" instead of "fail" never answers.
+for (const [option, answer] of [
+  ["fail", () => Promise.reject(fail("UNAVAILABLE", "The index is busy. Try again."))],
+  ["wait", () => new Promise(() => {})],
+] as const) {
+  const name = options.get(option);
+  if (name && typeof Reflect.get(core, name) === "function") Reflect.set(core, name, answer);
 }
 start(core);

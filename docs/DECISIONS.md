@@ -1,6 +1,6 @@
 # Decisions
 
-The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08 are settled; the rest are open.
+The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08 and D-10 are settled; the rest are open.
 When one is settled, record the choice and date here and in the workbook. Licence notes are not legal advice.
 
 ## D-01 Product name
@@ -74,7 +74,13 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Decided:** Tesseract, by Anurag on 30 December 2026, after a benchmark.
 - **Why:** It was the best on Hindi and the lightest.
 - **Cost:** Photos and tables need image clean-up first. One noisy page took 32 seconds, so every page needs a time limit.
-- **Not known yet:** The benchmark ran on Linux only. Windows packaging, speed and memory are unmeasured.
+- **On Windows:** Measured on 31 December 2026 with the release programs on an Intel Core i7-9850H (6 cores, 2.6 GHz), four times, with `scan.pdf` from the tests: four pages of 18 by 11 cm at 200 dpi with one short paragraph each, one of them with specks and one sideways.
+  - English alone: 0.8 seconds for a page in English. The page in Hindi took 1.6 to 1.7 seconds, because a page with a doubtful result is also read in the three other directions, and gave wrong text with a confidence of 32 out of 100.
+  - English and Hindi: 0.7 to 0.9 seconds for every page, in both languages.
+  - Memory: at most 72 MiB for Tesseract with English, 77 MiB with English and Hindi, and 23 MiB for the program that takes the picture out of the PDF. One page is read at a time.
+  - The program is 5.3 MB and needs no library but Windows' own `KERNEL32.dll`. The language data is another 15.8 MB.
+- **Photos on Windows:** On the i7-9850H, a photo of 1200 × 1600 took 1.8 to 2.5 seconds and a small screenshot half a second, with at most 73 MiB in the picture reader and 93 MiB in Tesseract. One letter of the photographed text was wrong.
+- **Not known yet:** Full A4 pages, large phone photos, Hindi in photos, tables and very noisy scans have not been measured on Windows, and neither has a slower PC.
 
 ## D-08 Model runtime and format
 
@@ -110,8 +116,9 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Options:** ZIP only; add 7z, RAR and TAR.
 - **Trade-offs:** Every format adds a parser that reads hostile input.
 - **Licence, platform and speed:** The zip crate is MIT. RAR has licence restrictions to review.
-- **Recommendation:** ZIP only.
+- **Recommendation:** ZIP only. RAR is listed as an optional feature for after the first release (ARC-04), once its licence has been checked.
 - **Needed by:** Stage 2.
+- **Decided:** ZIP only for the first release, on 31 December 2026. ZIP files are listed (ARC-01).
 
 ## D-11 Transcription in the first release
 

@@ -1,7 +1,7 @@
 # Interface design
 
 The look, the screens and the rules for building them. The images are rough designs made to agree on
-direction; there is no working app behind them. The file names, sizes and dates in them are examples.
+direction; the working app follows them but can differ in detail. The file names, sizes and dates in them are examples.
 The real app must never ship sample data.
 
 ## Brand
@@ -68,7 +68,7 @@ Every image also exists in the other theme, in `design/screens/`.
 
 ### Welcome and Get started (stage 1b)
 Shown once, before the folder choice. Welcome says what the app does; Get started gives the three steps.
-Until search inside files works (stage 2), the welcome line says "by its name" only.
+Where documents cannot be read, the welcome line says "by its name" only.
 ![Welcome](design/screens/88-welcome-light.png)
 ![Get started](design/screens/89-get-started-light.png)
 
@@ -95,7 +95,7 @@ Every skipped item has a plain reason and something the person can do.
 
 ### Privacy (stage 1b)
 States facts, including the awkward ones: the index is not encrypted, and the Windows web component is
-outside our control. The wording stays provisional until the traffic test (PRV-04) is done.
+outside our control. What was measured is in [NETWORK.md](NETWORK.md) (PRV-04).
 ![Privacy](design/screens/06-privacy-light.png)
 
 ### States and components
@@ -113,8 +113,8 @@ as cards. Every choice and default is in [SETTINGS.md](SETTINGS.md).
 ![Shortcuts](design/screens/15-settings-shortcuts-light.png)
 
 ### Later: Ask (stage 3) and Organise (stage 4)
-Direction only. From stage 3 the rail can gain Collections, Knowledge, Ask and Organise, each only
-once it works. Menu items, tabs and settings for later features follow the same rule.
+Direction only, except that Collections is built, and Organise is built but switched off. The rail can still gain
+Knowledge and Ask, each only once it works. Menu items, tabs and settings for later features follow the same rule.
 ![Ask](design/screens/09-later-ask-light.png)
 ![Organise](design/screens/10-later-organise-light.png)
 ![Assistant settings](design/screens/16-later-settings-assistant-light.png)

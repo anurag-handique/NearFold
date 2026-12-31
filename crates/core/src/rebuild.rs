@@ -1,5 +1,5 @@
-//! Replaces a damaged index with a new one that keeps the folders, skip rules and settings that can
-//! still be read. The list of files is not kept: scanning makes it again from the files themselves.
+//! Replaces a damaged index with a new one that keeps the folders, skip rules, settings, saved searches, tags
+//! and collections that can still be read. The list of files is not kept: scanning makes it again from the files themselves.
 
 use crate::db;
 use crate::error::Result;
@@ -18,6 +18,22 @@ const NEW_FILES: &[&str] = &["index-new.db-wal", "index-new.db-shm", NEW];
 
 type Folder = (i64, String, Option<String>, i64);
 type Rule = (Option<i64>, String, String);
+/// Name, choices, whether it was limited to a folder, and that folder.
+type Search = (String, String, bool, Option<i64>);
+/// A file with tags or collections: its ID, place, number on the disk, size and dates.
+type Marked = (
+    i64,
+    String,
+    String,
+    String,
+    Option<Vec<u8>>,
+    i64,
+    Option<i64>,
+    Option<i64>,
+);
+
+/// Marked file, since when it has a bookmark, its note and when that was changed.
+type Note = (i64, Option<i64>, Option<String>, Option<i64>);
 
 #[derive(Default)]
 struct Saved {
@@ -25,6 +41,13 @@ struct Saved {
     folders: (Vec<Folder>, bool),
     rules: (Vec<Rule>, bool),
     settings: (Vec<(String, String)>, bool),
+    searches: (Vec<Search>, bool),
+    /// ID, kind and name.
+    groups: (Vec<(i64, String, String)>, bool),
+    marked: (Vec<Marked>, bool),
+    /// Group, marked file and when it was added.
+    links: (Vec<(i64, i64, i64)>, bool),
+    notes: (Vec<Note>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -54,6 +77,7 @@ fn read(path: &Path) -> Result<Saved> {
     if ours != db::APPLICATION_ID {
         return Ok(Saved::default());
     }
+    let version: i32 = old.pragma_query_value(None, "user_version", |row| row.get(0))?;
     Ok(Saved {
         folders: rows(
             &old,
@@ -68,7 +92,61 @@ fn read(path: &Path) -> Result<Saved> {
         settings: rows(&old, "SELECT key, value FROM app_settings", |row| {
             Ok((row.get(0)?, row.get(1)?))
         }),
+        searches: since(5, version, || {
+            rows(
+                &old,
+                "SELECT name, search, in_folder, root_id FROM saved_searches",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        }),
+        groups: since(6, version, || {
+            rows(&old, "SELECT id, kind, name FROM file_groups", |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+        }),
+        marked: since(6, version, || {
+            rows(
+                &old,
+                "SELECT id, root_path, rel_path, name, os_id, size, modified_ns, created_ns
+                 FROM marked_files",
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                        row.get(6)?,
+                        row.get(7)?,
+                    ))
+                },
+            )
+        }),
+        links: since(6, version, || {
+            rows(
+                &old,
+                "SELECT group_id, marked_id, added_ns FROM group_files",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+        }),
+        notes: since(8, version, || {
+            rows(
+                &old,
+                "SELECT id, bookmarked_ns, note, noted_ns FROM marked_files",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        }),
     })
+}
+
+/// Older versions did not have these, so nothing is lost.
+fn since<T>(first: i32, version: i32, read: impl Fn() -> (Vec<T>, bool)) -> (Vec<T>, bool) {
+    if version < first {
+        (Vec::new(), true)
+    } else {
+        read()
+    }
 }
 
 /// Every row up to the first that cannot be read, and whether that was all of them.
@@ -130,6 +208,44 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     for (key, value) in &saved.settings.0 {
         settings::restore(&transaction, key, value)?;
     }
+    for (name, search, in_folder, root) in &saved.searches.0 {
+        // The folder's number is the same as before, if the folder was kept.
+        transaction.execute(
+            "INSERT OR IGNORE INTO saved_searches (name, search, in_folder, root_id)
+             VALUES (?1, ?2, ?3, (SELECT id FROM scan_roots WHERE id = ?4))",
+            (name, search, in_folder, root),
+        )?;
+    }
+    for (id, kind, name) in &saved.groups.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO file_groups (id, kind, name)
+             SELECT ?1, ?2, ?3 WHERE ?2 IN ('tag', 'collection')",
+            (id, kind, name),
+        )?;
+    }
+    // Their files are found again by the scan that follows.
+    for marked in &saved.marked.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO marked_files
+                 (id, root_path, rel_path, name, os_id, size, modified_ns, created_ns)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            marked.clone(),
+        )?;
+    }
+    for note in &saved.notes.0 {
+        transaction.execute(
+            "UPDATE marked_files SET bookmarked_ns = ?2, note = ?3, noted_ns = ?4 WHERE id = ?1",
+            note.clone(),
+        )?;
+    }
+    for link in &saved.links.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO group_files (group_id, marked_id, added_ns)
+             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM file_groups WHERE id = ?1)
+                 AND EXISTS (SELECT 1 FROM marked_files WHERE id = ?2)",
+            *link,
+        )?;
+    }
     transaction.execute(
         "INSERT OR IGNORE INTO app_settings VALUES ('index.ready', 'yes')",
         [],
@@ -143,5 +259,10 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
         folders_kept: saved.folders.1,
         rules_kept,
         settings_kept: saved.settings.1,
+        library_kept: saved.searches.1
+            && saved.groups.1
+            && saved.marked.1
+            && saved.links.1
+            && saved.notes.1,
     })
 }

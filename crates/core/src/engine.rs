@@ -1,17 +1,25 @@
 //! Owns the data folder: opens the index, keeps a second copy of the app out, and resets.
 
+use crate::archive::{self, Listing};
+use crate::compare;
+use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
-use crate::index::Index;
+use crate::index::{Index, parse_cursor};
 use crate::log::{Event, Log};
 use crate::notices::Notify;
 use crate::opening::Launcher;
+use crate::organise::{self, Draft};
 use crate::platform;
 use crate::policy::SystemFolders;
 use crate::rebuild;
-use crate::scanner::lock;
+use crate::scanner::{LookAround, lock};
+use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
-use crate::types::{ImportPreview, RebuildResult, StorageSummary};
+use crate::types::{
+    ArchivePage, Change, ChangeItem, Comparison, EmptyFolder, ImportPreview, LooseFolder, Page,
+    Plan, RebuildResult, ScanJob, SimilarGroup, SortBy, StorageSummary,
+};
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -25,6 +33,8 @@ pub struct Parts {
     pub notify: Option<Notify>,
     /// Without it, nothing inside documents is read or offered.
     pub reader: Option<Arc<dyn DocumentReader>>,
+    /// Without it, background work does not notice the battery, the clock or a full-screen app.
+    pub look: Option<LookAround>,
 }
 
 pub struct Engine {
@@ -37,6 +47,10 @@ pub struct Engine {
     index: RwLock<Result<Index>>,
     /// The number and contents of the last file with settings that was read, until it is used.
     import: Mutex<(i64, Option<Import>)>,
+    /// The archive that was listed last.
+    archive: Mutex<Option<Listing>>,
+    /// The same for the last plan. Locked for as long as the journal is used from here.
+    draft: Mutex<(i64, Option<Draft>)>,
 }
 
 impl Engine {
@@ -68,6 +82,8 @@ impl Engine {
             _only_copy: only_copy,
             index: RwLock::new(index),
             import: Mutex::new((0, None)),
+            archive: Mutex::new(None),
+            draft: Mutex::new((0, None)),
         })
     }
 
@@ -121,6 +137,36 @@ impl Engine {
         self.with(|index| index.place_of(id))?.reveal(launcher)
     }
 
+    /// Documents that are likely to be related, by the wording they have in common.
+    pub fn list_similar(&self, cursor: Option<&str>) -> Result<Page<SimilarGroup>> {
+        let documents = self.with(|index| index.similar_documents())?;
+        // The index is free while they are compared.
+        let groups = similar::group(&documents);
+        self.with(|index| index.similar_page(groups, cursor))
+    }
+
+    /// The differences between the text of two documents, as it is in the index.
+    pub fn compare_files(&self, left: i64, right: i64) -> Result<Comparison> {
+        let documents = [
+            self.with(|index| index.document(left))?,
+            self.with(|index| index.document(right))?,
+        ];
+        let changes = compare::compare(&documents[0], &documents[1]);
+        self.with(|index| index.comparison([left, right], &documents, changes))
+    }
+
+    /// Folders that are empty on the disk now, of those the last scan found nothing in.
+    pub fn list_empty_folders(&self, cursor: Option<&str>) -> Result<Page<EmptyFolder>> {
+        let start = empty::read_cursor(cursor)?;
+        // The index is free while the disk is read.
+        let candidates = self.with(|index| index.empty_candidates(start))?;
+        Ok(empty::check(candidates, start))
+    }
+
+    pub fn reveal_folder(&self, id: i64, launcher: &dyn Launcher) -> Result<()> {
+        self.with(|index| index.folder_place(id))?.reveal(launcher)
+    }
+
     /// The type a file's contents show, when its name says otherwise. Reads the first few KiB, once for
     /// each version of the file.
     pub fn unexpected_type(&self, id: i64) -> Result<Option<String>> {
@@ -134,6 +180,21 @@ impl Engine {
         };
         self.with(|index| index.store_type(&peek, id, found))?;
         Ok(peek.surprise(Some(found)))
+    }
+
+    /// What one folder inside an archive holds. Reads the archive's own list and unpacks nothing.
+    pub fn list_archive(&self, id: i64, folder: &str, cursor: Option<&str>) -> Result<ArchivePage> {
+        // Taken first, so that asking twice at once reads the archive only once.
+        let mut last = lock(&self.archive);
+        let (peek, reader) = self.with(|index| {
+            let reader = index
+                .documents()
+                .filter(|_| index.get_file(id).is_ok_and(|file| file.archive))
+                .ok_or_else(|| Error::invalid("What is inside this file cannot be listed."))?;
+            Ok((index.peek(id)?, Arc::clone(reader)))
+        })?;
+        // The index is free while the archive is read.
+        archive::list(&mut last, &*reader, &peek, id, folder, cursor)
     }
 
     /// Saves the settings in a file. The path comes from the system's dialog, never from the interface.
@@ -167,6 +228,82 @@ impl Engine {
         let settings = self.with(|index| index.apply_import(import, allow_weaker))?;
         last.1 = None;
         Ok(settings)
+    }
+
+    /// Folders that can be organised.
+    pub fn loose_folders(&self) -> Result<Vec<LooseFolder>> {
+        self.with(|index| index.loose_folders())
+    }
+
+    /// Says what would move where. Changes nothing.
+    pub fn plan_moves(&self, folder: i64, by: SortBy) -> Result<Plan> {
+        let mut last = lock(&self.draft);
+        let draft = self.with(|index| index.plan(last.0 + 1, folder, by))?;
+        let shown = draft.shown.clone();
+        *last = (shown.id, Some(draft));
+        Ok(shown)
+    }
+
+    /// Moves the files with these numbers, and no others. Each plan can be used once.
+    pub fn approve_moves(&self, plan: i64, numbers: &[i64]) -> Result<ScanJob> {
+        let mut last = lock(&self.draft);
+        let draft = last
+            .1
+            .as_ref()
+            .filter(|_| last.0 == plan)
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "Make the plan again."))?;
+        self.no_moves()?;
+        let (_, root) = organise::approve(&self.data, draft, numbers)?;
+        last.1 = None;
+        self.start_moves(&root)
+    }
+
+    /// Moves the files of an earlier change back to where they were.
+    pub fn undo_change(&self, change: i64) -> Result<ScanJob> {
+        let _only = lock(&self.draft);
+        self.no_moves()?;
+        let root = organise::ask_undo(&self.data, change)?;
+        self.start_moves(&root)
+    }
+
+    pub fn list_changes(&self, cursor: Option<&str>) -> Result<Page<Change>> {
+        let before = parse_cursor(cursor)?.unwrap_or(i64::MAX);
+        let _only = lock(&self.draft);
+        self.settle_changes()?;
+        organise::list(&self.data, before)
+    }
+
+    pub fn list_change_items(&self, change: i64, cursor: Option<&str>) -> Result<Page<ChangeItem>> {
+        let after = parse_cursor(cursor)?.unwrap_or(0);
+        organise::list_items(&self.data, change, after)
+    }
+
+    fn start_moves(&self, root: &str) -> Result<ScanJob> {
+        let started = self.with(|index| index.start_moves(root));
+        if started.is_err() {
+            // Nothing will do it, so it must not wait for a later job.
+            organise::settle(&self.data)?;
+        }
+        started
+    }
+
+    fn no_moves(&self) -> Result<()> {
+        if self.settle_changes()? {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorCode::AlreadyRunning,
+            "Nearfold is already moving files. Wait until that has finished.",
+        ))
+    }
+
+    /// After a stop, finds out how far a move got. Returns false while one is still under way.
+    fn settle_changes(&self) -> Result<bool> {
+        if self.with(|index| index.is_moving())? {
+            return Ok(false);
+        }
+        organise::settle(&self.data)?;
+        Ok(true)
     }
 
     pub fn storage_summary(&self) -> Result<StorageSummary> {
@@ -225,7 +362,8 @@ impl Engine {
             ErrorCode::Unavailable,
             "The index is being deleted.",
         ));
-        let removed = rebuild::remove(&self.data, rebuild::FILES);
+        let removed = rebuild::remove(&self.data, rebuild::FILES)
+            .and_then(|()| rebuild::remove(&self.data, organise::FILES));
         if removed.is_ok() {
             self.log.write(Event::IndexDeleted);
         }

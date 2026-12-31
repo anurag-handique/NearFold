@@ -12,3 +12,12 @@
     MessageBox MB_OK|MB_ICONEXCLAMATION "Nearfold needs Microsoft Edge WebView2, which is missing on this PC. Nearfold will be installed, but it cannot open until you install the WebView2 Runtime from Microsoft's website." /SD IDOK
   ${EndIf}
 !macroend
+
+; Nearfold's readers turn off Windows error reports for themselves, because a report can hold parts of a document.
+; Windows keeps that by file name, so it is taken back here.
+!macro NSIS_HOOK_POSTUNINSTALL
+  !define NEARFOLD_NO_REPORTS "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"
+  DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-extract-worker.exe"
+  DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-extract-pdf.exe"
+  DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-tesseract.exe"
+!macroend

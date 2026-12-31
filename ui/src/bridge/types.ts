@@ -26,8 +26,8 @@ export type ImportPreview = {
 
 export type ScanJob = {
   id: number;
-  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. */
-  kind: "scan" | "copies" | "texts";
+  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. "moves" moves approved files. */
+  kind: "scan" | "copies" | "texts" | "moves";
   rootId: number;
   /** One job runs at a time. The others are "queued" and start by themselves. */
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
@@ -41,6 +41,8 @@ export type ScanJob = {
   finishedMs: number | null;
   /** Relative to the chosen folder and empty for that folder itself. Null when no scan is running. */
   currentFolder: string | null;
+  /** Why it is paused, when the person did not do that. Resuming it lets work go on until the cause is over. */
+  held: "quietHours" | "fullScreen" | null;
 };
 
 export type ScanError = { id: number; path: string; reason: string };
@@ -69,6 +71,80 @@ export type SearchQuery = {
   limit?: number;
 };
 
+export type Period = "today" | "week" | "month" | "year";
+
+/** What was chosen on the Files screen, as it is saved. */
+export type SavedChoices = {
+  text: string;
+  inside: boolean;
+  type: string | null;
+  minSize: number | null;
+  maxSize: number | null;
+  /** Counted back from the day of the search. */
+  period: Period | null;
+  /** Fixed dates, only without a period. */
+  modifiedAfterMs: number | null;
+  modifiedBeforeMs: number | null;
+  rootId: number | null;
+  sort: Sort | null;
+  descending: boolean;
+};
+
+export type SavedSearch = {
+  id: number;
+  name: string;
+  search: SavedChoices;
+  /** It was limited to a folder that is no longer in Nearfold. */
+  folderGone: boolean;
+};
+
+/** Bookmarks and notes are lists that are there by themselves. They cannot be made, renamed or deleted. */
+export type GroupKind = "tag" | "collection" | "bookmarks" | "notes";
+
+export type FileGroup = {
+  id: number;
+  kind: GroupKind;
+  name: string;
+  /** Files in it that are still there. */
+  files: number;
+};
+
+export type SimilarFile = {
+  file: FileRow;
+  /** Wording in common with the first file: an estimate, unless the text is the same. */
+  percent: number;
+  sameText: boolean;
+  /** The names differ only in numbers and words such as "final". */
+  sameName: boolean;
+};
+
+/** A document and later ones that are likely to be related to it. */
+export type SimilarGroup = { file: FileRow; others: SimilarFile[]; more: number };
+
+export type CompareSide = { passageId: number; place: Place; text: TextPart[] };
+
+export type CompareRow = {
+  /** The number of the change this belongs to. Null: the same on both sides. */
+  change: number | null;
+  left: CompareSide | null;
+  right: CompareSide | null;
+  /** Without sides: how many equal pieces are left out here. */
+  skipped: number;
+};
+
+export type Comparison = {
+  left: FileRow;
+  right: FileRow;
+  changes: number;
+  rows: CompareRow[];
+  cut: boolean;
+  partial: boolean;
+};
+
+export type EmptyFolder = { id: number; displayPath: string };
+
+export type GroupFile = { file: FileRow; addedMs: number; note: string | null };
+
 export type FileRow = {
   id: number;
   name: string;
@@ -89,6 +165,38 @@ export type FileDetails = FileRow & {
   copies: number;
   /** Null when its text was not read. */
   text: { problem: string | null; partial: boolean } | null;
+  /** What is inside it can be listed. */
+  archive: boolean;
+  /** Its tags and collections. Their files are not counted here. */
+  groups: FileGroup[];
+  bookmarked: boolean;
+  note: string | null;
+};
+
+/** A file or folder inside an archive. The names come from the archive. */
+export type ArchiveRow = {
+  name: string;
+  extension: string;
+  folder: boolean;
+  /** Unpacked, as the archive claims. For a folder, everything below it. */
+  size: number;
+  files: number;
+  /** Local time where it was packed, without a time zone. */
+  modified: string | null;
+  note: "nested" | "password" | "link" | "unsafe_name" | null;
+};
+
+export type ArchivePage = {
+  /** Why it could not be listed. Everything else is empty then. */
+  problem: string | null;
+  items: ArchiveRow[];
+  nextCursor: string | null;
+  /** In the whole archive. */
+  files: number;
+  size: number;
+  /** It holds other archives, which were not opened. */
+  nested: boolean;
+  complete: boolean;
 };
 
 /** Where something is in a document. The label comes from the document. */
@@ -116,6 +224,8 @@ export type TextSummary = {
   /** Those of them with some of the text missing. */
   partial: number;
   problems: number;
+  /** Scanned pages can be read, if the person chooses it. */
+  scans: boolean;
 };
 
 export type DuplicateSummary = {
@@ -163,6 +273,8 @@ export type RebuildResult = {
   foldersKept: boolean;
   rulesKept: boolean;
   settingsKept: boolean;
+  /** Saved searches, tags and collections. */
+  libraryKept: boolean;
 };
 
 export type PrivacyStatus = {
@@ -189,3 +301,51 @@ export type ErrorCode =
   | "INTERNAL";
 
 export type AppError = { code: ErrorCode; message: string };
+
+export type SortBy = "type" | "month";
+export type LooseFolder = { id: number; displayPath: string; files: number };
+export type PlanItem = {
+  number: number;
+  name: string;
+  /** Inside the folder that is organised. */
+  newFolder: string;
+  newName: string;
+  /** The name is taken there, so the file would get a new one. */
+  renamed: boolean;
+  /** Why it cannot be moved at all. */
+  problem: string | null;
+};
+/** What would move where. Nothing has happened yet. */
+export type MovePlan = { id: number; folder: string; by: SortBy; items: PlanItem[]; more: boolean };
+export type Change = {
+  id: number;
+  by: SortBy;
+  folder: string;
+  createdMs: number;
+  state: "moving" | "undoing" | "ended";
+  /** In their new place now, so they can be moved back. */
+  moved: number;
+  kept: number;
+  returned: number;
+};
+export type ChangeItem = {
+  id: number;
+  from: string;
+  to: string;
+  state: "waiting" | "moving" | "moved" | "kept" | "returning" | "returned";
+  reason: string | null;
+};
+
+/** Sizes are in bytes. `null` always means that the system did not say. */
+export type Hardware = {
+  memory: number | null;
+  memoryAvailable: number | null;
+  processor: string | null;
+  cores: number | null;
+  threads: number | null;
+  /** Empty when the system lists none. */
+  graphics: { name: string | null; memory: number | null; status: "ready" | "disabled" | "not_working" | null }[] | null;
+  /** The disk with the index. */
+  disk: number | null;
+  diskFree: number | null;
+};

@@ -4,7 +4,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent, type Ref } from "react";
 import { useTextScale } from "../../app/appearance";
-import { useAppState, useFormats, useSetting } from "../../app/context";
+import { useAppState, useFormats, useKeys, useSetting } from "../../app/context";
+import { pressed } from "../../app/shortcuts";
 import type { FileRow, Sort } from "../../bridge/types";
 import { FileIcon } from "../../shared/file-types";
 import { formatDate, formatSize } from "../../shared/format";
@@ -45,6 +46,7 @@ export function FileTable(props: FileTableProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const compact = useSetting("appearance.density").value === "compact";
   const scale = useTextScale();
+  const { keys } = useKeys();
   const height = Math.round((compact ? 28 : 32) * scale);
   // The headings stay in view above the rows, inside the same scrolling box.
   const head = Math.round(28 * scale);
@@ -93,7 +95,8 @@ export function FileTable(props: FileTableProps) {
     };
     const next = move[event.key];
     if (next !== undefined && !event.ctrlKey && !event.altKey) goTo(next);
-    else if (event.key === "Enter") (event.ctrlKey ? props.onReveal : props.onOpen)(selected);
+    else if (pressed(event) === keys.reveal) props.onReveal(selected);
+    else if (event.key === "Enter" && !event.ctrlKey) props.onOpen(selected);
     else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       const box = document.getElementById(rowId(selected))?.getBoundingClientRect();
       if (box) props.onMenu(selected, { left: box.left + 32, top: box.bottom });

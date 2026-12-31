@@ -34,13 +34,13 @@ export function Panel({ title, action, children }: { title?: string; action?: Re
   );
 }
 
-type LineProps = { icon?: LucideIcon; title: ReactNode; detail?: ReactNode; children?: ReactNode };
+type LineProps = { icon?: LucideIcon; /** In place of an icon. */ mark?: ReactNode; title: ReactNode; detail?: ReactNode; children?: ReactNode };
 
 /** One line in a panel: an icon, a title with a smaller line under it, then a status or control. */
-export function Line({ icon: Icon, title, detail, children }: LineProps) {
+export function Line({ icon: Icon, mark, title, detail, children }: LineProps) {
   return (
     <div className="line">
-      {Icon && <Icon className="icon icon-large" aria-hidden />}
+      {Icon ? <Icon className="icon icon-large" aria-hidden /> : mark}
       <div className="line-text">
         <div>{title}</div>
         {detail && <p className="small muted">{detail}</p>}
@@ -57,16 +57,6 @@ export function Status({ tone, children }: { tone: "good" | "warning" | "busy" |
       {tone === "good" && <CircleCheck className="icon" aria-hidden />}
       {tone === "warning" && <TriangleAlert className="icon" aria-hidden />}
       {children}
-    </span>
-  );
-}
-
-export function Keys({ keys }: { keys: string }) {
-  return (
-    <span className="keys">
-      {keys.split("+").map((key) => (
-        <kbd key={key}>{key}</kbd>
-      ))}
     </span>
   );
 }
@@ -151,15 +141,18 @@ type MessageProps = {
   tone?: "plain" | "warning" | "danger";
   title: string;
   text: string;
+  /** Nothing else is on the screen, so the title is the page's own heading. */
+  alone?: boolean;
   children?: ReactNode;
 };
 
 /** A whole-area message for empty, denied, disconnected and failed states. */
-export function Message({ icon: Icon, tone = "plain", title, text, children }: MessageProps) {
+export function Message({ icon: Icon, tone = "plain", title, text, alone, children }: MessageProps) {
+  const Title = alone ? "h1" : "h2";
   return (
     <div className={`message message-${tone}`} role={tone === "plain" ? "status" : "alert"}>
       <Icon className="icon" aria-hidden />
-      <h2>{title}</h2>
+      <Title>{title}</Title>
       <p className="muted">{text}</p>
       {children && <div className="message-actions">{children}</div>}
     </div>

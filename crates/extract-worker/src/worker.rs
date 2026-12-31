@@ -8,6 +8,7 @@ use nearfold_extract_worker::protocol::{
     Failure, Item, Kind, Part, Place, Reply, Request, Setup, Summary, VERSION, read_line,
     write_line,
 };
+use nearfold_media_info as media;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufReader, Write};
@@ -131,7 +132,8 @@ fn serve(setup: &Setup, job: &Job) {
         count: 0,
     };
     let result = match job.kind {
-        Kind::Pdf => read_pdf(setup, job, &mut out),
+        Kind::Pdf | Kind::Picture => read_pdf(setup, job, &mut out),
+        Kind::Media => describe(setup, job, &mut out),
         Kind::Zip => list_zip(setup, job, &mut out),
         kind => read_office(setup, job, kind, &mut out),
     };
@@ -163,6 +165,8 @@ impl Out<'_> {
             + match &item {
                 Item::Text(part) => part.text.len(),
                 Item::Entry(entry) => entry.name.0.len(),
+                // At most a few KB, and there is only one.
+                Item::Media(_) => 0,
             };
         self.items.push(item);
         self.count += 1;
@@ -211,6 +215,22 @@ fn read_office(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Su
     })
 }
 
+/// Reads only what the file says about itself.
+fn describe(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
+    let limits = media::Limits {
+        time: setup.limits.time.min(media::Limits::default().time),
+        ..media::Limits::default()
+    };
+    let cancelled = || job.cancel.load(Ordering::Relaxed);
+    let found = media::read(&job.file, &limits, &cancelled).map_err(convert::media_failure)?;
+    let incomplete = u64::from(found.incomplete);
+    out.push(Item::Media(convert::media(found)));
+    Ok(Summary {
+        incomplete,
+        ..Summary::default()
+    })
+}
+
 fn list_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
     let limits = convert::office_limits(&setup.limits);
     let cancelled = || job.cancel.load(Ordering::Relaxed);
@@ -227,6 +247,7 @@ fn list_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure>
 fn read_pdf(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
     let options = pdf::Options {
         ocr: setup.ocr.clone().map(convert::ocr),
+        picture: job.kind == Kind::Picture,
         limits: convert::pdf_limits(&setup.limits.pdf),
     };
     let mut left = setup.limits.output_bytes;

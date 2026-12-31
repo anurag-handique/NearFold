@@ -112,6 +112,7 @@ fn compose(ended: &[Ended], damaged: bool, choices: &Choices) -> Option<Notice> 
             let title = match first.kind {
                 _ if !rest.is_empty() => format!("{} jobs could not finish", failed.len()),
                 JobKind::Copies => "Finding copies could not finish".into(),
+                JobKind::Moves => "Moving files could not finish".into(),
                 JobKind::Scan if named(first) => {
                     format!("The scan of {} could not finish", first.name)
                 }

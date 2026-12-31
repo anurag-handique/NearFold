@@ -6,7 +6,7 @@ import { openJobs } from "../../app/store";
 import { Button, Line, Message, Panel, Progress, Status } from "../../shared/controls";
 import { formatCount, formatSize, formatWhen } from "../../shared/format";
 import { joinPath, lastPart } from "../../shared/paths";
-import { JOB_NAMES, folderDetail, folderStatus } from "../scan-text";
+import { JOB_NAMES, folderDetail, folderStatus, heldText } from "../scan-text";
 import { Bars } from "../storage/Bars";
 import { byType } from "../storage/uses";
 import { useAddFolder } from "../use-add-folder";
@@ -94,15 +94,15 @@ function ScanPanel() {
   }
 
   const folder = roots.find((root) => root.id === job.rootId);
+  const scan = job.kind === "scan";
   const name = folder ? lastPart(folder.displayPath) : "folder";
   const paused = job.state === "paused";
-  const scan = job.kind === "scan";
-  const doing = scan ? `Scanning ${name}` : JOB_NAMES[job.kind].doing;
+  const doing = scan || job.kind === "moves" ? `${JOB_NAMES[job.kind].doing} ${name}` : JOB_NAMES[job.kind].doing;
   return (
     <Panel>
       <div className="scan">
         <div>
-          <h2>{!paused ? doing : scan ? `Paused while scanning ${name}` : JOB_NAMES[job.kind].paused}</h2>
+          <h2>{!paused ? doing : heldText(job) ?? (scan ? `Paused while scanning ${name}` : JOB_NAMES[job.kind].paused)}</h2>
           <p className="muted">
             {formatCount(job.filesSeen, "file")} checked. {job.errors > 0 && `${formatCount(job.errors, "item")} skipped. `}
             {open.length > 1 && `${formatCount(open.length - 1, "more job")} waiting. `}

@@ -1,13 +1,25 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AppError,
+  ArchivePage,
+  ArchiveRow,
+  Comparison,
   ContentHit,
+  Change,
+  ChangeItem,
   DuplicateGroup,
   ErrorCode,
   Exclusion,
   FileDetails,
+  FileGroup,
+  Hardware,
+  GroupKind,
   ImportPreview,
+  MovePlan,
+  SortBy,
   Root,
+  SavedChoices,
+  SavedSearch,
   ScanError,
   ScanJob,
   SearchQuery,
@@ -73,9 +85,15 @@ const sum = (files: readonly FileDetails[]) => ({
   bytes: files.reduce((total, file) => total + file.size, 0),
 });
 
+function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
+  const extension = row.folder ? "" : name.slice(name.lastIndexOf(".") + 1);
+  return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
+}
+
 export class SampleCore implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
+  changesPage = 50;
   errors = new Map<number, ScanError[]>();
   files: FileDetails[] = [];
   settings: Record<string, string>;
@@ -149,7 +167,8 @@ export class SampleCore implements Core {
     );
     return { items, nextCursor: null };
   };
-  getTextSummary = async () => this.documents && { read: this.documents.size, partial: 0, problems: 0 };
+  scans = true;
+  getTextSummary = async () => this.documents && { read: this.documents.size, partial: 0, problems: 0, scans: this.scans };
   readText: Core["readText"] = async (fileId, text, at, backwards) => {
     const all = this.#passages(fileId);
     const start = at === undefined ? 0 : all.findIndex((each) => each.id >= at);
@@ -161,6 +180,28 @@ export class SampleCore implements Core {
       hasLater: to < all.length,
     };
   };
+  /** What a ZIP file holds, by folder. A problem stands for the whole file. */
+  archives = new Map<string, ArchiveRow[]>([
+    [
+      "",
+      [
+        archiveRow("Harbour walk", { folder: true, size: 412_000_000, files: 3 }),
+        archiveRow("older.zip", { size: 88_000_000, note: "nested" }),
+        archiveRow("notes.txt", { size: 2048 }),
+      ],
+    ],
+    ["Harbour walk", [archiveRow("IMG_0412.jpg", { size: 4_100_000 }), archiveRow("..\u{fffd}", { note: "unsafe_name" })]],
+  ]);
+  archiveProblem: string | null = null;
+  listArchive = async (_: number, folder: string): Promise<ArchivePage> => ({
+    problem: this.archiveProblem,
+    items: this.archiveProblem ? [] : (this.archives.get(folder) ?? []),
+    nextCursor: null,
+    files: 5,
+    size: 500_000_000,
+    nested: true,
+    complete: true,
+  });
   readDocuments = async () => {
     this.#ids += 1;
     const job: ScanJob = {
@@ -170,6 +211,7 @@ export class SampleCore implements Core {
       state: this.#isBusy() ? "queued" : "running",
       filesSeen: 0,
       filesTotal: this.documents?.size ?? 0,
+      held: null,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -190,6 +232,7 @@ export class SampleCore implements Core {
       state: queued ? "queued" : "running",
       filesSeen: 0,
       filesTotal: null,
+      held: null,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -253,6 +296,10 @@ export class SampleCore implements Core {
         openable: extension !== "exe",
         copies: 0,
         text: null,
+        archive: extension === "zip",
+        groups: [],
+        bookmarked: false,
+        note: null,
       });
       root.files += 1;
     }
@@ -374,6 +421,81 @@ export class SampleCore implements Core {
     const end = start + (query.limit ?? PAGE);
     return { items: found.slice(start, end), nextCursor: found.length > end ? String(end) : null };
   };
+  countFiles = async (query: SearchQuery) => (await this.searchFiles({ ...query, limit: Infinity })).items.length;
+  saved: SavedSearch[] = [];
+  listSavedSearches = async () => this.saved.map((each) => ({ ...each })).toSorted((a, b) => (a.name < b.name ? -1 : 1));
+  saveSearch = async (name: string, search: SavedChoices) => {
+    this.#taken(name);
+    this.#ids += 1;
+    this.saved.push({ id: this.#ids, name, search, folderGone: false });
+    return this.#ids;
+  };
+  renameSavedSearch = async (id: number, name: string) => {
+    this.#taken(name);
+    const saved = this.saved.find((each) => each.id === id);
+    if (saved) saved.name = name;
+  };
+  deleteSavedSearch = async (id: number) => {
+    this.saved = this.saved.filter((each) => each.id !== id);
+  };
+  #taken(name: string): void {
+    if (this.saved.some((each) => each.name.toLowerCase() === name.toLowerCase())) {
+      throw fail("INVALID_INPUT", "A saved search has this name already.");
+    }
+  }
+  /** Files are in groups by ID, with the group's own list as the only record. */
+  groups: (Omit<FileGroup, "files"> & { members: number[] })[] = [];
+  #fixedGroups = () =>
+    [
+      { id: -1, kind: "bookmarks" as const, name: "Bookmarks", files: this.files.filter((file) => file.bookmarked) },
+      { id: -2, kind: "notes" as const, name: "Notes", files: this.files.filter((file) => file.note) },
+    ].filter(({ files }) => files.length > 0);
+  listGroups = async (): Promise<FileGroup[]> => [
+    ...this.#fixedGroups().map((group) => ({ ...group, files: group.files.length })),
+    ...this.groups
+      .map(({ members, ...group }) => ({ ...group, files: members.length }))
+      .toSorted((a, b) => (`${a.kind} ${a.name}` < `${b.kind} ${b.name}` ? -1 : 1)),
+  ];
+  listGroupFiles = async (groupId: number) => {
+    const fixed = this.#fixedGroups().find(({ id }) => id === groupId)?.files.map(({ id }) => id);
+    const members = fixed ?? this.groups.find(({ id }) => id === groupId)?.members ?? [];
+    return {
+      items: members.map((id) => ({ file: this.#file(id), addedMs: this.#now, note: this.#file(id).note })),
+      nextCursor: null,
+    };
+  };
+  addGroup = async (kind: GroupKind, name: string) => {
+    if (this.groups.some((each) => each.kind === kind && each.name.toLowerCase() === name.toLowerCase())) {
+      throw fail("INVALID_INPUT", `There is a ${kind} with this name already.`);
+    }
+    this.#ids += 1;
+    this.groups.push({ id: this.#ids, kind, name, members: [] });
+    return this.#ids;
+  };
+  renameGroup = async (groupId: number, name: string) => {
+    const group = this.groups.find(({ id }) => id === groupId);
+    if (group) group.name = name;
+  };
+  deleteGroup = async (groupId: number) => {
+    this.groups = this.groups.filter(({ id }) => id !== groupId);
+  };
+  setBookmark = async (fileId: number, on: boolean) => {
+    this.#file(fileId).bookmarked = on;
+  };
+  setFileGroups = async (fileId: number, groupIds: number[], newTags: string[], note: string) => {
+    this.#file(fileId).note = note.trim() || null;
+    const wanted = [...groupIds];
+    for (const name of newTags) wanted.push(await this.addGroup("tag", name));
+    for (const group of this.groups) {
+      const others = group.members.filter((id) => id !== fileId);
+      group.members = wanted.includes(group.id) ? [...others, fileId] : others;
+    }
+  };
+  takeOutOfGroup = async (groupId: number, fileId: number) => {
+    if (groupId === -1) return this.setBookmark(fileId, false);
+    const group = this.groups.find(({ id }) => id === groupId);
+    if (group) group.members = group.members.filter((id) => id !== fileId);
+  };
   #file(id: number): FileDetails {
     const file = this.files.find((each) => each.id === id);
     if (!file) throw fail("NOT_FOUND", "That file is no longer in the index.");
@@ -381,7 +503,10 @@ export class SampleCore implements Core {
   }
   getFile = async (id: number) => {
     const file = this.#file(id);
-    return { ...file, copies: this.checkedMs === null ? 0 : this.#same(file).length - 1 };
+    const groups = (await this.listGroups()).filter(({ id: group }) =>
+      this.groups.some((each) => each.id === group && each.members.includes(id)),
+    );
+    return { ...file, groups, copies: this.checkedMs === null ? 0 : this.#same(file).length - 1 };
   };
   /** Here, files with the same name and size count as copies. */
   #same(file: FileDetails): FileDetails[] {
@@ -412,6 +537,7 @@ export class SampleCore implements Core {
       state: this.#isBusy() ? "queued" : "running",
       filesSeen: 0,
       filesTotal: this.files.length,
+      held: null,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -447,6 +573,99 @@ export class SampleCore implements Core {
     })),
     nextCursor: null,
   });
+  /** Whether this version can move files. */
+  organise = false;
+  changes: Change[] = [];
+  /** Names that are taken in the folder they would go to. */
+  taken = new Set<string>();
+  #plan: MovePlan | null = null;
+  #moved = new Map<number, ChangeItem[]>();
+  listLooseFolders = async () =>
+    this.organise
+      ? this.roots.map((root) => ({
+          id: root.id,
+          displayPath: root.displayPath,
+          files: this.files.filter((file) => file.displayFolder === root.displayPath).length,
+        }))
+      : null;
+  planMoves = async (folderId: number, by: SortBy): Promise<MovePlan> => {
+    const folder = this.#root(folderId);
+    const items = this.files
+      .filter((file) => file.displayFolder === folder.displayPath)
+      .map((file, number) => {
+        const renamed = this.taken.has(file.name);
+        return {
+          number,
+          name: file.name,
+          newFolder: by === "month" ? "2025-02" : file.extension === "jpg" ? "Pictures" : "Documents",
+          newName: renamed ? file.name.replace(/(\.\w+)$/, " (2)$1") : file.name,
+          renamed,
+          problem: file.cloudOnly ? "cloud_only" : null,
+        };
+      });
+    this.#ids += 1;
+    this.#plan = { id: this.#ids, folder: folder.displayPath, by, items, more: false };
+    return this.#plan;
+  };
+  approveMoves = async (planId: number, numbers: number[]) => {
+    const plan = this.#plan;
+    if (plan?.id !== planId) throw fail("NOT_FOUND", "Make the plan again.");
+    const items = plan.items
+      .filter((item) => numbers.includes(item.number))
+      .map((item) => ({
+        id: item.number + 1,
+        from: item.name,
+        to: `${item.newFolder}/${item.newName}`,
+        state: "moved" as const,
+        reason: null,
+      }));
+    this.#ids += 1;
+    this.#moved.set(this.#ids, items);
+    this.changes.unshift({
+      id: this.#ids,
+      by: plan.by,
+      folder: plan.folder,
+      createdMs: this.#now,
+      state: "ended",
+      moved: items.length,
+      kept: 0,
+      returned: 0,
+    });
+    return this.#didMove(plan.folder, items.length);
+  };
+  undoChange = async (changeId: number) => {
+    const change = this.changes.find((each) => each.id === changeId);
+    if (!change) throw fail("NOT_FOUND", "There is nothing to undo.");
+    const files = change.moved;
+    Object.assign(change, { returned: files, moved: 0 });
+    this.#moved.set(changeId, (this.#moved.get(changeId) ?? []).map((item) => ({ ...item, state: "returned" })));
+    return this.#didMove(change.folder, files);
+  };
+  listChanges = async (cursor?: string) => {
+    const older = this.changes.filter((change) => !cursor || change.id < Number(cursor));
+    const items = older.slice(0, this.changesPage).map((change) => ({ ...change }));
+    return { items, nextCursor: older.length > items.length ? String(items.at(-1)?.id) : null };
+  };
+  listChangeItems = async (changeId: number) => ({ items: this.#moved.get(changeId) ?? [], nextCursor: null });
+  #didMove(folder: string, files: number): ScanJob {
+    this.#ids += 1;
+    const job: ScanJob = {
+      id: this.#ids,
+      kind: "moves",
+      rootId: this.roots.find((root) => root.displayPath === folder)?.id ?? 0,
+      state: "completed",
+      filesSeen: files,
+      filesTotal: null,
+      held: null,
+      bytesSeen: 0,
+      errors: 0,
+      startedMs: this.#now,
+      finishedMs: this.#now,
+      currentFolder: null,
+    };
+    this.jobs.unshift(job);
+    return { ...job };
+  }
   getUnexpectedType = async (fileId: number) => this.unexpected.get(this.#file(fileId).name) ?? null;
   getStorageSummary = async () => {
     const by = (key: (file: FileDetails) => string) =>
@@ -483,7 +702,7 @@ export class SampleCore implements Core {
     this.jobs = [];
     this.checkedMs = null;
     for (const root of this.roots) Object.assign(root, { status: "ready", lastScanMs: null, files: 0 });
-    return { folders: this.roots.length, foldersKept: true, settingsKept: true, ...this.rebuilt };
+    return { folders: this.roots.length, foldersKept: true, settingsKept: true, libraryKept: true, ...this.rebuilt };
   };
   openFile = async (id: number) => {
     const file = this.#file(id);
@@ -492,6 +711,53 @@ export class SampleCore implements Core {
   };
   revealFile = async (id: number) => {
     this.asked.push(`reveal ${this.#file(id).name}`);
+  };
+  /** Pairs of similar files by name, with the wording they have in common. */
+  similar: [string, string, number][] = [];
+  #named = (name: string) => {
+    const file = this.files.find((each) => each.name === name);
+    if (!file) throw fail("NOT_FOUND", name);
+    return file;
+  };
+  listSimilar = async () => ({
+    items: this.similar.map(([first, other, percent]) => ({
+      file: this.#named(first),
+      others: [{ file: this.#named(other), percent, sameText: percent === 100, sameName: false }],
+      more: 0,
+    })),
+    nextCursor: null,
+  });
+  /** Page by page: the first page is the same, and every other one is a change. */
+  compareFiles = async (fileId: number, otherId: number): Promise<Comparison> => {
+    const [left, right] = [this.#passages(fileId), this.#passages(otherId)];
+    const side = (passage: (typeof left)[number] | undefined, hit: boolean) =>
+      passage ? { passageId: passage.id, place: passage.place, text: [{ text: passage.text, hit }] } : null;
+    const rows = Array.from({ length: Math.max(left.length, right.length) }, (_, at) => ({
+      change: at === 0 ? null : at,
+      left: side(left[at], at > 0),
+      right: side(right[at], at > 0),
+      skipped: 0,
+    }));
+    return {
+      left: this.#file(fileId),
+      right: this.#file(otherId),
+      changes: rows.length - 1,
+      rows: [{ change: null, left: null, right: null, skipped: 12 }, ...rows],
+      cut: false,
+      partial: false,
+    };
+  };
+  emptyFolders = ["Temp\\export", "New folder"].map((path, id) => ({ id, displayPath: `D:\\Documents\\${path}` }));
+  /** One at a time, so that tests see the next page. */
+  listEmptyFolders = async (cursor?: string) => {
+    const at = Number(cursor ?? 0);
+    return {
+      items: this.emptyFolders.slice(at, at + 1),
+      nextCursor: this.emptyFolders.length > at + 1 ? String(at + 1) : null,
+    };
+  };
+  revealFolder = async (id: number) => {
+    this.asked.push(`reveal ${this.emptyFolders.find((each) => each.id === id)?.displayPath}`);
   };
   getSettings = async () => ({ ...this.settings });
   setSetting = async (key: string, value: string) => {
@@ -538,6 +804,20 @@ export class SampleCore implements Core {
     encrypted: false,
     networkFeatures: [],
   });
+  hardware: Hardware = {
+    memory: 17_019_572_224,
+    memoryAvailable: 6_442_450_944,
+    processor: "Example Processor 9000",
+    cores: 6,
+    threads: 12,
+    graphics: [
+      { name: "Example Graphics 600", memory: 134_217_728, status: "ready" },
+      { name: "Example Graphics 4000", memory: 4_294_967_296, status: "disabled" },
+    ],
+    disk: 511_035_944_960,
+    diskFree: 259_845_521_408,
+  };
+  getHardware = async () => this.hardware;
   resetIndex = async () => {
     this.roots = [];
     this.jobs = [];

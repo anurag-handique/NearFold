@@ -2293,6 +2293,9 @@ version = "0.1.0"
 dependencies = [
  "nearfold-core",
  "nearfold-extract-worker",
+ "nearfold-hardware",
+ "nearfold-hostile-corpus",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -2361,6 +2364,7 @@ version = "0.1.0"
 dependencies = [
  "cap",
  "hayro",
+ "image",
  "pdf_oxide",
  "rustix",
  "serde",
@@ -2376,6 +2380,7 @@ dependencies = [
  "cap",
  "nearfold-extract-office",
  "nearfold-extract-pdf",
+ "nearfold-media-info",
  "nearfold-protocol",
  "rustix",
  "tempfile",

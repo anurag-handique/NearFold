@@ -2,6 +2,7 @@
 
 use crate::copies;
 use crate::error::{Error, Result};
+use crate::groups;
 use crate::opening;
 use crate::platform;
 use crate::settings;
@@ -206,6 +207,10 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
             openable: opening::is_openable(&file.name),
             copies: 0,
             text: None,
+            archive: false,
+            groups: Vec::new(),
+            bookmarked: false,
+            note: None,
             file,
         })
     });
@@ -214,6 +219,8 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
     };
     details.copies = copies::count_others(connection, file)?;
     details.text = texts::state_of(connection, file)?;
+    details.groups = groups::of_file(connection, file)?;
+    (details.bookmarked, details.note) = groups::marks_of(connection, file)?;
     Ok(Some(details))
 }
 
@@ -232,31 +239,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
     }
 
     let mut binds = Binds::default();
-    let mut conditions = Vec::new();
-
-    let text = query.text.replace(char::is_control, " ").to_lowercase();
-    let words: Vec<&str> = text.split_whitespace().collect();
-    if words.len() > MAX_WORDS {
-        return Err(Error::invalid("Search for fewer words."));
-    }
-    // Each word may be in the name or in the folder path.
-    for word in &words {
-        let plain = binds.text(*word);
-        let in_name = if letters(word) >= INDEXED_LETTERS {
-            let quoted = binds.text(format!("\"{}\"", word.replace('"', "\"\"")));
-            format!("f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {quoted})")
-        } else {
-            format!("contains_text(f.name, {plain})")
-        };
-        // People type the separator their system shows.
-        let folder = binds.text(word.replace('\\', "/"));
-        conditions.push(format!(
-            "({in_name} OR f.dir_id IN
-                (SELECT id FROM directories WHERE contains_text(rel_path, {folder})))"
-        ));
-    }
-
-    conditions.extend(filters(connection, query, &mut binds)?);
+    let (words, conditions) = conditions(connection, query, &mut binds)?;
 
     let direction = if query.descending { "DESC" } else { "ASC" };
     // Sorted by an indexed column alone, the first page needs no sorting at all.
@@ -298,6 +281,58 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         items,
         next_cursor: more.then(|| (start + limit).to_string()),
     })
+}
+
+/// The lower-case words that are searched for, and what a file must fulfil.
+fn conditions(
+    connection: &Connection,
+    query: &SearchQuery,
+    binds: &mut Binds,
+) -> Result<(Vec<String>, Vec<String>)> {
+    let mut conditions = Vec::new();
+    let text = query.text.replace(char::is_control, " ").to_lowercase();
+    let words: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
+    if words.len() > MAX_WORDS {
+        return Err(Error::invalid("Search for fewer words."));
+    }
+    // Each word may be in the name, in the folder path or, from three letters on, in the note.
+    for word in &words {
+        let plain = binds.text(word.as_str());
+        let in_name = if letters(word) >= INDEXED_LETTERS {
+            let quoted = binds.text(format!("\"{}\"", word.replace('"', "\"\"")));
+            format!(
+                "f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {quoted})
+                 OR f.id IN (SELECT file_id FROM marked_files
+                             WHERE file_id IS NOT NULL AND contains_text(note, {plain}))"
+            )
+        } else {
+            format!("contains_text(f.name, {plain})")
+        };
+        // People type the separator their system shows.
+        let folder = binds.text(word.replace('\\', "/"));
+        conditions.push(format!(
+            "({in_name} OR f.dir_id IN
+                (SELECT id FROM directories WHERE contains_text(rel_path, {folder})))"
+        ));
+    }
+
+    conditions.extend(filters(connection, query, binds)?);
+    Ok((words, conditions))
+}
+
+/// How many files `search` would find, without loading them.
+pub fn count(connection: &Connection, query: &SearchQuery) -> Result<i64> {
+    check(query)?;
+    let mut binds = Binds::default();
+    let (_, conditions) = conditions(connection, query, &mut binds)?;
+    let sql = format!(
+        "SELECT count(*) FROM files f WHERE {}",
+        conditions.join(" AND ")
+    );
+    let count = connection
+        .prepare_cached(&sql)?
+        .query_row(params_from_iter(binds.0), |row| row.get(0))?;
+    Ok(count)
 }
 
 fn first_page(mut items: Vec<FileRow>, limit: u32) -> Page<FileRow> {

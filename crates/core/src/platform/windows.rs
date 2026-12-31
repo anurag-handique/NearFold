@@ -2,7 +2,7 @@
 #![allow(unsafe_code)]
 
 use super::{Entry, Facts, Kind, Listed, OnDisk, list_with_std};
-use crate::scanner::Mode;
+use crate::scanner::{Mode, Surroundings};
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -18,13 +18,14 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
+    BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_NO_RECALL,
     FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_SEQUENTIAL_SCAN, FILE_ID_BOTH_DIR_INFO,
-    FILE_LIST_DIRECTORY, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdBothDirectoryInfo,
-    FileIdBothDirectoryRestartInfo, GetDiskFreeSpaceExW, GetFileInformationByHandle,
-    GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, FileRenameInfo, GetDiskFreeSpaceExW,
+    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    SetFileInformationByHandle,
 };
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
@@ -414,6 +415,47 @@ pub fn hold_folder(path: &Path) -> io::Result<(File, PathBuf)> {
     Ok((folder, real))
 }
 
+/// Opens a file to move it, without access to its contents. Fails while another program uses the file in a
+/// way that does not allow it to be moved. Does not follow a link. Also gives its true path.
+pub fn take_to_move(path: &Path) -> io::Result<(File, PathBuf)> {
+    let file = OpenOptions::new()
+        .access_mode(DELETE | FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL)
+        .open(path)?;
+    let real = final_path(&file)?;
+    Ok((file, real))
+}
+
+/// Gives a file from `take_to_move` a new place on the same drive. It is this very file that moves, even if
+/// something else has its name by now. Never replaces a file and never copies one to another drive.
+pub fn move_held(file: &File, _from: &Path, to: &Path) -> io::Result<()> {
+    let name: Vec<u16> = to.as_os_str().encode_wide().collect();
+    let start = offset_of!(FILE_RENAME_INFO, FileName);
+    let bytes = start + (name.len() + 1) * size_of::<u16>();
+    // Whole structures, so that the memory is aligned for one. The rest of it stays zero: no replacing, no
+    // other folder handle, and an end for the name.
+    let count = bytes.div_ceil(size_of::<FILE_RENAME_INFO>());
+    // SAFETY: the structure is plain data, for which all zeros is valid.
+    let mut memory: Vec<FILE_RENAME_INFO> = (0..count).map(|_| unsafe { zeroed() }).collect();
+    memory[0].FileNameLength = (name.len() * size_of::<u16>()) as u32;
+    // SAFETY: `memory` is at least `bytes` long, so the name fits behind the start of the structure. The
+    // handle is open with the right to move the file.
+    let moved = unsafe {
+        let target = memory.as_mut_ptr().cast::<u8>().add(start).cast::<u16>();
+        target.copy_from_nonoverlapping(name.as_ptr(), name.len());
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileRenameInfo,
+            memory.as_ptr().cast(),
+            bytes as u32,
+        )
+    };
+    if moved == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 /// Asks for no access to the contents, so this works while another program has the file locked.
 pub fn inspect(path: &Path) -> io::Result<OnDisk> {
     let file = OpenOptions::new()
@@ -622,6 +664,40 @@ pub fn create_private_folder(path: &Path) -> io::Result<()> {
     std::fs::create_dir_all(path)
 }
 
+/// What cannot be asked counts as a PC on mains power without a full-screen app.
+pub fn surroundings() -> Surroundings {
+    use windows_sys::Win32::Foundation::SYSTEMTIME;
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    use windows_sys::Win32::UI::Shell::{
+        QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+        SHQueryUserNotificationState,
+    };
+    // SAFETY: both are plain numbers, for which zero is a value.
+    let (mut power, mut time): (SYSTEM_POWER_STATUS, SYSTEMTIME) =
+        unsafe { (std::mem::zeroed(), std::mem::zeroed()) };
+    let mut screen = 0;
+    // SAFETY: each call only writes to the one value it is given.
+    let (power_known, screen_known) = unsafe {
+        GetLocalTime(&mut time);
+        (
+            GetSystemPowerStatus(&mut power) != 0,
+            SHQueryUserNotificationState(&mut screen) >= 0,
+        )
+    };
+    let busy = [
+        QUNS_BUSY,
+        QUNS_RUNNING_D3D_FULL_SCREEN,
+        QUNS_PRESENTATION_MODE,
+    ];
+    Surroundings {
+        // 0 is battery, 1 is mains power, 255 is not known.
+        on_battery: power_known && power.ACLineStatus == 0,
+        full_screen: screen_known && busy.contains(&screen),
+        minute: time.wHour * 60 + time.wMinute,
+    }
+}
+
 /// Lowers the priority of this thread. Windows gives a busy app in front its turn first.
 pub fn set_priority(mode: Mode) {
     use windows_sys::Win32::System::Threading::{
@@ -772,6 +848,13 @@ unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_surroundings_can_be_asked_for() {
+        let around = surroundings();
+        println!("{around:?}");
+        assert!(around.minute < 24 * 60);
+    }
 
     #[test]
     fn cloud_only_is_read_from_the_attributes() {

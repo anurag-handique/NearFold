@@ -3,38 +3,54 @@ mod common;
 use common::*;
 use nearfold_core::{
     ContentHit, DocumentReader, Engine, ErrorCode, JobKind, JobState, NOT_AVAILABLE, Parts,
-    Passage, Place, PlaceKind, ScanJob, SearchQuery, SystemFolders, TextPart,
+    Passage, Place, PlaceKind, ScanJob, SearchQuery, SortBy, Surroundings, SystemFolders, TextPart,
 };
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Stands in for the program that reads documents. Every paragraph of a .doc file here is a "page".
 #[derive(Default)]
 struct Simple {
     version: i64,
+    /// The version for files whose name starts with "song".
+    songs: i64,
     documents: AtomicUsize,
     /// Reading hangs until it is told to stop.
     slow: AtomicBool,
     missing: bool,
+    scans: AtomicUsize,
 }
 
 impl DocumentReader for Simple {
-    fn version(&self) -> i64 {
-        self.version
+    fn version(&self, name: &str) -> i64 {
+        if name.starts_with("song") {
+            self.songs
+        } else {
+            self.version
+        }
     }
 
     fn reads(&self, name: &str) -> bool {
         name.ends_with(".doc") || name.ends_with(".txt")
     }
 
+    fn reads_scans(&self) -> bool {
+        true
+    }
+
+    fn reads_picture(&self, name: &str) -> bool {
+        name.ends_with(".jpg")
+    }
+
     fn read(
         &self,
         mut file: &File,
         name: &str,
+        languages: &[String],
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(Passage),
     ) -> Result<bool, &'static str> {
@@ -42,6 +58,16 @@ impl DocumentReader for Simple {
             return Err(NOT_AVAILABLE);
         }
         self.documents.fetch_add(1, Ordering::Relaxed);
+        // A scanned document that hands over page after page.
+        while name.starts_with("book") && self.slow.load(Ordering::Relaxed) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("cancelled");
+            }
+            let mut page = passage(PlaceKind::Page, 1, "half a book");
+            page.place.confidence = Some(80.0);
+            sink(page);
+            std::thread::sleep(Duration::from_millis(2));
+        }
         while self.slow.load(Ordering::Relaxed) {
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled");
@@ -53,6 +79,15 @@ impl DocumentReader for Simple {
         if text.starts_with("LOCKED") {
             sink(passage(PlaceKind::Page, 1, "half of it"));
             return Err("password_protected");
+        }
+        if text.starts_with("SCAN") {
+            self.scans.fetch_add(1, Ordering::Relaxed);
+            for language in languages {
+                let mut page = passage(PlaceKind::Page, 1, &format!("{language} {text}"));
+                page.place.confidence = Some(80.0);
+                sink(page);
+            }
+            return Ok(!languages.is_empty());
         }
         if name.ends_with(".txt") {
             sink(passage(PlaceKind::Lines, 1, &text));
@@ -286,6 +321,19 @@ fn only_new_and_changed_documents_are_read_again() {
     update(&setup);
     assert_eq!(better.documents.load(Ordering::Relaxed), 2);
     assert_eq!(places(&setup, "something").len(), 1);
+
+    // One that is better at some files reads only those again, once.
+    setup.write("song.doc", "la la la");
+    update(&setup);
+    let better = Arc::new(Simple {
+        version: 1,
+        songs: 1,
+        ..Simple::default()
+    });
+    let setup = reopen(setup, Some(Arc::clone(&better)));
+    assert_eq!(update(&setup).unwrap().files_seen, 1);
+    assert_eq!(better.documents.load(Ordering::Relaxed), 1);
+    assert!(update(&setup).is_none());
 }
 
 #[test]
@@ -495,4 +543,403 @@ fn a_document_is_shown_in_parts_as_plain_text() {
     let start = read(None, false);
     assert_eq!(start.items[0].place.number, Some(1));
     assert!(!start.has_earlier && start.has_later);
+}
+
+/// Sentences that are the same each time, with some of them replaced.
+fn letter(replaced: std::ops::Range<usize>, by: &str) -> String {
+    (0..60)
+        .map(|at| {
+            if replaced.contains(&at) {
+                format!("{by} number {at} is new here and says something else.\n")
+            } else {
+                format!(
+                    "Clause {at} binds tenant {} and owner {}.\n",
+                    at * 7,
+                    at * 11
+                )
+            }
+        })
+        .collect()
+}
+
+/// "first <- other: percentage", with what was found about the text and the name.
+fn alike(setup: &Setup) -> Vec<String> {
+    let page = setup.engine.list_similar(None).unwrap();
+    let mut lines: Vec<String> = page
+        .items
+        .iter()
+        .flat_map(|group| {
+            group.others.iter().map(|other| {
+                format!(
+                    "{} <- {}: {}{}{}",
+                    group.file.name,
+                    other.file.name,
+                    other.percent,
+                    if other.same_text { " same text" } else { "" },
+                    if other.same_name { " same name" } else { "" }
+                )
+            })
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
+/// Gives a file a date, so that the order of the documents is known.
+fn date(setup: &Setup, name: &str, day: u64) {
+    let file = File::options()
+        .write(true)
+        .open(setup.files.join(name))
+        .unwrap();
+    file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(86_400 * (10_000 + day)))
+        .unwrap();
+}
+
+#[test]
+fn similar_documents_are_found_with_the_reason_and_compared() {
+    let (setup, reader) = setup();
+    setup.write("lease-v1.doc", &letter(0..0, ""));
+    setup.write("lease-v2.doc", &letter(5..8, "Paragraph"));
+    setup.write("contract.txt", &letter(0..0, "").replace('\n', "  \n"));
+    setup.write("exact copy.doc", &letter(0..0, ""));
+    setup.write("unrelated.doc", &letter(0..60, "Chapter"));
+    setup.write("short.txt", "Too short to compare.");
+    setup.write("short 2.txt", "Too short to compare.");
+    for (day, name) in [
+        "lease-v1.doc",
+        "lease-v2.doc",
+        "contract.txt",
+        "exact copy.doc",
+        "unrelated.doc",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        date(&setup, name, day as u64);
+    }
+    update(&setup).unwrap();
+    let found = alike(&setup);
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert_eq!(found[0], "lease-v1.doc <- contract.txt: 100 same text");
+    assert_eq!(found[1], "lease-v1.doc <- exact copy.doc: 100 same text");
+    let version = &found[2];
+    assert!(
+        version.starts_with("lease-v1.doc <- lease-v2.doc: ") && version.ends_with(" same name")
+    );
+    let percent: i64 = version
+        .split(' ')
+        .find_map(|word| word.parse().ok())
+        .unwrap();
+    assert!((80..=95).contains(&percent), "{version}");
+
+    // Once copies were looked for, an exact copy is left to that list.
+    let copies = setup.engine.with(|index| index.find_duplicates()).unwrap();
+    wait(&setup.engine, copies.id);
+    assert_eq!(alike(&setup).len(), 2);
+
+    let id = |name: &str| {
+        let rows = setup.find(name);
+        rows.iter().find(|row| row.name == name).unwrap().id
+    };
+    let (one, two) = (id("lease-v1.doc"), id("lease-v2.doc"));
+    let comparison = setup.engine.compare_files(one, two).unwrap();
+    assert_eq!((comparison.changes, comparison.cut), (1, false));
+    assert_eq!(comparison.right.name, "lease-v2.doc");
+    let changed: Vec<_> = comparison
+        .rows
+        .iter()
+        .filter(|row| row.change.is_some())
+        .collect();
+    assert_eq!(changed.len(), 3);
+    assert_eq!(
+        plain(&changed[0].right.as_ref().unwrap().text),
+        "Paragraph number 5 is new here and says something else."
+    );
+    assert_eq!(setup.engine.compare_files(one, one).unwrap().changes, 0);
+    let image = setup.engine.compare_files(one, 999_999).unwrap_err();
+    assert_eq!(image.code, ErrorCode::NotFound);
+
+    // An index from before this existed: the prints are made from the stored text, without the files.
+    let read = reader.documents.load(Ordering::Relaxed);
+    let setup = reopen(setup, None);
+    let data = setup.temp.path().join("data").join("index.db");
+    let before = alike(&setup);
+    let raw = rusqlite::Connection::open(data).unwrap();
+    raw.execute("DELETE FROM document_prints", []).unwrap();
+    drop(raw);
+    assert!(alike(&setup).is_empty());
+    let setup = reopen(setup, Some(Arc::clone(&reader)));
+    assert_eq!(update(&setup).unwrap().state, JobState::Completed);
+    assert_eq!(alike(&setup), before);
+    assert_eq!(reader.documents.load(Ordering::Relaxed), read);
+
+    // Switching document text off takes the prints with it.
+    setup
+        .engine
+        .with(|index| index.set_setting("search.contents", "off"))
+        .unwrap();
+    assert!(alike(&setup).is_empty());
+    let left: i64 = rusqlite::Connection::open(setup.temp.path().join("data").join("index.db"))
+        .unwrap()
+        .query_row("SELECT count(*) FROM document_prints", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[test]
+fn a_document_keeps_its_text_and_tags_when_it_is_moved_and_moved_back() {
+    let (setup, reader) = setup();
+    setup.write("letter.txt", "a quince tree");
+    setup.write("other.txt", "a plum tree");
+    update(&setup);
+    let engine = &setup.engine;
+    let file = setup.find("letter.txt")[0].id;
+    engine
+        .with(|index| index.set_file_groups(file, &[], &["garden".into()], ""))
+        .unwrap();
+    let idle = || {
+        let mut quiet = 0;
+        while quiet < 20 {
+            let jobs = engine.with(|index| index.list_scan_jobs(None)).unwrap();
+            let busy = |job: &ScanJob| matches!(job.state, JobState::Queued | JobState::Running);
+            quiet = if jobs.items.iter().any(busy) {
+                0
+            } else {
+                quiet + 1
+            };
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    let holds = |folder: &str| {
+        let hits = hits(&setup, "quince");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].file.id, file, "it is still the same file");
+        assert!(hits[0].file.display_folder.ends_with(folder), "{folder}");
+        let group = engine.with(|index| index.list_groups()).unwrap()[0].id;
+        let tagged = engine.with(|index| index.list_group_files(group, None));
+        assert_eq!(tagged.unwrap().items[0].file.id, file);
+    };
+    let read = reader.documents.load(Ordering::Relaxed);
+    let folder = engine.loose_folders().unwrap()[0].id;
+
+    // Reading documents is still going on when the move is approved.
+    setup.write("late.txt", "a pear tree");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = engine.with(|index| index.list_roots()).unwrap()[0].clone();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == read {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let plan = engine.plan_moves(folder, SortBy::Type).unwrap();
+    let numbers: Vec<i64> = plan.items.iter().map(|item| item.number).collect();
+    let moves = engine.approve_moves(plan.id, &numbers).unwrap();
+    assert_eq!(moves.state, JobState::Queued);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(setup.files.join("letter.txt").exists());
+    reader.slow.store(false, Ordering::Relaxed);
+    assert_eq!(wait(engine, moves.id).files_seen, 3);
+    idle();
+    holds("Documents");
+
+    let change = engine.list_changes(None).unwrap().items[0].id;
+    let back = engine.undo_change(change).unwrap();
+    assert_eq!(wait(engine, back.id).files_seen, 3);
+    idle();
+    holds("files");
+    // Only the late one had to be read. Moving is not a change.
+    assert_eq!(reader.documents.load(Ordering::Relaxed), read + 1);
+}
+
+fn choose_languages(setup: &Setup, value: &str) {
+    setup
+        .engine
+        .with(|index| index.set_setting("scan.ocr", value))
+        .unwrap();
+}
+
+fn read_documents(setup: &Setup) {
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    let job = wait(&setup.engine, job.id);
+    assert_eq!((job.state, job.errors), (JobState::Completed, 0));
+}
+
+#[test]
+fn scanned_pages_are_read_only_when_chosen_and_nothing_else_is_read_again() {
+    let (setup, reader) = setup();
+    setup.write("scan.doc", "SCAN lease");
+    setup.write("plain.doc", "a lease with stored text");
+    update(&setup).unwrap();
+    assert_eq!(places(&setup, "lease").len(), 1);
+    let summary = || {
+        let summary = setup.engine.with(|index| index.text_summary()).unwrap();
+        let summary = summary.unwrap();
+        assert!(summary.scans);
+        (summary.read, summary.partial, summary.problems)
+    };
+    assert_eq!(summary(), (2, 1, 0));
+
+    let count = || reader.documents.load(Ordering::Relaxed);
+    choose_languages(&setup, "eng");
+    read_documents(&setup);
+    assert_eq!(count(), 3);
+    assert_eq!(hits(&setup, "eng")[0].place.confidence, Some(80.0));
+    assert_eq!(summary(), (2, 0, 0));
+
+    choose_languages(&setup, "eng+hin");
+    read_documents(&setup);
+    assert_eq!((count(), hits(&setup, "hin").len()), (4, 1));
+
+    // The same choice again changes nothing, and neither does switching it off.
+    choose_languages(&setup, "eng+hin");
+    choose_languages(&setup, "off");
+    read_documents(&setup);
+    assert_eq!((count(), hits(&setup, "hin").len()), (4, 1));
+    assert!(
+        setup
+            .engine
+            .with(|index| index.set_setting("scan.ocr", "eng+--help"))
+            .is_err()
+    );
+}
+
+#[test]
+fn photos_are_read_only_when_chosen_and_again_in_other_languages() {
+    let (setup, reader) = setup();
+    setup.write("letter.jpg", "SCAN rent");
+    let root = setup.add();
+    setup.scan(&root);
+    let photos = |value: &str| {
+        setup
+            .engine
+            .with(|index| index.set_setting("scan.photos", value))
+            .unwrap();
+    };
+    let read = || reader.documents.load(Ordering::Relaxed);
+    // Neither choice is enough alone, and nothing is said about photos that were not read.
+    photos("on");
+    assert!(update(&setup).is_none());
+    photos("off");
+    choose_languages(&setup, "eng");
+    assert!(update(&setup).is_none());
+    assert_eq!(read(), 0);
+    let file = setup.find("letter").remove(0).id;
+    let details = setup.engine.with(|index| index.get_file(file)).unwrap();
+    assert!(details.text.is_none());
+
+    photos("on");
+    read_documents(&setup);
+    assert_eq!((read(), hits(&setup, "eng rent").len()), (1, 1));
+    choose_languages(&setup, "eng+hin");
+    read_documents(&setup);
+    assert_eq!((read(), hits(&setup, "hin rent").len()), (2, 1));
+    // Switched off, no other photo is read, and what was found stays.
+    photos("off");
+    setup.write("other.jpg", "SCAN rent");
+    setup.scan(&root);
+    choose_languages(&setup, "eng");
+    assert!(update(&setup).is_none());
+    assert_eq!((read(), hits(&setup, "hin rent").len()), (2, 1));
+}
+
+#[test]
+fn a_choice_made_while_a_scanned_page_is_read_still_counts() {
+    let (setup, reader) = setup();
+    choose_languages(&setup, "eng");
+    setup.write("scan.doc", "SCAN lease");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == 0 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    choose_languages(&setup, "eng+hin");
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    reader.slow.store(false, Ordering::Relaxed);
+    assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
+    assert_eq!(hits(&setup, "hin").len(), 1);
+}
+
+#[test]
+fn a_pause_does_not_wait_for_a_long_document_and_loses_nothing() {
+    let (setup, reader) = setup();
+    setup.write("long.doc", "the lease");
+    reader.slow.store(true, Ordering::Relaxed);
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == 0 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    setup.engine.with(|index| index.pause_scan(job.id)).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    // Stopped: it is not being read any more, and does not start again by itself.
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 1);
+    reader.slow.store(false, Ordering::Relaxed);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(hits(&setup, "lease").is_empty());
+    setup
+        .engine
+        .with(|index| index.resume_scan(job.id))
+        .unwrap();
+    let job = wait(&setup.engine, job.id);
+    assert_eq!((job.state, job.errors), (JobState::Completed, 0));
+    assert_eq!(hits(&setup, "lease").len(), 1);
+}
+
+#[test]
+fn quiet_hours_stop_a_long_scanned_document_which_is_read_later() {
+    let around = Arc::new(Mutex::new(Surroundings {
+        on_battery: false,
+        full_screen: false,
+        minute: 600,
+    }));
+    let reader = Arc::new(Simple::default());
+    reader.slow.store(true, Ordering::Relaxed);
+    let Setup {
+        engine,
+        temp,
+        files,
+    } = Setup::new();
+    drop(engine);
+    let seen = Arc::clone(&around);
+    let parts = Parts {
+        reader: Some(Arc::clone(&reader) as Arc<dyn DocumentReader>),
+        look: Some(Arc::new(move || *seen.lock().unwrap())),
+        ..Parts::default()
+    };
+    let engine =
+        Engine::open_with(&temp.path().join("data"), SystemFolders::default(), parts).unwrap();
+    let setup = Setup {
+        engine,
+        temp,
+        files,
+    };
+    setup.write("book.doc", "the whole book");
+    setup
+        .engine
+        .with(|index| index.set_setting("performance.quietHours", "22:00-07:00"))
+        .unwrap();
+    let root = setup.add();
+    setup.scan(&root);
+    while reader.documents.load(Ordering::Relaxed) == 0 {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let job = setup.engine.with(|index| index.read_documents()).unwrap();
+    around.lock().unwrap().minute = 23 * 60;
+    let held = || setup.engine.with(|index| index.scan_job(job.id)).unwrap();
+    for _ in 0..500 {
+        if held().held.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(held().held.is_some());
+    std::thread::sleep(Duration::from_millis(1200));
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 1);
+    assert!(hits(&setup, "book").is_empty());
+    reader.slow.store(false, Ordering::Relaxed);
+    around.lock().unwrap().minute = 600;
+    assert_eq!(wait(&setup.engine, job.id).state, JobState::Completed);
+    assert_eq!(reader.documents.load(Ordering::Relaxed), 2);
+    assert_eq!(hits(&setup, "whole").len(), 1);
 }

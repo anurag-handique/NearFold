@@ -46,22 +46,23 @@ and a name search returned the expected row.
 
 ![Database](diagrams/05-database.png)
 
-Later migrations add document text (stage 2), embeddings and models (stage 3), operation history, tags
-and collections (stage 4), then rules, people and relationships (stage 6). Two tables named in the
+The index is now at version 8. Versions 2 to 8 added copies, the job queue, document text, saved searches, tags and
+collections, prints for similar documents, and notes; the picture still shows version 1. Moved files are recorded in
+a database of their own, `changes.db`. Later migrations add embeddings and models (stage 3), then rules, people and relationships (stage 6). Two tables named in the
 handover have no direct match yet: `drives` is covered by `scan_roots.volume_id`, and `file_versions`
 needs a design before feature DUP-04.
 
-## 6. Reading documents (stage 2)
+## 6. Reading documents (stage 2, built)
 
 ![Extraction](diagrams/06-extraction.png)
 
-## 7. Ask My Files (stage 3)
+## 7. Ask My Files (stage 3, not built)
 
 Checking that a citation exists does not prove that it supports the claim. QLT-04 measures that part.
 
 ![Ask My Files](diagrams/07-ask-my-files.png)
 
-## 8. Moving and renaming files (stage 4)
+## 8. Moving and renaming files (stage 4, built and switched off)
 
 The log entry is written before each file is touched, so a forced stop can be understood at restart.
 

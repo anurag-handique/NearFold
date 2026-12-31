@@ -116,7 +116,7 @@ fn scale(width: f32, height: f32) -> Option<f32> {
 /// Cleans up what Tesseract copes with badly: specks and uneven light. Each step is left out when the
 /// page does not need it, so that a good scan is not made worse. Table lines stay: without them
 /// Tesseract reads a table column by column. Returns false when the page is blank.
-fn prepare(picture: &mut Picture) -> bool {
+pub fn prepare(picture: &mut Picture) -> bool {
     let lightest = picture.grey.iter().copied().max().unwrap_or(0);
     let darkest = picture.grey.iter().copied().min().unwrap_or(0);
     if lightest - darkest < MIN_CONTRAST {

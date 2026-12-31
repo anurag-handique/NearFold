@@ -3,7 +3,9 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, JobKind, JobState, Notice, Parts, Root, ScanJob, SystemFolders};
+use nearfold_core::{
+    Engine, Hold, JobKind, JobState, Notice, Parts, Root, ScanJob, Surroundings, SystemFolders,
+};
 use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -214,7 +216,7 @@ fn a_problem_is_told_once_for_the_whole_queue_without_names() {
         SystemFolders::default(),
         Parts {
             notify: Some(Arc::new(move |notice| into.lock().unwrap().push(notice))),
-            reader: None,
+            ..Parts::default()
         },
     )
     .unwrap();
@@ -293,4 +295,135 @@ fn settings_changed_while_the_index_is_written_wait_their_turn() {
     let preview = setup.engine.read_import(&file).unwrap();
     let settings = while_written(&setup, |engine| engine.apply_import(preview.id, false));
     assert_eq!(settings.unwrap()["appearance.theme"], "dark");
+}
+
+/// An engine whose PC is what the test says, with the settings given.
+fn beside(around: &Arc<Mutex<Surroundings>>, settings: &[(&str, &str)]) -> (Setup, Root) {
+    let temp = tempfile::tempdir().unwrap();
+    let files = temp.path().join("files");
+    for folder in 0..200 {
+        let folder = files.join(format!("folder {folder}"));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a.txt"), "a").unwrap();
+    }
+    let around = Arc::clone(around);
+    let parts = Parts {
+        look: Some(Arc::new(move || *around.lock().unwrap())),
+        ..Parts::default()
+    };
+    let data = temp.path().join("data");
+    let engine = Engine::open_with(&data, SystemFolders::default(), parts).unwrap();
+    for (key, value) in settings {
+        engine.with(|index| index.set_setting(key, value)).unwrap();
+    }
+    let root = engine.with(|index| index.add_root(&files)).unwrap();
+    let setup = Setup {
+        engine,
+        temp,
+        files,
+    };
+    (setup, root)
+}
+
+fn job(setup: &Setup, id: i64) -> ScanJob {
+    setup.engine.with(|index| index.scan_job(id)).unwrap()
+}
+
+const NOON: Surroundings = Surroundings {
+    on_battery: false,
+    full_screen: false,
+    minute: 12 * 60,
+};
+
+#[test]
+fn quiet_hours_hold_work_until_they_are_over_or_the_person_lets_it_through() {
+    let around = Arc::new(Mutex::new(NOON));
+    let (setup, root) = beside(&around, &[("performance.quietHours", "09:00-18:00")]);
+    let held = scan(&setup.engine, &root).id;
+    std::thread::sleep(Duration::from_millis(300));
+    let now = job(&setup, held);
+    assert_eq!(
+        (now.state, now.held),
+        (JobState::Paused, Some(Hold::QuietHours))
+    );
+    assert_eq!(now.files_seen, 0);
+    // It can be cancelled at once, and the next one is held as well.
+    setup.engine.with(|index| index.cancel_scan(held)).unwrap();
+    assert_eq!(wait(&setup.engine, held).state, JobState::Cancelled);
+    let next = scan(&setup.engine, &root).id;
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(job(&setup, next).held, Some(Hold::QuietHours));
+    setup.engine.with(|index| index.resume_scan(next)).unwrap();
+    assert_eq!(wait(&setup.engine, next).state, JobState::Completed);
+    // Let through once, until the quiet hours are over.
+    let more = scan(&setup.engine, &root).id;
+    assert_eq!(wait(&setup.engine, more).state, JobState::Completed);
+    around.lock().unwrap().minute = 18 * 60;
+    std::thread::sleep(Duration::from_millis(1100));
+    wait(&setup.engine, scan(&setup.engine, &root).id);
+    around.lock().unwrap().minute = 9 * 60;
+    std::thread::sleep(Duration::from_millis(1100));
+    let next_day = scan(&setup.engine, &root).id;
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(job(&setup, next_day).held, Some(Hold::QuietHours));
+    // It goes on by itself.
+    around.lock().unwrap().minute = 18 * 60;
+    assert_eq!(wait(&setup.engine, next_day).state, JobState::Completed);
+    assert_eq!(indexed(&setup.engine), on_disk(&setup.files));
+}
+
+#[test]
+fn held_work_is_there_again_after_a_restart() {
+    let around = Arc::new(Mutex::new(NOON));
+    let (mut setup, root) = beside(&around, &[("performance.quietHours", "09:00-18:00")]);
+    let held = scan(&setup.engine, &root).id;
+    std::thread::sleep(Duration::from_millis(200));
+    // Opened again without a way to look around, so nothing holds it.
+    restart(&mut setup);
+    assert_eq!(wait(&setup.engine, held).state, JobState::Completed);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_full_screen_app_holds_work_unless_that_is_switched_off() {
+    let full_screen = Surroundings {
+        full_screen: true,
+        ..NOON
+    };
+    let around = Arc::new(Mutex::new(full_screen));
+    let (setup, root) = beside(&around, &[]);
+    let held = scan(&setup.engine, &root).id;
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(job(&setup, held).held, Some(Hold::FullScreen));
+    setup
+        .engine
+        .with(|index| index.set_setting("performance.pauseFullScreen", "off"))
+        .unwrap();
+    assert_eq!(wait(&setup.engine, held).state, JobState::Completed);
+}
+
+#[test]
+fn only_real_times_are_quiet_hours() {
+    let setup = Setup::new();
+    let set = |value: &str| {
+        let set = |index: &nearfold_core::Index| index.set_setting("performance.quietHours", value);
+        setup.engine.with(set).is_ok()
+    };
+    for good in ["off", "09:00-18:00", "22:30-06:15", "00:00-23:59"] {
+        assert!(set(good), "{good}");
+    }
+    for bad in [
+        "on",
+        "",
+        "9:00-18:00",
+        "09:00-24:00",
+        "09:60-10:00",
+        "09:00-09:00",
+        "+9:00-10:00",
+        "09:00",
+        "09:00-18:00-19:00",
+        "09:00 - 18:00",
+    ] {
+        assert!(!set(bad), "{bad}");
+    }
 }

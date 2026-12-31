@@ -1,13 +1,14 @@
 import { Bell, FolderSync, Gauge, Keyboard, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
-import { SHORTCUTS } from "../../app/shortcuts";
-import { Button, Keys, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
+import { Button, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
 import { formatCount, formatNumber } from "../../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
+import { Shortcuts } from "./Shortcuts";
+import { ThisPc } from "./ThisPc";
 
 type Section = {
   id: SettingsSection;
@@ -263,6 +264,8 @@ function SearchSection() {
   const { texts } = useAppState();
   const { value } = useSetting("search.contents");
   const { title } = SETTINGS["search.contents"];
+  const scans = useSetting("scan.ocr");
+  const photos = useSetting("scan.photos");
   return (
     <>
       <Group
@@ -276,16 +279,41 @@ function SearchSection() {
         <section className="group">
           <h2>Documents</h2>
           <Panel>
-            <Line title={title} detail="Keeps a copy of their text in the index, which is not encrypted">
+            <Line title={title} detail="Includes details of music and videos. The text is kept in the index, which is not encrypted.">
               <Switch
                 label={title}
                 value={value}
                 onChange={(next) => void store.setContents(next === "on")}
               />
             </Line>
+            {value === "on" && texts.scans && (
+              <Line
+                title={SETTINGS["scan.ocr"].title}
+                detail="Finds words in scanned PDFs. Slower, and some words may be wrong."
+              >
+                <Select
+                  label={SETTINGS["scan.ocr"].title}
+                  value={scans.value}
+                  choices={scans.choices}
+                  onChange={(next) => void store.setScans(next)}
+                />
+              </Line>
+            )}
+            {value === "on" && texts.scans && scans.value !== "off" && photos.supported && (
+              <Line
+                title={SETTINGS["scan.photos"].title}
+                detail="JPG and PNG, in the same languages. A few seconds each, so thousands take hours."
+              >
+                <Switch
+                  label={SETTINGS["scan.photos"].title}
+                  value={photos.value}
+                  onChange={(next) => void store.setPhotos(next === "on")}
+                />
+              </Line>
+            )}
             {value === "on" && (
               <Line
-                title={`${formatCount(texts.read, "document")} can be searched`}
+                title={`${formatCount(texts.read, "file")} can be searched`}
                 detail={[
                   texts.partial > 0 && `${formatNumber(texts.partial)} with some text missing.`,
                   texts.problems > 0 && `${formatNumber(texts.problems)} could not be read. See Activity.`,
@@ -295,7 +323,7 @@ function SearchSection() {
               />
             )}
           </Panel>
-          <p className="small muted">Switching this off removes the text from the index at once.</p>
+          <p className="small muted">Switching off search inside documents removes their text from the index at once.</p>
         </section>
       )}
     </>
@@ -384,29 +412,80 @@ const MODES: Record<string, string> = {
 function Performance() {
   const { value, choices, set } = useSetting("performance.mode");
   return (
-    <fieldset className="group modes">
-      <legend>How hard Nearfold works in the background</legend>
-      {choices.map(([choice, label]) => (
-        <label key={choice}>
-          <input
-            type="radio"
-            name="mode"
-            className="radio"
-            aria-describedby={`mode-${choice}`}
-            checked={choice === value}
-            onChange={() => set(choice)}
+    <>
+      <fieldset className="group modes">
+        <legend>How hard Nearfold works in the background</legend>
+        {choices.map(([choice, label]) => (
+          <label key={choice}>
+            <input
+              type="radio"
+              name="mode"
+              className="radio"
+              aria-describedby={`mode-${choice}`}
+              checked={choice === value}
+              onChange={() => set(choice)}
+            />
+            {label}
+            <span id={`mode-${choice}`} className="small muted">
+              {MODES[choice]}
+            </span>
+          </label>
+        ))}
+        <p className="small muted">
+          This is about scanning, reading documents and finding copies. A change applies at once; the number of files
+          read together changes with the next job.
+        </p>
+      </fieldset>
+      <section className="group">
+        <h2>Switch automatically</h2>
+        <Panel>
+          <SettingLine setting="performance.ecoOnBattery" control="switch" />
+          <SettingLine
+            setting="performance.pauseFullScreen"
+            detail="Games, films and presentations"
+            control="switch"
           />
-          {label}
-          <span id={`mode-${choice}`} className="small muted">
-            {MODES[choice]}
-          </span>
-        </label>
-      ))}
-      <p className="small muted">
-        This is about scanning and finding copies. A change applies at once; the number of files read together changes
-        with the next job.
-      </p>
-    </fieldset>
+          <QuietHours />
+        </Panel>
+        <p className="small muted">When work waits, Resume lets it go on until the quiet hours are over or the full-screen app is closed.</p>
+      </section>
+      <ThisPc />
+    </>
+  );
+}
+
+const USUAL_HOURS = "09:00-18:00";
+
+function QuietHours() {
+  const { value, supported, set } = useSetting("performance.quietHours");
+  // Kept while it is switched off, for as long as this page is open.
+  const [hours, setHours] = useState(value === "off" ? USUAL_HOURS : value);
+  if (!supported) return null;
+  const [start = "", end = ""] = hours.split("-");
+  const on = value !== "off";
+  const change = (next: string) => {
+    setHours(next);
+    // While a time is being typed it can be incomplete, and no time is quiet if both are the same.
+    const [from, to] = next.split("-");
+    if (on && from && to && from !== to) set(next);
+  };
+  return (
+    <Line title="Quiet hours" detail={start === end ? "Choose two different times" : "No background work between these times"}>
+      <span className="hours">
+        <input type="time" aria-label="Quiet from" value={start} onChange={(event) => change(`${event.target.value}-${end}`)} />
+        to
+        <input type="time" aria-label="Quiet until" value={end} onChange={(event) => change(`${start}-${event.target.value}`)} />
+      </span>
+      <Switch
+        label="Quiet hours"
+        value={on ? "on" : "off"}
+        onChange={(next) => {
+          const usable = start !== "" && end !== "" && start !== end;
+          if (next === "on" && !usable) setHours(USUAL_HOURS);
+          set(next === "off" ? "off" : usable ? hours : USUAL_HOURS);
+        }}
+      />
+    </Line>
   );
 }
 
@@ -471,22 +550,6 @@ function PrivacyAndData() {
           </Button>
         </Line>
       </Panel>
-    </section>
-  );
-}
-
-function Shortcuts() {
-  return (
-    <section className="group">
-      <h2>Shortcuts</h2>
-      <Panel>
-        {SHORTCUTS.map(([action, keys]) => (
-          <Line key={action} title={action}>
-            <Keys keys={keys} />
-          </Line>
-        ))}
-      </Panel>
-      <p className="small muted">Shortcuts work only while Nearfold is in front.</p>
     </section>
   );
 }

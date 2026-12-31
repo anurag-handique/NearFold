@@ -10,6 +10,7 @@ use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
 use crate::notices::{self, Ended, Notify};
+use crate::organise::{self, Organise};
 use crate::platform;
 use crate::policy::{Policy, SystemFolders};
 use crate::scanner::{self, Control, Pace, Scan, Wish, lock};
@@ -45,6 +46,7 @@ enum Task {
     Scan(Box<Scan>),
     Copies(Box<Background>),
     Texts(Box<Background>, Arc<dyn DocumentReader>),
+    Moves(Box<Organise>),
 }
 
 /// A job about every folder, and what it needs. A scan has more of its own.
@@ -189,8 +191,24 @@ impl Queue {
     ) -> Result<Self> {
         // A job that still says it runs did not end in an orderly way. It is not started again by itself,
         // because it may be the reason why the app stopped.
+        // Only the scan right after a move does, once, because until then the index has the old places.
+        connection.execute(
+            "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
+             SELECT s.root_id, 'scan', 'queued', ?1 FROM scan_jobs s
+             WHERE s.kind = 'scan' AND s.state IN ('running', 'interrupted')
+                 AND NOT EXISTS (SELECT 1 FROM scan_jobs later WHERE later.root_id = s.root_id
+                     AND later.id > s.id AND later.kind IN ('scan', 'moves'))
+                 AND 'moves' = (SELECT kind FROM scan_jobs before
+                     WHERE before.root_id = s.root_id AND before.id < s.id
+                         AND before.kind IN ('scan', 'moves')
+                     ORDER BY before.id DESC LIMIT 1)",
+            [platform::now_ns()],
+        )?;
         connection.execute_batch(
             "UPDATE scan_jobs SET state = 'interrupted' WHERE state = 'running';
+             -- Files only move while the person is there, so what was left of a move does not go on by itself.
+             UPDATE scan_jobs SET state = 'interrupted'
+                 WHERE kind = 'moves' AND state IN ('queued', 'paused');
              UPDATE scan_roots SET status = 'ready' WHERE status IN ('scanning', 'paused');",
         )?;
         let shared = Arc::new(Shared {
@@ -413,6 +431,7 @@ impl Shared {
                 Task::Scan(scan) => scanner::run(&scan),
                 Task::Copies(job) => copies::run(&job),
                 Task::Texts(job, reader) => texts::run(&job, reader.as_ref()),
+                Task::Moves(moves) => organise::run(&moves),
             });
         match started {
             Ok(thread) => drop(thread.join()),
@@ -489,7 +508,10 @@ impl Shared {
         )?;
         // What an earlier try skipped is looked at again.
         connection.execute("DELETE FROM scan_errors WHERE job_id = ?1", [job])?;
-        let control = Arc::new(Control::new(Arc::clone(&self.pace)));
+        let control = Arc::new(Control::new(
+            Arc::clone(&self.pace),
+            kind != JobKind::Moves.as_str(),
+        ));
         if paused {
             control.ask(Wish::Pause);
         }
@@ -538,6 +560,14 @@ impl Shared {
                 })?;
                 let job = background(waiting, damaged, log);
                 (None, Task::Texts(job, Arc::clone(reader)))
+            }
+            JobKind::Moves => {
+                let moves = Organise {
+                    job: *background(waiting, damaged, log),
+                    data: self.data.clone(),
+                    root,
+                };
+                (Some(root), Task::Moves(Box::new(moves)))
             }
         };
         Ok(Active {
