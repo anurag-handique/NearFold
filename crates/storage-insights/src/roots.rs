@@ -47,7 +47,7 @@ fn is_inside(path: &str, folder: &str) -> bool {
     };
     let (path, folder) = (normal(path), normal(folder));
     path.strip_prefix(&folder)
-        .is_some_and(|rest| rest.starts_with(std::path::MAIN_SEPARATOR))
+        .is_some_and(|rest| rest.starts_with(std::path::is_separator))
 }
 
 /// A folder as it is shown: the approved folder, then the names below it with the system's separator.

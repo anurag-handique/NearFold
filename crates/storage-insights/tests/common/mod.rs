@@ -12,7 +12,7 @@ pub const MB: i64 = 1024 * 1024;
 pub fn index() -> Connection {
     let connection = Connection::open_in_memory().unwrap();
     connection
-        .execute_batch(include_str!("../../../docs/schema.sql"))
+        .execute_batch(include_str!("../../../../docs/schema.sql"))
         .unwrap();
     connection
 }

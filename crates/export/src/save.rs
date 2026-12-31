@@ -25,9 +25,11 @@ pub fn save_file<T>(
     write: impl FnOnce(&mut File) -> Result<T>,
 ) -> Result<T> {
     check(path, extension, data_folder, overwrite)?;
-    let mut unfinished = Unfinished::create(path)?;
-    let written = write(&mut unfinished.file)?;
-    unfinished.file.sync_all()?;
+    let (unfinished, mut file) = Unfinished::create(path)?;
+    let written = write(&mut file)?;
+    file.sync_all()?;
+    // Closed before it gets its name.
+    drop(file);
     match overwrite {
         Overwrite::Replace => fs::rename(&unfinished.path, path)?,
         Overwrite::Refuse => publish_new(&unfinished.path, path)?,
@@ -94,11 +96,10 @@ fn publish_new(from: &Path, to: &Path) -> Result<()> {
 /// The new file beside the chosen one. It is removed when this goes, unless it was renamed.
 struct Unfinished {
     path: PathBuf,
-    file: File,
 }
 
 impl Unfinished {
-    fn create(target: &Path) -> Result<Self> {
+    fn create(target: &Path) -> Result<(Self, File)> {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         let name = format!(
             ".nearfold-{}-{}.part",
@@ -107,7 +108,7 @@ impl Unfinished {
         );
         let path = target.with_file_name(name);
         let file = File::create_new(&path)?;
-        Ok(Self { path, file })
+        Ok((Self { path }, file))
     }
 }
 
