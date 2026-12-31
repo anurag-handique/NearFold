@@ -1,6 +1,6 @@
 # Feature list and checklist
 
-115 features covering the whole handover catalogue. Status, owner and dates live in the workbook.
+116 features covering the whole handover catalogue. Status, owner and dates live in the workbook.
 Tick a box here only when the "done when" line has been shown to be true. Team codes are explained in [TEAMS.md](TEAMS.md).
 
 **MVP: 45 required features across stages 0 to 2, plus OCR as an optional extra.** Stage and priority are planning proposals, not commitments.
@@ -163,6 +163,7 @@ drive that is not NTFS, the real window, and Linux.
 - [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
+- [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
 - [ ] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01. Quiet hours, battery and full-screen apps work; a limit on memory is not built.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09.

@@ -150,7 +150,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 
 ## Every feature and its screens
 
-104 of 115 features have a screen. The other 11 run behind the scenes or are build and test work.
+105 of 116 features have a screen. The other 11 run behind the scenes or are build and test work.
 
 | ID | Feature | Screens |
 |---|---|---|
@@ -214,6 +214,7 @@ These are drawings with made-up files and numbers, not a working app. Each scree
 | ARC-01 | List ZIP contents without extracting | Inside a ZIP file |
 | ARC-02 | Search documents inside ZIP files | Inside a ZIP file |
 | ARC-03 | Extract to a folder after approval | Extract after approval |
+| ARC-04 | Look inside RAR files | Inside a ZIP file |
 | PRV-01 | Privacy Center screen | Privacy |
 | PRV-02 | Privacy status and index reset | Delete the index |
 | PRV-03 | Command validation and minimal permissions | Privacy |

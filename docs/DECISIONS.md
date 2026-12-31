@@ -116,7 +116,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Options:** ZIP only; add 7z, RAR and TAR.
 - **Trade-offs:** Every format adds a parser that reads hostile input.
 - **Licence, platform and speed:** The zip crate is MIT. RAR has licence restrictions to review.
-- **Recommendation:** ZIP only.
+- **Recommendation:** ZIP only. RAR is listed as an optional feature for after the first release (ARC-04), once its licence has been checked.
 - **Needed by:** Stage 2.
 
 ## D-11 Transcription in the first release
