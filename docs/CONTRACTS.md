@@ -78,6 +78,11 @@ as it works. Balanced: four threads below normal priority. Performance: four to 
 priority. A change reaches a running job at once, except for the number of threads. On Linux, where an app
 may lower its priority but not raise it again, a faster mode reaches full speed with the next job.
 
+On battery every mode works as Eco while `performance.ecoOnBattery` is on. In quiet hours, and on Windows while
+a full-screen app is open, jobs wait: they are `paused` with the reason in `held`, and go on by themselves.
+`resume_scan` lets work go on until that cause is over. A running job looks at the PC once a second. Moves the
+person approved are not held.
+
 When the queue runs empty, the core decides whether that is worth a notification and hands it to the app,
 which shows it unless its window is in front (`crates/core/src/notices.rs`). No command sends one, and the
 interface cannot. Windows shows it from an icon near the clock that goes away with it; choosing it brings
@@ -118,6 +123,7 @@ type ScanJob = {
   filesTotal: number | null;   // files to compare or read; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
   currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
+  held: "quietHours" | "fullScreen" | null;  // why it is paused by itself; resuming lets it go on until that is over
 };
 
 type ImportPreview = {

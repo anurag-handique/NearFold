@@ -1,7 +1,7 @@
 //! Linux. Not yet compiled or run by us; see APP-04 in docs/FEATURES.md.
 
 use super::{Facts, Kind, Listed, OnDisk, list_with_std, to_ns};
-use crate::scanner::Mode;
+use crate::scanner::{Mode, Surroundings};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, Metadata};
 use std::io;
@@ -254,6 +254,53 @@ pub fn create_private_folder(path: &Path) -> io::Result<()> {
         .create(path)
 }
 
+/// What cannot be asked counts as a PC on mains power. Full-screen apps are not noticed on Linux.
+#[allow(unsafe_code)]
+pub fn surroundings() -> Surroundings {
+    use std::ffi::{c_int, c_long};
+    // struct tm of the C library, whose fields after the hour are not used here.
+    #[repr(C)]
+    #[derive(Default)]
+    struct Time {
+        _second: c_int,
+        minute: c_int,
+        hour: c_int,
+        _rest: [c_long; 8],
+    }
+    unsafe extern "C" {
+        fn time(result: *mut c_long) -> c_long;
+        fn localtime_r(time: *const c_long, result: *mut Time) -> *mut Time;
+    }
+    let mut now = Time::default();
+    // SAFETY: `time` allows no place for its result, and `Time` is larger than the struct that is filled.
+    unsafe {
+        let seconds = time(std::ptr::null_mut());
+        localtime_r(&seconds, &mut now);
+    }
+    Surroundings {
+        on_battery: on_battery(Path::new("/sys/class/power_supply")),
+        full_screen: false,
+        minute: u16::try_from(now.hour * 60 + now.minute).unwrap_or(0),
+    }
+}
+
+/// On battery when one is being used up and no mains supply is connected.
+fn on_battery(supplies: &Path) -> bool {
+    let mut used = false;
+    for supply in fs::read_dir(supplies).into_iter().flatten().flatten() {
+        let read = |name: &str| fs::read_to_string(supply.path().join(name)).unwrap_or_default();
+        match read("type").trim() {
+            "Mains" if read("online").trim() == "1" => return false,
+            // The battery of a mouse or keyboard says "Device".
+            "Battery" if read("scope").trim() != "Device" => {
+                used |= read("status").trim() == "Discharging";
+            }
+            _ => {}
+        }
+    }
+    used
+}
+
 /// Lowers the priority of this thread; on Linux each thread has its own. An app may not raise it again,
 /// so a change from Eco to a faster mode reaches full speed with the next job.
 #[allow(unsafe_code)]
@@ -291,5 +338,38 @@ pub fn show_notice(title: String, text: String, _on_click: Box<dyn FnOnce() + Se
         let _ = std::thread::Builder::new()
             .name("notice".into())
             .spawn(move || child.wait());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_battery_counts_only_without_mains_power() {
+        let temp = tempfile::tempdir().unwrap();
+        let supply = |name: &str, facts: &[(&str, &str)]| {
+            let folder = temp.path().join(name);
+            fs::create_dir_all(&folder).unwrap();
+            for (fact, value) in facts {
+                fs::write(folder.join(fact), format!("{value}\n")).unwrap();
+            }
+        };
+        assert!(!on_battery(&temp.path().join("missing")));
+        supply(
+            "mouse",
+            &[
+                ("type", "Battery"),
+                ("scope", "Device"),
+                ("status", "Discharging"),
+            ],
+        );
+        assert!(!on_battery(temp.path()));
+        supply("BAT0", &[("type", "Battery"), ("status", "Discharging")]);
+        supply("AC", &[("type", "Mains"), ("online", "0")]);
+        assert!(on_battery(temp.path()));
+        supply("AC", &[("online", "1")]);
+        assert!(!on_battery(temp.path()));
+        assert!(surroundings().minute < 24 * 60);
     }
 }

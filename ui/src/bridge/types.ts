@@ -41,6 +41,8 @@ export type ScanJob = {
   finishedMs: number | null;
   /** Relative to the chosen folder and empty for that folder itself. Null when no scan is running. */
   currentFolder: string | null;
+  /** Why it is paused, when the person did not do that. Resuming it lets work go on until the cause is over. */
+  held: "quietHours" | "fullScreen" | null;
 };
 
 export type ScanError = { id: number; path: string; reason: string };

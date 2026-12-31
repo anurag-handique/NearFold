@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
@@ -263,6 +263,40 @@ test("Activity shows what runs and waits, and each job can be cancelled", async 
   await user.click(await screen.findByRole("radio", { name: /^Eco/ }));
   expect(core.settings["performance.mode"]).toBe("eco");
   await expectAccessible();
+});
+
+test("work that waits for quiet hours says so, and can be let through", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet, speed: 1 });
+  const user = await open(core);
+  await user.click(button("Scan now"));
+  Object.assign(core.jobs[0]!, { state: "paused", held: "quietHours" });
+  await screen.findByRole("heading", { name: "Waiting until the quiet hours are over" }, { timeout: 3000 });
+  await expectAccessible();
+  await user.click(button("Resume"));
+  await screen.findByRole("heading", { name: "Scanning Documents" });
+});
+
+test("quiet hours are saved as whole times only", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(await screen.findByRole("button", { name: "Performance" }));
+  const hours = () => core.settings["performance.quietHours"];
+  const from = screen.getByLabelText("Quiet from");
+  fireEvent.change(from, { target: { value: "22:00" } });
+  expect(hours()).toBe("off");
+  await user.click(screen.getByRole("switch", { name: "Quiet hours" }));
+  expect(hours()).toBe("22:00-18:00");
+  fireEvent.change(screen.getByLabelText("Quiet until"), { target: { value: "" } });
+  expect(hours()).toBe("22:00-18:00");
+  fireEvent.change(screen.getByLabelText("Quiet until"), { target: { value: "22:00" } });
+  screen.getByText("Choose two different times");
+  expect(hours()).toBe("22:00-18:00");
+  fireEvent.change(screen.getByLabelText("Quiet until"), { target: { value: "07:00" } });
+  expect(hours()).toBe("22:00-07:00");
+  await expectAccessible();
+  await user.click(screen.getByRole("switch", { name: "Quiet hours" }));
+  expect(hours()).toBe("off");
 });
 
 test("folders are checked on opening only when that is switched on", async () => {

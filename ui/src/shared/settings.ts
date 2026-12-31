@@ -113,6 +113,9 @@ export const SETTINGS = {
       ["performance", "Performance"],
     ],
   },
+  "performance.ecoOnBattery": { title: "Use Eco on battery", fallback: "on", choices: ON_OFF },
+  "performance.pauseFullScreen": { title: "Pause when a full-screen app is open", fallback: "on", choices: ON_OFF },
+  "performance.quietHours": { title: "Quiet hours", fallback: "off", choices: [["off", "Off"]] },
   "notify.scanDone": { title: "A long scan has finished", fallback: "off", choices: ON_OFF },
   "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
@@ -138,5 +141,6 @@ export function settingText(key: string, value: string): [title: string, value: 
   const setting = Object.entries(SETTINGS).find(([known]) => known === key)?.[1];
   const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
   if (key === "shortcuts.keys" && !label) return ["Shortcuts", value.replaceAll(" ", ", ").replaceAll(":", " ")];
+  if (key === "performance.quietHours" && !label) return ["Quiet hours", value.replace("-", " to ")];
   return [setting?.title ?? key, label ?? value];
 }

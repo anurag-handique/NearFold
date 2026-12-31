@@ -12,7 +12,7 @@ use crate::organise::{self, Draft};
 use crate::platform;
 use crate::policy::SystemFolders;
 use crate::rebuild;
-use crate::scanner::lock;
+use crate::scanner::{LookAround, lock};
 use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
@@ -33,6 +33,8 @@ pub struct Parts {
     pub notify: Option<Notify>,
     /// Without it, nothing inside documents is read or offered.
     pub reader: Option<Arc<dyn DocumentReader>>,
+    /// Without it, background work does not notice the battery, the clock or a full-screen app.
+    pub look: Option<LookAround>,
 }
 
 pub struct Engine {

@@ -69,7 +69,7 @@ impl Index {
         let reader = db::connect(&path)?;
         search::prepare(&reader)?;
         log.write(Event::Opened);
-        let pace = Pace::new(settings::mode(&main)?);
+        let pace = Pace::new(settings::limits(&main)?, parts.look.clone());
         let queue = Queue::open(
             &main,
             path,
@@ -612,7 +612,7 @@ impl Index {
         &self,
         action: impl FnOnce(&Connection) -> Result<()>,
     ) -> Result<BTreeMap<&'static str, String>> {
-        let (redact, mode) = self.change(|connection| {
+        let (redact, limits) = self.change(|connection| {
             // It reads before it writes. Taking the turn to write at once makes it wait for a running job,
             // instead of failing when that job writes in between.
             let transaction =
@@ -626,13 +626,13 @@ impl Index {
             }
             let now = (
                 settings::is_on(&transaction, settings::REDACT_LOGS)?,
-                settings::mode(&transaction)?,
+                settings::limits(&transaction)?,
             );
             transaction.commit()?;
             Ok(now)
         })?;
         self.log.set_redact(redact);
-        self.queue.shared.pace.set(mode);
+        self.queue.shared.pace.set(limits);
         self.get_settings()
     }
 
@@ -695,6 +695,7 @@ fn read_job(row: &Row<'_>) -> rusqlite::Result<ScanJob> {
         started_ms: to_ms(row.get("started_ns")?),
         finished_ms: row.get::<_, Option<i64>>("finished_ns")?.map(to_ms),
         current_folder: None,
+        held: None,
     })
 }
 
@@ -708,6 +709,10 @@ fn with_progress(mut job: ScanJob, live: Option<&Active>) -> ScanJob {
         let control = &active.control;
         job.state = match control.wish() {
             Wish::Pause => JobState::Paused,
+            Wish::Run => {
+                job.held = control.hold();
+                job.held.map_or(JobState::Running, |_| JobState::Paused)
+            }
             _ => JobState::Running,
         };
         job.files_seen = control.files.load(Ordering::Relaxed);

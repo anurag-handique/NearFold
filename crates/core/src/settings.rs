@@ -3,7 +3,7 @@
 //! name the ones that this crate applies itself.
 
 use crate::error::{Error, Result};
-use crate::scanner::Mode;
+use crate::scanner::{Limits, Mode};
 use crate::types::WindowPlace;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,6 +16,12 @@ pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
 pub const CONTENTS: &str = "search.contents";
 /// How hard background work may push.
 pub const MODE: &str = "performance.mode";
+const ECO_ON_BATTERY: &str = "performance.ecoOnBattery";
+/// Linux has no simple way to ask, so there it is not a setting.
+#[cfg(windows)]
+const PAUSE_FULL_SCREEN: &str = "performance.pauseFullScreen";
+/// "off", or a start and an end such as "09:00-18:00".
+const QUIET_HOURS: &str = "performance.quietHours";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
 pub const NOTIFY_PROBLEMS: &str = "notify.problems";
 pub const NOTIFY_NAMES: &str = "notify.showNames";
@@ -53,6 +59,10 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (SKIP_HIDDEN, ON),
     (REDACT_LOGS, ON),
     (MODE, &["balanced", "eco", "performance"]),
+    (ECO_ON_BATTERY, ON),
+    #[cfg(windows)]
+    (PAUSE_FULL_SCREEN, ON),
+    (QUIET_HOURS, &["off"]),
     (NOTIFY_DONE, OFF),
     (NOTIFY_PROBLEMS, ON),
     (NOTIFY_NAMES, OFF),
@@ -90,7 +100,24 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         return (1..=24).contains(&value.len())
             && value.bytes().all(|letter| letter.is_ascii_lowercase());
     }
-    choices.contains(&value) || key == SHORTCUTS && are_shortcuts(value)
+    choices.contains(&value)
+        || key == SHORTCUTS && are_shortcuts(value)
+        || key == QUIET_HOURS && quiet_hours(value).is_some()
+}
+
+/// Two different times of the day, in minutes since midnight.
+fn quiet_hours(value: &str) -> Option<(u16, u16)> {
+    let time = |text: &str| -> Option<u16> {
+        let (hour, minute) = text.split_once(':')?;
+        let two = |part: &str, most: u16| -> Option<u16> {
+            let plain = part.len() == 2 && part.bytes().all(|digit| digit.is_ascii_digit());
+            let number = part.parse().ok().filter(|number| *number <= most);
+            number.filter(|_| plain)
+        };
+        Some(two(hour, 23)? * 60 + two(minute, 59)?)
+    };
+    let (start, end) = value.split_once('-')?;
+    Some((time(start)?, time(end)?)).filter(|(start, end)| start != end)
 }
 
 /// Only the interface knows the actions. Here, no action and no keys may come twice, and Ctrl is needed,
@@ -144,8 +171,17 @@ pub fn all(connection: &Connection) -> Result<BTreeMap<&'static str, String>> {
         .collect()
 }
 
-pub fn mode(connection: &Connection) -> Result<Mode> {
-    Ok(Mode::parse(&read(connection, MODE)?.unwrap_or_default()))
+/// What background work has to keep to.
+pub fn limits(connection: &Connection) -> Result<Limits> {
+    Ok(Limits {
+        mode: Mode::parse(&read(connection, MODE)?.unwrap_or_default()),
+        eco_on_battery: is_on(connection, ECO_ON_BATTERY)?,
+        #[cfg(windows)]
+        pause_full_screen: is_on(connection, PAUSE_FULL_SCREEN)?,
+        #[cfg(not(windows))]
+        pause_full_screen: false,
+        quiet: read(connection, QUIET_HOURS)?.and_then(|value| quiet_hours(&value)),
+    })
 }
 
 /// For the on or off settings named above.

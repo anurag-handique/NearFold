@@ -8,7 +8,7 @@ import { Button, Line, Message, Panel, Progress, Segments, Status } from "../../
 import { capitalise, formatCount, formatNumber, formatWhen } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
 import { Changes } from "../organise/Changes";
-import { skipReason } from "../scan-text";
+import { heldText, skipReason } from "../scan-text";
 import { Alerts } from "./Alerts";
 import { findAlerts } from "./find-alerts";
 
@@ -170,7 +170,7 @@ function Open({ jobs, pathOf }: { jobs: readonly ScanJob[]; pathOf(job: ScanJob)
               <Line
                 icon={STATES[job.state].icon}
                 title={<span className="path">{title}</span>}
-                detail={isActive(job) ? seen : "Waiting for the job before it"}
+                detail={isActive(job) ? [heldText(job), seen].filter(Boolean).join(". ") : "Waiting for the job before it"}
               >
                 {isActive(job) && (
                   <Button small icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>

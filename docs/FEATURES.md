@@ -159,7 +159,7 @@ drive that is not NTFS, the real window, and Linux.
 - [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
-- [ ] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
+- [ ] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01. Quiet hours, battery and full-screen apps work; a limit on memory is not built.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09.
 - [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04.

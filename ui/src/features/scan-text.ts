@@ -11,6 +11,13 @@ export const JOB_NAMES: Record<ScanJob["kind"], { doing: string; paused: string;
   moves: { doing: "Moving files in", paused: "Moving files is paused", short: "moving files" },
 };
 
+/** Why a paused job waits, when the person did not pause it. */
+const HELD = {
+  quietHours: "Waiting until the quiet hours are over",
+  fullScreen: "Waiting while a full-screen app is open",
+};
+export const heldText = (job: ScanJob) => job.held && HELD[job.held];
+
 export function folderStatus(root: Root, jobs: readonly ScanJob[]): FolderStatus {
   // The scan itself knows first: the folder's own status can be a moment behind it.
   const last = jobs.find((job) => job.rootId === root.id && job.kind === "scan");

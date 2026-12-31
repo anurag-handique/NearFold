@@ -2,7 +2,7 @@
 #![allow(unsafe_code)]
 
 use super::{Entry, Facts, Kind, Listed, OnDisk, list_with_std};
-use crate::scanner::Mode;
+use crate::scanner::{Mode, Surroundings};
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -664,6 +664,40 @@ pub fn create_private_folder(path: &Path) -> io::Result<()> {
     std::fs::create_dir_all(path)
 }
 
+/// What cannot be asked counts as a PC on mains power without a full-screen app.
+pub fn surroundings() -> Surroundings {
+    use windows_sys::Win32::Foundation::SYSTEMTIME;
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    use windows_sys::Win32::UI::Shell::{
+        QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+        SHQueryUserNotificationState,
+    };
+    // SAFETY: both are plain numbers, for which zero is a value.
+    let (mut power, mut time): (SYSTEM_POWER_STATUS, SYSTEMTIME) =
+        unsafe { (std::mem::zeroed(), std::mem::zeroed()) };
+    let mut screen = 0;
+    // SAFETY: each call only writes to the one value it is given.
+    let (power_known, screen_known) = unsafe {
+        GetLocalTime(&mut time);
+        (
+            GetSystemPowerStatus(&mut power) != 0,
+            SHQueryUserNotificationState(&mut screen) >= 0,
+        )
+    };
+    let busy = [
+        QUNS_BUSY,
+        QUNS_RUNNING_D3D_FULL_SCREEN,
+        QUNS_PRESENTATION_MODE,
+    ];
+    Surroundings {
+        // 0 is battery, 1 is mains power, 255 is not known.
+        on_battery: power_known && power.ACLineStatus == 0,
+        full_screen: screen_known && busy.contains(&screen),
+        minute: time.wHour * 60 + time.wMinute,
+    }
+}
+
 /// Lowers the priority of this thread. Windows gives a busy app in front its turn first.
 pub fn set_priority(mode: Mode) {
     use windows_sys::Win32::System::Threading::{
@@ -814,6 +848,13 @@ unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_surroundings_can_be_asked_for() {
+        let around = surroundings();
+        println!("{around:?}");
+        assert!(around.minute < 24 * 60);
+    }
 
     #[test]
     fn cloud_only_is_read_from_the_attributes() {

@@ -508,7 +508,10 @@ impl Shared {
         )?;
         // What an earlier try skipped is looked at again.
         connection.execute("DELETE FROM scan_errors WHERE job_id = ?1", [job])?;
-        let control = Arc::new(Control::new(Arc::clone(&self.pace)));
+        let control = Arc::new(Control::new(
+            Arc::clone(&self.pace),
+            kind != JobKind::Moves.as_str(),
+        ));
         if paused {
             control.ask(Wish::Pause);
         }

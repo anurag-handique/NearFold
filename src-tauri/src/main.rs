@@ -88,6 +88,7 @@ fn main() {
                     reader: std::env::current_exe()
                         .ok()
                         .and_then(|app| documents::Worker::beside(&app)),
+                    look: Some(Arc::new(nearfold_core::surroundings)),
                 },
             )));
 

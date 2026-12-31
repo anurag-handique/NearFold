@@ -43,7 +43,9 @@ pub use error::{Error, ErrorCode, Result};
 pub use index::Index;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
+pub use platform::surroundings;
 pub use policy::{ExclusionKind, SystemFolders};
+pub use scanner::{LookAround, Surroundings};
 pub use texts::{DocumentReader, NOT_AVAILABLE};
 pub use types::*;
 

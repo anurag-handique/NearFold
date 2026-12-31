@@ -105,6 +105,16 @@ pub struct ScanJob {
     pub finished_ms: Option<i64>,
     /// Only while the scan is running.
     pub current_folder: Option<String>,
+    /// Why it is paused, when the person did not do that.
+    pub held: Option<Hold>,
+}
+
+/// What makes background work wait by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Hold {
+    QuietHours,
+    FullScreen,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

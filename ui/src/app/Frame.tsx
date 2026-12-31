@@ -18,7 +18,7 @@ import { useEffect, type Ref } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
-import { JOB_NAMES } from "../features/scan-text";
+import { JOB_NAMES, heldText } from "../features/scan-text";
 import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
 import { openJobs } from "./store";
 
@@ -106,7 +106,7 @@ export function StatusBar() {
       {job ? (
         <span className="status-busy">
           {job.state === "paused"
-            ? JOB_NAMES[job.kind].paused
+            ? (heldText(job) ?? JOB_NAMES[job.kind].paused)
             : `${JOB_NAMES[job.kind].doing} ${folder ? lastPart(folder.displayPath) : ""}`.trim()}
         </span>
       ) : (
