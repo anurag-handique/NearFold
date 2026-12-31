@@ -372,7 +372,8 @@ mod tests {
         let (all, usual) = (all.as_array().unwrap(), usual.as_array().unwrap());
         // A list in the second file takes the place of the first one, so it has to name them all again.
         assert!(usual.iter().all(|program| all.contains(program)));
-        assert_eq!(all.len(), usual.len() + 1);
+        // The programs that hold the answers model and the speech models.
+        assert_eq!(all.len(), usual.len() + 2);
     }
 
     #[test]
