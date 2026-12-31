@@ -8,6 +8,8 @@ export type FileSearch = {
   text: string;
   /** Look for the text inside documents, not in names. */
   inside: boolean;
+  /** Look for documents that are about the text. Never together with `inside`. */
+  meaning: boolean;
   type: string | null;
   size: Range | null;
   date: Range | null;
@@ -17,7 +19,7 @@ export type FileSearch = {
 };
 
 export const NO_FILTERS = { type: null, size: null, date: null, rootId: null } as const;
-export const NEW_SEARCH: FileSearch = { text: "", inside: false, ...NO_FILTERS, order: null };
+export const NEW_SEARCH: FileSearch = { text: "", inside: false, meaning: false, ...NO_FILTERS, order: null };
 
 export function hasFilters(search: FileSearch): boolean {
   return search.type !== null || search.size !== null || search.date !== null || search.rootId !== null;
@@ -72,11 +74,12 @@ export function dateRange(min: number | undefined, max: number | undefined): Ran
   return { label, ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
 }
 
-export function toSaved({ text, inside, type, size, date, rootId, order }: FileSearch): SavedChoices {
+export function toSaved({ text, inside, meaning, type, size, date, rootId, order }: FileSearch): SavedChoices {
   const fixed = date?.period ? null : date;
   return {
     text: text.trim(),
     inside,
+    meaning,
     type,
     minSize: size?.min ?? null,
     maxSize: size?.max ?? null,
@@ -97,6 +100,7 @@ export function fromSaved(saved: SavedChoices, now = new Date()): FileSearch {
   return {
     text: saved.text,
     inside: saved.inside,
+    meaning: saved.meaning,
     type: saved.type,
     size: min === undefined && max === undefined ? null : sizeRange(min, max),
     date: period ?? (after === undefined && before === undefined ? null : dateRange(after, before)),

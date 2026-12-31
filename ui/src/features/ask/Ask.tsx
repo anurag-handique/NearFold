@@ -1,0 +1,257 @@
+import { FolderOpen, MessageCircleQuestionMark, TriangleAlert } from "lucide-react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useApp, useAppState, useSetting } from "../../app/context";
+import type { FileRow, Question } from "../../bridge/types";
+import { Button, Message, Panel, Progress } from "../../shared/controls";
+import { FileIcon } from "../../shared/file-types";
+import { placeName } from "../files/places";
+import { useFileActions } from "../files/use-file-actions";
+
+const POLL_MS = 400;
+const MOST_LETTERS = 1000;
+
+const WORKING: Partial<Record<Question["state"], string>> = {
+  searching: "Looking for passages in your documents…",
+  starting: "Opening the model. This takes a while the first time…",
+  answering: "Writing an answer and checking it against your documents…",
+};
+
+/** Why there is no answer, in words. Every other reason means that the check held the answer back. */
+const REASONS: Record<string, string> = {
+  nothing_found: "No document that was read has words or a meaning close to your question.",
+  not_in_passages: "The closest passages do not say it.",
+  cut_off: "The answer became too long. Ask about one thing at a time.",
+};
+const HELD_BACK = "The model wrote something that these documents do not clearly support, so it is not shown.";
+
+/** Questions about the person's documents. An answer is only ever shown together with its sources. */
+export function Ask() {
+  const { store, openSettings } = useApp();
+  const { ai, roots } = useAppState();
+  const asking = useSetting("assistant.on");
+  const ready = ai?.models.some((model) => model.purpose === "answers" && model.here);
+  if (asking.value !== "on") {
+    return (
+      <Message
+        alone
+        icon={MessageCircleQuestionMark}
+        title="Ask about your files"
+        text="An AI model on this PC can answer questions from your documents and show where each answer comes from. It needs a model file of 2.6 GB or more and about 4 GB of free memory. It is off until you switch it on."
+      >
+        <Button look="main" onClick={() => asking.set("on")}>
+          Switch on
+        </Button>
+      </Message>
+    );
+  }
+  if (!ready) {
+    return (
+      <Message
+        alone
+        icon={MessageCircleQuestionMark}
+        title="Add a model for answers"
+        text="Nearfold does not download one by itself. Settings lists the files that it can use."
+      >
+        <Button look="main" onClick={() => openSettings("ai")}>
+          Open AI settings
+        </Button>
+      </Message>
+    );
+  }
+  if (roots.length === 0) {
+    return <Message alone icon={FolderOpen} title="No folders added" text="Answers come from the documents in your folders. Add a folder in Files first." />;
+  }
+  return <Questions key={store.getState().phase} />;
+}
+
+function Questions() {
+  const { store } = useApp();
+  const [text, setText] = useState("");
+  const [asked, setAsked] = useState<Question | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const working = asked !== null && asked.state in WORKING;
+
+  useEffect(() => {
+    let current = true;
+    // The question goes on while another screen is open.
+    store.core.getQuestion().then(
+      (question) => current && setAsked((now) => now ?? question),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [store]);
+
+  useEffect(() => {
+    if (!working) return;
+    let current = true;
+    const timer = setInterval(() => {
+      store.core.getQuestion().then(
+        (question) => current && setAsked(question),
+        (error: unknown) => current && setProblem(store.explain(error).message),
+      );
+    }, POLL_MS);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [store, working]);
+
+  const ask = async () => {
+    if (!text.trim() || working) return;
+    setProblem(null);
+    try {
+      setAsked(await store.core.askQuestion(text));
+    } catch (error) {
+      setProblem(store.explain(error).message);
+    }
+  };
+  const drop = () => {
+    setAsked(null);
+    void store.attempt(() => store.core.dropQuestion());
+  };
+
+  return (
+    <div className="page ask">
+      <h1>Ask</h1>
+      <form
+        className="ask-form"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          void ask();
+        }}
+      >
+        <textarea
+          aria-label="Your question"
+          placeholder="Ask one thing about your documents"
+          rows={2}
+          maxLength={MOST_LETTERS}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event: KeyboardEvent) => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            void ask();
+          }}
+        />
+        {working ? (
+          <Button onClick={drop}>Stop</Button>
+        ) : (
+          <Button look="main" type="submit" disabled={!text.trim()}>
+            Get answer
+          </Button>
+        )}
+      </form>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {asked && <Result asked={asked} onDrop={drop} />}
+      {!asked && !problem && (
+        <p className="muted">
+          For example “How much notice do I have to give for the flat?” Answers can be wrong, so each one comes with the
+          sentences it is based on. Questions and answers are forgotten when Nearfold closes.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Result({ asked, onDrop }: { asked: Question; onDrop(): void }) {
+  const doing = WORKING[asked.state];
+  return (
+    <section className="ask-result" aria-label="Answer">
+      <div className="spread">
+        <h2>{asked.question}</h2>
+        {!doing && (
+          <Button small onClick={onDrop}>
+            Clear
+          </Button>
+        )}
+      </div>
+      <div aria-live="polite">
+        {doing && (
+          <>
+            <p className="muted">{doing}</p>
+            <Progress label="Working on the answer" paused={false} />
+          </>
+        )}
+        {asked.state === "answered" && <Answered asked={asked} />}
+        {asked.state === "notEnough" && <NotEnough asked={asked} />}
+        {asked.state === "failed" && (
+          <Message icon={TriangleAlert} tone="warning" title="There is no answer" text={asked.problem ?? ""} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Answered({ asked }: { asked: Question }) {
+  return (
+    <>
+      <p className="answer">
+        {asked.statements.map(({ text, sources }) => (
+          <span key={text}>
+            {text} <span className="small muted">{sources.map((number) => `[${number}]`).join(" ")}</span>{" "}
+          </span>
+        ))}
+      </p>
+      <h3>From your documents</h3>
+      <Panel>
+        {asked.sources.map((source) => (
+          <Place key={source.number} number={source.number} file={source.file} place={placeName(source.place)}>
+            <blockquote>{source.quote}</blockquote>
+          </Place>
+        ))}
+      </Panel>
+      <p className="small muted">
+        {`Written by ${asked.model ?? "a model"} on this PC and compared with these sentences. It can still be wrong, so read them.`}
+      </p>
+    </>
+  );
+}
+
+function NotEnough({ asked }: { asked: Question }) {
+  return (
+    <>
+      <p className="answer">Your documents do not hold enough to answer this.</p>
+      <p className="muted">{REASONS[asked.why ?? ""] ?? HELD_BACK}</p>
+      {asked.closest.length > 0 && (
+        <>
+          <h3>The closest documents</h3>
+          <Panel>
+            {asked.closest.map(({ file, place }) => (
+              <Place key={file.id} file={file} place={placeName(place)} />
+            ))}
+          </Panel>
+        </>
+      )}
+    </>
+  );
+}
+
+type PlaceProps = { number?: number; file: FileRow; place: string; children?: React.ReactNode };
+
+function Place({ number, file, place, children }: PlaceProps) {
+  const actions = useFileActions();
+  return (
+    <div className="line ask-place">
+      {number !== undefined && <span className="small muted">{`[${number}]`}</span>}
+      <FileIcon extension={file.extension} />
+      <div className="line-text">
+        <div>
+          <span title={file.displayFolder}>{file.name}</span> <span className="small muted">{place}</span>
+        </div>
+        {children}
+      </div>
+      <Button small aria-label={`Open ${file.name}`} onClick={() => void actions.open(file)}>
+        Open
+      </Button>
+      <Button small aria-label={`Show ${file.name} in its folder`} onClick={() => void actions.reveal(file)}>
+        Show in folder
+      </Button>
+    </div>
+  );
+}

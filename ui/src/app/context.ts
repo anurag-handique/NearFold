@@ -1,12 +1,12 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
-import type { FileRow, ImportPreview } from "../bridge/types";
+import type { AiModel, ChosenModel, FileRow, ImportPreview } from "../bridge/types";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
-export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "settings";
-export type SettingsSection = "general" | "appearance" | "search" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
+export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "ask" | "settings";
+export type SettingsSection = "general" | "appearance" | "search" | "ai" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "old";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
@@ -17,6 +17,8 @@ export type DialogName =
   | { name: "grouping"; file: FileRow }
   | { name: "exportSettings" }
   | { name: "importSettings"; preview: ImportPreview }
+  | { name: "addModel"; chosen: ChosenModel }
+  | { name: "removeModel"; model: AiModel }
   | { name: "resetSettings" }
   | { name: "deleteIndex" }
   | { name: "rebuildIndex" };

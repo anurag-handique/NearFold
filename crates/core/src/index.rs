@@ -9,6 +9,7 @@ use crate::error::{Error, ErrorCode, Result};
 use crate::groups;
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
+use crate::meaning::{self, MeaningModel};
 use crate::opening;
 use crate::organise::{self, Draft};
 use crate::platform;
@@ -23,9 +24,9 @@ use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
     Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails,
-    FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, JobKind, JobState, LooseFolder, Page,
-    PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery,
-    SimilarGroup, SortBy, TextPage, TextSummary, WindowPlace,
+    FileGroup, FileRow, FoundText, GroupFile, GroupKind, ImportPreview, JobKind, JobState,
+    LooseFolder, MeaningSummary, Page, PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch,
+    ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, TextPage, TextSummary, WindowPlace,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -186,6 +187,9 @@ impl Index {
                     JobKind::Scan => "This folder is being scanned. Cancel the scan first.",
                     JobKind::Copies => "Nearfold is finding copies. Cancel that first.",
                     JobKind::Texts => "Nearfold is reading documents. Cancel that first.",
+                    JobKind::Meaning => {
+                        "Nearfold is preparing search by meaning. Cancel that first."
+                    }
                     JobKind::Moves => {
                         "Files in this folder are being moved. Wait until that has finished."
                     }
@@ -285,6 +289,82 @@ impl Index {
             return Err(Error::invalid("Switch on search inside documents first."));
         }
         self.add_job(JobKind::Texts, None)
+    }
+
+    /// Makes vectors for text that has none yet, in the background. This also happens by itself after documents
+    /// were read.
+    pub fn prepare_meaning(&self) -> Result<ScanJob> {
+        let model = self.meaning()?;
+        {
+            let connection = lock(&self.reader);
+            if !settings::is_on(&connection, settings::CONTENTS)?
+                || !settings::is_on(&connection, settings::MEANING)?
+            {
+                return Err(Error::invalid("Switch on search by meaning first."));
+            }
+        }
+        if model.name().is_none() {
+            return Err(Error::invalid("Add a search model first."));
+        }
+        self.add_job(JobKind::Meaning, None)
+    }
+
+    /// The same, but only if there is something to do.
+    pub fn prepare_meaning_if_needed(&self) -> Result<()> {
+        if let Some(model) = &self.queue.shared.meaning
+            && meaning::anything_to_do(&lock(&self.reader), &**model)?
+        {
+            self.add_job(JobKind::Meaning, None)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn meaning(&self) -> Result<Arc<dyn MeaningModel>> {
+        self.queue.shared.meaning.clone().ok_or_else(|| {
+            Error::new(
+                ErrorCode::NotFound,
+                "This version of Nearfold cannot search by meaning.",
+            )
+        })
+    }
+
+    /// `None` when this version cannot search by meaning, so that nothing about it is offered.
+    pub fn meaning_summary(&self) -> Result<Option<MeaningSummary>> {
+        let Some(model) = &self.queue.shared.meaning else {
+            return Ok(None);
+        };
+        meaning::summary(&lock(&self.reader), &**model).map(Some)
+    }
+
+    /// The model, if it is switched on and at least some documents are ready.
+    pub(crate) fn meaning_if_ready(&self) -> Result<Option<Arc<dyn MeaningModel>>> {
+        let ready = self
+            .meaning_summary()?
+            .is_some_and(|summary| summary.on && summary.ready > 0);
+        Ok(self.queue.shared.meaning.clone().filter(|_| ready))
+    }
+
+    pub(crate) fn search_meaning(
+        &self,
+        model: &dyn MeaningModel,
+        wanted: &[f32],
+        query: &SearchQuery,
+    ) -> Result<Page<ContentHit>> {
+        meaning::search(&lock(&self.reader), model, wanted, query)
+    }
+
+    pub(crate) fn text_for_question(
+        &self,
+        expression: Option<&str>,
+        by_meaning: Option<(&dyn MeaningModel, &[f32])>,
+        root: Option<i64>,
+        limit: usize,
+    ) -> Result<Vec<FoundText>> {
+        let query = SearchQuery {
+            root_id: root,
+            ..SearchQuery::default()
+        };
+        meaning::for_question(&lock(&self.reader), expression, by_meaning, &query, limit)
     }
 
     pub(crate) fn documents(&self) -> Option<&Arc<dyn DocumentReader>> {
@@ -624,12 +704,16 @@ impl Index {
                 Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
             let contents = |connection| settings::is_on(connection, settings::CONTENTS);
             let before = contents(&transaction)?;
+            let meant = settings::is_on(&transaction, settings::MEANING)?;
             let languages = settings::scan_languages(&transaction)?;
             let memory = settings::memory_limit(&transaction)?;
             action(&transaction)?;
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
                 texts::forget_all(&transaction)?;
+            }
+            if meant && !settings::is_on(&transaction, settings::MEANING)? {
+                meaning::forget_all(&transaction)?;
             }
             let wanted = settings::scan_languages(&transaction)?;
             // Switched off, the text that was found stays.
@@ -649,7 +733,16 @@ impl Index {
         })?;
         self.log.set_redact(redact);
         self.queue.shared.pace.set(limits);
+        self.prepare_meaning_if_needed_and_possible();
         self.get_settings()
+    }
+
+    /// After a change of settings. The change itself is done, so a problem here must not look like its failure:
+    /// the next scan tries again.
+    fn prepare_meaning_if_needed_and_possible(&self) {
+        if let Err(error) = self.prepare_meaning_if_needed() {
+            self.log.write(Event::Failed { code: error.code });
+        }
     }
 
     /// Where to put the window, unless the person turned that off.

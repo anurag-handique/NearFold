@@ -26,8 +26,8 @@ export type ImportPreview = {
 
 export type ScanJob = {
   id: number;
-  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. "moves" moves approved files. */
-  kind: "scan" | "copies" | "texts" | "moves";
+  /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. "meaning" prepares them for search by meaning. "moves" moves approved files. */
+  kind: "scan" | "copies" | "texts" | "meaning" | "moves";
   rootId: number;
   /** One job runs at a time. The others are "queued" and start by themselves. */
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
@@ -77,6 +77,7 @@ export type Period = "today" | "week" | "month" | "year";
 export type SavedChoices = {
   text: string;
   inside: boolean;
+  meaning: boolean;
   type: string | null;
   minSize: number | null;
   maxSize: number | null;
@@ -226,6 +227,65 @@ export type TextSummary = {
   problems: number;
   /** Scanned pages can be read, if the person chooses it. */
   scans: boolean;
+};
+
+export type MeaningSummary = {
+  /** Switched on, together with the search inside documents. */
+  on: boolean;
+  /** A model file for it is there. */
+  model: boolean;
+  /** Documents with text, and those of them that can be found by meaning. */
+  documents: number;
+  ready: number;
+};
+
+export type AiModel = {
+  /** The checksum of the only file that is accepted under this name. */
+  id: string;
+  name: string;
+  maker: string;
+  file: string;
+  licence: string;
+  size: number;
+  purpose: "answers" | "search";
+  here: boolean;
+  /** Its copy was changed or damaged from outside. */
+  broken: boolean;
+};
+
+export type AiStatus = {
+  models: AiModel[];
+  adding: { name: string; checking: boolean; done: number; total: number } | null;
+  /** Why the last file was not added. */
+  problem: string | null;
+};
+
+/** A model file that the person chose. Nothing has been copied yet. */
+export type ChosenModel = {
+  id: number;
+  name: string;
+  purpose: AiModel["purpose"];
+  size: number;
+  licence: string;
+  folder: string;
+  free: number | null;
+  enoughSpace: boolean;
+};
+
+/** The last question. An answer is in it only after it was checked against its sources. */
+export type Question = {
+  id: number;
+  question: string;
+  state: "searching" | "starting" | "answering" | "answered" | "notEnough" | "failed";
+  model: string | null;
+  /** Plain text. The numbers are those of the sources, at least one each. */
+  statements: { text: string; sources: number[] }[];
+  sources: { number: number; passageId: number; file: FileRow; place: Place; quote: string }[];
+  /** A fixed word for why there is no answer. */
+  why: string | null;
+  /** Where to look instead. */
+  closest: { passageId: number; file: FileRow; place: Place }[];
+  problem: string | null;
 };
 
 export type DuplicateSummary = {

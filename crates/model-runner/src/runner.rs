@@ -1,6 +1,8 @@
 //! The app's side: starts the host, checks what it says, enforces the time limits and replaces it.
 
-use crate::message::{Answer, Failure, Question, Reply, Request, Setup, read_line, write_line};
+use crate::message::{
+    Answer, Failure, Purpose, Question, Reply, Request, Setup, read_line, write_line,
+};
 use crate::platform::{self, Process};
 use crate::trusted::{Checked, TRUSTED, TrustedModel};
 use std::fs::File;
@@ -17,6 +19,10 @@ const TICK: Duration = Duration::from_millis(50);
 const STOP: Duration = Duration::from_secs(5);
 /// The longest line from the host. Text comes in pieces of a few bytes.
 const LONGEST_LINE: u64 = 8 << 20;
+/// The most texts for one call of [`Runner::vectors`]. More would only make cancelling slower.
+pub const MAX_TEXTS: usize = 64;
+/// The most numbers in a vector. The search models that are known have about a thousand.
+const LONGEST_VECTOR: usize = 8192;
 /// No sensible token is longer than this, so a longer answer means that something is wrong.
 const BYTES_PER_TOKEN: usize = 1024;
 
@@ -127,6 +133,39 @@ impl Runner {
         cancel: &AtomicBool,
         mut on_text: impl FnMut(&str),
     ) -> Result<Answer, Failure> {
+        self.work(Purpose::Answers, cancel, |runner, running, id| {
+            runner.read(running, id, question, cancel, &mut on_text)
+        })
+    }
+
+    /// Turns texts into vectors, in the same order, for search by meaning. All of them have the same length,
+    /// and are as the model made them.
+    ///
+    /// At most [`MAX_TEXTS`]. If one is longer than the model reads at once, all are refused with
+    /// [`Failure::TooLong`]. After that the same process goes on.
+    pub fn vectors(
+        &mut self,
+        texts: &[String],
+        cancel: &AtomicBool,
+    ) -> Result<Vec<Vec<f32>>, Failure> {
+        if texts.is_empty() {
+            return Ok(Vec::new());
+        }
+        if texts.len() > MAX_TEXTS {
+            return Err(Failure::Rejected);
+        }
+        self.work(Purpose::Search, cancel, |runner, running, id| {
+            runner.receive(running, id, texts, cancel)
+        })
+    }
+
+    /// Gives the running process something to do, and starts one if there is none.
+    fn work<T>(
+        &mut self,
+        purpose: Purpose,
+        cancel: &AtomicBool,
+        mut give: impl FnMut(&Self, &mut Running, u64) -> End<T>,
+    ) -> Result<T, Failure> {
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Failure::Cancelled);
@@ -139,7 +178,11 @@ impl Runner {
             };
             let id = self.next_id;
             self.next_id += 1;
-            match self.read(&mut running, id, question, cancel, &mut on_text) {
+            if self.checked.as_ref().map(|checked| checked.purpose) != Some(purpose) {
+                self.idle = Some(running);
+                return Err(Failure::Rejected);
+            }
+            match give(self, &mut running, id) {
                 // It ended while it was waiting, so this question is not the cause.
                 End::NeverStarted if reused => {}
                 End::NeverStarted => return Err(Failure::Crashed),
@@ -181,6 +224,7 @@ impl Runner {
             model: text(&checked.path).ok_or(Failure::ModelUnreadable)?,
             stamp: checked.stamp,
             folder: started.folder,
+            purpose: checked.purpose,
             memory_bytes: self.limits.memory_bytes,
             threads: self.limits.threads.max(1),
             context_tokens: self.limits.context_tokens,
@@ -215,7 +259,7 @@ impl Runner {
         question: &Question,
         cancel: &AtomicBool,
         on_text: &mut impl FnMut(&str),
-    ) -> End {
+    ) -> End<Answer> {
         let question_line = Request::Ask {
             id,
             question: question.clone(),
@@ -301,11 +345,80 @@ impl Runner {
             }
         }
     }
+
+    /// Nothing comes before all vectors are ready, so there is only one time limit.
+    fn receive(
+        &self,
+        running: &mut Running,
+        id: u64,
+        texts: &[String],
+        cancel: &AtomicBool,
+    ) -> End<Vec<Vec<f32>>> {
+        let texts_line = Request::Read {
+            id,
+            texts: texts.to_vec(),
+        };
+        if !running.send(&texts_line) {
+            return End::NeverStarted;
+        }
+        let mut end = Instant::now() + self.limits.answer;
+        let mut started = false;
+        let mut stopping = None;
+        loop {
+            let listen = stopping.is_none().then_some(cancel);
+            let failure = |other| stopping.unwrap_or(other);
+            match running.next(end, listen) {
+                Next::Reply(Reply::Started { id: about }) if about == id && !started => {
+                    started = true;
+                }
+                Next::Reply(Reply::Vectors { id: about, vectors }) if about == id && started => {
+                    if stopping.is_none() && !are_sound(&vectors, texts.len()) {
+                        return End::Broken(Failure::Crashed);
+                    }
+                    return End::Finished(stopping.map_or(Ok(vectors), Err));
+                }
+                Next::Reply(Reply::Failed {
+                    id: about,
+                    failure: why,
+                }) if about == id && started => {
+                    return match failure(why) {
+                        Failure::Crashed => End::Broken(Failure::Crashed),
+                        why => End::Finished(Err(why)),
+                    };
+                }
+                Next::Ended if !started => return End::NeverStarted,
+                Next::Reply(_) | Next::Ended => return End::Broken(failure(Failure::Crashed)),
+                Next::Late if stopping.is_some() => {
+                    return End::Broken(failure(Failure::TimedOut));
+                }
+                stop @ (Next::Late | Next::Cancelled) => {
+                    stopping = Some(match stop {
+                        Next::Cancelled => Failure::Cancelled,
+                        _ => Failure::TimedOut,
+                    });
+                    running.send(&Request::Cancel { id });
+                    end = Instant::now() + STOP;
+                }
+            }
+        }
+    }
 }
 
-enum End {
+/// llama-server is not trusted, so what it sends is looked at before anybody calculates with it.
+fn are_sound(vectors: &[Vec<f32>], count: usize) -> bool {
+    let length = vectors.first().map_or(0, Vec::len);
+    vectors.len() == count
+        && (1..=LONGEST_VECTOR).contains(&length)
+        && vectors.iter().all(|vector| {
+            vector.len() == length
+                && vector.iter().all(|number| number.is_finite())
+                && vector.iter().any(|number| *number != 0.0)
+        })
+}
+
+enum End<T> {
     /// The process is waiting for the next question.
-    Finished(Result<Answer, Failure>),
+    Finished(Result<T, Failure>),
     /// The process has ended, or must not be used again.
     Broken(Failure),
     /// The process ended before it looked at the question.

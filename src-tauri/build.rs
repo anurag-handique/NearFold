@@ -61,6 +61,17 @@ fn main() {
         "list_changes",
         "list_change_items",
         "get_hardware",
+        "get_ai_status",
+        "choose_model",
+        "add_model",
+        "cancel_adding_model",
+        "remove_model",
+        "get_meaning_summary",
+        "prepare_meaning",
+        "search_meaning",
+        "ask_question",
+        "get_question",
+        "drop_question",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

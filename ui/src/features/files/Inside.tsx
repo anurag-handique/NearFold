@@ -29,10 +29,12 @@ const NOT_READ = {
 
 const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 
+type InsideProps = ListProps & { /** Look for documents that are about the text, whatever their words. */ byMeaning?: boolean };
+
 /** Places inside documents where the text was found, the best match first. */
-export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
-  const { store } = useApp();
-  const { jobs, texts } = useAppState();
+export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: InsideProps) {
+  const { store, openSettings } = useApp();
+  const { jobs, texts, meaning } = useAppState();
   const pane = useSetting("appearance.detailsPane");
   const on = useSetting("search.contents").value === "on";
   const languages = useSetting("scan.ocr").value;
@@ -42,7 +44,10 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
   const actions = useFileActions();
   const { keys } = useKeys();
   const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
-  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchContents);
+  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(
+    query,
+    byMeaning ? store.core.searchMeaning : store.core.searchContents,
+  );
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const at = Math.max(rows?.findIndex((hit) => hit.id === selectedId) ?? 0, 0);
@@ -64,6 +69,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
   }
 
   const reading = jobs.some((job) => job.kind === "texts" && (job.state === "running" || job.state === "queued"));
+  const waiting = byMeaning && meaning ? meaning.documents - meaning.ready : 0;
   const showPane = selected !== undefined && (narrow ? overlay : pane.value === "on");
   return (
     <div className="files" data-pane={showPane ? "wide" : undefined} data-overlay={(showPane && narrow) || undefined}>
@@ -74,7 +80,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
           <Filters search={search} onChange={onChange} />
           <span className="filters-end">
             <output className="small muted">
-              {on && rows && text.trim() && `${more ? "First " : ""}${formatCount(rows.length, "place")}, best match first`}
+              {on && rows && text.trim() && `${more ? "First " : ""}${formatCount(rows.length, "place")}, ${byMeaning ? "closest" : "best match"} first`}
             </output>
             {outdated && (
               <Button small icon={RefreshCw} title="The index has changed since this list was made" onClick={retry}>
@@ -94,6 +100,20 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
               Read my documents
             </Button>
           </Message>
+        ) : byMeaning && !(meaning?.on && meaning.model) ? (
+          <Message
+            icon={TextSearch}
+            title="Search by meaning is not ready"
+            text={
+              meaning?.on
+                ? "It needs a model file, which you add in Settings."
+                : "Switch it on in Settings to find documents by what they are about."
+            }
+          >
+            <Button look="main" onClick={() => openSettings("ai")}>
+              Open AI settings
+            </Button>
+          </Message>
         ) : error ? (
           <Message icon={TriangleAlert} tone="warning" title="The search did not work" text={error.message}>
             <Button onClick={retry}>Try again</Button>
@@ -101,7 +121,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
         ) : rows === null ? (
           slow && (
             <p className="muted" role="status">
-              Searching…
+              {byMeaning ? "Searching… The first search opens the model, which takes some seconds." : "Searching…"}
             </p>
           )
         ) : rows.length > 0 ? (
@@ -146,9 +166,15 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
         ) : text.trim() ? (
           <Message
             icon={FileSearchIcon}
-            title={`“${text.trim()}” was not found inside your files`}
+            title={
+              byMeaning ? `No document seems to be about “${text.trim()}”` : `“${text.trim()}” was not found inside your files`
+            }
             text={
-              reading
+              byMeaning
+                ? waiting > 0
+                  ? `${formatCount(waiting, "document")} can’t be found this way yet, so more may appear later.`
+                  : "Describe it in other words, or search inside files for exact words."
+                : reading
                 ? "Documents are still being read, so it may appear later."
                 : `Put words in quotation marks to find them next to each other. ${NOT_READ[scans]}`
             }
@@ -159,7 +185,11 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
           <Message
             icon={TextSearch}
             title="Search inside your files"
-            text={`Type words or a “phrase in quotation marks”. The text of ${formatCount(texts?.read ?? 0, "document")} can be searched.`}
+            text={
+              byMeaning
+                ? `Type what a document is about. Its words can be different. ${formatCount(meaning?.ready ?? 0, "document")} can be found this way.`
+                : `Type words or a “phrase in quotation marks”. The text of ${formatCount(texts?.read ?? 0, "document")} can be searched.`
+            }
           />
         )}
         {more && (
@@ -172,7 +202,7 @@ export function Inside({ search, onChange, overlay, onOverlay, tableRef, onLookI
         <Details
           key={selected.id}
           file={selected.file}
-          found={{ text, passageId: selected.id }}
+          found={{ text: byMeaning ? "" : text, passageId: selected.id }}
           onLookInside={onLookInside}
           onClose={narrow ? () => onOverlay(false) : undefined}
         />

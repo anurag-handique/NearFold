@@ -149,6 +149,11 @@ impl Address {
     pub fn connect(&self) -> io::Result<Socket> {
         UnixStream::connect(&self.0)
     }
+
+    /// For as long as llama-server may not listen yet. Linux says so at once.
+    pub fn try_connect(&self) -> io::Result<Socket> {
+        self.connect()
+    }
 }
 
 pub fn prepare_host() -> io::Result<()> {

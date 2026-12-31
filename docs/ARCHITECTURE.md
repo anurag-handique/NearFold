@@ -46,9 +46,9 @@ and a name search returned the expected row.
 
 ![Database](diagrams/05-database.png)
 
-The index is now at version 8. Versions 2 to 8 added copies, the job queue, document text, saved searches, tags and
-collections, prints for similar documents, and notes; the picture still shows version 1. Moved files are recorded in
-a database of their own, `changes.db`. Later migrations add embeddings and models (stage 3), then rules, people and relationships (stage 6). Two tables named in the
+The index is now at version 9. Versions 2 to 9 added copies, the job queue, document text, saved searches, tags and
+collections, prints for similar documents, notes, and vectors for search by meaning; the picture still shows version 1. Moved files are recorded in
+a database of their own, `changes.db`. Model files are not in the index: the folder `ai-models` holds them. Later migrations add rules, people and relationships (stage 6). Two tables named in the
 handover have no direct match yet: `drives` is covered by `scan_roots.volume_id`, and `file_versions`
 needs a design before feature DUP-04.
 
@@ -56,7 +56,10 @@ needs a design before feature DUP-04.
 
 ![Extraction](diagrams/06-extraction.png)
 
-## 7. Ask My Files (stage 3, not built)
+## 7. Ask My Files (stage 3, built)
+
+The last question is kept in memory only. The parts are `src-tauri/src/ai.rs`, `crates/assistant`, `crates/answer-check`
+and `crates/model-runner`; the model runs in a separate, locked-down process.
 
 Checking that a citation exists does not prove that it supports the claim. QLT-04 measures that part.
 

@@ -1,6 +1,7 @@
 // No console window behind the app in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod commands;
 mod documents;
 mod hardware;
@@ -78,6 +79,17 @@ fn main() {
             commands::list_changes,
             commands::list_change_items,
             commands::get_hardware,
+            commands::get_ai_status,
+            commands::choose_model,
+            commands::add_model,
+            commands::cancel_adding_model,
+            commands::remove_model,
+            commands::get_meaning_summary,
+            commands::prepare_meaning,
+            commands::search_meaning,
+            commands::ask_question,
+            commands::get_question,
+            commands::drop_question,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -86,6 +98,11 @@ fn main() {
                 None => app.path().app_local_data_dir()?,
             };
             let handle = app.handle().clone();
+            let ai = Arc::new(ai::Ai::beside(
+                std::env::current_exe().ok().as_deref(),
+                app.path().resource_dir().ok().as_deref(),
+                &data,
+            ));
             app.manage(commands::App(Engine::open_with(
                 &data,
                 SystemFolders::of_this_computer(),
@@ -99,10 +116,12 @@ fn main() {
                             data.join("scanned-pages"),
                         )
                     }),
+                    meaning: ai.meaning(),
                     look: Some(Arc::new(nearfold_core::surroundings)),
                     only: trial_folder(MADE_UP_FILES),
                 },
             )));
+            app.manage(ai);
 
             let place = window::saved_place(app.handle());
             let mut config = app.config().app.windows[0].clone();
@@ -202,7 +221,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 60);
+        assert_eq!(permissions.len(), 71);
         assert!(capability.get("remote").is_none());
     }
 
@@ -227,6 +246,18 @@ mod tests {
         let windows = &config["bundle"]["windows"];
         assert_eq!(windows["webviewInstallMode"]["type"], "skip");
         assert_eq!(windows["nsis"]["installMode"], "currentUser");
+    }
+
+    #[test]
+    fn the_installer_with_ai_has_everything_that_the_other_one_has() {
+        let read = |text: &str| serde_json::from_str::<Value>(text).unwrap()["bundle"].clone();
+        let all = read(include_str!("../ai.conf.json"));
+        let usual = read(include_str!("../bundle.conf.json"));
+        let (all, usual) = (&all["externalBin"], &usual["externalBin"]);
+        let (all, usual) = (all.as_array().unwrap(), usual.as_array().unwrap());
+        // A list in the second file takes the place of the first one, so it has to name them all again.
+        assert!(usual.iter().all(|program| all.contains(program)));
+        assert_eq!(all.len(), usual.len() + 1);
     }
 
     #[test]

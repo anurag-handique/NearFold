@@ -66,6 +66,17 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `list_changes` | `cursor?` | `Page<Change>` | Every change, newest first, 50 at a time. Finds out first how far a stopped move got |
 | `list_change_items` | `changeId`, `cursor?` | `Page<ChangeItem>` | Every file of a change, and why one was not moved |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
+| `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next ten commands are refused |
+| `choose_model` | none | `ChosenModel` or `null` | Rust opens the system's file picker. Copies nothing yet. A file whose size is not that of a model on the list is refused |
+| `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` says how far it is, or why the file was refused |
+| `cancel_adding_model` | none | nothing | |
+| `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Nearfold's own copy, never the file it came from |
+| `get_meaning_summary` | none | `MeaningSummary` or `null` | How many documents can be found by meaning |
+| `prepare_meaning` | none | `ScanJob` | Makes the vectors for new and changed documents. Also happens by itself after documents were read. Needs `search.meaning` and a search model |
+| `search_meaning` | `SearchQuery` | `Page<ContentHit>` | The closest places first, one page only. Passages below a likeness of 0.3 are left out. The filters work as in `search_contents` |
+| `ask_question` | `question` | `Question` | Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
+| `get_question` | none | `Question` or `null` | The last question and how far it is. An answer is in it only after `answer-check` supported every statement |
+| `drop_question` | none | nothing | Stops the work on it and forgets it |
 
 One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
 longest waiting first. A paused job keeps its turn, so the others wait for it. When the app is closed, the
@@ -120,8 +131,8 @@ type Root = {
 };
 
 type ScanJob = {
-  id: number; kind: "scan" | "copies" | "texts" | "moves";
-  rootId: number;              // 0 for a check for copies and for reading documents
+  id: number; kind: "scan" | "copies" | "texts" | "meaning" | "moves";
+  rootId: number;              // 0 for every kind that is about all folders
   state: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "interrupted";
   filesSeen: number; bytesSeen: number; errors: number;
   filesTotal: number | null;   // files to compare or read; null for a scan and until it is known
@@ -177,7 +188,7 @@ type EmptyFolder = { id: number; displayPath: string };
 type GroupFile = { file: FileRow; addedMs: number; note: string | null };
 
 type SavedChoices = {          // what was chosen, never what was found
-  text: string; inside: boolean; type: string | null;
+  text: string; inside: boolean; meaning: boolean; type: string | null;
   minSize: number | null; maxSize: number | null;
   period: "today" | "week" | "month" | "year" | null;  // counted back from the day of the search
   modifiedAfterMs: number | null; modifiedBeforeMs: number | null;
@@ -314,6 +325,15 @@ type ErrorCode =
 - `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.
 
 `message` is plain text for the person. It must not contain file contents or a stack trace.
+
+## The AI programs
+
+The app never opens a model and has no connection to one. `src-tauri/src/ai.rs` asks `crates/model-runner`, which
+starts `nearfold-model-host`; that locks itself down and starts `llama-server` inside. Both must be next to the app
+(`llama-server` in the folder `llama`); without them the feature is hidden. A model gets the question and passages
+from the index, never a file, a name or a path. Its answer is text: it cannot start a command. The types `AiStatus`, `ChosenModel`,
+`MeaningSummary` and `Question` are in `ui/src/bridge/types.ts`. A question and its answer are kept in memory only
+and never logged. A model that is not used is closed after 5 minutes.
 
 ## Rules
 

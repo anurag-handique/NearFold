@@ -1,5 +1,5 @@
 import { toAppError, type Core } from "../bridge/core";
-import type { AppError, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
+import type { AiStatus, AppError, MeaningSummary, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -18,6 +18,10 @@ export type State = {
   notice: Notice | null;
   /** Null when this version does not read documents. Nothing about their text is shown then. */
   texts: TextSummary | null;
+  /** Null when this version cannot search by meaning. */
+  meaning: MeaningSummary | null;
+  /** Null when this version comes without AI. Nothing about it is shown then. */
+  ai: AiStatus | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
   /** Goes up when tags or collections were changed here. */
@@ -36,6 +40,8 @@ const EMPTY: State = {
   olderJobs: null,
   notice: null,
   texts: null,
+  meaning: null,
+  ai: null,
   revision: 0,
   library: 0,
   organise: false,
@@ -109,12 +115,14 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs, texts, loose] = await Promise.all([
+      const [settings, roots, jobs, texts, loose, meaning, ai] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
         this.core.getTextSummary(),
         this.core.listLooseFolders(),
+        this.core.getMeaningSummary(),
+        this.core.getAiStatus(),
       ]);
       this.#set({
         phase: "ready",
@@ -122,11 +130,14 @@ export class Store {
         roots,
         jobs: jobs.items,
         texts,
+        meaning,
+        ai,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
         organise: loose !== null,
       });
       this.#watch();
+      if (ai?.adding) void this.attempt(() => this.#readAi());
       this.#afterRebuild();
     } catch (problem) {
       this.#set({ phase: "failed", failure: toAppError(problem) });
@@ -183,8 +194,12 @@ export class Store {
   }
 
   async #readRoots(): Promise<void> {
-    const [roots, texts] = await Promise.all([this.core.listRoots(), this.core.getTextSummary()]);
-    this.#set({ roots, texts, revision: this.#state.revision + 1 });
+    const [roots, texts, meaning] = await Promise.all([
+      this.core.listRoots(),
+      this.core.getTextSummary(),
+      this.core.getMeaningSummary(),
+    ]);
+    this.#set({ roots, texts, meaning, revision: this.#state.revision + 1 });
   }
 
   // Jobs
@@ -221,6 +236,57 @@ export class Store {
     await this.setSetting("search.contents", on ? "on" : "off");
     if (on) await this.readDocuments();
     await this.attempt(() => this.#readRoots());
+  }
+
+  // AI
+
+  /** Goes on where it stopped, after whatever runs now. */
+  async prepareMeaning(): Promise<void> {
+    await this.attempt(async () => this.follow(await this.core.prepareMeaning()));
+  }
+
+  /** Switching it off removes everything that was prepared at once. */
+  async setMeaning(on: boolean): Promise<void> {
+    await this.setSetting("search.meaning", on ? "on" : "off");
+    await this.attempt(async () => {
+      await this.#readRoots();
+      // The core starts by itself when it can.
+      this.#putJobs((await this.core.listScanJobs()).items);
+      this.#watch();
+    });
+  }
+
+  /** Copies the chosen file, and asks how far it is until it has ended. */
+  async addModel(chosenId: number): Promise<void> {
+    await this.core.addModel(chosenId);
+    await this.#readAi();
+  }
+
+  async cancelAddingModel(): Promise<void> {
+    await this.attempt(() => this.core.cancelAddingModel());
+  }
+
+  async removeModel(modelId: string): Promise<void> {
+    await this.core.removeModel(modelId);
+    await this.#readAi();
+    await this.#readRoots();
+  }
+
+  #aiTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async #readAi(): Promise<void> {
+    clearTimeout(this.#aiTimer);
+    const wasAdding = Boolean(this.#state.ai?.adding);
+    const ai = await this.core.getAiStatus();
+    this.#set({ ai });
+    if (ai?.adding) {
+      this.#aiTimer = setTimeout(() => void this.attempt(() => this.#readAi()), POLL_MS);
+    } else if (wasAdding) {
+      // A new model for search starts a job by itself.
+      this.#putJobs((await this.core.listScanJobs()).items);
+      await this.#readRoots();
+      this.#watch();
+    }
   }
 
   /** Shows the progress of a job that was started elsewhere. */
@@ -308,6 +374,7 @@ export class Store {
 
   /** Stops asking for progress. The scan itself carries on. */
   stop(): void {
+    clearTimeout(this.#aiTimer);
     clearTimeout(this.#timer);
   }
 

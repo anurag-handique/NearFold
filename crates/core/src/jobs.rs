@@ -9,6 +9,7 @@ use crate::db;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
 use crate::log::{Event, Log};
+use crate::meaning::{self, MeaningModel};
 use crate::notices::{self, Ended, Notify};
 use crate::organise::{self, Organise};
 use crate::platform;
@@ -46,6 +47,7 @@ enum Task {
     Scan(Box<Scan>),
     Copies(Box<Background>),
     Texts(Box<Background>, Arc<dyn DocumentReader>),
+    Meaning(Box<Background>, Arc<dyn MeaningModel>),
     Moves(Box<Organise>),
 }
 
@@ -164,6 +166,7 @@ pub struct Shared {
     pub pace: Arc<Pace>,
     pub notify: Option<Notify>,
     pub reader: Option<Arc<dyn DocumentReader>>,
+    pub meaning: Option<Arc<dyn MeaningModel>>,
     pub only: Option<PathBuf>,
     pub log: Arc<Log>,
 }
@@ -224,6 +227,7 @@ impl Queue {
             pace: Arc::new(pace),
             notify: parts.notify,
             reader: parts.reader,
+            meaning: parts.meaning,
             only: parts.only,
             log,
         });
@@ -368,6 +372,11 @@ impl Shared {
                 {
                     self.log.write(Event::Failed { code: error.code });
                 }
+                if done.as_ref().is_some_and(Ended::may_have_new_text)
+                    && let Err(error) = self.prepare_meaning(connection)
+                {
+                    self.log.write(Event::Failed { code: error.code });
+                }
                 ended.extend(done);
                 active = lock(&self.active);
                 // Another job may have taken its place already.
@@ -414,14 +423,31 @@ impl Shared {
         if settings::is_on(connection, settings::CONTENTS)?
             && texts::anything_to_read(connection, reader.as_ref())?
         {
-            connection.execute(
-                "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
-                 SELECT min(r.id), ?1, 'queued', ?2 FROM scan_roots r
-                 WHERE NOT EXISTS (SELECT 1 FROM scan_jobs WHERE state = 'queued' AND kind = ?1)
-                 HAVING min(r.id) IS NOT NULL",
-                (JobKind::Texts.as_str(), platform::now_ns()),
-            )?;
+            Self::put_in_queue(connection, JobKind::Texts)?;
         }
+        Ok(())
+    }
+
+    /// After documents were read, their vectors are made as a job of its own. If documents wait to be read,
+    /// that comes first.
+    fn prepare_meaning(&self, connection: &Connection) -> Result<()> {
+        if let Some(model) = &self.meaning
+            && meaning::anything_to_do(connection, model.as_ref())?
+        {
+            Self::put_in_queue(connection, JobKind::Meaning)?;
+        }
+        Ok(())
+    }
+
+    /// For jobs about every folder.
+    fn put_in_queue(connection: &Connection, kind: JobKind) -> Result<()> {
+        connection.execute(
+            "INSERT INTO scan_jobs (root_id, kind, state, started_ns)
+             SELECT min(r.id), ?1, 'queued', ?2 FROM scan_roots r
+             WHERE NOT EXISTS (SELECT 1 FROM scan_jobs WHERE state = 'queued' AND kind = ?1)
+             HAVING min(r.id) IS NOT NULL",
+            (kind.as_str(), platform::now_ns()),
+        )?;
         Ok(())
     }
 
@@ -433,6 +459,7 @@ impl Shared {
                 Task::Scan(scan) => scanner::run(&scan),
                 Task::Copies(job) => copies::run(&job),
                 Task::Texts(job, reader) => texts::run(&job, reader.as_ref()),
+                Task::Meaning(job, model) => meaning::run(&job, model.as_ref()),
                 Task::Moves(moves) => organise::run(&moves),
             });
         match started {
@@ -562,6 +589,13 @@ impl Shared {
                 })?;
                 let job = background(waiting, damaged, log);
                 (None, Task::Texts(job, Arc::clone(reader)))
+            }
+            JobKind::Meaning => {
+                let model = self.meaning.as_ref().ok_or_else(|| {
+                    Error::new(ErrorCode::Internal, "There is no search by meaning.")
+                })?;
+                let job = background(waiting, damaged, log);
+                (None, Task::Meaning(job, Arc::clone(model)))
             }
             JobKind::Moves => {
                 let moves = Organise {

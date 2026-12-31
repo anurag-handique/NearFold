@@ -1,6 +1,7 @@
 //! Opening the index and bringing it up to the current version.
 
 use crate::error::{Error, ErrorCode, Result};
+use crate::meaning;
 use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
 use std::time::Duration;
@@ -15,6 +16,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0006_groups.sql"),
     include_str!("../../migrations/0007_prints.sql"),
     include_str!("../../migrations/0008_notes.sql"),
+    include_str!("../../migrations/0009_meaning.sql"),
 ];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.
@@ -37,6 +39,7 @@ pub fn connect(path: &Path) -> Result<Connection> {
         "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -32768;
          PRAGMA secure_delete = ON;",
     )?;
+    meaning::register(&connection)?;
     Ok(connection)
 }
 

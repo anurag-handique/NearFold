@@ -8,7 +8,8 @@ mod fake;
 mod real;
 
 use nearfold_model_runner::{
-    Answer, Failure, Limits, Message, Programs, Question, Role, Runner, TrustedModel,
+    Answer, Failure, Limits, MAX_TEXTS, Message, Programs, Purpose, Question, Role, Runner,
+    TrustedModel,
 };
 use sha2::{Digest, Sha256};
 use std::io::{BufRead, BufReader};
@@ -33,6 +34,7 @@ fn main() {
     }
     let tests: &[(&str, fn())] = &[
         ("answers", answers),
+        ("vectors", vectors),
         ("models that are not on the list", untrusted),
         ("programs that do not start", bad_programs),
         ("the lock-down", locked_down),
@@ -125,6 +127,10 @@ fn trust(model: &Path) -> &'static [TrustedModel] {
         .collect();
     Box::leak(Box::new([TrustedModel {
         name: "test",
+        purpose: match model.file_stem().unwrap().to_str() {
+            Some(name) if name.starts_with("search") => Purpose::Search,
+            _ => Purpose::Answers,
+        },
         size: bytes.len() as u64,
         sha256: sha256.leak(),
     }]))
@@ -177,6 +183,52 @@ fn answers() {
     assert_eq!(ask(&mut runner, "too-long"), Err(Failure::TooLong));
     assert_eq!(ask(&mut runner, "bad"), Err(Failure::Rejected));
     assert_eq!(ask(&mut runner, "pid").unwrap().text, process);
+}
+
+fn vectors() {
+    let place = Place::new();
+    let mut runner = place.runner("search", quick());
+    let texts = |texts: &[&str]| {
+        texts
+            .iter()
+            .map(|text| (*text).to_owned())
+            .collect::<Vec<_>>()
+    };
+    // The other way round in the reply, so this also shows that each one gets its own.
+    let two = runner.vectors(&texts(&["ab", "abcd"]), &GO).unwrap();
+    assert_eq!(two, [[2.0, 1.0], [4.0, 1.0]]);
+    assert_eq!(runner.vectors(&[], &GO), Ok(Vec::new()));
+    // A refusal costs only itself.
+    let process = runner.vectors(&texts(&["pid"]), &GO).unwrap();
+    for word in ["too-long", "far-too-long"] {
+        assert_eq!(runner.vectors(&texts(&[word]), &GO), Err(Failure::TooLong));
+    }
+    assert_eq!(runner.vectors(&texts(&["pid"]), &GO).unwrap(), process);
+    let many = vec!["a".to_owned(); MAX_TEXTS + 1];
+    assert_eq!(runner.vectors(&many, &GO), Err(Failure::Rejected));
+    // This model writes no answers, and the other one makes no vectors.
+    assert_eq!(ask(&mut runner, "say x"), Err(Failure::Rejected));
+    assert_eq!(runner.vectors(&texts(&["pid"]), &GO).unwrap(), process);
+    let mut other = place.runner("good", quick());
+    assert_eq!(other.vectors(&texts(&["a"]), &GO), Err(Failure::Rejected));
+    // What cannot be calculated with is never handed on, and a new process takes over.
+    for word in ["none", "zeros", "uneven", "text", "crash"] {
+        let result = runner.vectors(&texts(&["ab", word]), &GO);
+        assert_eq!(result, Err(Failure::Crashed), "{word}");
+        assert_eq!(runner.vectors(&texts(&["ab"]), &GO).unwrap(), [[2.0, 1.0]]);
+    }
+    let started = Instant::now();
+    let cancel = AtomicBool::new(false);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            thread::sleep(Duration::from_millis(300));
+            cancel.store(true, Ordering::Relaxed);
+        });
+        let result = runner.vectors(&texts(&["wait"]), &cancel);
+        assert_eq!(result, Err(Failure::Cancelled));
+    });
+    assert!(started.elapsed() < Duration::from_secs(8));
+    assert_eq!(runner.vectors(&texts(&["ab"]), &GO).unwrap(), [[2.0, 1.0]]);
 }
 
 fn untrusted() {

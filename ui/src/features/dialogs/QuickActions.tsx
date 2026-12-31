@@ -8,6 +8,7 @@ import {
   FolderPlus,
   HardDrive,
   LayoutDashboard,
+  MessageCircleQuestionMark,
   Pause,
   Play,
   Scan,
@@ -30,7 +31,7 @@ type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
 /** Everything the app can do right now, found by typing. */
 export function QuickActions({ onClose }: { onClose(): void }) {
   const { store, go, openStorage } = useApp();
-  const { roots, jobs } = useAppState();
+  const { roots, jobs, ai } = useAppState();
   const { show } = useKeys();
   const theme = useSetting("appearance.theme");
   const dark = useTheme() === "dark";
@@ -67,6 +68,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
     { label: "Add a folder", icon: FolderPlus, run: addFolder },
     { label: "Go to Overview", icon: LayoutDashboard, keys: show("overview"), run: () => go("overview") },
     { label: "Go to Files", icon: Files, keys: show("files"), run: () => go("files") },
+    ai !== null && { label: "Ask a question", icon: MessageCircleQuestionMark, run: () => go("ask") },
     { label: "Go to Storage", icon: HardDrive, keys: show("storage"), run: () => go("storage") },
     { label: "Go to Activity", icon: Activity, keys: show("activity"), run: () => go("activity") },
     { label: "Go to Privacy", icon: Shield, keys: show("privacy"), run: () => go("privacy") },

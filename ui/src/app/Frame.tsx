@@ -7,6 +7,7 @@ import {
   HardDrive,
   LayoutDashboard,
   Lock,
+  MessageCircleQuestionMark,
   Search,
   Settings,
   Shield,
@@ -25,6 +26,7 @@ import { openJobs } from "./store";
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
+  ["ask", "Ask", MessageCircleQuestionMark],
   ["storage", "Storage", HardDrive],
   ["organise", "Organise", FolderTree],
   ["activity", "Activity", Activity],
@@ -35,11 +37,11 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
 
 export function Rail({ screen }: { screen: Screen }) {
   const { go } = useApp();
-  const { organise } = useAppState();
+  const { organise, ai } = useAppState();
   const iconsOnly = useSetting("appearance.sidebar").value === "icons";
   return (
     <nav className="rail" aria-label="Screens">
-      {SCREENS.filter(([id]) => id !== "organise" || organise).map(([id, name, Icon]) => (
+      {SCREENS.filter(([id]) => (id !== "organise" || organise) && (id !== "ask" || ai)).map(([id, name, Icon]) => (
         <button
           key={id}
           type="button"

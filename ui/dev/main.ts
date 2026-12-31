@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
-// documents whose text can be searched, or ?library for tags, collections, saved searches and similar files.
+// documents whose text can be searched, ?ai for AI models and a question, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -23,6 +23,25 @@ if (options.has("texts")) {
   core.write("notes.md", "Ask Harbour Print about the late payment before Friday.");
   core.write("Site-plan-A1.pdf", "Payment stages follow the site plan: foundations, walls, roof.");
 }
+if (options.has("ai")) {
+  core.giveAi("Gemma 4 E2B", "nomic-embed-text-v2-moe");
+  core.write("Invoice-0412-Harbour-Print.pdf", "Payment is due within thirty days of the date above.");
+  core.write("notes.md", "Ask Harbour Print about the late payment before Friday.");
+  Object.assign(core.settings, { "search.meaning": "on", "assistant.on": "on" });
+  core.prepared = 2;
+  core.meanings.set("deadline", "payment");
+  const file = core.files.find(({ name }) => name === "Invoice-0412-Harbour-Print.pdf");
+  const place = { kind: "page", number: 1, label: null, confidence: null } as const;
+  if (file) {
+    core.reply = options.has("nothing")
+      ? { state: "notEnough", why: "not_in_passages", closest: [{ passageId: 1, file, place }] }
+      : {
+          state: "answered",
+          statements: [{ text: "The invoice must be paid within thirty days.", sources: [1] }],
+          sources: [{ number: 1, passageId: 1, file, place, quote: "Payment is due within thirty days of the date above." }],
+        };
+  }
+}
 if (options.has("library")) {
   // Tags, collections, a saved search and similar documents.
   const [first, second, third] = core.files.map(({ id }) => id);
@@ -36,6 +55,7 @@ if (options.has("library")) {
   await core.saveSearch("Invoices this week", {
     text: "invoice",
     inside: false,
+    meaning: false,
     type: "pdf",
     minSize: null,
     maxSize: null,

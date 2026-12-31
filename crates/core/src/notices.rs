@@ -43,6 +43,10 @@ impl Ended {
         self.kind == JobKind::Scan && self.state == "completed"
     }
 
+    pub fn may_have_new_text(&self) -> bool {
+        matches!(self.kind, JobKind::Scan | JobKind::Texts) && self.state == "completed"
+    }
+
     pub fn load(connection: &Connection, job: i64, took: Duration) -> rusqlite::Result<Self> {
         let unread = "(SELECT count(*) FROM scan_errors e WHERE e.job_id = ? AND e.reason IN
                        ('permission_denied', 'unreadable'))";
@@ -118,6 +122,7 @@ fn compose(ended: &[Ended], damaged: bool, choices: &Choices) -> Option<Notice> 
                 }
                 JobKind::Scan => "A scan could not finish".into(),
                 JobKind::Texts => "Reading documents could not finish".into(),
+                JobKind::Meaning => "Preparing search by meaning could not finish".into(),
             };
             return notice(title, "Open Activity in Nearfold to see why.".into());
         }

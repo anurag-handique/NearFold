@@ -222,7 +222,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     let setup = Setup::new();
     let settings = setup.engine.with(|index| index.get_settings()).unwrap();
     // Protections and scanning rules are on, and only the note about Welcome and two kinds of notification,
-    // and reading scanned pages, are off.
+    // reading scanned pages, search by meaning and questions, are off.
     for (key, value) in &settings {
         let off = [
             "general.welcomeDone",
@@ -231,13 +231,15 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
             "performance.quietHours",
             "scan.ocr",
             "scan.photos",
+            "assistant.on",
+            "search.meaning",
         ];
         assert_eq!(value == "off", off.contains(key), "{key}");
     }
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 32 } else { 31 });
+    assert_eq!(settings.len(), if cfg!(windows) { 36 } else { 35 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))

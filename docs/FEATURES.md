@@ -103,19 +103,19 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 
 ## Stage 3: Local AI
 
-- [ ] **SRC-07 Semantic search** (should, AI). Can be off; ordinary search is unaffected. Needs SRC-05, AI-01. A separate part that stores and searches vectors is built (`crates/vector-search`). Not connected to the app, and no search model is chosen.
+- [ ] **SRC-07 Semantic search** (should, AI). Can be off; ordinary search is unaffected. Needs SRC-05, AI-01. In the app, off by default, with sqlite-vec and nomic-embed-text-v2-moe. Works on Linux with the real models (31 December 2026); not tried on Windows yet.
 - [ ] **DOC-09 Structured fields: dates, amounts, organisations** (should, AI). Each value links to its source text. Needs SRC-05, AI-01. A separate part that finds them with fixed rules is built (`crates/fields`). Not connected to the app.
 - [x] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
-- [ ] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02. The part that keeps, checks and removes model files is built (`crates/model-store`). Not connected to the app, and it has no screen.
-- [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. The process is built (`crates/model-runner`). Not connected to the app.
-- [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. The parts that choose passages, ask the model and check the answer are built (`crates/assistant`, `crates/answer-check`). Not connected to the app, and not run with a real model.
-- [ ] **AI-04 Assistant screen with folder scope** (must, UI). A citation opens the source. Needs AI-03.
+- [ ] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02. In the app: Settings lists the models with size and licence, checks the SHA-256 of a file the person picks, copies it and can remove the copy. Nothing is downloaded. Works on Linux with the real models (31 December 2026); not tried on Windows yet.
+- [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. In the app (`crates/model-runner`). A crash or stall is tested with a stand-in program. The real `llama-server` ran in the lock-down on an ordinary Windows 11 PC, with a made-up tiny model only.
+- [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. In the app (`crates/assistant`, `crates/answer-check`). Of 61 test questions with Gemma 4 E2B, 35 answers were shown and 2 of those were wrong, so the check does not catch everything. Works on Linux with the real models (31 December 2026); not tried on Windows yet.
+- [ ] **AI-04 Assistant screen with folder scope** (must, UI). A citation opens the source. Needs AI-03. The screen is built, and a source opens at its place in the document. It asks all folders at once: choosing a folder is missing.
 - [ ] **AI-05 Summaries and key points** (should, AI). Works on a file and a folder, with sources. Needs AI-03. Built as a separate part (`crates/assistant`). Not connected to the app, and not run with a real model.
 - [ ] **AI-06 Allow-listed tools and prompt-injection defence** (must, SAFE). Hostile documents trigger no action in the test set. Needs AI-02, PRV-03. The fixed list of actions is built (`crates/assistant`). Not connected to the app, and not run with a real model.
 - [ ] **AI-07 Category, tag and file-name suggestions** (should, AI). Shows confidence and reason; changes nothing itself. Needs AI-02. Built as a separate part (`crates/suggest`). Not connected to the app, and not run with a real model.
-- [ ] **AI-08 Useful with AI off or not installed** (must, QA). All earlier tests pass with no model present. Needs AI-02.
-- [ ] **AI-09 Assistant settings and personal preferences** (should, AI). Preferences change tone and format only, never permissions. Needs AI-03, APP-11. Tone, format and length are built (`crates/assistant`). Not connected to the app, and there is no screen.
-- [ ] **QLT-04 Question-answering evaluation set** (must, QA). Citation accuracy and correct refusals are measured. Needs AI-03. The questions and the scorer are built (`crates/answer-eval`). Not run on the app, which gives no answers yet.
+- [ ] **AI-08 Useful with AI off or not installed** (must, QA). All earlier tests pass with no model present. Needs AI-02. Without the AI programs, or with AI off, nothing about it is in the way; tests cover this on Linux. To be repeated with the installer on Windows.
+- [ ] **AI-09 Assistant settings and personal preferences** (should, AI). Preferences change tone and format only, never permissions. Needs AI-03, APP-11. Length of the answers and the choice of model are in Settings. Preferences in own words are missing.
+- [ ] **QLT-04 Question-answering evaluation set** (must, QA). Citation accuracy and correct refusals are measured. Needs AI-03. The questions and the scorer are built (`crates/answer-eval`) and ran once with Gemma 4 E2B on Linux: 33 of 45 answerable questions right, 2 wrong answers shown. The Hindi questions need a check by a Hindi speaker.
 
 ## Stage 4: Safe organiser
 
@@ -245,7 +245,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 - [ ] Stage 1b: a real folder is scanned and searched with networking off (SRC-03, IDX-09) Done on Linux with generated files; not repeated on Windows with the network off.
 - [x] Stage 1c: results recorded for 1k, 10k and 100k files (QLT-02)
 - [x] Stage 2: a search hit names its page, sheet or slide and opens the source (SRC-05)
-- [ ] Stage 3: every answer cites passages or says it cannot tell (AI-03, QLT-04) Parts are built, none is connected.
+- [ ] Stage 3: every answer cites passages or says it cannot tell (AI-03, QLT-04) Works on Linux; 2 of 35 shown answers were wrong in the test, and Windows is still to be tried.
 - [x] Stage 4: no write happens without approval; undo works after a forced stop (ORG-03, ORG-04)
 - [ ] Stage 5: a file search works by voice with networking off (VOI-03, VOI-04)
 - [ ] Stage 6: each advanced feature can be switched off without side effects (ADV-01, ADV-05)

@@ -63,6 +63,17 @@
     "allow-undo-change",
     "allow-list-changes",
     "allow-list-change-items",
-    "allow-get-hardware"
+    "allow-get-hardware",
+    "allow-get-ai-status",
+    "allow-choose-model",
+    "allow-add-model",
+    "allow-cancel-adding-model",
+    "allow-remove-model",
+    "allow-get-meaning-summary",
+    "allow-prepare-meaning",
+    "allow-search-meaning",
+    "allow-ask-question",
+    "allow-get-question",
+    "allow-drop-question"
   ]
 }

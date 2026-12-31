@@ -1,7 +1,7 @@
 # Installers and packages
 
-Status, 31 December 2026: the Windows installer is built and its script was read. **It has not been
-installed or removed on any PC yet**, so REL-01 is open. The settings for the Linux packages are in place;
+Status, 31 December 2026: the owner installed a test build without AI on their PC, ran it and uninstalled it.
+The index and an update over an older version were not checked, so REL-01 is open. The settings for the Linux packages are in place;
 what was tested there is in [FEATURES.md](FEATURES.md).
 
 ## Build
@@ -15,6 +15,9 @@ On Windows this makes `target/release/bundle/nsis/Nearfold_<version>_x64-setup.e
 DEB package and an AppImage. The first build downloads the packaging tools into `target/.tauri` and checks
 them against known hashes. The settings are in `src-tauri/bundle.conf.json`.
 
+On Windows the bundle also gets the programs for AI: `nearfold-model-host` and the official `llama-server`
+([DEPENDENCIES.md](DEPENDENCIES.md)). `scripts/llama.mjs` downloads the latter while building. No model is included.
+
 `npm run build` makes only the program, as before.
 
 ## Windows
@@ -23,7 +26,7 @@ them against known hashes. The settings are in `src-tauri/bundle.conf.json`.
 |---|---|
 | Who can install it | Everyone. It installs for one person, in `%LOCALAPPDATA%\Nearfold`, and asks for no administrator rights |
 | What it downloads | Nothing |
-| What it contains | `nearfold.exe`, the uninstaller, and the folder `licences` with both licences of Nearfold and those of every part inside it |
+| What it contains | `nearfold.exe`, the programs that read documents, `nearfold-model-host.exe`, the folder `llama`, the uninstaller, and the folder `licences` with both licences of Nearfold and those of every part inside it |
 | What it changes | A Start menu entry, a desktop shortcut if wanted, and the entry in Windows' list of installed apps |
 
 **WebView2.** Nearfold needs Microsoft Edge WebView2 to show its window. Windows 11 has it, and so do most
@@ -39,7 +42,9 @@ This has not been seen with our installer yet.
 
 **Removing it.** The uninstaller deletes only what the installer put there. Its page has a box "Delete the
 application data", which is off. Switched on, it deletes `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`,
-which is the index, the settings and the log. The person's own files are never touched. An update keeps the
+which is the index, the settings, the log and copies of AI models. The uninstaller also
+removes two things Windows keeps for the user: the entries that switch off crash reports, and the AppContainer profile
+`Nearfold.ModelRunner`. The person's own files are never touched. An update keeps the
 index.
 
 ### To do on a test PC before ticking REL-01
@@ -49,6 +54,11 @@ index.
 3. Uninstall with the box off, then install again: the index is still there.
 4. Uninstall with the box on: the data folder is gone and the scanned files are not.
 5. Try it on a PC without WebView2.
+6. With AI: add a model, search by meaning, ask a question. Uninstall, and check that the profile is gone.
+
+**Blocks the Windows release:** Windows crash reports can hold parts of a document or question. On the owner's PC a crash of
+the text worker, the PDF reader and a stand-in for Tesseract left none (31 December 2026, made-up text). Not tested: full
+memory dumps, the real Tesseract, and the AI programs.
 
 ## Linux
 

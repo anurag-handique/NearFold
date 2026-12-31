@@ -101,6 +101,25 @@ export const SETTINGS = {
   },
   "search.contents": { title: "Search inside documents", fallback: "on", choices: ON_OFF },
   "search.includeOffline": { title: "Include files from offline drives", fallback: "on", choices: ON_OFF },
+  "search.meaning": { title: "Search by meaning", fallback: "off", choices: ON_OFF },
+  "assistant.on": { title: "Ask questions about my files", fallback: "off", choices: ON_OFF },
+  "assistant.model": {
+    title: "Model for answers",
+    fallback: "fast",
+    choices: [
+      ["fast", "Gemma, faster"],
+      ["careful", "Qwen, slower and more careful"],
+    ],
+  },
+  "assistant.style": {
+    title: "Length of answers",
+    fallback: "normal",
+    choices: [
+      ["short", "Short"],
+      ["normal", "Normal"],
+      ["detailed", "Detailed"],
+    ],
+  },
   "scan.ocr": {
     title: "Read scanned pages",
     fallback: "off",

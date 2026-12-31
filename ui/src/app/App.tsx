@@ -1,6 +1,7 @@
 import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity } from "../features/activity/Activity";
+import { Ask } from "../features/ask/Ask";
 import { Collections } from "../features/collections/Collections";
 import { Dialogs } from "../features/dialogs/Dialogs";
 import { Files } from "../features/files/Files";
@@ -33,12 +34,12 @@ import { SHORTCUTS, screenFor } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
-const SCREENS: readonly string[] = ["overview", "files", "storage", "organise", "activity", "privacy", "collections", "settings"];
+const SCREENS: readonly string[] = ["overview", "files", "storage", "organise", "activity", "privacy", "collections", "ask", "settings"];
 
-function firstScreen({ settings, organise }: State): Screen {
+function firstScreen({ settings, organise, ai }: State): Screen {
   const start = settingValue(settings, "general.startScreen");
   const screen = start === "last" ? settingValue(settings, "general.lastScreen") : start;
-  if (screen === "organise" && !organise) return "overview";
+  if ((screen === "organise" && !organise) || (screen === "ask" && !ai)) return "overview";
   return SCREENS.includes(screen) ? (screen as Screen) : "overview";
 }
 
@@ -278,6 +279,7 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
         {screen === "files" && (
           <Files search={search} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
         )}
+        {screen === "ask" && <Ask />}
         {screen === "organise" && <Organise />}
         {screen === "privacy" && <Privacy />}
         {screen === "collections" && <Collections />}

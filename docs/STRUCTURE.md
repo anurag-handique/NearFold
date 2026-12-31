@@ -27,13 +27,14 @@ filepilot/
         duplicates/             stage 1c                                 CORE
         storage/                stage 1c                                 CORE
         operations/             stage 4: plan, run, log, undo            SAFE
-        assistant/              stage 3: retrieval, citations, tools     AI, reviewed by SAFE
         platform/               windows.rs, linux.rs                     CORE
       tests/                    scan, rescan, search, permissions, links
       benches/                  stage 1c                                 QA
     protocol/                   stage 2: messages shared with workers    DOCS and CORE
     extract-worker/             stage 2: separate process                DOCS
-    ai-worker/                  stage 3: separate process                AI
+    assistant/ answer-check/    stage 3: retrieval, citations, tools     AI, reviewed by SAFE
+    model-runner/               stage 3: separate process                AI
+    model-store/ vector-search/ stage 3: model files, vectors            AI
     corpus/                     generates test folders; never shipped    QA
   src-tauri/
     src/commands/               thin, validated, one file per area       SAFE
@@ -43,8 +44,8 @@ filepilot/
     src/
       app/                      frame, navigation, shortcuts             UI
       features/                 overview, files, storage, activity,
-                                privacy, settings; later assistant,
-                                collections, knowledge                   UI
+                                privacy, settings, ask, collections;
+                                later knowledge                   UI
       shared/                   components, tokens, formatting           UI
       bridge/                   the only code that calls Tauri           UI and SAFE
     tests/                                                               UI

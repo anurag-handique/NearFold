@@ -23,6 +23,7 @@ const ELSEWHERE = {
   dlopen2_derive: { text: "dlopen2.txt" },
   "libappindicator-sys": { like: "libappindicator" },
   selectors: { like: "cssparser" },
+  "sqlite-vec": { text: "sqlite-vec.txt" },
   taffy: { text: "taffy.txt" },
   "webview2-com": { text: "webview2-rs.txt" },
   "webview2-com-macros": { text: "webview2-rs.txt" },
@@ -80,6 +81,11 @@ function npmPackages() {
 
 const all = [...rustPackages(), ...npmPackages()];
 if (target.includes("windows")) {
+  // Fetched by scripts/llama.mjs, a program of its own beside the app.
+  all.push(
+    { name: "llama.cpp, with the parts inside it", version: "b13368", licence: "MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause", source: "https://github.com/ggml-org/llama.cpp", texts: [kept("llama.txt")] },
+    { name: "Microsoft Visual C++ runtime", version: "from the build tools", licence: "Microsoft Distributable Code", source: "https://visualstudio.microsoft.com/license-terms/", texts: [kept("msvc-runtime.txt")] },
+  );
   all.push({ name: "Microsoft Edge WebView2 SDK (loader)", version: "in webview2-com-sys", licence: "BSD-3-Clause", source: "https://www.nuget.org/packages/Microsoft.Web.WebView2", texts: [kept("webview2-sdk.txt")] });
 }
 // Built by scripts/tesseract.mjs, a program of its own beside the app.

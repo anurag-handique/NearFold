@@ -1,7 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AiStatus,
   AppError,
   ArchivePage,
+  ChosenModel,
   ContentHit,
   Change,
   ChangeItem,
@@ -20,9 +22,11 @@ import type {
   GroupKind,
   ImportPreview,
   LooseFolder,
+  MeaningSummary,
   MovePlan,
   Page,
   PrivacyStatus,
+  Question,
   RebuildResult,
   Root,
   SavedChoices,
@@ -113,6 +117,24 @@ export type Core = {
   undoChange(changeId: number): Promise<ScanJob>;
   listChanges(cursor?: string): Promise<Page<Change>>;
   listChangeItems(changeId: number, cursor?: string): Promise<Page<ChangeItem>>;
+  /** Null when this version comes without AI; the interface then shows nothing about it. */
+  getAiStatus(): Promise<AiStatus | null>;
+  /** Rust opens the system's file picker. Null means cancelled. Copies nothing. */
+  chooseModel(): Promise<ChosenModel | null>;
+  /** Copies the chosen file in the background; `getAiStatus` says how far it is. */
+  addModel(chosenId: number): Promise<void>;
+  cancelAddingModel(): Promise<void>;
+  /** Deletes Nearfold's own copy, never the file it came from. */
+  removeModel(modelId: string): Promise<void>;
+  /** Null when this version cannot search by meaning. */
+  getMeaningSummary(): Promise<MeaningSummary | null>;
+  prepareMeaning(): Promise<ScanJob>;
+  /** Places in documents that are close in meaning, the closest first. */
+  searchMeaning(query: SearchQuery): Promise<Page<ContentHit>>;
+  /** Starts on a question and forgets the one before. `getQuestion` has the answer later. */
+  askQuestion(question: string): Promise<Question>;
+  getQuestion(): Promise<Question | null>;
+  dropQuestion(): Promise<void>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -177,6 +199,17 @@ export const tauriCore: Core = {
   listChanges: (cursor) => invoke("list_changes", { cursor }),
   listChangeItems: (changeId, cursor) => invoke("list_change_items", { changeId, cursor }),
   getHardware: () => invoke("get_hardware"),
+  getAiStatus: () => invoke("get_ai_status"),
+  chooseModel: () => invoke("choose_model"),
+  addModel: (chosenId) => invoke("add_model", { chosenId }),
+  cancelAddingModel: () => invoke("cancel_adding_model"),
+  removeModel: (modelId) => invoke("remove_model", { modelId, confirm: true }),
+  getMeaningSummary: () => invoke("get_meaning_summary"),
+  prepareMeaning: () => invoke("prepare_meaning"),
+  searchMeaning: (query) => invoke("search_meaning", { query }),
+  askQuestion: (question) => invoke("ask_question", { question }),
+  getQuestion: () => invoke("get_question"),
+  dropQuestion: () => invoke("drop_question"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

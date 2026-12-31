@@ -96,6 +96,15 @@ impl State {
                 self.busy.store(false, Ordering::Relaxed);
                 result
             }
+            "/v1/embeddings" => {
+                let body: serde_json::Value = serde_json::from_slice(&body).ok()?;
+                let texts: Vec<&str> = body["input"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|text| text.as_str())
+                    .collect();
+                vectors(&mut socket, &texts)
+            }
             _ => reply(&mut socket, 404, "{}"),
         }
     }
@@ -173,6 +182,38 @@ impl State {
         event(socket, "[DONE]")?;
         write!(socket, "0\r\n\r\n").ok()
     }
+}
+
+/// The length of a text and 1. The last text says if something else happens.
+fn vectors(socket: &mut Socket, texts: &[&str]) -> Option<()> {
+    let mut list: Vec<String> = texts
+        .iter()
+        .enumerate()
+        .map(|(at, text)| match *text {
+            "pid" => format!(r#"{{"index":{at},"embedding":[{},1]}}"#, std::process::id()),
+            "zeros" => format!(r#"{{"index":{at},"embedding":[0,0]}}"#),
+            "uneven" => format!(r#"{{"index":{at},"embedding":[1,2,3]}}"#),
+            "text" => format!(r#"{{"index":{at},"embedding":["a","b"]}}"#),
+            text => format!(r#"{{"index":{at},"embedding":[{},1]}}"#, text.len()),
+        })
+        .collect();
+    match *texts.last()? {
+        "too-long" => {
+            let error = r#"{"error":{"type":"exceed_context_size_error","message":"x"}}"#;
+            return reply(socket, 400, error);
+        }
+        "far-too-long" => {
+            let error =
+                r#"{"error":{"type":"server_error","message":"input is too large to process"}}"#;
+            return reply(socket, 500, error);
+        }
+        "none" => drop(list.pop()),
+        "crash" => exit(3),
+        "wait" => thread::sleep(Duration::from_secs(600)),
+        _ => {}
+    }
+    list.reverse();
+    reply(socket, 200, &format!(r#"{{"data":[{}]}}"#, list.join(",")))
 }
 
 /// "done", "denied" or another error.
