@@ -23,6 +23,12 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 4. Ask the owner before any model is downloaded. No model file is on the owner's PC now.
 5. Before `llama-server` goes into an installer: check its SHA-256, add its licence, and test its limits on Windows.
 
+Known and not fixed: on Windows each start of `model-runner` takes about 21 seconds. In
+`crates/model-runner/src/platform/windows.rs`, `Address::connect` uses `TcpStream::connect`, which seems to wait for
+the full time limit when `llama-server` does not listen yet. With `TcpStream::connect_timeout` and 250 ms it took
+half a second, and the tests with the stand-in server passed once. The 250 ms are a guess, and it was not tried
+with the real server.
+
 ## Open branches
 
 | Branch | What it is | State |
