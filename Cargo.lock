@@ -2448,12 +2448,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-tables"
+version = "0.1.0"
+dependencies = [
+ "nearfold-extract-office",
+ "nearfold-hostile-corpus",
+ "quick-xml 0.43.0",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-vector-search"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
  "sqlite-vec",
  "tempfile",
+]
+
+[[package]]
+name = "nearfold-zip-read"
+version = "0.1.0"
+dependencies = [
+ "nearfold-extract-office",
+ "nearfold-hostile-corpus",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]

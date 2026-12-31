@@ -1,0 +1,20 @@
+[package]
+name = "nearfold-zip-read"
+description = "Reads the documents inside a ZIP file without unpacking it to disk, and unpacks chosen items safely. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nearfold-extract-office = { path = "../extract-office" }
+# Exact, because the reader that keeps items with the same name is marked unstable.
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+nearfold-hostile-corpus = { path = "../hostile-corpus" }
+tempfile = "3"
+
+[lints]
+workspace = true
