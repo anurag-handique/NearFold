@@ -2273,6 +2273,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-code-map"
+version = "0.1.0"
+
+[[package]]
 name = "nearfold-core"
 version = "0.1.0"
 dependencies = [
@@ -2346,6 +2350,25 @@ name = "nearfold-hostile-corpus"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "tempfile",
+]
+
+[[package]]
+name = "nearfold-media-info"
+version = "0.1.0"
+dependencies = [
+ "nearfold-hostile-corpus",
+]
+
+[[package]]
+name = "nearfold-model-store"
+version = "0.1.0"
+dependencies = [
+ "nearfold-hardware",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
 ]
 
