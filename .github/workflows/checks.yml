@@ -76,6 +76,9 @@ jobs:
         run: |
           cargo install cargo-deny --locked --version 0.22.3 --root ~/.cargo/tools --target-dir "$RUNNER_TEMP/cargo-deny"
           cp ~/.cargo/tools/bin/cargo-deny* ~/.cargo/bin/
+      - name: Move files on a full drive and between two drives
+        if: github.job == 'checks'
+        run: node scripts/drives.mjs
       - run: npm run check
         if: github.job == 'checks'
       - run: npm run build
