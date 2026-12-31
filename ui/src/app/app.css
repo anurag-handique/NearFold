@@ -1718,3 +1718,15 @@ td .note {
   user-select: text;
   overflow-wrap: anywhere;
 }
+
+.licences {
+  width: 100%;
+  height: 24rem;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--size-caption) / 1.45 ui-monospace, Consolas, monospace;
+  resize: none;
+}

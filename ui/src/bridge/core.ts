@@ -65,7 +65,15 @@ import type { VaultCore } from "./vault";
 import type { VoiceCore } from "./voice";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
-export type Core = DocumentsCore & VaultCore & VoiceCore & {
+export type AboutCore = {
+  getAbout(): Promise<{ version: string; licences: boolean }>;
+  readLicences(): Promise<string>;
+  /** Asks GitHub. `pressed` is false when nobody pressed anything, which needs the setting. */
+  checkForUpdate(pressed: boolean): Promise<{ newer: string | null }>;
+  openReleases(): Promise<void>;
+};
+
+export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -371,6 +379,10 @@ export const tauriCore: Core = {
   transcribeFile: (fileId, language) => invoke("transcribe_file", { fileId, language }),
   getTranscribing: () => invoke("get_transcribing"),
   cancelTranscript: (fileId) => invoke("cancel_transcript", { fileId }),
+  getAbout: () => invoke("get_about"),
+  readLicences: () => invoke("read_licences"),
+  checkForUpdate: (pressed) => invoke("check_for_update", { pressed }),
+  openReleases: () => invoke("open_releases"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

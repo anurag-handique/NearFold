@@ -280,3 +280,31 @@ Chosen while building, 1 January 2027. It follows D-18.
 - **A hit shows its time**, such as "At 3:15". Opening the file starts the person's own player at the beginning, because there is no common way to tell players a time.
 - **Kept in the index only:** After the index is deleted or built again, a recording has to be transcribed again.
 - **Measured** on Linux, 4 cores, with 18 read sentences from FLEURS in each language, joined into 3 minutes: English 9 to 10 % of the words wrong, Hindi 17 to 18 %, at 9 to 20 times the speed of the speech. Real meetings, music and people who talk over each other will be worse; none was tried.
+
+## D-27 Licences of the libraries in the AppImage (REL-04)
+
+Chosen while building, 1 January 2027.
+
+- **How:** `scripts/appimage.mjs` looks at every program and library in the finished AppImage, asks the system it was built on which package each came from, and puts the licence texts, versions and source packages of all of them inside, as `LINUX-LIBRARIES.txt`. It stops when a file belongs to no known package, so none can be left out unseen.
+- **Source code:** The text says where the makers of the system keep the source of exactly these versions, and that a library may be exchanged, as the LGPL asks. This is our reading of the licences, not advice from a lawyer.
+- **In the app:** Settings, About shows the whole text. Models are listed too, although they are not inside.
+
+## D-28 Updates and signing (REL-03)
+
+Chosen while building, 1 January 2027. Nothing was bought.
+
+- **An update check, off by default.** Nearfold asks one GitHub address for the number of the newest version: when the person presses Check now, or at each start if they switch that on. GitHub sees the internet address, as any website does. The request does not say which version runs here.
+- **No download by itself.** Nearfold only opens the page with the versions. The person installs the new one over the old one, and the index stays. An updater that installs by itself needs a secret key that must never be lost or stolen, and is not worth that yet.
+- **Signing is prepared.** With `NEARFOLD_SIGN_COMMAND` set, `npm run bundle` signs on Windows and stops when a signature is not valid. No certificate was at hand, so signing itself was never run. Each build also gets a list of SHA-256 sums.
+- **Certificates,** prices looked up on 1 January 2027:
+
+| Choice | Cost | For an individual in India |
+|---|---|---|
+| **SignPath Foundation, recommended** | Free for open source | Has to be applied for. Asks for a public release first, builds on GitHub, a signing policy on the project's page and two-step sign-in. Windows then shows "SignPath Foundation" as the publisher |
+| Certum, Open Source Code Signing in the cloud | 49 euros in its shop | Shows "Open Source Developer" and the person's real name. Papers are checked. Whether it is open to India has to be asked |
+| Usual OV certificate | About 150 to 300 dollars a year | Yes, from several makers, with a hardware key |
+| EV certificate | From about 400 dollars a year | No longer avoids the warning, so not worth it |
+| Microsoft Artifact Signing | About 10 dollars a month | No: individuals only in the USA and Canada |
+
+- **What signing does not do:** Windows shows its warning for new files until enough people have installed them, with every one of these. Only the Microsoft Store avoids it.
+- Sources: [Microsoft on signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [SignPath's terms](https://signpath.org/terms), [Certum's shop](https://shop.certum.eu/open-source-code-signing-on-simplysign.html).

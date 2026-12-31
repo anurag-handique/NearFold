@@ -6,6 +6,8 @@
 - [ ] Updating while the app is open keeps the index.
 - [ ] The uninstaller shows the Nearfold logo in its title bar and at the top right, not a red "no entry" sign.
 - [ ] Removing with the box off keeps the index. With the box on, the data folder goes and scanned files stay.
+- [ ] Settings, About shows the version, and "Show licences" opens a long text that can be scrolled and copied.
+- [ ] "Check now" answers, and says so in plain words without the internet. The switch below it is off at first.
 
 ## What happened
 

@@ -164,6 +164,10 @@
     "allow-remove-voice-model",
     "allow-transcribe-file",
     "allow-get-transcribing",
-    "allow-cancel-transcript"
+    "allow-cancel-transcript",
+    "allow-get-about",
+    "allow-read-licences",
+    "allow-check-for-update",
+    "allow-open-releases"
   ]
 }

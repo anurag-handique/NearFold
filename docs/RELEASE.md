@@ -20,6 +20,18 @@ On Windows the bundle also gets the programs for AI: `nearfold-model-host` and t
 
 `npm run build` makes only the program, as before.
 
+**On GitHub.** The workflow `packages`, started by hand, builds the installers for both systems from the source and
+keeps them for two weeks under its run. On Windows it also installs an older number, updates over it with the app open,
+checks that the index stays, and uninstalls. It publishes nothing.
+
+**Signing on Windows (REL-03).** Set `NEARFOLD_SIGN_COMMAND` to the command of the certificate's maker, with `%1` in
+the place of the file, for example `signtool sign /fd sha256 /tr <time server> /td sha256 /n "<name>" %1`. The build stops when
+a signature is not valid. This was never run, because there is no certificate. Which one, and its cost: D-28.
+
+**A new version.** Change `version` in `Cargo.toml` and `package.json`, build, put the packages and the
+`SHA256SUMS` files on a GitHub release with the tag `v` and three numbers, such as `v0.2.0`, and mark it as the
+latest. The update check reads that tag.
+
 ## Windows
 
 | Question | Answer |
@@ -71,9 +83,10 @@ AppImage (78.8 MiB) opened in extract-and-run mode, because the container has no
 The packages also hold `nearfold-extract-worker` and `nearfold-extract-pdf`, which read documents. The tests above
 were made before they were added.
 
-**Open before anyone gets the AppImage (REL-04).** It carries WebKitGTK, GTK and other system libraries, several
-under the LGPL. `THIRD-PARTY-NOTICES.txt` lists only our own packages, so the notices for those libraries and the
-offer of their source are missing. The DEB does not carry them.
+**The AppImage's libraries.** It carries WebKitGTK, GTK and other system libraries, several under the LGPL.
+`scripts/appimage.mjs` puts their licences, versions and the place of their source inside, as
+`licences/LINUX-LIBRARIES.txt`, and stops if one is unknown (D-27). The DEB does not carry them. Build it on the
+oldest system that it should run on.
 
 Removing the package leaves the index in `~/.local/share/io.github.anurag-handique.nearfold`.
 

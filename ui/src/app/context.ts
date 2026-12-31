@@ -9,11 +9,12 @@ import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "knowledge" | "ask" | "settings";
-export type SettingsSection = "general" | "appearance" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
+export type SettingsSection = "general" | "appearance" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "versions" | "old" | "map" | "suggestions" | "history";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
   | { name: "actions" }
+  | { name: "licences" }
   | { name: "manage"; rootId: number }
   | { name: "remove"; rootId: number }
   | { name: "skipRules" }

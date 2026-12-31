@@ -1,8 +1,24 @@
+import type { AboutCore } from "../src/bridge/core";
 import type { Said, Transcribing, VoiceCore, VoiceStatus } from "../src/bridge/voice";
 import { SampleVault } from "./sample-vault";
 
 /** The part of the made-up core that listens. There is no microphone, and nothing is downloaded. */
-export class SampleVoice extends SampleVault implements VoiceCore {
+export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
+  /** The newest version that is published, or an error when set to "offline". */
+  newest: string | null = null;
+  updateChecks: boolean[] = [];
+  releasesOpened = 0;
+  getAbout = async () => ({ version: "0.1.0", licences: true });
+  readLicences = async () => "Nearfold contains the software listed here.";
+  checkForUpdate = async (pressed: boolean) => {
+    this.updateChecks.push(pressed);
+    // oxlint-disable-next-line no-throw-literal -- commands fail with a plain object
+    if (this.newest === "offline") throw { code: "UNAVAILABLE", message: "GitHub could not be asked for the newest version. Try again later." };
+    return { newer: this.newest };
+  };
+  openReleases = async () => {
+    this.releasesOpened += 1;
+  };
   voice: VoiceStatus | null = null;
   microphone: "closed" | "open" = "closed";
   heard: Said = { text: "Show me the invoices.", words: "invoices" };

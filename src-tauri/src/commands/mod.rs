@@ -1,6 +1,7 @@
 //! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
+pub mod about;
 pub mod automatic;
 pub mod documents;
 pub mod vault;

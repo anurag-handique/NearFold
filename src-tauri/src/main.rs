@@ -180,6 +180,10 @@ fn main() {
             commands::voice::transcribe_file,
             commands::voice::get_transcribing,
             commands::voice::cancel_transcript,
+            commands::about::get_about,
+            commands::about::read_licences,
+            commands::about::check_for_update,
+            commands::about::open_releases,
         ])))
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -339,7 +343,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 159);
+        assert_eq!(permissions.len(), 163);
         assert!(capability.get("remote").is_none());
     }
 

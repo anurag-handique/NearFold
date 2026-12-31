@@ -1,0 +1,63 @@
+name: packages
+
+# Builds the installers from the source here, so that anyone can see what is in them. By hand only, and nothing is
+# published: the files are kept for two weeks under the run. Each release still has to be put out by a person.
+on:
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: Which systems, as a list
+        default: '["windows-latest", "ubuntu-24.04"]'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.systems) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Linux libraries Tauri needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: npm ci
+      - run: npm run bundle
+      # The same program under a lower number, to install the real one over it.
+      - name: Update over an older version, and remove it
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cp -r target/release/bundle "$RUNNER_TEMP/packages"
+          echo '{"version":"0.0.1"}' > "$RUNNER_TEMP/older.json"
+          npx tauri build --config src-tauri/bundle.conf.json --config src-tauri/ai.conf.json --config "$RUNNER_TEMP/older.json" --bundles nsis
+          node scripts/upgrade-test.mjs target/release/bundle/nsis/Nearfold_0.0.1_x64-setup.exe "$RUNNER_TEMP"/packages/nsis/*-setup.exe
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: nearfold-${{ runner.os }}
+          retention-days: 14
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/SHA256SUMS-*.txt
