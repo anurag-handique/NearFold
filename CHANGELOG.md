@@ -23,6 +23,9 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - See what uses space, the largest files and exact copies. Nothing is ever deleted.
 - See your files as a map of boxes or a table, how the space used changes from scan to scan, and lists of files worth a
   look, such as old downloads.
+- See the files you opened from Nearfold and those that changed or arrived. Switch that record off, clear it, or keep
+  private folders out of it.
+- Let Nearfold scan by itself every few hours, days or weeks while it is open. This is off until you switch it on.
 - Export the data Nearfold keeps to a ZIP file, and a list of the files and notes of a tag or collection to Word or
   Markdown.
 - Sort the files of one folder into folders, by type or month. You see every move first and approve it, and you can

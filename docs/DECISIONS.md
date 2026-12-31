@@ -166,7 +166,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 ## D-16 Recent files
 
 - **Decided:** by Anurag on 31 December 2026. Remember the files opened from Nearfold, with an off switch and a clear button. Show new and changed files too. Add a list of private folders, which recent files leaves out.
-- **Not built yet:** The app records no opened files and has no private folders.
+- **Built:** 31 December 2026, in `crates/core/src/recent.rs`. Search still finds what is in a private folder; Settings says so.
 
 ## D-17 Encrypted vault (ADV-05)
 

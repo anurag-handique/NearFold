@@ -121,7 +121,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 
 - [x] **APP-12 Shortcut list and custom shortcuts** (could, UI). Clashing keys are refused with a clear message. Needs APP-11.
 - [x] **SRC-06 Saved searches** (could, UI). A saved search returns current results. Needs SRC-02.
-- [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03.
+- [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03. In the app: files opened from Nearfold, with an off switch and a clear button, files that changed or arrived, and private folders that are left out. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [x] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05. Compares the text of documents; pictures are not compared.
 - [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03. Built as a separate part (`crates/versions`). Not connected to the app, and not measured on real documents.
 - [x] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
@@ -170,7 +170,7 @@ folder except its own folder of made-up files.
 
 ## Stage 6: Advanced
 
-- [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01.
+- [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01. In the app: one schedule for all folders, every few hours, days or weeks, only while Nearfold is open, with a pause. Tested on Linux with made-up times (31 December 2026). Waiting until the person is away works on Windows only, and nothing of it was tried there yet.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01. In the app: measured after each scan that finishes, by month and by folder. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
 - [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).

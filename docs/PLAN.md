@@ -98,7 +98,7 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
-      migrations/             0001_init.sql to 0009_meaning.sql
+      migrations/             0001_init.sql to 0010_automatic.sql
       tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
     protocol/                 messages between the app and the reading process
     extract-worker/           the separate process that reads documents
@@ -106,6 +106,7 @@ filepilot/
     hardware/                 what this PC has
     model-store/ model-runner/ vector-search/ answer-check/ assistant/     models, search by meaning, answers
     storage-insights/ export/ reports/         space map, storage history, suggestions, saved copies
+    schedule/ recent/          when a scan is due, and what is recent
     fields/ code-map/         built, not used by the app yet
     suggest/ versions/ knowledge/ tables/ zip-read/ rules/ watch/       the same
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped

@@ -1,6 +1,6 @@
 # Scheduled scans (IDX-13)
 
-Not connected to the app yet. The crate only decides when a scan is due. It starts nothing, reads no clock and
+Connected to the app in `crates/core/src/automatic.rs`, with one schedule for all folders. The crate only decides when a scan is due. It starts nothing, reads no clock and
 touches no file. It is off unless the person switches it on.
 
 ## What it decides
@@ -32,7 +32,7 @@ Quiet hours and full-screen apps are not here: the core's job queue already hold
    schedule on or changes its times.
 5. Pass the time as UTC seconds with the current offset from local time. Windows: `GetTimeZoneInformation` or
    `GetLocalTime` against `GetSystemTime`.
-6. Idle time is not measured by the core yet. Windows: `GetLastInputInfo`. Linux has no single way for every
+6. Idle time comes from the core's `platform/`. Windows: `GetLastInputInfo`. Linux has no single way for every
    desktop, so pass `None` there until one is chosen; "only when I am away" then never starts.
 
 ## Limits

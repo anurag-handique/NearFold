@@ -17,6 +17,9 @@ File contents, file names and paths, the index, later extracted text and prompts
 | AI model files | The file the person picks | A checked copy in `ai-models` in the app data folder, until it is removed | No |
 | Record of moved files (stage 4) | Files the person approved for moving | Old and new paths in `changes.db`, beside the index. "Delete index" deletes it too | No |
 | Storage history | Sizes in the index, after each scan that finishes | Number of files and bytes for each approved folder and type, with the folder's path, in `history.db` beside the index. A rebuild keeps it. "Delete history" and "Delete index" delete it | No |
+| Files opened from Nearfold, while "Remember files I open" is on (it is on at first) | Opening a file from Nearfold. What is opened in other programs is not seen | Same database: the file, the last time and a count. Deleted by "Clear", by switching it off, and when the file leaves the index or comes under a skip rule or private folder | No |
+| Private folders: their paths | What the person picks | Same database. They only keep files out of Recent files: search still finds them | No |
+| Time since the last key press or mouse movement, on Windows, while a schedule waits for the person to be away | Windows gives one number for the whole PC; no keys are read | Not stored | No |
 | Exported data and reports | What the person ticks | A file at the place they choose in the system's dialog. Not encrypted, and Nearfold does not keep track of it; the dialog says so | No |
 | Settings and scan errors | App | Same database | No |
 | Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
