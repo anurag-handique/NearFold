@@ -218,7 +218,7 @@ type ArchivePage = {
 
 type Place = {
   kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
-  number: number | null;       // from 1: the page, slide, row, paragraph or first line For a photo, null with kind page
+  number: number | null;       // from 1: the page, slide, row, paragraph or first line; null for a photo
   label: string | null;        // name of the sheet or heading, taken from the document
   confidence: number | null;   // 0 to 100, for text recognised from a picture
 };

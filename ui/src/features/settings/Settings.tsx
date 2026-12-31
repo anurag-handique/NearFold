@@ -302,7 +302,7 @@ function SearchSection() {
             {value === "on" && texts.scans && scans.value !== "off" && photos.supported && (
               <Line
                 title={SETTINGS["scan.photos"].title}
-                detail="JPG and PNG, in the same languages. About a second each, so thousands take hours."
+                detail="JPG and PNG, in the same languages. A few seconds each, so thousands take hours."
               >
                 <Switch
                   label={SETTINGS["scan.photos"].title}

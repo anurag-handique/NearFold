@@ -79,7 +79,8 @@ When one is settled, record the choice and date here and in the workbook. Licenc
   - English and Hindi: 0.7 to 0.9 seconds for every page, in both languages.
   - Memory: at most 72 MiB for Tesseract with English, 77 MiB with English and Hindi, and 23 MiB for the program that takes the picture out of the PDF. One page is read at a time.
   - The program is 5.3 MB and needs no library but Windows' own `KERNEL32.dll`. The language data is another 15.8 MB.
-- **Not known yet:** Full A4 pages, photos, tables and very noisy scans have not been measured on Windows, and neither has a slower PC.
+- **Photos on Windows:** On the i7-9850H, a photo of 1200 × 1600 took 1.8 to 2.5 seconds and a small screenshot half a second, with at most 73 MiB in the picture reader and 93 MiB in Tesseract. One letter of the photographed text was wrong.
+- **Not known yet:** Full A4 pages, large phone photos, Hindi in photos, tables and very noisy scans have not been measured on Windows, and neither has a slower PC.
 
 ## D-08 Model runtime and format
 
