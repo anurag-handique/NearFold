@@ -142,7 +142,7 @@ function History({ pathOf }: { pathOf(job: ScanJob): string }) {
                   <span className="line-text">
                     <span className="path">{told(job, pathOf(job))}</span>
                     <span className="small muted">
-                      {`${capitalise(formatWhen(job.startedMs, formats))}. ${formatCount(job.filesSeen, "file")} checked. ${after ?? ""}`}
+                      {`${capitalise(formatWhen(job.startedMs, formats))}. ${formatCount(job.filesSeen, "file")} checked. ${job.automatic ? "Started by the schedule. " : ""}${after ?? ""}`}
                     </span>
                   </span>
                   {job.errors > 0 ? (

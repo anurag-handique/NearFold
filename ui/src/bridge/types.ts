@@ -43,7 +43,43 @@ export type ScanJob = {
   currentFolder: string | null;
   /** Why it is paused, when the person did not do that. Resuming it lets work go on until the cause is over. */
   held: "quietHours" | "fullScreen" | null;
+  /** The schedule started it. */
+  automatic: boolean;
 };
+
+/** Scans at set times. */
+export type AutomaticStatus = {
+  paused: boolean;
+  /** Null while paused means until the person ends it. */
+  pausedUntilMs: number | null;
+  scheduled: boolean;
+  running: boolean;
+  nextMs: number | null;
+  /** Why a scan waits although it is time. */
+  held: "paused" | "settling" | "battery" | "personActive" | "idleUnknown" | "retryLater" | null;
+};
+
+export type RecentFile = {
+  file: FileRow;
+  /** "opened" means from Nearfold. */
+  kind: "opened" | "added" | "changed";
+  atMs: number;
+};
+export type RecentGroup = {
+  period: "today" | "yesterday" | "pastWeek" | "earlier";
+  files: RecentFile[];
+  /** More files of one folder than are listed. */
+  more: { displayFolder: string; files: number }[];
+};
+export type RecentFiles = {
+  groups: RecentGroup[];
+  often: RecentFile[];
+  remembersOpened: boolean;
+  /** Only the newest files were looked at, so the numbers can be too low. */
+  cut: boolean;
+};
+/** A folder that recent files leaves out. */
+export type PrivateFolder = { id: number; displayPath: string };
 
 export type ScanError = { id: number; path: string; reason: string };
 

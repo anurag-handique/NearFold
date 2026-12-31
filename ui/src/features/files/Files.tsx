@@ -3,6 +3,7 @@ import {
   ExternalLink,
   FileSearch as FileSearchIcon,
   FolderOpen,
+  History,
   Info,
   RefreshCw,
   Tag,
@@ -15,6 +16,7 @@ import type { FileRow, Sort } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Menu } from "../../shared/Menu";
+import { Recent } from "../recent/Recent";
 import { useAddFolder } from "../use-add-folder";
 import { Archive } from "./Archive";
 import { Details } from "./Details";
@@ -37,7 +39,7 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts, meaning } = useAppState();
-  const [open, setOpen] = useState<{ archive: FileRow | null; search: FileSearch } | null>(null);
+  const [open, setOpen] = useState<{ archive?: FileRow; recent?: true; search: FileSearch } | null>(null);
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (
@@ -48,9 +50,10 @@ export function Files(props: FilesProps) {
       </Message>
     );
   }
-  // Another search leaves the archive or the list of saved searches.
+  // Another search leaves the archive, the recent files or the list of saved searches.
   if (open?.search === props.search) {
     const close = () => setOpen(null);
+    if (open.recent) return <Recent onClose={close} />;
     return open.archive ? (
       <Archive key={open.archive.id} file={open.archive} onClose={close} />
     ) : (
@@ -60,15 +63,16 @@ export function Files(props: FilesProps) {
   const list = {
     ...props,
     onLookInside: (archive: FileRow) => setOpen({ archive, search: props.search }),
-    onManageSaved: () => setOpen({ archive: null, search: props.search }),
+    onManageSaved: () => setOpen({ search: props.search }),
+    onRecent: () => setOpen({ recent: true, search: props.search }),
   };
   if (texts && meaning && props.search.meaning) return <Inside byMeaning {...list} />;
   return texts && props.search.inside ? <Inside {...list} /> : <Names {...list} />;
 }
 
-export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void };
+export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void; onRecent(): void };
 
-function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved }: ListProps) {
+function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: ListProps) {
   const { store, showDialog } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
@@ -106,6 +110,9 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
                 Update list
               </Button>
             )}
+            <Button small icon={History} onClick={onRecent}>
+              Recent
+            </Button>
             <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
             <SortMenu search={search} onChange={onChange} />
           </span>
