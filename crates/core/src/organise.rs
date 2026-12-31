@@ -17,7 +17,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 pub const FILES: &[&str] = &["changes.db-wal", "changes.db-shm", "changes.db"];
@@ -61,6 +61,23 @@ fn home(extension: &str) -> Option<&'static str> {
         .iter()
         .find(|(_, extensions)| extensions.contains(&extension))
         .map(|(name, _)| *name)
+}
+
+/// The names of a folder and of every folder around it, to tell which files are sorted already. A file in
+/// a folder named for its type, however deep, must not get another folder of that name inside it.
+fn names_around(folder: &Path) -> HashSet<String> {
+    let mut names: HashSet<String> = folder
+        .components()
+        .filter_map(|part| match part {
+            Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+            _ => None,
+        })
+        .collect();
+    // What Windows and most Linux desktops call their folder for audio.
+    if names.contains("music") {
+        names.insert("audio".to_owned());
+    }
+    names
 }
 
 /// What was planned, kept in memory until the person approves it.
@@ -122,6 +139,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
     if !same(&found, &at) {
         return Err(gone());
     }
+    let around = names_around(&at);
     // Names are compared with everything that is there, not only with what the index lists.
     let mut taken: HashMap<String, HashSet<String>> = HashMap::new();
     let (mut items, mut moves) = (Vec::new(), Vec::new());
@@ -133,6 +151,9 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
     )?;
     let mut rows = select.query([folder])?;
     let mut more = false;
+    // A folder that holds one kind of file only is sorted already: moving them all one level down
+    // separates nothing.
+    let (mut kind, mut mixed) = (None::<String>, false);
     while let Some(row) = rows.next()? {
         let (name, extension): (String, String) = (row.get(0)?, row.get(1)?);
         let to = match by {
@@ -145,9 +166,17 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
         if name.starts_with("~$") {
             continue;
         }
+        mixed |= *kind.get_or_insert_with(|| to.clone()) != to;
+        if around.contains(&to.to_lowercase()) {
+            continue;
+        }
         if items.len() as i64 == MAX_ITEMS {
             more = true;
-            break;
+            // Looks on until it knows that there is more than one kind.
+            if mixed {
+                break;
+            }
+            continue;
         }
         let target = at.join(&to);
         let names = match taken.entry(to.clone()) {
@@ -178,6 +207,9 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
             modified_ns: row.get(3)?,
             file_id: row.get(4)?,
         });
+    }
+    if !mixed {
+        (items, moves, more) = (Vec::new(), Vec::new(), false);
     }
     Ok(Draft {
         shown: Plan {
