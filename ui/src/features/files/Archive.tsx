@@ -16,8 +16,9 @@ const NOTES: Record<NonNullable<ArchiveRow["note"]>, string> = {
 
 /** What is inside a ZIP file, one folder at a time. Nothing is unpacked, so nothing here can be opened. */
 export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
-  const { store } = useApp();
+  const { store, showDialog } = useApp();
   const formats = useFormats();
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [folder, setFolder] = useState<readonly string[]>([]);
   const [page, setPage] = useState<ArchivePage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -49,6 +50,16 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
     });
 
   const refused = page?.problem ? skipReason(page.problem) : null;
+  const extract = () =>
+    store.attempt(async () => {
+      const plan = await store.core.planExtract(file.id, [...chosen]);
+      if (plan) showDialog({ name: "extract", plan });
+    });
+  const choose = (path: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(path)) next.add(path);
+    setChosen(next);
+  };
   return (
     <div className="archive">
       <div className="archive-head">
@@ -63,6 +74,11 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
             </p>
           )}
         </div>
+        {page && !refused && page.files > 0 && (
+          <Button look="main" className="archive-extract" onClick={() => void extract()}>
+            {chosen.size > 0 ? `Extract ${formatCount(chosen.size, "item")}…` : "Extract all…"}
+          </Button>
+        )}
       </div>
       {problem ? (
         <Message icon={TriangleAlert} tone="warning" title="This file could not be listed" text={problem} />
@@ -93,7 +109,14 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
           {page.items.length === 0 ? (
             <Message icon={ArchiveIcon} title="Nothing in here" text="This folder of the ZIP file is empty." />
           ) : (
-            <Items page={page} formats={formats} onFolder={(name) => setFolder([...folder, name])} />
+            <Items
+              page={page}
+              formats={formats}
+              chosen={chosen}
+              pathOf={(name) => [...folder, name].join("/")}
+              onChoose={choose}
+              onFolder={(name) => setFolder([...folder, name])}
+            />
           )}
           {page.nextCursor && (
             <div className="buttons">
@@ -113,13 +136,23 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
   );
 }
 
-type ItemsProps = { page: ArchivePage; formats: Formats; onFolder(name: string): void };
+type ItemsProps = {
+  page: ArchivePage;
+  formats: Formats;
+  chosen: ReadonlySet<string>;
+  pathOf(name: string): string;
+  onChoose(path: string): void;
+  onFolder(name: string): void;
+};
 
-function Items({ page, formats, onFolder }: ItemsProps) {
+function Items({ page, formats, chosen, pathOf, onChoose, onFolder }: ItemsProps) {
   return (
     <table className="list list-archive">
       <thead>
         <tr>
+          <th scope="col">
+            <span className="hidden">Chosen</span>
+          </th>
           <th scope="col">Name</th>
           <th scope="col">
             <span className="hidden">Note</span>
@@ -137,6 +170,14 @@ function Items({ page, formats, onFolder }: ItemsProps) {
           // A ZIP file can hold two items with the same name.
           // oxlint-disable-next-line react/no-array-index-key
           <tr key={index}>
+            <td>
+              <input
+                type="checkbox"
+                aria-label={`Extract ${item.name}`}
+                checked={chosen.has(pathOf(item.name))}
+                onChange={() => onChoose(pathOf(item.name))}
+              />
+            </td>
             <td>
               {item.folder ? (
                 <button type="button" className="cell-name" title={item.name} onClick={() => onFolder(item.name)}>

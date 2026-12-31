@@ -3,6 +3,7 @@
 
 use nearfold_core::{
     ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind, TablePart,
+    Unpacked,
 };
 use nearfold_extract_worker::protocol::{
     self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
@@ -226,6 +227,30 @@ impl DocumentReader for Worker {
                 }
             })
             .map(|summary| !summary.truncated)
+            .map_err(code)
+    }
+
+    fn unpack(
+        &self,
+        file: &File,
+        numbers: &[usize],
+        bytes: u64,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(Unpacked),
+    ) -> Result<(), &'static str> {
+        let task = Task::ZipItems {
+            numbers: numbers.to_vec(),
+            bytes,
+        };
+        Extractor::new(self.program.clone(), Limits::default(), None)
+            .run(file, &task, cancel, |item| match item {
+                Item::Bytes { number, bytes } => sink(Unpacked::Bytes(number, bytes.0)),
+                Item::ItemEnd { number, failure } => {
+                    sink(Unpacked::End(number, failure.is_none()));
+                }
+                _ => {}
+            })
+            .map(|_| ())
             .map_err(code)
     }
 
@@ -785,6 +810,62 @@ mod tests {
         assert_eq!(hit.file.name, "old.zip");
         assert_eq!(hit.place.inside.as_deref(), Some("2024/pie.txt"));
         assert_eq!(hit.place.number, Some(2));
+    }
+
+    /// Extracting through the real worker, into a new folder that nothing is replaced in.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn real_zips_are_extracted_after_a_plan() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let big = "words ".repeat(100_000);
+        let mut zip = zip::ZipWriter::new(File::create(folder.join("old.zip")).unwrap());
+        for (name, text) in [
+            ("2024/a.txt", big.as_str()),
+            ("2024/empty.txt", ""),
+            ("b.txt", "bee"),
+            ("../escape.txt", "no"),
+        ] {
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(name, options).unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Scan);
+        let id = id_of(&engine, "old.zip");
+        let into = temp.path().join("out");
+        fs::create_dir(&into).unwrap();
+
+        // Nothing is written by planning.
+        let plan = engine.plan_extract(id, &[], &into).unwrap();
+        assert_eq!((plan.files, plan.skipped_count), (3, 1));
+        assert_eq!(fs::read_dir(&into).unwrap().count(), 0);
+        assert!(engine.approve_extract(plan.id + 1).is_err());
+        let report = engine.approve_extract(plan.id).unwrap();
+        assert_eq!(
+            (report.files, report.failed_count, report.stopped),
+            (3, 1, None)
+        );
+        assert_eq!(
+            fs::read_to_string(into.join("old/2024/a.txt")).unwrap(),
+            big
+        );
+        assert_eq!(fs::read_to_string(into.join("old/b.txt")).unwrap(), "bee");
+        assert!(!into.join("escape.txt").exists() && !temp.path().join("escape.txt").exists());
+        // Once only, and again only into another folder.
+        assert!(engine.approve_extract(plan.id).is_err());
+        let again = engine.plan_extract(id, &["2024".into()], &into).unwrap();
+        assert!(again.folder.ends_with("old (2)"));
+        assert_eq!(engine.approve_extract(again.id).unwrap().files, 2);
+        assert!(!into.join("old (2)/b.txt").exists());
+        // Never into Nearfold's own folder.
+        assert!(
+            engine
+                .plan_extract(id, &[], &temp.path().join("data"))
+                .is_err()
+        );
     }
 
     /// Tables through the real worker, to a CSV file.

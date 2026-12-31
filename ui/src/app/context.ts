@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { AiModel, ChosenModel, FileGroup, FileRow, ImportPreview } from "../bridge/types";
+import type { ExtractPlan } from "../bridge/documents";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
@@ -24,7 +25,8 @@ export type DialogName =
   | { name: "resetSettings" }
   | { name: "deleteIndex" }
   | { name: "rebuildIndex" }
-  | { name: "tables"; file: FileRow };
+  | { name: "tables"; file: FileRow }
+  | { name: "extract"; plan: ExtractPlan };
 
 export type AppContext = {
   store: Store;

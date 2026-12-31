@@ -1,7 +1,9 @@
 //! What the interface can ask about single documents beyond their text: tables, ZIP files, versions and links.
 
 use super::{App, on_this_pc};
-use nearfold_core::{Result, TableExport, TableList};
+use nearfold_core::{
+    ExtractPlan, ExtractProgress, ExtractReport, Result, SystemLauncher, TableExport, TableList,
+};
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;
 
@@ -33,4 +35,48 @@ pub fn export_table(
     engine
         .export_table(file_id, number, &on_this_pc(picked)?)
         .map(Some)
+}
+
+/// The system's folder picker chooses where to. Returns `None` when the person cancelled. Changes nothing.
+#[command(async)]
+pub fn plan_extract(
+    app: State<'_, App>,
+    window: WebviewWindow,
+    file_id: i64,
+    chosen: Vec<String>,
+) -> Result<Option<ExtractPlan>> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose where to extract to")
+        .blocking_pick_folder();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    engine
+        .plan_extract(file_id, &chosen, &on_this_pc(picked)?)
+        .map(Some)
+}
+
+#[command(async)]
+pub fn approve_extract(app: State<'_, App>, plan_id: i64) -> Result<ExtractReport> {
+    app.engine()?.approve_extract(plan_id)
+}
+
+#[command(async)]
+pub fn cancel_extract(app: State<'_, App>) -> Result<()> {
+    app.engine()?.cancel_extract();
+    Ok(())
+}
+
+#[command(async)]
+pub fn get_extract_progress(app: State<'_, App>) -> Result<Option<ExtractProgress>> {
+    Ok(app.engine()?.extract_progress())
+}
+
+#[command(async)]
+pub fn reveal_extracted(app: State<'_, App>) -> Result<()> {
+    app.engine()?.reveal_extracted(&SystemLauncher)
 }

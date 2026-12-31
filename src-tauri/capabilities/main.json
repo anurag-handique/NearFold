@@ -94,6 +94,11 @@
     "allow-add-private-folder",
     "allow-remove-private-folder",
     "allow-list-tables",
-    "allow-export-table"
+    "allow-export-table",
+    "allow-plan-extract",
+    "allow-approve-extract",
+    "allow-cancel-extract",
+    "allow-get-extract-progress",
+    "allow-reveal-extracted"
   ]
 }

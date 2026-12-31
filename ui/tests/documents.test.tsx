@@ -56,3 +56,21 @@ test("a file without tables, or with a fault, says so", async () => {
   await user.click(button("Show tables"));
   await screen.findByText("Damaged, or not a complete document.");
 });
+
+test("chosen items of a ZIP are extracted only after the plan is approved", async () => {
+  const { core, user } = await open();
+  await user.keyboard("{Control>}k{/Control}invoices-2024.zip");
+  await user.click(await screen.findByRole("button", { name: "See what is inside" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Extract notes.txt" }));
+  await user.click(button("Extract 1 item…"));
+  const dialog = within(await screen.findByRole("dialog"));
+  dialog.getByText(/To a new folder: D:\\Out\\invoices-2024/);
+  dialog.getByText("Will be left out: 1 item");
+  expect([core.planned, core.approved]).toEqual([[["notes.txt"]], []]);
+  await expectAccessible();
+  await user.click(dialog.getByRole("button", { name: "Extract" }));
+  await screen.findByText("3 files written to D:\\Out\\invoices-2024");
+  expect(core.approved).toEqual([1]);
+  await user.click(button("Show folder"));
+  expect(core.revealed).toBe(1);
+});

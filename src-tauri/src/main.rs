@@ -108,6 +108,11 @@ fn main() {
             commands::automatic::remove_private_folder,
             commands::documents::list_tables,
             commands::documents::export_table,
+            commands::documents::plan_extract,
+            commands::documents::approve_extract,
+            commands::documents::cancel_extract,
+            commands::documents::get_extract_progress,
+            commands::documents::reveal_extracted,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -241,7 +246,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 89);
+        assert_eq!(permissions.len(), 94);
         assert!(capability.get("remote").is_none());
     }
 

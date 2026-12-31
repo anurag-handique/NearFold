@@ -90,6 +90,11 @@ fn main() {
         "remove_private_folder",
         "list_tables",
         "export_table",
+        "plan_extract",
+        "approve_extract",
+        "cancel_extract",
+        "get_extract_progress",
+        "reveal_extracted",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

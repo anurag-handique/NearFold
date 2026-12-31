@@ -260,6 +260,11 @@ export const tauriCore: Core = {
   removePrivateFolder: (folderId) => invoke("remove_private_folder", { folderId }),
   listTables: (fileId) => invoke("list_tables", { fileId }),
   exportTable: (fileId, number) => invoke("export_table", { fileId, number }),
+  planExtract: (fileId, chosen) => invoke("plan_extract", { fileId, chosen }),
+  approveExtract: (planId) => invoke("approve_extract", { planId }),
+  cancelExtract: () => invoke("cancel_extract"),
+  getExtractProgress: () => invoke("get_extract_progress"),
+  revealExtracted: () => invoke("reveal_extracted"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

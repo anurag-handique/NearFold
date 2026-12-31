@@ -23,3 +23,9 @@
   vertical-align: top;
   white-space: pre-wrap;
 }
+
+.skipped ul {
+  max-height: 30vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

@@ -594,6 +594,10 @@ impl Peek {
         })
     }
 
+    pub fn path(&self) -> PathBuf {
+        self.root.join(&self.place)
+    }
+
     pub fn shown_path(&self) -> String {
         platform::display_path(&self.root.join(&self.place))
     }

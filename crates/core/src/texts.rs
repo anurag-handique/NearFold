@@ -8,6 +8,7 @@ use crate::archive;
 use crate::copies::Peek;
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
+use crate::extract::Unpacked;
 use crate::jobs::Background;
 use crate::meaning;
 use crate::platform;
@@ -84,6 +85,18 @@ pub trait DocumentReader: Send + Sync {
         _cancel: &AtomicBool,
         _sink: &mut dyn FnMut(ArchiveItem),
     ) -> std::result::Result<bool, &'static str> {
+        Err(NOT_AVAILABLE)
+    }
+    /// Unpacks the items of an archive with these numbers, from 0, which hold `bytes` together, and hands
+    /// over what comes of them.
+    fn unpack(
+        &self,
+        _file: &File,
+        _numbers: &[usize],
+        _bytes: u64,
+        _cancel: &AtomicBool,
+        _sink: &mut dyn FnMut(Unpacked),
+    ) -> std::result::Result<(), &'static str> {
         Err(NOT_AVAILABLE)
     }
     /// Whether tables can be found in files with this name.

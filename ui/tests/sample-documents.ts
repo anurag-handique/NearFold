@@ -1,4 +1,4 @@
-import type { DocumentsCore, TableList } from "../src/bridge/documents";
+import type { DocumentsCore, ExtractPlan, ExtractReport, TableList } from "../src/bridge/documents";
 
 /** The part of the made-up core that answers about single documents. */
 export class SampleDocuments implements DocumentsCore {
@@ -39,6 +39,32 @@ export class SampleDocuments implements DocumentsCore {
   };
   /** Numbers of the tables that were saved. */
   savedTables: number[] = [];
+  plan: ExtractPlan = {
+    id: 1,
+    folder: "D:\\Out\\invoices-2024",
+    files: 3,
+    size: 4096,
+    skipped: [{ name: "older.exe", reason: "exists" }],
+    skippedCount: 1,
+  };
+  report: ExtractReport = { folder: "D:\\Out\\invoices-2024", files: 3, failed: [], failedCount: 0, unmarked: 0, stopped: null };
+  /** What was chosen in each plan, and the plans that were approved. */
+  planned: string[][] = [];
+  approved: number[] = [];
+  revealed = 0;
+  planExtract = async (_: number, chosen: string[]) => {
+    this.planned.push(chosen);
+    return this.plan;
+  };
+  approveExtract = async (planId: number) => {
+    this.approved.push(planId);
+    return this.report;
+  };
+  cancelExtract = async () => {};
+  getExtractProgress = async () => null;
+  revealExtracted = async () => {
+    this.revealed += 1;
+  };
   listTables = async () => this.tables;
   exportTable = async (_: number, number: number) => {
     this.savedTables.push(number);

@@ -26,4 +26,41 @@ export type DocumentsCore = {
   listTables(fileId: number): Promise<TableList>;
   /** Rust opens the system's dialog. Null means cancelled. `guarded` cells would have run as a formula and got a mark. */
   exportTable(fileId: number, number: number): Promise<{ guarded: number } | null>;
+  /**
+   * Rust opens the system's folder picker. `chosen` holds paths as shown inside the ZIP; none means everything.
+   * Null means cancelled. Writes nothing.
+   */
+  planExtract(fileId: number, chosen: string[]): Promise<ExtractPlan | null>;
+  /** Writes what the plan says into the new folder. Never replaces a file. */
+  approveExtract(planId: number): Promise<ExtractReport>;
+  cancelExtract(): Promise<void>;
+  /** Null when nothing is being extracted. */
+  getExtractProgress(): Promise<{ bytes: number; total: number } | null>;
+  revealExtracted(): Promise<void>;
+};
+
+export type SkippedItem = {
+  name: string;
+  /** A fixed word, such as "exists". */
+  reason: string;
+};
+/** What extracting would do. Nothing has happened yet. */
+export type ExtractPlan = {
+  id: number;
+  /** The new folder. */
+  folder: string;
+  files: number;
+  size: number;
+  skipped: SkippedItem[];
+  skippedCount: number;
+};
+export type ExtractReport = {
+  folder: string;
+  files: number;
+  failed: SkippedItem[];
+  failedCount: number;
+  /** Files that could not get the internet mark of the ZIP. */
+  unmarked: number;
+  /** Why it ended early: "cancelled", "disk_full" or another fixed word. */
+  stopped: string | null;
 };
