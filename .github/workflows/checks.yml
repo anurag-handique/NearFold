@@ -1,12 +1,33 @@
 name: checks
 
+# Documents alone change nothing that is checked. docs/schema.sql is not in this list, because a test reads it.
 on:
   push:
     branches: [main]
+    paths-ignore: &documents
+      - "docs/**/*.md"
+      - "docs/**/*.xlsx"
+      - "docs/design/**"
+      - "docs/demo/**"
+      - "docs/diagrams/**"
+      - "research/**"
+      - "README.md"
+      - "CLAUDE.md"
   pull_request:
+    paths-ignore: *documents
 
 permissions:
   contents: read
+
+# A newer commit on a pull request ends the checks of the older one. On main, every commit is checked.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  # Nothing is built twice on a machine that is thrown away, and line numbers are all a failed test needs.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   checks:
@@ -16,23 +37,74 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    steps:
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          cache: npm
       - name: Install the Linux libraries Tauri needs
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Install Rust
+        id: rust
+        shell: bash
         run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt
           rustup default stable
-      - run: cargo install cargo-deny --locked --version 0.22.3
+          echo "version=$(rustc --version | tr ' ()' '---')" >> "$GITHUB_OUTPUT"
+      # Only the packages we use are kept, never our own parts: those are built anew each time.
+      - name: Bring back the packages that were built before
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/tools
+            target
+          key: ${{ github.job }}-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', 'scripts/tesseract.mjs', '.github/workflows/checks.yml') }}
+          restore-keys: ${{ github.job }}-${{ runner.os }}-${{ steps.rust.outputs.version }}-
       - run: npm ci
+      - name: Install cargo-deny
+        if: github.job == 'checks'
+        shell: bash
+        run: |
+          cargo install cargo-deny --locked --version 0.22.3 --root ~/.cargo/tools --target-dir "$RUNNER_TEMP/cargo-deny"
+          cp ~/.cargo/tools/bin/cargo-deny* ~/.cargo/bin/
       - run: npm run check
+        if: github.job == 'checks'
       - run: npm run build
+        if: github.job == 'release-build'
+      # Pull requests read what main has kept, so main alone writes.
+      - name: Take our own parts out before keeping the rest
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          rm -rf target/*/incremental target/*/examples target/*/bundle
+          find target -maxdepth 4 -iname '*nearfold*' -prune -exec rm -rf {} +
+          du -sh target
+      - if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/tools
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # Takes as long as all the checks together, so pull requests go without it.
+  release-build:
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps: *steps
