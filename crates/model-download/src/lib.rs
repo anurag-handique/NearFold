@@ -12,7 +12,6 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 use ureq::Agent;
-use ureq::config::RedirectAuthHeaders;
 use ureq::http::{Response, StatusCode, header};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
@@ -31,45 +30,48 @@ pub struct Source {
     /// The site, as the person is told it.
     pub site: &'static str,
     url: &'static str,
-    /// Docker Hub gives a short-lived pass to anyone, without an account.
-    pass: Option<&'static str>,
 }
 
-macro_rules! docker {
-    ($repository:literal, $sha256:literal) => {
+/// The publisher's own repository on Hugging Face, at one fixed version of it, so that the address
+/// keeps giving the same file.
+macro_rules! hugging_face {
+    ($repository:literal, $version:literal, $file:literal) => {
         Some(Source {
-            site: "Docker Hub",
+            site: "Hugging Face",
             url: concat!(
-                "https://registry-1.docker.io/v2/",
+                "https://huggingface.co/",
                 $repository,
-                "/blobs/sha256:",
-                $sha256
+                "/resolve/",
+                $version,
+                "/",
+                $file
             ),
-            pass: Some(concat!(
-                "https://auth.docker.io/token?service=registry.docker.io&scope=repository:",
-                $repository,
-                ":pull"
-            )),
         })
     };
 }
 
 /// The address of the file with this SHA-256, or `None` if Nearfold knows of none.
-///
-/// Docker Hub names a file by its SHA-256, so these addresses cannot give another file.
 pub fn source(sha256: &str) -> Option<Source> {
     match sha256 {
-        "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889" => docker!(
-            "ai/gemma4",
-            "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889"
+        "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889" => hugging_face!(
+            "unsloth/gemma-4-E2B-it-qat-GGUF",
+            "66a399f68ddd113b06dff02fca9523e55465d11d",
+            "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"
         ),
-        "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4" => docker!(
-            "ai/qwen3.5",
-            "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+        "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4" => hugging_face!(
+            "unsloth/Qwen3.5-4B-GGUF",
+            "e87f176479d0855a907a41277aca2f8ee7a09523",
+            "Qwen3.5-4B-Q4_K_M.gguf"
         ),
-        "a5db3381f2e514d3490a3a31fe70eb1a65e95016c85c6c2c23223b810806594f" => docker!(
-            "ai/nomic-embed-text-v2-moe",
-            "a5db3381f2e514d3490a3a31fe70eb1a65e95016c85c6c2c23223b810806594f"
+        "06e7a7e594a26985523c18383aba4aad39fe6e14f08ffc6ab5b554e1ccdc3cff" => hugging_face!(
+            "nomic-ai/nomic-embed-text-v2-moe-GGUF",
+            "ffbcf4c99e5d617dda10ec8c0e9f75754b0cbb80",
+            "nomic-embed-text-v2-moe.Q8_0.gguf"
+        ),
+        "a5db3381f2e514d3490a3a31fe70eb1a65e95016c85c6c2c23223b810806594f" => hugging_face!(
+            "nomic-ai/nomic-embed-text-v2-moe-GGUF",
+            "ffbcf4c99e5d617dda10ec8c0e9f75754b0cbb80",
+            "nomic-embed-text-v2-moe.f16.gguf"
         ),
         _ => None,
     }
@@ -89,7 +91,7 @@ pub enum Error {
 /// Which addresses may be asked. The tests use a server on this computer instead.
 type Allow = fn(&str) -> bool;
 
-/// HTTPS to the sites of the sources and to the hosts they keep their files on.
+/// HTTPS to Hugging Face and to the hosts it keeps files on.
 fn published(url: &str) -> bool {
     let Ok(url) = url.parse::<ureq::http::Uri>() else {
         return false;
@@ -97,9 +99,7 @@ fn published(url: &str) -> bool {
     let host = url.host().unwrap_or_default();
     url.scheme_str() == Some("https")
         && url.port_u16().is_none_or(|port| port == 443)
-        && [".docker.io", ".docker.com"]
-            .iter()
-            .any(|site| host.ends_with(site))
+        && (host == "huggingface.co" || host.ends_with(".hf.co"))
 }
 
 /// Makes `part` the file of `size` bytes, adding to what is already in it. `progress` is told how
@@ -136,11 +136,7 @@ fn fetch_from(
     }
 
     let agent = agent();
-    let pass = match source.pass {
-        Some(url) => Some(pass(&agent, allow, url)?),
-        None => None,
-    };
-    let response = get(&agent, allow, source.url, pass.as_deref(), have)?;
+    let response = get(&agent, allow, source.url, have)?;
     match response.status() {
         StatusCode::PARTIAL_CONTENT if have > 0 => {
             let range = response.headers().get(header::CONTENT_RANGE);
@@ -220,31 +216,20 @@ fn agent() -> Agent {
         // Followed here, one at a time, so that each address can be checked first.
         .max_redirects(0)
         .max_redirects_will_error(false)
-        .redirect_auth_headers(RedirectAuthHeaders::Never)
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(SILENT))
         .build()
         .into()
 }
 
-/// Asks for `url` from byte `from` on. The pass goes only to the first address, never to where it
-/// redirects.
-fn get(
-    agent: &Agent,
-    allow: Allow,
-    url: &str,
-    pass: Option<&str>,
-    from: u64,
-) -> Result<Response<ureq::Body>, Error> {
+/// Asks for `url` from byte `from` on.
+fn get(agent: &Agent, allow: Allow, url: &str, from: u64) -> Result<Response<ureq::Body>, Error> {
     let mut url = url.to_owned();
-    for hop in 0..=MAX_REDIRECTS {
+    for _ in 0..=MAX_REDIRECTS {
         if !allow(&url) {
             return Err(Error::Refused);
         }
         let mut request = agent.get(&url);
-        if let Some(pass) = pass.filter(|_| hop == 0) {
-            request = request.header(header::AUTHORIZATION, format!("Bearer {pass}"));
-        }
         if from > 0 {
             request = request.header(header::RANGE, format!("bytes={from}-"));
         }
@@ -252,32 +237,27 @@ fn get(
         if !response.status().is_redirection() {
             return Ok(response);
         }
-        // Only full addresses, which is what these sites send.
-        url = response
+        let location = response
             .headers()
             .get(header::LOCATION)
             .and_then(|location| location.to_str().ok())
-            .ok_or(Error::Refused)?
-            .to_owned();
+            .ok_or(Error::Refused)?;
+        url = absolute(&url, location);
     }
     Err(Error::Refused)
 }
 
-fn pass(agent: &Agent, allow: Allow, url: &str) -> Result<String, Error> {
-    let mut response = get(agent, allow, url, None, 0)?;
-    if response.status() != StatusCode::OK {
-        return Err(Error::Refused);
+/// Hugging Face also sends redirects that are only a path on the same host.
+fn absolute(from: &str, location: &str) -> String {
+    let parts = from.parse::<ureq::http::Uri>().ok();
+    let same_host = location.starts_with('/') && !location.starts_with("//");
+    match parts
+        .as_ref()
+        .and_then(|url| url.scheme_str().zip(url.authority()))
+    {
+        Some((scheme, host)) if same_host => format!("{scheme}://{host}{location}"),
+        _ => location.to_owned(),
     }
-    let text = response
-        .body_mut()
-        .with_config()
-        .limit(1 << 16)
-        .read_to_string()
-        .map_err(|_| Error::Offline)?;
-    serde_json::from_str::<serde_json::Value>(&text)
-        .ok()
-        .and_then(|answer| answer.get("token")?.as_str().map(str::to_owned))
-        .ok_or(Error::Refused)
 }
 
 #[cfg(test)]
@@ -319,7 +299,6 @@ mod tests {
         let source = Source {
             site: "a test",
             url,
-            pass: None,
         };
         (source, asked)
     }
@@ -402,23 +381,24 @@ mod tests {
     }
 
     #[test]
-    fn only_the_publishers_are_asked_over_https() {
-        assert!(published("https://registry-1.docker.io/v2/x"));
-        assert!(published(
-            "https://production.cloudfront.docker.com/x?sig=1"
-        ));
-        assert!(!published("http://registry-1.docker.io/v2/x"));
-        assert!(!published("https://docker.com.example.org/x"));
-        assert!(!published("https://example-docker.com/x"));
-        assert!(!published("https://registry-1.docker.io:8443/x"));
-        for url in [
-            "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
-            "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
-            "a5db3381f2e514d3490a3a31fe70eb1a65e95016c85c6c2c23223b810806594f",
-        ]
-        .map(|sha256| source(sha256).expect("a source"))
-        {
-            assert!(published(url.url) && published(url.pass.expect("a pass")));
-        }
+    fn a_redirect_that_is_only_a_path_stays_on_the_host() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let part = folder.path().join("part");
+        let (source, asked) = server(vec![
+            reply("307 Temporary Redirect", "Location: /moved\r\n", 0, b""),
+            reply("200 OK", "", FILE.len(), FILE),
+        ]);
+        run(&source, &part).expect("the file");
+        assert!(asked.lock().expect("the list")[1].starts_with("get /moved "));
+    }
+
+    #[test]
+    fn only_the_publisher_is_asked_over_https() {
+        assert!(published("https://huggingface.co/x"));
+        assert!(published("https://us.aws.cdn.hf.co/x?sig=1"));
+        assert!(!published("http://huggingface.co/x"));
+        assert!(!published("https://huggingface.co.example.org/x"));
+        assert!(!published("https://example-hf.co/x"));
+        assert!(!published("https://huggingface.co:8443/x"));
     }
 }

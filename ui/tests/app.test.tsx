@@ -1138,7 +1138,7 @@ test("a model file is added after the person saw what it is, and search by meani
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Settings" }));
   await user.click(button("AI"));
-  expect(screen.getAllByRole("button", { name: /^Download / })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: /^Download / })).toHaveLength(3);
   await user.click(screen.getByRole("switch", { name: "Search by meaning" }));
   await screen.findByText("A model for search is missing");
   await expectAccessible();
@@ -1172,7 +1172,7 @@ test("a model is downloaded only after the person agreed, and a stopped download
   await expectAccessible();
   await user.click(button("Download Gemma 4 E2B"));
   const dialog = await screen.findByRole("dialog");
-  expect(dialog.textContent).toContain("Docker Hub");
+  expect(dialog.textContent).toContain("Hugging Face");
   expect(dialog.textContent).toContain("Apache-2.0");
   expect(core.ai?.adding).toBeNull();
   await user.click(button("Download"));

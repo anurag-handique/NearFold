@@ -1124,6 +1124,13 @@ mod tests {
     use std::fs;
 
     #[test]
+    fn every_model_of_the_list_can_be_downloaded() {
+        for model in TRUSTED {
+            assert!(download::source(model.sha256).is_some(), "{}", model.name);
+        }
+    }
+
+    #[test]
     fn without_its_programs_nothing_is_offered() {
         let empty = tempfile::tempdir().unwrap();
         let app = empty.path().join("nearfold");

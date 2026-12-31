@@ -194,6 +194,6 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Chosen:** By the owner, 31 December 2026: each model on the list has a Download button. Adding a file by hand stays.
 - **Cost:** This is the first time the app's own code uses the network.
 - **How it stays private:** Nothing is fetched until the person presses Download and agrees to the dialog, which shows the size, licence and site. There is no setting that allows downloads in advance, and no automatic download or update.
-- **Where from:** Fixed addresses in the program. Gemma 4 E2B, Qwen3.5 4B and the 16-bit search model come from Docker Hub's "ai" catalogue, where the tested files came from. Docker Hub names a file by its SHA-256.
-- **Not yet:** The 8-bit search model is published on Hugging Face only. It has no Download button until its address and SHA-256 are confirmed.
+- **Where from:** Fixed addresses in the program: the publisher's repository on Hugging Face at one fixed version (Unsloth for Gemma 4 E2B and Qwen3.5 4B, Nomic AI for the search model). The sizes and SHA-256 of all four files were compared with the shipped list on 31 December 2026 and match.
+- **Not tried:** The 8-bit search model has never been run by us, and the 0.3 threshold of search by meaning was set with the 16-bit file.
 - **Built with:** `ureq` with the system's TLS, in `crates/model-download`.

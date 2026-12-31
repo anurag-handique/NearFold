@@ -77,7 +77,7 @@ last, so the check has to be repeated for each release and after larger WebView2
 | Threat | Control |
 |---|---|
 | A wrong, changed or harmful file | The SHA-256 is compared with the shipped list before the file is used; a file that does not match is deleted. The runner checks it again each time it opens it |
-| Another address, chosen by a document, the interface or a redirect | The addresses are fixed in the program and the interface gives only a model's ID. Redirects are followed only over HTTPS to `docker.io` and `docker.com` hosts |
+| Another address, chosen by a document, the interface or a redirect | The addresses are fixed in the program and the interface gives only a model's ID. Redirects are followed only over HTTPS to `huggingface.co` and `hf.co` hosts |
 | Something about the person is sent | The request names the model file only. No account, cookie or identifier, and the program name is not sent. The site sees the PC's internet address and the time, as with any download, and which model was asked for |
-| A connection is read or changed on the way | HTTPS with the system's TLS and certificates. The short-lived pass of Docker Hub is sent to its own address only |
+| A connection is read or changed on the way | HTTPS with the system's TLS and certificates |
 | A server that sends too much, too little or nothing | Stopped above the model's size; given up after a minute of silence; the free disk space is looked at first |

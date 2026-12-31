@@ -237,8 +237,7 @@ export class SampleCore extends SampleDocuments implements Core {
       licence: "Apache-2.0",
       here: added.includes(name),
       broken: false,
-      // The 8-bit search model has no address yet.
-      site: name === "nomic-embed-text-v2-moe" ? null : "Docker Hub",
+      site: "Hugging Face",
       partial: 0,
     });
     this.ai = {
