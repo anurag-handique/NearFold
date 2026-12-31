@@ -31,7 +31,7 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 
 On Windows each start of `model-runner` took about 21 seconds, because connecting to a `llama-server` that does not listen
 yet waits for the full time limit. While waiting for the start, a try now ends after 250 ms. Later requests keep
-the old limit. Whether this is enough with the real server has to be measured on Windows.
+the old limit. On the owner's PC the real server with a made-up tiny model then started in 0.9 seconds.
 
 ## Open branches
 
