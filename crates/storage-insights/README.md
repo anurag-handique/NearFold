@@ -1,7 +1,7 @@
 # Storage insights
 
 The logic behind the space map (STO-05), the storage history (STO-06) and the cleanup suggestions (STO-07).
-It is not connected to the app, and it has no screen.
+`crates/core/src/insights.rs` connects it to the app; the screens are in `ui/src/features/storage`.
 
 It reads the index through a connection that the app opens (read-only is enough). It opens no file of the person
 and has no function that moves or deletes one.
@@ -13,18 +13,17 @@ and has no function that moves or deletes one.
 | `history::History` | STO-06 | Measurements after completed scans, by month, and the change between two |
 | `cleanup::suggestions`, `preview` | STO-07 | Downloads, extra copies, archive candidates, files without a second copy |
 
-## Connecting it
+## How it is connected
 
-1. Add `nearfold-storage-insights = { path = "../crates/storage-insights" }` to `src-tauri/Cargo.toml`.
-2. Commands take numbers, never paths. The boxes carry a `Target` with the number of a folder or file:
+1. Commands take numbers, never paths. The boxes carry a `Target` with the number of a folder or file:
    `space_map(&reader, Level::Types, width, height, 30, now_ns)`, then `Level::Type` or `Level::Folder` to open
    a box. `Target::Rest` cannot be opened.
-3. History: open `History::open(data_folder.join("history.db"))` once. Call `record(&reader)` when a scan has
+2. History: open `History::open(data_folder.join("history.db"))` once. Call `record(&reader)` when a scan has
    finished and after a folder was removed. Call `clear()` from "Delete index". This file is not part of the
    index, so a rebuild keeps it. It holds paths of approved folders: mention it in the Privacy screen and in
    THREAT-MODEL.md.
-4. `change_since` and `measurements` take the folder's path. The app looks the path up from the root's number.
-5. Suggestions open a preview. Any action goes through the organiser, with its own plan, approval and undo.
+3. `change_since` and `measurements` take the folder's path. The app reads the paths from the history itself.
+4. Suggestions open a preview. Any action goes through the organiser, with its own plan, approval and undo.
 
 ## For the screen
 
@@ -40,6 +39,7 @@ and has no function that moves or deletes one.
 - The drawing shows "not opened from Nearfold" for Downloads. That is not recorded, so this uses the dates.
 - "Downloads" is found by that folder name only.
 - Extra copies and backups are only as new as the last check for copies.
-- Each call reads the whole part of the index it needs. The speed with 100,000 files was not measured.
+- Each call reads the whole part of the index it needs. With 100,000 made-up files on a
+  Linux cloud machine the map took about 0.1 s and the suggestions 0.3 s (release build).
 - The kinds of file repeat the lists in `ui/src/shared/file-types.tsx`; change them together.
 - Tested on Linux with a made-up index built from `docs/schema.sql`. Not run on Windows.

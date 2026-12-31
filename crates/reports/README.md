@@ -1,20 +1,20 @@
 # Reports
 
 The parts of KNW-08 that need no AI model: a report on a tag, a collection or chosen files, saved as Markdown
-or Word. It is not connected to the app.
+or Word. `crates/core/src/export.rs` connects it to the app for tags and
+collections; the dialog is `ui/src/features/dialogs/Export.tsx`.
 
 A report can hold the file list, the person's notes on those files, and a summary. This crate writes no summary:
 whoever has one hands in its points, each with the numbers of the passages it rests on. The report then quotes
 and names each source. A point without a source, or with a source that is gone, stops the report.
 
-## Connecting it
+## How it is connected
 
-1. Add `nearfold-reports = { path = "../crates/reports" }` to `src-tauri/Cargo.toml`.
-2. A command such as `export_report(groupId, includeFiles, includeNotes, format)`. Rust opens the system's save
+1. A command such as `export_report(groupId, includeFiles, includeNotes, format)`. Rust opens the system's save
    dialog; the interface never sends a path.
-3. `from_group(&reader, group, &include, now_ns)` or `from_files(...)`, then
+2. `from_group(&reader, group, &include, now_ns)` or `from_files(...)`, then
    `save(&report, format, &path, &data_folder, overwrite)`. Overwrite works as for `nearfold-export`.
-4. When AI-05 is connected, turn each key point of `nearfold-assistant` into a `Point` with the passage numbers
+3. When AI-05 is connected, turn each key point of `nearfold-assistant` into a `Point` with the passage numbers
    it came from, and leave `points` empty until then. The dialog must not offer "Summary with sources" before
    there is one.
 

@@ -12,6 +12,9 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   Cargo feature of the app, so `--no-default-features` makes an app without it. The owner tried it on made-up files.
 - AI, all off by default: adding model files, search by meaning, and questions with checked sources. The code is in
   `src-tauri/src/ai.rs` and `ui/src/features/ask`. Tried with the real models on Linux only.
+- The space map, storage history, suggestions, export of data and reports, from `storage-insights`, `export` and `reports`,
+  joined to the index in `crates/core/src/insights.rs` and `export.rs`. Tried on Linux with made-up files only. The history
+  is in `history.db`, not in the index, so it needed no migration. PDF reports are not built.
 - Parts that nothing in the app uses yet: `fields`, `code-map`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
   `rules` and `watch`, all in `crates/`, and in `assistant` the summaries and the list of actions. Their READMEs say how
   to connect them.
@@ -19,7 +22,7 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 ## Next: try AI on Windows, then connect the other parts
 
 1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
-   never paths.
+   never paths. When summaries (AI-05) are connected, add them to the report dialog with their sources.
 2. Found fields belong in the index, so that needs a migration in `crates/core/migrations`. The index is
    at version 9. Never change a migration that is in `main`.
 3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.

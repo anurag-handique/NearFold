@@ -2,12 +2,15 @@
 import {
   Activity,
   Bookmark,
+  ChartColumnStacked,
   CircleSlash,
   Copy,
+  FileDown,
   Files,
   FolderPlus,
   HardDrive,
   LayoutDashboard,
+  Lightbulb,
   MessageCircleQuestionMark,
   Pause,
   Play,
@@ -30,7 +33,7 @@ type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
 
 /** Everything the app can do right now, found by typing. */
 export function QuickActions({ onClose }: { onClose(): void }) {
-  const { store, go, openStorage } = useApp();
+  const { store, go, openStorage, showDialog } = useApp();
   const { roots, jobs, ai } = useAppState();
   const { show } = useKeys();
   const theme = useSetting("appearance.theme");
@@ -48,6 +51,8 @@ export function QuickActions({ onClose }: { onClose(): void }) {
       run: () => void store.scan(roots.map((root) => root.id)),
     },
     roots.length > 0 && { label: "Show exact copies", icon: Copy, run: () => openStorage("duplicates") },
+    roots.length > 0 && { label: "Show the space map", icon: ChartColumnStacked, run: () => openStorage("map") },
+    roots.length > 0 && { label: "Show storage suggestions", icon: Lightbulb, run: () => openStorage("suggestions") },
     job !== undefined && {
       label: `${job.state === "paused" ? "Resume" : "Pause"} ${JOB_NAMES[job.kind].short}`,
       icon: job.state === "paused" ? Play : Pause,
@@ -65,6 +70,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
       icon: SunMoon,
       run: () => theme.set(dark ? "light" : "dark"),
     },
+    { label: "Export my data", icon: FileDown, run: () => showDialog({ name: "exportData" }) },
     { label: "Add a folder", icon: FolderPlus, run: addFolder },
     { label: "Go to Overview", icon: LayoutDashboard, keys: show("overview"), run: () => go("overview") },
     { label: "Go to Files", icon: Files, keys: show("files"), run: () => go("files") },

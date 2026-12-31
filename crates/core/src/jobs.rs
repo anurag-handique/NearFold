@@ -8,6 +8,7 @@ use crate::copies;
 use crate::db;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
+use crate::insights;
 use crate::log::{Event, Log};
 use crate::meaning::{self, MeaningModel};
 use crate::notices::{self, Ended, Notify};
@@ -19,7 +20,7 @@ use crate::settings;
 use crate::texts::{self, DocumentReader};
 use crate::types::JobKind;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
@@ -168,6 +169,8 @@ pub struct Shared {
     pub reader: Option<Arc<dyn DocumentReader>>,
     pub meaning: Option<Arc<dyn MeaningModel>>,
     pub only: Option<PathBuf>,
+    /// Held while the file with the storage history is open.
+    history: Mutex<()>,
     pub log: Arc<Log>,
 }
 
@@ -229,6 +232,7 @@ impl Queue {
             reader: parts.reader,
             meaning: parts.meaning,
             only: parts.only,
+            history: Mutex::new(()),
             log,
         });
         let worker = Arc::clone(&shared);
@@ -355,6 +359,19 @@ impl Drop for Queue {
 }
 
 impl Shared {
+    /// Runs `action` while nobody else uses the storage history.
+    pub fn with_history<T>(&self, action: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+        let _only = lock(&self.history);
+        action(&self.data)
+    }
+
+    /// Brings the storage history up to date. A problem with it must not stop anything else.
+    pub fn record_history(&self, connection: &Connection) {
+        if let Err(error) = self.with_history(|data| insights::record(data, connection)) {
+            self.log.write(Event::Failed { code: error.code });
+        }
+    }
+
     fn work(&self, connection: &Connection) {
         let mut ended = Vec::new();
         let mut active = lock(&self.active);
@@ -367,6 +384,9 @@ impl Shared {
                 let started = Instant::now();
                 self.run(connection, job, task);
                 let done = Ended::load(connection, job, started.elapsed()).ok();
+                if done.as_ref().is_some_and(Ended::is_finished_scan) {
+                    self.record_history(connection);
+                }
                 if done.as_ref().is_some_and(Ended::is_finished_scan)
                     && let Err(error) = self.read_new_texts(connection)
                 {

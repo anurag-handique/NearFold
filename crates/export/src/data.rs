@@ -127,6 +127,7 @@ This file is not encrypted. It can hold private file names, folder names, notes 
 Each .jsonl file has one JSON object on each line. Times are in UTC. In files.jsonl and text.jsonl,
 \"folder\" is an approved folder and \"place\" is the path below it, with / between names.
 \"name_bytes\" is given, in hexadecimal, when a name is not valid Unicode.
+settings.jsonl lists only what was changed; everything else has its usual value.
 ";
 
 /// Writes the chosen data to the ZIP file `destination`. `changes` is the organiser's record of moves, if

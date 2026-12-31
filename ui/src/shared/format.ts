@@ -41,6 +41,16 @@ export function formatDate(ms: number | null, formats: Formats): string {
   return ms === null ? "Not known" : dateFormats[formats].format(ms);
 }
 
+const monthFormats = {
+  system: new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" }),
+  fixed: new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }),
+};
+
+/** `month` starts at 1. */
+export function formatMonth(year: number, month: number, formats: Formats): string {
+  return monthFormats[formats].format(Date.UTC(year, month - 1));
+}
+
 export function formatTime(ms: number, formats: Formats): string {
   return timeFormats[formats].format(ms);
 }

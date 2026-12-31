@@ -1,4 +1,4 @@
-import { Activity as ActivityIcon, CircleCheck, CircleSlash, Clock, LoaderCircle, Pause, Play, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Activity as ActivityIcon, CircleCheck, CircleSlash, Clock, FileDown, LoaderCircle, Pause, Play, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanError, ScanJob } from "../../bridge/types";
@@ -75,6 +75,7 @@ const SKIPPED = {
 type ActivityProps = { view: ActivityView; onView(view: ActivityView): void };
 
 export function Activity({ view, onView }: ActivityProps) {
+  const { showDialog } = useApp();
   const { roots, jobs, organise } = useAppState();
   const open = openJobs(jobs);
   const alerts = findAlerts(roots, jobs);
@@ -89,7 +90,12 @@ export function Activity({ view, onView }: ActivityProps) {
     <div className="page">
       <div className="spread">
         <h1>Activity</h1>
-        <Segments label="Activity view" value={view} choices={views} onChange={(next) => onView(next as ActivityView)} />
+        <div className="buttons">
+          <Button small icon={FileDown} onClick={() => showDialog({ name: "exportData", activityOnly: true })}>
+            Export log
+          </Button>
+          <Segments label="Activity view" value={view} choices={views} onChange={(next) => onView(next as ActivityView)} />
+        </div>
       </div>
       {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
       {view === "history" && <History pathOf={pathOf} />}

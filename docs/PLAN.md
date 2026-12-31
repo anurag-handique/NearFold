@@ -105,6 +105,7 @@ filepilot/
     extract-office/ extract-pdf/ media-info/   its readers
     hardware/                 what this PC has
     model-store/ model-runner/ vector-search/ answer-check/ assistant/     models, search by meaning, answers
+    storage-insights/ export/ reports/         space map, storage history, suggestions, saved copies
     fields/ code-map/         built, not used by the app yet
     suggest/ versions/ knowledge/ tables/ zip-read/ rules/ watch/       the same
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped

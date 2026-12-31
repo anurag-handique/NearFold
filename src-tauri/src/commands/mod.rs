@@ -5,10 +5,12 @@ use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView};
 use crate::hardware::ThisPc;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
-    DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, FileDetails, FileGroup,
-    FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder, MeaningSummary, Page, Plan,
-    PrivacyStatus, RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError, ScanJob,
-    SearchQuery, SimilarGroup, SortBy, StorageSummary, SystemLauncher, TextPage, TextSummary,
+    DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, ExportChoices,
+    FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
+    MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result, Root,
+    SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, SpaceLevel,
+    SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry, SuggestionKind,
+    SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -496,6 +498,105 @@ pub fn get_hardware(app: AppHandle) -> Result<ThisPc> {
         )
     })?;
     Ok(nearfold_hardware::detect(&data).into())
+}
+
+// What uses space, and copies of the person's own data. None of these moves or deletes a file of theirs.
+
+#[command(async)]
+pub fn get_space_map(app: State<'_, App>, level: SpaceLevel) -> Result<SpaceMap> {
+    app.engine()?.with(|index| index.space_map(level))
+}
+
+#[command(async)]
+pub fn get_storage_history(app: State<'_, App>) -> Result<StorageHistory> {
+    app.engine()?.with(|index| index.storage_history())
+}
+
+/// Deletes only what Nearfold measured. The interface asks first.
+#[command(async)]
+pub fn delete_storage_history(app: State<'_, App>, confirm: bool) -> Result<()> {
+    if !confirm {
+        return Err(Error::new(
+            nearfold_core::ErrorCode::InvalidInput,
+            "Deleting the storage history must be confirmed.",
+        ));
+    }
+    app.engine()?.with(|index| index.delete_storage_history())
+}
+
+#[command(async)]
+pub fn list_suggestions(app: State<'_, App>) -> Result<Vec<Suggestion>> {
+    app.engine()?.with(|index| index.suggestions())
+}
+
+#[command(async)]
+pub fn list_suggestion_items(
+    app: State<'_, App>,
+    suggestion: SuggestionKind,
+    cursor: Option<String>,
+) -> Result<Page<SuggestionEntry>> {
+    app.engine()?
+        .with(|index| index.list_suggestion(suggestion, cursor.as_deref()))
+}
+
+/// The system's dialog asks before a file is replaced. Returns false when the person cancelled.
+#[command(async)]
+pub fn export_data(
+    app: State<'_, App>,
+    window: WebviewWindow,
+    choices: ExportChoices,
+) -> Result<bool> {
+    let engine = app.engine()?;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Export data")
+        .set_file_name("nearfold-export.zip")
+        .add_filter("ZIP file", &["zip"])
+        .blocking_save_file();
+    let Some(picked) = picked else {
+        return Ok(false);
+    };
+    engine.export_data(&on_this_pc(picked)?, choices)
+}
+
+#[command(async)]
+pub fn cancel_export(app: State<'_, App>) -> Result<()> {
+    app.engine()?.cancel_export();
+    Ok(())
+}
+
+#[command(async)]
+pub fn export_report(
+    app: State<'_, App>,
+    window: WebviewWindow,
+    group_id: i64,
+    files: bool,
+    notes: bool,
+    format: ReportFormat,
+) -> Result<bool> {
+    let engine = app.engine()?;
+    let ending = format.extension();
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Export report")
+        .set_file_name(format!("Report.{ending}"))
+        .add_filter(
+            match format {
+                ReportFormat::Word => "Word document",
+                ReportFormat::Markdown => "Markdown",
+            },
+            &[ending],
+        )
+        .blocking_save_file();
+    let Some(picked) = picked else {
+        return Ok(false);
+    };
+    engine.export_report(&on_this_pc(picked)?, group_id, files, notes, format)?;
+    Ok(true)
 }
 
 // AI on this PC. Without the programs for it, the first one says `None` and the others are refused.

@@ -16,6 +16,8 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Questions and answers, while the assistant is on | What the person types, and passages from the index | Not stored: only the last one, in memory. They go through pipes to the locked-down AI process on this PC | No |
 | AI model files | The file the person picks | A checked copy in `ai-models` in the app data folder, until it is removed | No |
 | Record of moved files (stage 4) | Files the person approved for moving | Old and new paths in `changes.db`, beside the index. "Delete index" deletes it too | No |
+| Storage history | Sizes in the index, after each scan that finishes | Number of files and bytes for each approved folder and type, with the folder's path, in `history.db` beside the index. A rebuild keeps it. "Delete history" and "Delete index" delete it | No |
+| Exported data and reports | What the person ticks | A file at the place they choose in the system's dialog. Not encrypted, and Nearfold does not keep track of it; the dialog says so | No |
 | Settings and scan errors | App | Same database | No |
 | Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
@@ -51,6 +53,7 @@ index file, such as an old backup of it, can then read that text, even after the
 | Losing or replacing a file while moving it | Only a rename on the same drive: nothing is read, copied or deleted, and the system refuses to replace a file. Each step is on the disk in the journal before the file moves, so after a stop the file is found on one side or the other. A file that changed since the plan stays |
 | A move that ends somewhere else | Every folder on the way is held in place and compared with its true path; links are never followed. On Windows the file is moved through an open handle, so it is the file that was checked. On Linux there is a short gap between check and move |
 | Moving without approval | The core takes only numbers from the last plan it made itself. A stopped move does not go on by itself at the next start |
+| An export that replaces or lands in the wrong file | Rust opens the system's dialog, and no path comes from the interface. The file is filled beside the chosen one and gets the name only when it is complete. Links, Nearfold's own folder and other file endings are refused. A file that appeared after the dialog is not replaced |
 | Supply chain | Lock files, few dependencies, licence and advisory checks in the build |
 
 ## Network

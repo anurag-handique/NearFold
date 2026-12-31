@@ -11,6 +11,9 @@ publish.workspace = true
 blake3 = "1.8.9"
 crossbeam-channel = "0.5.17"
 infer = "0.22.0"
+nearfold-export = { path = "../export" }
+nearfold-reports = { path = "../reports" }
+nearfold-storage-insights = { path = "../storage-insights" }
 nearfold-vector-search = { path = "../vector-search" }
 rusqlite = { version = "0.44.0", features = ["bundled", "functions"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -35,6 +38,7 @@ windows-sys = { version = "0.101.0", features = [
 [dev-dependencies]
 nearfold-corpus = { path = "../corpus" }
 tempfile = "3"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
 
 [lints]
 workspace = true

@@ -74,6 +74,14 @@
     "allow-search-meaning",
     "allow-ask-question",
     "allow-get-question",
-    "allow-drop-question"
+    "allow-drop-question",
+    "allow-get-space-map",
+    "allow-get-storage-history",
+    "allow-delete-storage-history",
+    "allow-list-suggestions",
+    "allow-list-suggestion-items",
+    "allow-export-data",
+    "allow-cancel-export",
+    "allow-export-report"
   ]
 }

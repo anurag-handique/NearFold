@@ -259,6 +259,26 @@ fn real_root(root: &str, volume: Option<&str>) -> Result<PathBuf> {
 
 // The journal
 
+/// The record of moved files for reading, if there is one. Damage in it is not damage in the index.
+pub fn journal(data: &Path) -> Result<Option<Connection>> {
+    let unreadable = |_| {
+        Error::new(
+            ErrorCode::Unavailable,
+            "The record of moved files could not be read.",
+        )
+    };
+    let Some(journal) = open(data, false).map_err(unreadable)? else {
+        return Ok(None);
+    };
+    let state: String = journal
+        .query_row("PRAGMA quick_check(1)", [], |row| row.get(0))
+        .map_err(|error| unreadable(error.into()))?;
+    if state != "ok" {
+        return Err(unreadable(Error::damaged()));
+    }
+    Ok(Some(journal))
+}
+
 /// Opens the journal, or makes it when `create` is set.
 fn open(data: &Path, create: bool) -> Result<Option<Connection>> {
     let path = data.join("changes.db");

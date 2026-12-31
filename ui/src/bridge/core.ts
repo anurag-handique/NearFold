@@ -12,6 +12,7 @@ import type {
   DuplicateSummary,
   Exclusion,
   ExclusionKind,
+  ExportChoices,
   Comparison,
   EmptyFolder,
   Hardware,
@@ -28,6 +29,7 @@ import type {
   PrivacyStatus,
   Question,
   RebuildResult,
+  ReportFormat,
   Root,
   SavedChoices,
   SavedSearch,
@@ -37,7 +39,13 @@ import type {
   Settings,
   SimilarGroup,
   SortBy,
+  SpaceLevel,
+  SpaceMap,
+  StorageHistory,
   StorageSummary,
+  Suggestion,
+  SuggestionEntry,
+  SuggestionKind,
   TextPage,
   TextSummary,
 } from "./types";
@@ -135,6 +143,16 @@ export type Core = {
   askQuestion(question: string): Promise<Question>;
   getQuestion(): Promise<Question | null>;
   dropQuestion(): Promise<void>;
+  getSpaceMap(level: SpaceLevel): Promise<SpaceMap>;
+  getStorageHistory(): Promise<StorageHistory>;
+  /** Deletes the measurements, never a file of the person's. */
+  deleteStorageHistory(): Promise<void>;
+  listSuggestions(): Promise<Suggestion[]>;
+  listSuggestionItems(suggestion: SuggestionKind, cursor?: string): Promise<Page<SuggestionEntry>>;
+  /** Rust opens the system's dialog. False means cancelled there or with `cancelExport`. */
+  exportData(choices: ExportChoices): Promise<boolean>;
+  cancelExport(): Promise<void>;
+  exportReport(groupId: number, files: boolean, notes: boolean, format: ReportFormat): Promise<boolean>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -210,6 +228,14 @@ export const tauriCore: Core = {
   askQuestion: (question) => invoke("ask_question", { question }),
   getQuestion: () => invoke("get_question"),
   dropQuestion: () => invoke("drop_question"),
+  getSpaceMap: (level) => invoke("get_space_map", { level }),
+  getStorageHistory: () => invoke("get_storage_history"),
+  deleteStorageHistory: () => invoke("delete_storage_history", { confirm: true }),
+  listSuggestions: () => invoke("list_suggestions"),
+  listSuggestionItems: (suggestion, cursor) => invoke("list_suggestion_items", { suggestion, cursor }),
+  exportData: (choices) => invoke("export_data", { choices }),
+  cancelExport: () => invoke("cancel_export"),
+  exportReport: (groupId, files, notes, format) => invoke("export_report", { groupId, files, notes, format }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

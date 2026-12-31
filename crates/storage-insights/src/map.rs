@@ -6,14 +6,15 @@ use crate::roots::{self, Root};
 use crate::treemap::{self, Rect};
 use crate::{DAY_NS, Error, Result};
 use rusqlite::{Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// Files not changed for this long count as old, for the heat of a box.
 const OLD_DAYS: i64 = 365;
 
 /// What to show.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "lowercase")]
 pub enum Level {
     /// Every kind of file, over all approved folders.
     Types,

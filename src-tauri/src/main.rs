@@ -90,6 +90,14 @@ fn main() {
             commands::ask_question,
             commands::get_question,
             commands::drop_question,
+            commands::get_space_map,
+            commands::get_storage_history,
+            commands::delete_storage_history,
+            commands::list_suggestions,
+            commands::list_suggestion_items,
+            commands::export_data,
+            commands::cancel_export,
+            commands::export_report,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -221,7 +229,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 71);
+        assert_eq!(permissions.len(), 79);
         assert!(capability.get("remote").is_none());
     }
 

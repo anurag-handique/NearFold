@@ -126,14 +126,14 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03. Built as a separate part (`crates/versions`). Not connected to the app, and not measured on real documents.
 - [x] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
 - [x] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
-- [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02.
-- [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01.
+- [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02. In the app as a map and as a table, with the keyboard, on Linux with made-up files (31 December 2026); not tried on Windows yet.
+- [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01. In the app as lists to look at, each with its reason. Nothing can be moved or deleted there; downloads lead to the organiser with its own preview. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. Built as a separate part for Word, Excel and CSV files (`crates/tables`). Not connected to the app. Tables in PDFs are not covered.
 - [x] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01. Found as text, such as "3:45"; there is no filter by length.
 - [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. Built as a separate part (`crates/zip-read`). Not connected to the app. PDFs inside a ZIP are not covered.
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. Built as a separate part (`crates/zip-read`). Not connected to the app.
 - [x] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
-- [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02.
+- [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02. In the app: a ZIP file with the parts the person chooses, not encrypted. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [x] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month.
 - [x] **ORG-02 Organiser screen and approval** (must, UI). Items can be excluded one by one before approval. Needs ORG-01.
 - [x] **ORG-03 Run approved moves and renames** (must, SAFE). Rechecks each file first; never overwrites. Needs ORG-01.
@@ -157,7 +157,7 @@ folder except its own folder of made-up files.
 - [x] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
 - [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
 - [x] **KNW-03 Bookmarks and notes on files** (could, UI). Notes are searchable and stay local. Needs KNW-01.
-- [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05.
+- [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05. In the app for a tag or a collection: files and notes, as Word or Markdown. Summaries wait for AI-05. There is no PDF. Not tried on Windows or in Microsoft Word yet.
 - [ ] **DEV-01 Group code by project and find configuration** (could, DOCS). Projects are found on the code corpus. Needs DOC-06. Built as a separate part (`crates/code-map`). Not connected to the app.
 
 ## Stage 5: Voice
@@ -171,7 +171,7 @@ folder except its own folder of made-up files.
 ## Stage 6: Advanced
 
 - [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01.
-- [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01.
+- [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01. In the app: measured after each scan that finishes, by month and by folder. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
 - [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
 - [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.

@@ -328,6 +328,74 @@ export type StorageSummary = {
   byRoot: { rootId: number; bytes: number }[];
 };
 
+export type Category = "videos" | "images" | "audio" | "documents" | "archives" | "code" | "other";
+/** What the space map shows. "folder" has the ID of a folder in the index. */
+export type SpaceLevel =
+  | { kind: "types" }
+  | { kind: "folders" }
+  | { kind: "folder"; value: number }
+  | { kind: "type"; value: Category };
+/** One box, the largest first. */
+export type SpaceItem = {
+  target:
+    | { kind: "folder"; value: number }
+    | { kind: "type"; value: Category }
+    | { kind: "file"; value: number }
+    /** Everything too small for a box of its own. */
+    | { kind: "rest" };
+  label: string;
+  files: number;
+  bytes: number;
+  /** In files not changed for a year. */
+  oldBytes: number;
+  /** On a map of 220 by 100. Null when it takes no space. */
+  rect: { x: number; y: number; width: number; height: number } | null;
+};
+export type SpaceMap = { files: number; bytes: number; items: SpaceItem[] };
+
+/** Measured at the end of each scan. */
+export type StorageHistory = {
+  /** Oldest first, without the months in which nothing was scanned. `month` starts at 1. */
+  months: {
+    year: number;
+    month: number;
+    files: number;
+    bytes: number;
+    /** False when a folder was not scanned in that month, so the total leaves it out. */
+    complete: boolean;
+  }[];
+  /** Folders measured at least twice. `files` and `bytes` are the change between the two times. */
+  folders: {
+    displayPath: string;
+    fromMs: number;
+    toMs: number;
+    files: number;
+    bytes: number;
+    /** What changed the most, and by how much. */
+    most: [Category, number] | null;
+  }[];
+};
+
+export type SuggestionKind =
+  | { kind: "downloads" }
+  | { kind: "extraCopies" }
+  | { kind: "archive" }
+  | { kind: "backup"; folder: number };
+/** Something to look at. Never a claim that a file can go. */
+export type Suggestion = SuggestionKind & { title: string; reason: string; files: number; bytes: number };
+export type SuggestionEntry = {
+  /** A folder's for "archive", otherwise a file's. */
+  id: number;
+  name: string;
+  displayFolder: string;
+  files: number;
+  bytes: number;
+  modifiedMs: number | null;
+};
+
+export type ExportChoices = { files: boolean; text: boolean; activity: boolean; marks: boolean; settings: boolean };
+export type ReportFormat = "word" | "markdown";
+
 export type RebuildResult = {
   folders: number;
   foldersKept: boolean;

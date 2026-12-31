@@ -77,6 +77,14 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `ask_question` | `question` | `Question` | Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
 | `get_question` | none | `Question` or `null` | The last question and how far it is. An answer is in it only after `answer-check` supported every statement |
 | `drop_question` | none | nothing | Stops the work on it and forgets it |
+| `get_space_map` | `level` | `SpaceMap` | One level: every type, every folder, or inside one of them, the largest first. At most 30 boxes, the last one for the rest, with their places on a map of 220 by 100 |
+| `get_storage_history` | none | `StorageHistory` | Only what was measured after scans that finished, from `history.db` |
+| `delete_storage_history` | `confirm: true` | nothing | Deletes `history.db`, never user files |
+| `list_suggestions` | none | `Suggestion[]` | Old downloads, extra copies, folders without changes, files without a copy, each with its reason. Changes nothing |
+| `list_suggestion_items` | `suggestion`, `cursor?` | `Page<SuggestionEntry>` | What one suggestion is about, the largest first |
+| `export_data` | `choices` | `boolean` | Rust opens the save dialog, so no path comes from the interface. A ZIP file with only the chosen parts, not encrypted. False when cancelled there or with `cancel_export`; then nothing is left behind. A file is replaced only if the dialog showed that it was there |
+| `cancel_export` | none | nothing | Stops the export that runs, if there is one |
+| `export_report` | `groupId`, `files`, `notes`, `format` | `boolean` | The files and notes of a tag or collection, as `word` or `markdown`. Saved like `export_data` |
 
 One job runs at a time, whatever its kind; the others are `queued` in the index and start by themselves, the
 longest waiting first. A paused job keeps its turn, so the others wait for it. When the app is closed, the
@@ -332,7 +340,8 @@ The app never opens a model and has no connection to one. `src-tauri/src/ai.rs` 
 starts `nearfold-model-host`; that locks itself down and starts `llama-server` inside. Both must be next to the app
 (`llama-server` in the folder `llama`); without them the feature is hidden. A model gets the question and passages
 from the index, never a file, a name or a path. Its answer is text: it cannot start a command. The types `AiStatus`, `ChosenModel`,
-`MeaningSummary` and `Question` are in `ui/src/bridge/types.ts`. A question and its answer are kept in memory only
+`MeaningSummary` and `Question` are in `ui/src/bridge/types.ts`, like those of the space map, history,
+suggestions and exports. A question and its answer are kept in memory only
 and never logged. A model that is not used is closed after 5 minutes.
 
 ## Rules
@@ -340,7 +349,8 @@ and never logged. A model that is not used is closed after 5 minutes.
 - Every command checks its input in Rust, even when the interface has already checked it.
 - No command accepts a file path, a shell command or SQL.
 - The core looks up the ID, then checks again that the file is still inside an approved folder.
-- A long task returns a job at once and can be cancelled.
+- A long task returns a job at once and can be cancelled. `export_data` answers when it is done instead, and
+  `cancel_export` stops it.
 - The interface discards results from an older search when a newer one has been sent.
 
 ## The document worker

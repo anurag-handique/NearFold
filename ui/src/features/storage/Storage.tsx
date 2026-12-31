@@ -13,16 +13,22 @@ import { useAnswer } from "../use-answer";
 import { Compare, type Pair } from "./Compare";
 import { Bars } from "./Bars";
 import { Duplicates } from "./Duplicates";
+import { History } from "./History";
 import { OldAndEmpty } from "./OldAndEmpty";
 import { Similar } from "./Similar";
+import { SpaceMap } from "./SpaceMap";
+import { Suggestions } from "./Suggestions";
 import { byFolder, byType } from "./uses";
 
 const VIEWS = [
   ["types", "By type"],
+  ["map", "Map"],
   ["largest", "Largest files"],
   ["duplicates", "Duplicates"],
   ["similar", "Similar"],
   ["old", "Old and empty"],
+  ["suggestions", "Suggestions"],
+  ["history", "History"],
 ] as const;
 
 type StorageProps = { view: StorageView; onView(view: StorageView): void };
@@ -36,7 +42,7 @@ export function Storage({ view, onView }: StorageProps) {
   }
   return (
     <div className="page">
-      <div className="spread">
+      <div className="spread storage-head">
         <h1>Storage</h1>
         <Segments label="Storage view" value={view} choices={VIEWS} onChange={(next) => onView(next as StorageView)} />
       </div>
@@ -51,10 +57,13 @@ export function Storage({ view, onView }: StorageProps) {
       ) : (
         <>
           {view === "types" && <Types />}
+          {view === "map" && <SpaceMap />}
           {view === "largest" && <Largest />}
           {view === "duplicates" && <Duplicates />}
           {view === "similar" && <Similar onCompare={setPair} />}
           {view === "old" && <OldAndEmpty />}
+          {view === "suggestions" && <Suggestions />}
+          {view === "history" && <History />}
         </>
       )}
     </div>

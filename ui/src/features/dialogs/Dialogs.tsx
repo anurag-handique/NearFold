@@ -7,6 +7,7 @@ import { formatCount, formatSize } from "../../shared/format";
 import { settingText } from "../../shared/settings";
 import { Grouping } from "../collections/Grouping";
 import { Confirm } from "./Confirm";
+import { ExportData, ExportReport } from "./Export";
 import { QuickActions } from "./QuickActions";
 import { SkipRules } from "./SkipRules";
 
@@ -34,6 +35,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <Grouping file={dialog.file} onClose={close} />;
     case "exportSettings":
       return <ExportSettings onClose={close} />;
+    case "exportData":
+      return <ExportData activityOnly={dialog.activityOnly ?? false} onClose={close} />;
+    case "exportReport":
+      return <ExportReport group={dialog.group} onClose={close} />;
     case "importSettings":
       return <ImportSettings preview={dialog.preview} onClose={close} />;
     case "addModel":
@@ -116,7 +121,7 @@ function DeleteIndex({ onClose }: { onClose(): void }) {
   return (
     <Confirm
       title="Delete the index?"
-      text={`Your files stay where they are. The folder list, skip rules, settings, saved searches, tags, collections, bookmarks and notes are deleted too. You will need to add folders and scan again before you can search.${
+      text={`Your files stay where they are. The folder list, skip rules, settings, saved searches, tags, collections, bookmarks, notes and storage history are deleted too. You will need to add folders and scan again before you can search.${
         organise ? " The record of moved files is also deleted, so earlier moves can no longer be undone." : ""
       }`}
       action="Delete index"

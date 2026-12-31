@@ -109,7 +109,8 @@ impl History {
             };
             let complete: bool = moment.query_row(
                 "SELECT ifnull((SELECT state = 'completed' FROM scan_jobs
-                                WHERE root_id = ?1 AND kind = 'scan' ORDER BY id DESC LIMIT 1), 0)",
+                                WHERE root_id = ?1 AND kind = 'scan' AND state <> 'queued'
+                                ORDER BY id DESC LIMIT 1), 0)",
                 [root.id],
                 |row| row.get(0),
             )?;

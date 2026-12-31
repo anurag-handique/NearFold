@@ -21,6 +21,10 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - Change the keyboard shortcuts.
 - Open a file, or show it in its folder. Programs and scripts are only shown, never opened.
 - See what uses space, the largest files and exact copies. Nothing is ever deleted.
+- See your files as a map of boxes or a table, how the space used changes from scan to scan, and lists of files worth a
+  look, such as old downloads.
+- Export the data Nearfold keeps to a ZIP file, and a list of the files and notes of a tag or collection to Word or
+  Markdown.
 - Sort the files of one folder into folders, by type or month. You see every move first and approve it, and you can
   undo it. Files never move to another drive.
 - If you switch it on and add a model file yourself, search documents by meaning, and ask questions about them. The

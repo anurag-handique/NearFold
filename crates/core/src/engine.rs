@@ -4,7 +4,9 @@ use crate::archive::{self, Listing};
 use crate::compare;
 use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
+use crate::export::{self, Stop};
 use crate::index::{Index, parse_cursor};
+use crate::insights;
 use crate::log::{Event, Log};
 use crate::meaning::{self, MeaningModel};
 use crate::notices::Notify;
@@ -18,9 +20,9 @@ use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
 use crate::types::{
-    ArchivePage, Change, ChangeItem, Comparison, ContentHit, EmptyFolder, FoundText, ImportPreview,
-    LooseFolder, Page, Plan, RebuildResult, ScanJob, SearchQuery, SimilarGroup, SortBy,
-    StorageSummary,
+    ArchivePage, Change, ChangeItem, Comparison, ContentHit, EmptyFolder, ExportChoices, FoundText,
+    ImportPreview, LooseFolder, Page, Plan, RebuildResult, ReportFormat, ScanJob, SearchQuery,
+    SimilarGroup, SortBy, StorageSummary,
 };
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
@@ -58,6 +60,8 @@ pub struct Engine {
     archive: Mutex<Option<Listing>>,
     /// The same for the last plan. Locked for as long as the journal is used from here.
     draft: Mutex<(i64, Option<Draft>)>,
+    /// How to stop the export that runs.
+    export: Mutex<Option<Arc<Stop>>>,
 }
 
 impl Engine {
@@ -91,12 +95,15 @@ impl Engine {
             import: Mutex::new((0, None)),
             archive: Mutex::new(None),
             draft: Mutex::new((0, None)),
+            export: Mutex::new(None),
         })
     }
 
     /// Stops the running job at a safe point and keeps the queue for the next start. The app calls this when
     /// it ends, because its process then goes away without dropping anything.
     pub fn close(&self) {
+        // It uses the index until it ends.
+        self.cancel_export();
         *self
             .index
             .write()
@@ -244,6 +251,50 @@ impl Engine {
         transfer::save(path, &text, &self.data)
     }
 
+    /// Writes what Nearfold holds to a ZIP file. The path comes from the system's dialog, never from the
+    /// interface. Returns false when it was cancelled, and then leaves nothing behind.
+    pub fn export_data(&self, path: &Path, choices: ExportChoices) -> Result<bool> {
+        self.with(|index| {
+            let reader = index.own_reader()?;
+            let stop = Arc::new(Stop::new(&reader));
+            {
+                let mut running = lock(&self.export);
+                if running.is_some() {
+                    return Err(Error::new(
+                        ErrorCode::AlreadyRunning,
+                        "Another export is still being written.",
+                    ));
+                }
+                *running = Some(Arc::clone(&stop));
+            }
+            let result = export::data(&reader, &stop, choices, path, &self.data);
+            *lock(&self.export) = None;
+            result
+        })
+    }
+
+    /// Does nothing when no export runs.
+    pub fn cancel_export(&self) {
+        if let Some(stop) = &*lock(&self.export) {
+            stop.ask();
+        }
+    }
+
+    /// Writes a report on a tag or a collection. The path comes from the system's dialog.
+    pub fn export_report(
+        &self,
+        path: &Path,
+        group: i64,
+        files: bool,
+        notes: bool,
+        format: ReportFormat,
+    ) -> Result<()> {
+        self.with(|index| {
+            let reader = index.own_reader()?;
+            export::report(&reader, group, files, notes, format, path, &self.data)
+        })
+    }
+
     /// Reads a file with settings and says what it would change. Changes nothing.
     pub fn read_import(&self, path: &Path) -> Result<ImportPreview> {
         let import = transfer::read(path)?;
@@ -357,6 +408,7 @@ impl Engine {
         if !confirmed {
             return Err(Error::invalid("Rebuilding the index must be confirmed."));
         }
+        self.cancel_export();
         let mut index = self
             .index
             .write()
@@ -389,6 +441,7 @@ impl Engine {
         if !confirmed {
             return Err(Error::invalid("Deleting the index must be confirmed."));
         }
+        self.cancel_export();
         let mut index = self
             .index
             .write()
@@ -404,7 +457,8 @@ impl Engine {
             "The index is being deleted.",
         ));
         let removed = rebuild::remove(&self.data, rebuild::FILES)
-            .and_then(|()| rebuild::remove(&self.data, organise::FILES));
+            .and_then(|()| rebuild::remove(&self.data, organise::FILES))
+            .and_then(|()| rebuild::remove(&self.data, insights::FILES));
         if removed.is_ok() {
             self.log.write(Event::IndexDeleted);
         }

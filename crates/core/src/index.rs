@@ -7,6 +7,7 @@ use crate::empty;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
 use crate::groups;
+use crate::insights;
 use crate::jobs::{Active, Queue, running};
 use crate::log::{Event, Log};
 use crate::meaning::{self, MeaningModel};
@@ -26,8 +27,11 @@ use crate::types::{
     Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion, FileDetails,
     FileGroup, FileRow, FoundText, GroupFile, GroupKind, ImportPreview, JobKind, JobState,
     LooseFolder, MeaningSummary, Page, PrivacyStatus, Root, RootStatus, SavedChoices, SavedSearch,
-    ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, TextPage, TextSummary, WindowPlace,
+    ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageHistory, SuggestionEntry,
+    TextPage, TextSummary, WindowPlace,
 };
+use nearfold_storage_insights::cleanup::{Kind as SuggestionKind, Suggestion};
+use nearfold_storage_insights::map::{Level as SpaceLevel, SpaceMap};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -216,6 +220,8 @@ impl Index {
             transaction.commit()?;
             Ok(())
         })?;
+        // Its measurements go at once, not only after the next scan.
+        self.queue.shared.record_history(&lock(&self.reader));
         self.log.write(Event::RootRemoved { root: id });
         Ok(())
     }
@@ -610,6 +616,39 @@ impl Index {
     /// Every place with the same contents as this file, the file itself included.
     pub fn list_copies(&self, file: i64, cursor: Option<&str>) -> Result<Page<CopyRow>> {
         copies::list_copies(&lock(&self.reader), file, start(cursor)?)
+    }
+
+    /// A connection of its own for reading, so that slow work does not hold up a search.
+    pub(crate) fn own_reader(&self) -> Result<Connection> {
+        let connection = db::connect(&self.queue.shared.path)?;
+        connection.pragma_update(None, "query_only", true)?;
+        Ok(connection)
+    }
+
+    /// One level of the space map.
+    pub fn space_map(&self, level: SpaceLevel) -> Result<SpaceMap> {
+        insights::space_map(&self.own_reader()?, level)
+    }
+
+    /// What may be worth a look. Nothing here changes a file.
+    pub fn suggestions(&self) -> Result<Vec<Suggestion>> {
+        insights::suggestions(&self.own_reader()?)
+    }
+
+    pub fn list_suggestion(
+        &self,
+        kind: SuggestionKind,
+        cursor: Option<&str>,
+    ) -> Result<Page<SuggestionEntry>> {
+        insights::entries(&self.own_reader()?, kind, start(cursor)? as usize)
+    }
+
+    pub fn storage_history(&self) -> Result<StorageHistory> {
+        self.queue.shared.with_history(insights::history)
+    }
+
+    pub fn delete_storage_history(&self) -> Result<()> {
+        self.queue.shared.with_history(insights::forget)
     }
 
     pub(crate) fn storage(&self) -> Result<storage::Totals> {

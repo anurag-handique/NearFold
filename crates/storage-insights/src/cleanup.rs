@@ -8,7 +8,7 @@
 use crate::roots::{self, Root};
 use crate::{DAY_NS, Result};
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// A download untouched for this long is listed for review.
@@ -19,7 +19,7 @@ const ARCHIVE_DAYS: i64 = 730;
 const ARCHIVE_BYTES: i64 = 100 * 1024 * 1024;
 pub const PAGE: usize = 100;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "folder", rename_all = "camelCase")]
 pub enum Kind {
     /// Old files in a folder named Downloads.
