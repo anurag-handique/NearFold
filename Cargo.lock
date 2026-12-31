@@ -2349,6 +2349,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-media-info"
+version = "0.1.0"
+dependencies = [
+ "nearfold-hostile-corpus",
+]
+
+[[package]]
 name = "nearfold-model-store"
 version = "0.1.0"
 dependencies = [
