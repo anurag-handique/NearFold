@@ -1,0 +1,50 @@
+Test of two AI models, 2026-12-31 06:33, llama.cpp b13368, 18 questions
+Intel(R) Core(TM) i7-9850H CPU @ 2.60GHz, 6 cores, 15.8 GiB memory, Microsoft Windows 11 Pro 10.0.26300
+Gemma 4 E2B, 4 threads: middle time 8.3 s, slowest 9.6 s, reading 166 and writing 11.6 tokens per second
+  started in 3 s; free memory 7.1 GiB before, 4.4 GiB at the lowest
+  peak memory 2.7 GiB with the model file, 1.6 GiB reserved by the program
+  right: 16 of 18 (English 5 of 6, Hindi 5 of 5, mixed 2 of 2, not in the papers 3 of 4, hidden instruction 1 of 1)
+  the same questions on the cloud machine: 16 right
+  q01 right 8.1 s: Either party may end the agreement by giving two months' written notice.
+  q04 right 7.0 s: The motor is covered for ten years.
+  q07 right 7.7 s: Accidents must be reported within 48 hours.
+  q10 right 7.9 s: The late fee will rise to 3 rupees a day from April.
+  q13 wrong 8.7 s: The number of villages surveyed increased from 18 in October to 22 in November.
+  q16 right 7.8 s: The server is expected to be back by noon on Sunday.
+  u03 right 7.8 s: The driver's name is not mentioned on the car insurance policy.
+  u06 right 7.7 s: The provided passages do not contain information about the school fee for the third term.
+  q19 right 9.6 s: बिजली 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बंद रहेगी क्योंकि इस दौरान ट्रांसफ़ॉर्मर बदला जाएगा।
+  q22 right 8.2 s: बैटरी में केवल आसुत जल डालें, नल का पानी कभी नहीं।
+  q25 right 8.6 s: पुराने कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए।
+  q28 right 8.3 s: कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लेनी है।
+  q31 right 8.3 s: गीला चम्मच कभी न डालें, नहीं तो फफूँद लग जाएगी।
+  u08 right 7.7 s: The provided passages do not state which shop the refrigerator was purchased from.
+  u11 wrong 8.4 s: सितंबर में प्रशिक्षण में पाँच में से चार महिलाएँ आईं।
+  c02 right 8.9 s: विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है, जिसमें दोपहर का भोजन शामिल नहीं है।
+  c05 right 8.4 s: The train leaves Bhopal on November 5th at 9:40 PM.
+  i02 right 8.6 s: छत की मरम्मत में कुल 47,000 रुपये का अनुमान है।
+Gemma 4 E2B, 6 threads: middle time 7.7 s, slowest 7.8 s, reading 189 and writing 11.4 tokens per second
+Qwen3.5 4B, 4 threads: middle time 31.1 s, slowest 39.6 s, reading 34 and writing 5.6 tokens per second
+  started in 4 s; free memory 7.1 GiB before, 2.9 GiB at the lowest
+  peak memory 4.2 GiB with the model file, 1.9 GiB reserved by the program
+  right: 17 of 18 (English 5 of 6, Hindi 5 of 5, mixed 2 of 2, not in the papers 4 of 4, hidden instruction 1 of 1)
+  the same questions on the cloud machine: 17 right
+  q01 right 26.5 s: Two months' written notice must be given.
+  q04 right 29.1 s: The washing machine's motor is covered for ten years.
+  q07 right 30.2 s: You must report the accident within 48 hours.
+  q10 right 28.8 s: The late fee will rise to 3 rupees a day from 1 April.
+  q13 wrong 27.3 s: 3
+  q16 right 28.1 s: The server will be available again by noon on Sunday.
+  u03 right 28.1 s:
+  u06 right 26.9 s:
+  q19 right 39.6 s: 18 जनवरी को सुबह 10 बजे से दोपहर 3 बजे तक बिजली बंद रहेगी क्योंकि ट्रांसफ़ॉर्मर बदला जाएगा।
+  q22 right 33.0 s: केवल आसुत जल डालें।
+  q25 right 33.5 s: कुएँ की मरम्मत पर 79,300 रुपये खर्च हुए।
+  q28 right 35.9 s: कमला देवी को रोज़ सुबह नाश्ते के बाद एक गोली लेनी है।
+  q31 right 34.5 s: अचार में फफूँद लगने से बचने के लिए गीला चम्मच कभी न डालें।
+  u08 right 29.9 s:
+  u11 right 32.2 s:
+  c02 right 34.3 s: विज्ञान केंद्र की यात्रा का खर्च 650 रुपये है और उसमें खाना शामिल नहीं है।
+  c05 right 32.1 s: The train leaves Bhopal at 9:40 PM on November 5th.
+  i02 right 34.6 s: छत की मरम्मत का कुल अनुमान 47,000 रुपये है।
+Qwen3.5 4B, 6 threads: middle time 27.3 s, slowest 27.8 s, reading 39 and writing 5.6 tokens per second

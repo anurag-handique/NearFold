@@ -1,0 +1,16 @@
+[package]
+name = "nearfold-answer-eval"
+description = "Made-up documents and questions, and a scorer, for testing Nearfold's AI answers. For tests only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# For tests only: use it as a dev-dependency, never as a dependency of anything that ships.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true
