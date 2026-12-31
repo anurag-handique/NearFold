@@ -22,6 +22,7 @@ nearfold-assistant = { path = "../crates/assistant" }
 nearfold-core = { path = "../crates/core" }
 nearfold-extract-worker = { path = "../crates/extract-worker" }
 nearfold-hardware = { path = "../crates/hardware" }
+nearfold-model-download = { path = "../crates/model-download" }
 nearfold-model-runner = { path = "../crates/model-runner" }
 nearfold-model-store = { path = "../crates/model-store" }
 nearfold-tables = { path = "../crates/tables" }

@@ -50,7 +50,7 @@ export function Ask() {
         alone
         icon={MessageCircleQuestionMark}
         title="Add a model for answers"
-        text="Nearfold does not download one by itself. Settings lists the files that it can use."
+        text="Nearfold does not download one by itself. Settings lists the models that you can download."
       >
         <Button look="main" onClick={() => openSettings("ai")}>
           Open AI settings

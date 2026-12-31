@@ -69,6 +69,8 @@
     "allow-get-ai-status",
     "allow-choose-model",
     "allow-add-model",
+    "allow-download-model",
+    "allow-discard-download",
     "allow-cancel-adding-model",
     "allow-remove-model",
     "allow-get-meaning-summary",

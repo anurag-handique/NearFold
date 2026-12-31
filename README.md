@@ -33,7 +33,8 @@ The app offers this only when two more programs are next to it. After `npm run b
 
 ## Network
 
-Nearfold does not use the network. What was measured, and how to repeat it, is in
+Nearfold uses the network for one thing only, and only when you ask: **Download** beside an AI model, in the
+version with AI. Everything else, AI included, works offline. What was measured, and how to repeat it, is in
 [docs/NETWORK.md](docs/NETWORK.md).
 
 ## Build it on Windows

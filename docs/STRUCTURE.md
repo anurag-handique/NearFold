@@ -35,6 +35,7 @@ filepilot/
     assistant/ answer-check/    stage 3: retrieval, citations, tools     AI, reviewed by SAFE
     model-runner/               stage 3: separate process                AI
     model-store/ vector-search/ stage 3: model files, vectors            AI
+    model-download/             stage 3: the only code that uses the network  AI, reviewed by SAFE
     corpus/                     generates test folders; never shipped    QA
   src-tauri/
     src/commands/               thin, validated, one file per area       SAFE

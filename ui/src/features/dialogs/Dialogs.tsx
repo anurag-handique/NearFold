@@ -46,6 +46,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <ImportSettings preview={dialog.preview} onClose={close} />;
     case "addModel":
       return <AddModel chosen={dialog.chosen} onClose={close} />;
+    case "downloadModel":
+      return <DownloadModel model={dialog.model} onClose={close} />;
     case "removeModel":
       return <RemoveModel model={dialog.model} onClose={close} />;
     case "resetSettings":
@@ -247,12 +249,37 @@ function AddModel({ chosen, onClose }: { chosen: ChosenModel; onClose(): void })
   );
 }
 
+function DownloadModel({ model, onClose }: { model: AiModel; onClose(): void }) {
+  const { store } = useApp();
+  const { ai } = useAppState();
+  return (
+    <Confirm
+      title={`Download ${model.name}?`}
+      text={`This uses the network. Nearfold asks ${model.site} for this one file and sends nothing about you or your files. The file is used only if it is exactly the one that was tested. You can stop and go on later.`}
+      action="Download"
+      look="main"
+      run={() => store.downloadModel(model.id)}
+      onClose={onClose}
+    >
+      <Panel>
+        <Line
+          title="Size"
+          detail={`${formatSize(model.size)}${model.partial > 0 ? `, of which ${formatSize(model.partial)} is here` : ""}`}
+        />
+        <Line title="Licence" detail={`${model.licence}. ${model.maker}`} />
+        <Line title="From" detail={model.site} />
+        <Line title="Saved to" detail={<span className="path">{ai?.folder}</span>} />
+      </Panel>
+    </Confirm>
+  );
+}
+
 function RemoveModel({ model, onClose }: { model: AiModel; onClose(): void }) {
   const { store } = useApp();
   return (
     <Confirm
       title={`Remove ${model.name}?`}
-      text={`Deletes Nearfold’s own copy, ${formatSize(model.size)}. The file you added it from stays. ${
+      text={`Deletes Nearfold’s own copy, ${formatSize(model.size)}. A file you added it from stays. ${
         model.purpose === "search" ? "Search by meaning" : "Asking questions"
       } needs a model to work.`}
       action="Remove model"

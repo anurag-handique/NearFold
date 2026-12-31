@@ -22,6 +22,7 @@ export type DialogName =
   | { name: "importSettings"; preview: ImportPreview }
   | { name: "addModel"; chosen: ChosenModel }
   | { name: "removeModel"; model: AiModel }
+  | { name: "downloadModel"; model: AiModel }
   | { name: "resetSettings" }
   | { name: "deleteIndex" }
   | { name: "rebuildIndex" }

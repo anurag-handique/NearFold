@@ -237,8 +237,12 @@ export class SampleCore extends SampleDocuments implements Core {
       licence: "Apache-2.0",
       here: added.includes(name),
       broken: false,
+      // The 8-bit search model has no address yet.
+      site: name === "nomic-embed-text-v2-moe" ? null : "Docker Hub",
+      partial: 0,
     });
     this.ai = {
+      folder: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\ai-models\\models",
       models: [
         model("Gemma 4 E2B", "answers", 2_620_370_976, "Google, packed by Unsloth", "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"),
         model("Qwen3.5 4B", "answers", 2_740_937_888, "Alibaba, packed by Unsloth", "Qwen3.5-4B-Q4_K_M.gguf"),
@@ -270,9 +274,21 @@ export class SampleCore extends SampleDocuments implements Core {
   };
   addModel = async () => {
     const model = this.ai?.models.find((each) => each.name === this.pickedModel);
-    if (this.ai && model) this.ai.adding = { name: model.name, checking: false, done: 0, total: model.size };
+    if (this.ai && model) this.ai.adding = { name: model.name, stage: "copying", done: 0, total: model.size };
+  };
+  downloadModel = async (modelId: string) => {
+    const model = this.ai?.models.find((each) => each.id === modelId);
+    if (this.ai && model)
+      this.ai.adding = { name: model.name, stage: "downloading", done: model.partial, total: model.size };
+  };
+  discardDownload = async (modelId: string) => {
+    for (const model of this.ai?.models ?? []) if (model.id === modelId) model.partial = 0;
   };
   cancelAddingModel = async () => {
+    const adding = this.ai?.adding;
+    // A stopped download keeps what arrived.
+    for (const model of this.ai?.models ?? [])
+      if (adding?.stage === "downloading" && model.name === adding.name) model.partial = adding.done;
     if (this.ai) this.ai.adding = null;
   };
   removeModel = async (modelId: string) => {

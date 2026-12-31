@@ -121,7 +121,8 @@ could not be read and are more than at the last scan of that folder, a job that 
 | Move the index to another drive | Button | | 6 | action |
 | Export settings, import settings | Buttons | | 2 | action |
 | Check for updates | On, off | Off | 7 | `privacy.updateCheck` |
-| Allow model downloads | Ask each time, never | Never | 3 | `privacy.modelDownloads` |
+
+Downloading an AI model is not a setting: each download is asked for, with its size, licence and site (D-19).
 
 Deleting the index also deletes the folder list, the skip rules and these settings.
 

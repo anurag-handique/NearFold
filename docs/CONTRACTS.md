@@ -66,10 +66,12 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `list_changes` | `cursor?` | `Page<Change>` | Every change, newest first, 50 at a time. Finds out first how far a stopped move got |
 | `list_change_items` | `changeId`, `cursor?` | `Page<ChangeItem>` | Every file of a change, and why one was not moved |
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
-| `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next ten commands are refused |
+| `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next twelve commands are refused |
 | `choose_model` | none | `ChosenModel` or `null` | Rust opens the system's file picker. Copies nothing yet. A file whose size is not that of a model on the list is refused |
 | `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` says how far it is, or why the file was refused |
-| `cancel_adding_model` | none | nothing | |
+| `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match |
+| `discard_download` | `modelId` | nothing | Deletes what a stopped download left |
+| `cancel_adding_model` | none | nothing | Also pauses a download; what arrived is kept |
 | `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Nearfold's own copy, never the file it came from |
 | `get_meaning_summary` | none | `MeaningSummary` or `null` | How many documents can be found by meaning |
 | `prepare_meaning` | none | `ScanJob` | Makes the vectors for new and changed documents. Also happens by itself after documents were read. Needs `search.meaning` and a search model |

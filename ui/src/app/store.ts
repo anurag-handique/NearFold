@@ -264,8 +264,23 @@ export class Store {
     await this.#readAi();
   }
 
+  async downloadModel(modelId: string): Promise<void> {
+    await this.core.downloadModel(modelId);
+    await this.#readAi();
+  }
+
+  async discardDownload(modelId: string): Promise<void> {
+    await this.attempt(async () => {
+      await this.core.discardDownload(modelId);
+      await this.#readAi();
+    });
+  }
+
   async cancelAddingModel(): Promise<void> {
-    await this.attempt(() => this.core.cancelAddingModel());
+    await this.attempt(async () => {
+      await this.core.cancelAddingModel();
+      await this.#readAi();
+    });
   }
 
   async removeModel(modelId: string): Promise<void> {

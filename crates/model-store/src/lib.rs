@@ -24,4 +24,6 @@ pub use checksum::Checksum;
 pub use error::{Error, Result};
 pub use gguf::Licence;
 pub use record::{ChecksumStatus, Model};
-pub use store::{Broken, Imported, Listing, Phase, Preview, Problem, Progress, Space, Store};
+pub use store::{
+    Broken, Imported, Listing, Phase, Preview, Problem, Progress, RESERVE, Space, Store,
+};

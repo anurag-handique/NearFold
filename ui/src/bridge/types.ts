@@ -291,13 +291,19 @@ export type AiModel = {
   here: boolean;
   /** Its copy was changed or damaged from outside. */
   broken: boolean;
+  /** The site a download comes from. Without one the file can only be added by hand. */
+  site: string | null;
+  /** Bytes of an earlier download that stopped before the end. */
+  partial: number;
 };
 
 export type AiStatus = {
   models: AiModel[];
-  adding: { name: string; checking: boolean; done: number; total: number } | null;
+  adding: { name: string; stage: "downloading" | "copying" | "checking"; done: number; total: number } | null;
   /** Why the last file was not added. */
   problem: string | null;
+  /** Where Nearfold keeps the models. */
+  folder: string;
 };
 
 /** A model file that the person chose. Nothing has been copied yet. */

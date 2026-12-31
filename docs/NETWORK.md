@@ -1,5 +1,9 @@
 # Does Nearfold use the network?
 
+**Changed after the measurements below:** the version with AI can now download a model, only after the person
+pressed **Download** and agreed (D-19). It asks Docker Hub for that one file. The measurements were made before
+this existed and did not include it. Without that click, nothing in the app's code asks the network for anything.
+
 Measured on 30 and 31 December 2026, for PRV-04.
 
 **Nearfold's own program opened no connection, on Windows or on Linux.** On Windows, the web component that
