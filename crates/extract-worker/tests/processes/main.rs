@@ -18,7 +18,7 @@ use nearfold_extract_worker::protocol::{
 use std::fs;
 use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio, exit};
+use std::process::{Child, Command, Stdio, exit};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -60,7 +60,7 @@ fn start_afresh() {
 fn run_tests() {
     // The first builds the PDF reader, which the others need.
     worker();
-    let tests: [(&str, fn()); 6] = [
+    let tests: [(&str, fn()); 8] = [
         ("one file, for reading only", one_file_only),
         ("broken workers", broken_workers),
         ("a stuck chain, cancelled", || {
@@ -71,6 +71,11 @@ fn run_tests() {
             stuck_chain(Stopped::WorkerKilled)
         }),
         ("a stuck chain, app killed", app_killed),
+        (
+            "a stuck chain, app killed while tidying up",
+            app_killed_while_tidying_up,
+        ),
+        ("everything killed at once", everything_killed),
     ];
     let failed = thread::scope(|scope| {
         let running = tests.map(|(name, test)| (name, scope.spawn(test)));
@@ -296,7 +301,8 @@ fn temporary_folder(folder: &Path) -> Option<PathBuf> {
         .find(|path| path.is_dir())
 }
 
-/// Stops the temporary folder from being deleted for a moment, as a virus scanner can.
+/// Stops the temporary folder from being deleted until a moment after `meanwhile`, as a virus scanner
+/// can.
 fn in_use(temporary: &Path, meanwhile: impl FnOnce()) {
     #[cfg(windows)]
     let file = {
@@ -388,19 +394,66 @@ fn stuck_chain(how: Stopped) {
     assert_eq!(left.count(), 0);
 }
 
+/// Cancels the document when a file says so.
 fn play_app(folder: &Path) {
     let mut extractor = chain(folder, Limits::default());
-    let _ = read(&mut extractor, &fixture("scan.pdf"), Kind::Pdf);
+    let cancel = AtomicBool::new(false);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            while !folder.join("cancel").exists() {
+                thread::sleep(Duration::from_millis(10));
+            }
+            cancel.store(true, Ordering::Relaxed);
+        });
+        let _ = extractor.extract(&fixture("scan.pdf"), Kind::Pdf, &cancel, |_| {});
+    });
+}
+
+fn start_app(folder: &Path) -> Child {
+    prepare(folder);
+    let app = own_copy(folder, "nearfold-test-app");
+    let app = Command::new(app).stdout(Stdio::null()).spawn().unwrap();
+    wait_for("Tesseract was not started", || is_running(folder));
+    app
 }
 
 fn app_killed() {
     let folder = folder();
     let folder = folder.path();
-    prepare(folder);
-    let app = own_copy(folder, "nearfold-test-app");
-    let mut app = Command::new(app).stdout(Stdio::null()).spawn().unwrap();
-    wait_for("Tesseract was not started", || is_running(folder));
+    let mut app = start_app(folder);
     app.kill().unwrap();
     app.wait().unwrap();
     all_ended(folder);
+}
+
+/// By then the PDF reader is gone, so only the worker can still delete the files.
+fn app_killed_while_tidying_up() {
+    let folder = folder();
+    let folder = folder.path();
+    let mut app = start_app(folder);
+    in_use(&temporary_folder(folder).unwrap(), || {
+        fs::write(folder.join("cancel"), "").unwrap();
+        // The worker gives the PDF reader two seconds.
+        thread::sleep(Duration::from_millis(2500));
+        app.kill().unwrap();
+        app.wait().unwrap();
+    });
+    all_ended(folder);
+}
+
+/// As when the computer loses power. Nothing can tidy up then, so the next document has to, and not
+/// only the next PDF.
+fn everything_killed() {
+    let folder = folder();
+    let folder = folder.path();
+    install(folder);
+    let left = folder.join("temporary").join("ocr-1-0");
+    fs::create_dir_all(&left).unwrap();
+    fs::write(left.join("left-behind.txt"), "a picture of the page").unwrap();
+    fs::write(left.with_extension("lock"), "").unwrap();
+    let mut extractor = chain(folder, Limits::default());
+    read(&mut extractor, &file(b"next"), Kind::Text).0.unwrap();
+    wait_for("temporary files were left behind", || {
+        fs::read_dir(folder.join("temporary")).unwrap().count() == 0
+    });
 }
