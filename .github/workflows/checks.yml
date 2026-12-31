@@ -3,7 +3,7 @@ name: checks
 # Documents alone change nothing that is checked. docs/schema.sql is not in this list, because a test reads it.
 on:
   push:
-    branches: [main]
+    branches: [main, faster-checks-test]
     paths-ignore: &documents
       - "docs/**/*.md"
       - "docs/**/*.xlsx"
