@@ -9,9 +9,11 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   videos, ZIP lists, copies and storage, saved searches, tags, collections, notes, similar documents, activity
   and quiet hours. The owner tried the main parts on Windows.
 - The organiser, which moves files, is built and still **switched off**: it needs the Cargo feature `organise`.
-  The owner tried it on made-up files on 31 December 2026 and everything worked, so it can be switched on.
+  The owner tried it on made-up files on 31 December 2026 and said **yes to switching it on in the normal app**, after
+  the full checks and after tests with a full drive and with a move between two drives.
 - Parts that nothing in the app uses yet: `model-store`, `model-runner`, `vector-search`, `fields`,
-  `answer-check`, `answer-eval` and `code-map`, all in `crates/`.
+  `answer-check`, `answer-eval`, `code-map`, `assistant`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
+  `rules` and `watch`, all in `crates/`. Their READMEs say how to connect them. No real AI model was used with them yet.
 
 ## Next: connect those parts
 
@@ -34,7 +36,7 @@ wait at the start.
 
 | Branch | What it is | State |
 |---|---|---|
-| `stage-4-organiser-trial` | `node scripts/organiser-trial.mjs` makes an app that can move only its own made-up files. Also a limit on memory for reading documents (RES-03) | Its own tests passed on Linux, and the organiser tests on Windows. Run the full check, merge it, switch the organiser on in normal builds, and tick ORG-01 to ORG-04 and PRV-05 |
+| `stage-4-organiser-trial` | `node scripts/organiser-trial.mjs` makes an app that can move only its own made-up files. Also a limit on memory for reading documents (RES-03) | Its own tests passed on Linux, and the organiser tests on Windows. Run the full check, test a full drive and two drives, switch the organiser on in normal builds, merge it, and tick ORG-01 to ORG-04, PRV-05 and RES-03 |
 | `claude/project-thread-t9s5yu` | A workflow that builds a test installer with the organiser on | Not made or checked here. That app can move real files after approval |
 
 The other branches are older, and their work is in `main`, except experiments that were given up. Look at

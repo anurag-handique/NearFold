@@ -25,7 +25,7 @@ in `Cargo.lock` and `package-lock.json`.
 | hayro (stage 2) | 0.10.0 | Apache-2.0 OR MIT; its fonts are from PDFium, under the `LICENSE_FOXIT` file in `hayro-font` | Pictures of PDF pages for OCR (D-06) | Yes |
 | image, `jpeg` and `png` (stage 2, already used by pdf_oxide) | 0.25.10 | MIT OR Apache-2.0 | Opens photos for OCR, in the same separate process | Yes |
 | quick-xml (stage 2) | 0.43.0 | MIT | Reads Word, Excel and PowerPoint files | Yes |
-| zip, only `deflate-flate2` (stage 2) | 9.10.1 | MIT | Opens Office files and lists ZIP files | Yes |
+| zip, only `deflate-flate2` (stage 2) | 9.10.1 | MIT | Opens Office files and lists ZIP files. `crates/zip-read` needs exactly this version, because it uses a reader marked unstable | Yes |
 | flate2 (stage 2) | 1.2.0 | MIT OR Apache-2.0 | Unpacks them, in safe Rust | Yes |
 | encoding_rs, chardetng (stage 2) | 0.8.44, 1.0.0 | (Apache-2.0 OR MIT) AND BSD-3-Clause; Apache-2.0 OR MIT | Recognise and read the encoding of text files | Yes |
 | sqlite-vec (SRC-07) | 0.1.9 | MIT OR Apache-2.0 | Stores and searches vectors | Not yet: the app does not use it |
@@ -34,6 +34,7 @@ in `Cargo.lock` and `package-lock.json`.
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
 | sha2 (AI-01) | 0.11.3 | MIT OR Apache-2.0 | SHA-256 checksums of AI model files | Not yet: the app does not use the model store |
 | rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
+| rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Not yet: not connected to the app |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
 | tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |
 | @tauri-apps/cli | 2.13.1 | Apache-2.0 OR MIT | Build | No |
@@ -102,7 +103,7 @@ an async database layer, and any telemetry, analytics or web font.
 
 | Package | Version | Licence | Stage |
 |---|---|---|---|
-| notify | 9.0.1 | CC0-1.0 (no patent grant) | 6 |
+| notify, not used: `crates/watch` asks the system directly | 9.0.1 | CC0-1.0 (no patent grant) | 6 |
 | trash | 5.4.2 | MIT | 4 |
 
 ## Read from the projects' own licence files, 30 December 2026
