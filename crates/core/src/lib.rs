@@ -78,6 +78,19 @@ pub use nearfold_watch::Timing as WatchTiming;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
 pub use platform::{idle_seconds, surroundings};
+
+/// Opens a page of Nearfold's own site in the person's browser. Never for an address from a document.
+pub fn open_web_page(address: &'static str) -> Result<()> {
+    if !address.starts_with("https://") {
+        return Err(Error::new(ErrorCode::NotAllowed, "This is not a web page."));
+    }
+    platform::open_with_usual_app(std::path::Path::new(address)).map_err(|_| {
+        Error::new(
+            ErrorCode::Unavailable,
+            "Your web browser could not be opened.",
+        )
+    })
+}
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
 pub use tables::{TableExport, TableList, TablePart, TableView};

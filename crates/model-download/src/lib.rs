@@ -1,9 +1,11 @@
 //! Fetches one model file over HTTPS into a file that the caller names, and goes on where an earlier
-//! try stopped. This is the only code of Nearfold that opens a connection to another computer.
+//! try stopped, and asks for the newest version of Nearfold ([`release`]). This is the only code of Nearfold that opens a connection to another computer.
 //!
 //! Only the addresses in [`source`] are asked, and redirects are followed only within their sites.
 //! The request carries nothing about this PC or its files: no account, no cookie, no identifier.
 //! Nothing here says whether the bytes are right. The caller checks the SHA-256 before using them.
+
+pub mod release;
 
 use std::fs::OpenOptions;
 use std::io::{self, Read, Write};
@@ -299,7 +301,7 @@ mod tests {
     }
 
     /// Answers one request for each reply, and keeps the headers it was sent.
-    fn server(replies: Vec<Vec<u8>>) -> (Source, Arc<Mutex<Vec<String>>>) {
+    pub(crate) fn server(replies: Vec<Vec<u8>>) -> (Source, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
         let address = listener.local_addr().expect("an address");
         let asked = Arc::new(Mutex::new(Vec::new()));
@@ -328,7 +330,7 @@ mod tests {
         (source, asked)
     }
 
-    fn reply(status: &str, extra: &str, length: usize, body: &[u8]) -> Vec<u8> {
+    pub(crate) fn reply(status: &str, extra: &str, length: usize, body: &[u8]) -> Vec<u8> {
         let head = format!(
             "HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n{extra}\r\n"
         );

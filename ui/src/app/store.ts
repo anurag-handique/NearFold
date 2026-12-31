@@ -169,8 +169,19 @@ export class Store {
     if (this.#checked) return;
     this.#checked = true;
     const { settings, roots } = this.#state;
+    if (isSupported(settings, "privacy.updateCheck") && settingValue(settings, "privacy.updateCheck") === "on") void this.#askForUpdate();
     if (!isSupported(settings, "scan.onOpen") || settingValue(settings, "scan.onOpen") !== "on") return;
     void this.scan(roots.filter((root) => root.lastScanMs !== null).map((root) => root.id));
+  }
+
+  /** By itself, so being offline is not worth a message. */
+  async #askForUpdate(): Promise<void> {
+    try {
+      const { newer } = await this.core.checkForUpdate(false);
+      if (newer) this.notify("info", `Nearfold ${newer} is there. You get it in Settings, under About.`);
+    } catch {
+      // The person can ask in Settings, and is told there why it did not work.
+    }
   }
 
   notify(kind: Notice["kind"], text: string): void {

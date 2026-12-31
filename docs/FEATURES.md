@@ -190,8 +190,8 @@ folder except its own folder of made-up files.
 
 ## Stage 7: Public release
 
-- [ ] **REL-03 Signed builds and update process** (should, QA). Upgrade keeps the index; update checks are off by default. Needs REL-01, REL-02.
-- [ ] **REL-04 Licence notices, release notes and security reporting** (must, QA). Every shipped component and model is listed. Needs APP-03. The licences of our own packages are collected; the notices for the libraries inside the AppImage are missing.
+- [ ] **REL-03 Signed builds and update process** (should, QA). Upgrade keeps the index; update checks are off by default. Needs REL-01, REL-02. The check is built, off by default and tested; the build signs when it is given a certificate. Open: there is no certificate, so nothing was signed (D-28).
+- [ ] **REL-04 Licence notices, release notes and security reporting** (must, QA). Every shipped component and model is listed. Needs APP-03. Built: our packages, the programs beside the app, the fonts, the models and the libraries inside the AppImage are listed, and shown in Settings, About. Open: release notes for a first release.
 - [ ] **REL-05 Contribution guide and public issue tracker** (should, QA). A new contributor can build from the guide. Needs REL-04.
 
 ## Release checklist

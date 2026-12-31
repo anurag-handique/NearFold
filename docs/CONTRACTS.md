@@ -111,6 +111,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `transcribe_file` | `fileId`, `language` | none | Writes down what is said in a recording or video, one file after the other, at most 200 waiting. Needs the speech model of that language |
 | `get_transcribing` | none | `Transcribing` or `null` | The file at work and how far it is, those that wait, and how the last ones ended |
 | `cancel_transcript` | `fileId` | none | Stops it, or takes it out of the queue. An earlier transcript stays |
+| `get_about` | none | `{ version, licences }` | `licences` is false in a build from source, which has no list |
+| `read_licences` | none | `string` | The licences of all parts, at most 16 MiB |
+| `check_for_update` | `pressed` | `{ newer: string \| null }` | Asks GitHub for the newest version. With `pressed` false it needs `privacy.updateCheck`. Downloads nothing |
+| `open_releases` | none | none | Opens our page of versions in the browser. The address is fixed |
 | `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |

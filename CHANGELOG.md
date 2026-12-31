@@ -55,12 +55,14 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - See likely versions of a document, with the reason for each, and the names, dates and amounts in your documents,
   always with the line they come from. A timeline, reminders you make yourself, and checks of your documents
   against your own list. These use fixed rules, can miss or mistake things, and are not legal or financial advice.
+- See the version and the licences of all parts, and check for a newer version. Nearfold asks GitHub only when you press
+  the button, or at each start if you switch that on, and never downloads or installs one by itself.
 - Settings for appearance, notifications and how hard background work may run, with export and import.
 - The index stays on your computer, and can be deleted from the app.
 
 ### Not in the app yet
 
-- AI in the Linux packages.
+- AI and voice in the Linux packages.
 
 ### Known problems and limits
 

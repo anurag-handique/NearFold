@@ -1,4 +1,4 @@
-import { Bell, Bot, FolderSync, Gauge, Keyboard, Mic, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { Info, Bell, Bot, FolderSync, Gauge, Keyboard, Mic, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
@@ -8,6 +8,7 @@ import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 import { RecentPrivacy } from "../recent/RecentPrivacy";
+import { About } from "./About";
 import { AiSection } from "./AiSection";
 import { Schedule, useWatching } from "./Schedule";
 import { Shortcuts } from "./Shortcuts";
@@ -74,6 +75,7 @@ const SECTIONS: readonly Section[] = [
   },
   { id: "privacy", label: "Privacy and data", icon: Shield, body: PrivacyAndData },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard, body: Shortcuts },
+  { id: "about", label: "About", icon: Info, body: About },
 ];
 
 type SettingsProps = { section: SettingsSection; onSection(section: SettingsSection): void };

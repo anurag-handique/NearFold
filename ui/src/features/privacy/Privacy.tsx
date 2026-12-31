@@ -13,6 +13,7 @@ export function Privacy() {
   const { roots, revision, texts, meaning, ai } = useAppState();
   const skipSystem = useSetting("scan.skipSystem").value === "on";
   const remembers = useSetting("privacy.rememberOpened").value === "on";
+  const asks = useSetting("privacy.updateCheck").value === "on";
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -60,11 +61,10 @@ export function Privacy() {
             <Panel title="Network">
               <Line
                 title={`${PRODUCT_NAME} features that use the network`}
-                detail="No account, tracking or update check in this version"
+                detail="No account and no tracking"
               >
                 <strong>
-                  {[...status.networkFeatures, ...(ai ? ["Model download, only when you press Download"] : [])].join(", ") ||
-                    "None"}
+                  {[...status.networkFeatures, asks ? "Update check at each start" : "Update check, only when you press Check now", ...(ai ? ["Model download, only when you press Download"] : [])].join(". ")}
                 </strong>
               </Line>
               {ai && (

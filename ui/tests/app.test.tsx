@@ -109,7 +109,7 @@ test("every screen passes the accessibility checks", async () => {
     if (name === "Files") await screen.findByRole("grid");
     await expectAccessible();
   }
-  for (const name of ["Appearance", "Search", "Folders and scans", "Privacy and data", "Shortcuts"]) {
+  for (const name of ["Appearance", "Search", "Folders and scans", "Privacy and data", "Shortcuts", "About"]) {
     await user.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name }));
     await expectAccessible();
   }
@@ -815,7 +815,7 @@ test("settings the core does not support are not shown", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS], settings }));
   await user.keyboard("{Control>},{/Control}");
   const sections = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("button");
-  expect(sections.map((each) => each.textContent)).toEqual(["Folders and scans", "Privacy and data", "Shortcuts"]);
+  expect(sections.map((each) => each.textContent)).toEqual(["Folders and scans", "Privacy and data", "Shortcuts", "About"]);
   expect(screen.queryByText("Check for changes when Nearfold opens")).toBeNull();
   // A shortcut for an unsupported setting still works until the window closes.
   await user.keyboard("{Control>}b{/Control}{Control>}b{/Control}{Control>}b{/Control}");

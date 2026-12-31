@@ -50,6 +50,8 @@ const SCHEDULE_BATTERY: &str = "scan.scheduleBattery";
 pub const REMEMBER_OPENED: &str = "privacy.rememberOpened";
 /// Whether it is remembered where files were before they moved or went away.
 pub const REMEMBER_MOVED: &str = "privacy.rememberMoved";
+/// Whether GitHub is asked for a newer version each time the app starts.
+const UPDATE_CHECK: &str = "privacy.updateCheck";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
 pub const NOTIFY_PROBLEMS: &str = "notify.problems";
 pub const NOTIFY_NAMES: &str = "notify.showNames";
@@ -103,6 +105,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (REDACT_LOGS, ON),
     (REMEMBER_OPENED, ON),
     (REMEMBER_MOVED, ON),
+    (UPDATE_CHECK, OFF),
     (MODE, &["balanced", "eco", "performance"]),
     (ECO_ON_BATTERY, ON),
     #[cfg(windows)]
@@ -139,6 +142,7 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
             PHOTOS,
             REMEMBER_OPENED,
             REMEMBER_MOVED,
+            UPDATE_CHECK,
         ]
         .contains(&key)
             && value == "on"

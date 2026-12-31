@@ -160,6 +160,10 @@ fn main() {
         "transcribe_file",
         "get_transcribing",
         "cancel_transcript",
+        "get_about",
+        "read_licences",
+        "check_for_update",
+        "open_releases",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

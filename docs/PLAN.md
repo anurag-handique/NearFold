@@ -1,13 +1,14 @@
 # Nearfold: technical plan
 
-Status, 31 December 2026:
+Status, 1 January 2027:
 
 - **Stages 0, 1a, 1b and 1c** are built and tested on Windows. Open: the present
   installers on a real PC, each screen's states with real conditions, and a rule on GitHub that stops a merge when a check
   fails.
 - **Stage 2** is built. Text inside documents is read, searched and shown, and what is inside a ZIP file can be
   listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
-  (DOC-05). Documents inside ZIP files are read, except PDFs.
+  (DOC-05). Documents inside ZIP files are read, PDFs too. RAR files are
+  listed only.
 - **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). Models can be
   added, search by meaning works, and questions about documents are answered with checked sources. All of it is off
   until the person switches it on and adds a model file. It was tried with the real models on Linux, not on Windows yet.
@@ -20,7 +21,9 @@ Status, 31 December 2026:
   the app, but nobody has tried them by hand on Windows.
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Scheduled scans, storage history, names and links, a timeline, reminders and checks are in the app, but nobody has tried them
-  by hand on Windows. Rules and watched folders are in the app, and wait for a try on Windows.
+  by hand on Windows. Rules, watched folders, the graph, code search, the encrypted vault with a lock
+  screen, voice, transcripts, licences and an update check are in the app too, and wait for the same. The vault needs an
+  outside review before a release (D-17). Signing waits for a certificate (D-28).
 
 [FEATURES.md](FEATURES.md) shows what has been proven, and [untested/](untested/README.md) what nobody has tried by hand yet.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:

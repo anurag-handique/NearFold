@@ -71,3 +71,7 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
+
+.transcribing .progress {
+  flex: 1 0 100%;
+}

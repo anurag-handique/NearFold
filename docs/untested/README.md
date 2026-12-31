@@ -30,9 +30,9 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Versions](08-versions.md) | 2 |
 | [Names, dates and links](09-names-dates-links.md) | 7 |
 | [AI on Windows](10-ai.md) | 4 |
-| [Installer](11-installer.md) | 6 |
+| [Installer](11-installer.md) | 8 |
 | [Organiser](12-organiser.md) | 1 |
-| [Linux](13-linux.md) | 1 |
+| [Linux](13-linux.md) | 2 |
 | [Details pane](14-details-pane.md) | 1 |
 | [Watched folders and former places](15-watched-folders.md) | 6 |
 | [File rules](16-file-rules.md) | 6 |
