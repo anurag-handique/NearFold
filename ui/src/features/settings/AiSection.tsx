@@ -4,6 +4,7 @@ import type { AiModel } from "../../bridge/types";
 import { Button, Line, Panel, Progress, Status, Switch } from "../../shared/controls";
 import { formatCount, formatNumber, formatSize } from "../../shared/format";
 import { SETTINGS } from "../../shared/settings";
+import { Preferences } from "./Preferences";
 import { SettingLine } from "./Settings";
 
 /** Everything here is off until the person switches it on and gets a model file. */
@@ -58,6 +59,12 @@ export function AiSection() {
               {answers.length === 0 && <Line title="A model for answers is missing" detail="Download one below" />}
               {answers.length > 1 && <SettingLine setting="assistant.model" control="select" />}
               <SettingLine setting="assistant.style" control="segments" />
+              <Preferences />
+              <SettingLine
+                setting="assistant.suggestChanges"
+                detail="From the text of a document. Nothing is renamed or moved before you approve it."
+                control="segments"
+              />
               {answers.length > 0 && (
                 <Line title="Ready">
                   <Button look="link" onClick={() => go("ask")}>

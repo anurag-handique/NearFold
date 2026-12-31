@@ -119,17 +119,23 @@ pub fn loose_folders(index: &Connection) -> Result<Vec<LooseFolder>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Looks at the index and the disk and says what would move where. Changes nothing.
-pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
-    if by == SortBy::Rules {
-        return Err(Error::invalid("Choose how to sort the files."));
-    }
-    let (root, volume, relative): (String, Option<String>, String) = index
+/// A folder that was looked at just now.
+pub struct Place {
+    pub root_id: i64,
+    pub root: String,
+    pub volume: Option<String>,
+    /// Inside the approved folder, with '/' between names.
+    pub relative: String,
+    pub at: PathBuf,
+}
+
+pub fn folder(index: &Connection, id: i64) -> Result<Place> {
+    let (root_id, root, volume, relative): (i64, String, Option<String>, String) = index
         .query_row(
-            "SELECT r.path, r.volume_id, d.rel_path FROM directories d
+            "SELECT r.id, r.path, r.volume_id, d.rel_path FROM directories d
              JOIN scan_roots r ON r.id = d.root_id WHERE d.id = ?1 AND d.rel_raw IS NULL",
-            [folder],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()?
         .ok_or_else(|| {
@@ -144,6 +150,32 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
     if !same(&found, &at) {
         return Err(gone());
     }
+    Ok(Place {
+        root_id,
+        root,
+        volume,
+        relative,
+        at,
+    })
+}
+
+/// Programs, shortcuts, code and unknown types stay where they are, with the name they have.
+pub fn may_move(extension: &str) -> bool {
+    home(extension).is_some()
+}
+
+/// Looks at the index and the disk and says what would move where. Changes nothing.
+pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
+    if matches!(by, SortBy::Rules | SortBy::Suggested) {
+        return Err(Error::invalid("Choose how to sort the files."));
+    }
+    let Place {
+        root,
+        volume,
+        relative,
+        at,
+        ..
+    } = self::folder(index, folder)?;
     let around = names_around(&at);
     // Names are compared with everything that is there, not only with what the index lists.
     let mut taken: HashMap<String, HashSet<String>> = HashMap::new();
@@ -165,7 +197,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
             SortBy::Type => home(&extension).map(str::to_owned),
             // Only files that have a home, here too: a program must not lose the files beside it.
             SortBy::Month => home(&extension).and(row.get::<_, Option<String>>(6)?),
-            SortBy::Rules => None,
+            SortBy::Rules | SortBy::Suggested => None,
         };
         let Some(to) = to else { continue };
         // The names of Office's lock files.
@@ -233,7 +265,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
 }
 
 /// Every name in a folder that may not exist yet.
-fn names_in(folder: &Path) -> Result<HashSet<String>> {
+pub fn names_in(folder: &Path) -> Result<HashSet<String>> {
     match platform::inspect(folder) {
         Ok(found) if found.kind == Kind::Folder && same(&found.path, folder) => {}
         Ok(_) => {
@@ -254,7 +286,7 @@ fn names_in(folder: &Path) -> Result<HashSet<String>> {
 }
 
 /// "a.txt", "a (2).txt", "a (3).txt".
-fn next_name(name: &str, last: &str) -> String {
+pub fn next_name(name: &str, last: &str) -> String {
     let (stem, extension) = match name.rfind('.') {
         Some(dot) if dot > 0 => name.split_at(dot),
         _ => (name, ""),

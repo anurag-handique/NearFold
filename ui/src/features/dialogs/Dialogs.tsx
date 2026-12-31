@@ -5,6 +5,8 @@ import { Button, Line, Panel, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { formatCount, formatSize } from "../../shared/format";
 import { settingText } from "../../shared/settings";
+import { Suggest } from "../ask/Suggest";
+import { SummaryDialog } from "../ask/Summary";
 import { Grouping } from "../collections/Grouping";
 import { Extract } from "../documents/Extract";
 import { Facts } from "../knowledge/Facts";
@@ -60,6 +62,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <Tables file={dialog.file} onClose={close} />;
     case "facts":
       return <Facts file={dialog.file} onClose={close} />;
+    case "suggest":
+      return <Suggest file={dialog.file} onClose={close} />;
+    case "summary":
+      return <SummaryDialog file={dialog.file} onClose={close} />;
     case "extract":
       return <Extract plan={dialog.plan} onClose={close} />;
   }

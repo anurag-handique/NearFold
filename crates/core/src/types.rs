@@ -730,6 +730,25 @@ pub struct WindowPlace {
     pub maximized: bool,
 }
 
+/// A folder that a rule can name: the number of its approved folder and the path inside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RulePlace {
+    pub root: i64,
+    pub name: String,
+    pub path: String,
+}
+
+/// A rule that a model wrote from the person's words, to look at and edit. It is not kept.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelRule {
+    pub choices: RuleChoices,
+    /// Made from the rule itself.
+    pub text: String,
+    /// What in the rule the person did not ask for, or asked for in vain.
+    pub doubts: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SortBy {
@@ -739,6 +758,8 @@ pub enum SortBy {
     Month,
     /// As the person's own rules suggest.
     Rules,
+    /// As an AI model suggested, or as the person asked it to.
+    Suggested,
 }
 
 impl SortBy {
@@ -747,6 +768,7 @@ impl SortBy {
             Self::Type => "type",
             Self::Month => "month",
             Self::Rules => "rules",
+            Self::Suggested => "suggested",
         }
     }
 
@@ -754,6 +776,7 @@ impl SortBy {
         match text {
             "month" => Self::Month,
             "rules" => Self::Rules,
+            "suggested" => Self::Suggested,
             _ => Self::Type,
         }
     }

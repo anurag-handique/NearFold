@@ -5,6 +5,8 @@ import { Button, Progress, Select } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { formatCount } from "../../shared/format";
 import { MB } from "../files/query";
+import { useAssistant, useWork } from "../ask/use-work";
+import { Working } from "../ask/Working";
 import { moveReason } from "./words";
 
 /** Tries a rule on the files that are there now. Leaving the screen stops it. */
@@ -93,24 +95,29 @@ function size(text: string): number | null | undefined {
 
 const shown = (bytes: number | null | undefined) => (bytes === null || bytes === undefined ? "" : String(Number((bytes / MB).toFixed(6))));
 
+/** What the form shows for a rule, or for a new one. */
+const fieldsOf = (before: RuleChoices | undefined) => ({
+  name: before?.name ?? "",
+  folder: String(before?.folder ?? 0),
+  below: before?.below ?? false,
+  when: before?.changed ? "changed" : "new",
+  types: before?.types.join(", ") ?? "",
+  nameWords: before?.nameWords.join(", ") ?? "",
+  textWords: before?.textWords.join(", ") ?? "",
+  larger: shown(before?.largerThan),
+  smaller: shown(before?.smallerThan),
+  action: before?.action.kind ?? "move",
+  to: before?.action.kind === "move" ? before.action.to : "",
+  newName: before?.action.kind === "rename" ? before.action.name : "{year}-{month} {name}",
+});
+
 export function RuleForm({ rule, onClose }: { rule: FileRule | null; onClose(): void }) {
   const { store } = useApp();
   const before = rule?.choices;
   const [folders, setFolders] = useState<RuleFolder[]>([]);
-  const [fields, setFields] = useState(() => ({
-    name: before?.name ?? "",
-    folder: String(before?.folder ?? 0),
-    below: before?.below ?? false,
-    when: before?.changed ? "changed" : "new",
-    types: before?.types.join(", ") ?? "",
-    nameWords: before?.nameWords.join(", ") ?? "",
-    textWords: before?.textWords.join(", ") ?? "",
-    larger: shown(before?.largerThan),
-    smaller: shown(before?.smallerThan),
-    action: before?.action.kind ?? "move",
-    to: before?.action.kind === "move" ? before.action.to : "",
-    newName: before?.action.kind === "rename" ? before.action.name : "{year}-{month} {name}",
-  }));
+  const { helps } = useAssistant();
+  const [doubts, setDoubts] = useState<readonly string[]>([]);
+  const [fields, setFields] = useState(() => fieldsOf(before));
   const { preview, problem, busy, show, clear } = usePreview();
   const [wrong, setWrong] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -173,6 +180,22 @@ export function RuleForm({ rule, onClose }: { rule: FileRule | null; onClose(): 
 
   return (
     <Dialog wide title={rule ? `Edit ${rule.choices.name}` : "New rule"} onClose={onClose}>
+      {helps && !rule && (
+        <InWords
+          onRule={(written, found) => {
+            setFields(fieldsOf(written));
+            setDoubts(found);
+            clear();
+          }}
+        />
+      )}
+      {doubts.length > 0 && (
+        <ul className="band">
+          {doubts.map((doubt) => (
+            <li key={doubt}>{doubt}</li>
+          ))}
+        </ul>
+      )}
       <form onSubmit={(event) => void onSubmit(event)}>
         <div className="fields rule-fields">
           <label>
@@ -248,5 +271,35 @@ export function RuleForm({ rule, onClose }: { rule: FileRule | null; onClose(): 
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** The model fills in the form and nothing else. The person checks, previews and saves it. */
+function InWords({ onRule }: { onRule(choices: RuleChoices, doubts: string[]): void }) {
+  const [text, setText] = useState("");
+  const { work, problem, busy, start, drop } = useWork();
+  const [used, setUsed] = useState(0);
+  const result = work?.result;
+  if (work && result?.kind === "rule" && used !== work.id) {
+    setUsed(work.id);
+    onRule(result.rule.choices, result.rule.doubts);
+  }
+  return (
+    <div className="rule-words">
+      <div className="rule-form">
+        <input
+          aria-label="The rule in your own words"
+          placeholder="In your own words, such as: put new PDF invoices in Invoices"
+          maxLength={1000}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button disabled={busy || text.trim() === ""} onClick={() => void start({ kind: "rule", text })}>
+          Fill in the form
+        </Button>
+      </div>
+      <Working work={work} problem={problem} onStop={drop} />
+      {result?.kind === "rule" && <p className="small muted">Filled in by a model on this PC. Check every field: it can be wrong.</p>}
+    </div>
   );
 }

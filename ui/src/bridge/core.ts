@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AiStatus,
+  AiTask,
+  AiWork,
   AppError,
   ArchivePage,
   AutomaticStatus,
@@ -153,9 +155,17 @@ export type Core = DocumentsCore & {
   /** Places in documents that are close in meaning, the closest first. */
   searchMeaning(query: SearchQuery): Promise<Page<ContentHit>>;
   /** Starts on a question and forgets the one before. `getQuestion` has the answer later. */
-  askQuestion(question: string): Promise<Question>;
+  /** In one approved folder, or in all of them. */
+  askQuestion(question: string, rootId: number | null): Promise<Question>;
   getQuestion(): Promise<Question | null>;
   dropQuestion(): Promise<void>;
+  /** Starts and forgets the work before. `getAiWork` has the result later. */
+  startAiWork(task: AiTask): Promise<AiWork>;
+  getAiWork(): Promise<AiWork | null>;
+  dropAiWork(): Promise<void>;
+  renameSuggestedFolder(workId: number, folder: number, name: string): Promise<AiWork>;
+  /** The plan for a new name, approved with `approveMoves`. */
+  planRename(fileId: number, name: string): Promise<MovePlan>;
   getSpaceMap(level: SpaceLevel): Promise<SpaceMap>;
   getStorageHistory(): Promise<StorageHistory>;
   /** Deletes the measurements, never a file of the person's. */
@@ -269,9 +279,14 @@ export const tauriCore: Core = {
   getMeaningSummary: () => invoke("get_meaning_summary"),
   prepareMeaning: () => invoke("prepare_meaning"),
   searchMeaning: (query) => invoke("search_meaning", { query }),
-  askQuestion: (question) => invoke("ask_question", { question }),
+  askQuestion: (question, rootId) => invoke("ask_question", { question, rootId }),
   getQuestion: () => invoke("get_question"),
   dropQuestion: () => invoke("drop_question"),
+  startAiWork: (task) => invoke("start_ai_work", { task }),
+  getAiWork: () => invoke("get_ai_work"),
+  dropAiWork: () => invoke("drop_ai_work"),
+  renameSuggestedFolder: (workId, folder, name) => invoke("rename_suggested_folder", { workId, folder, name }),
+  planRename: (fileId, name) => invoke("plan_rename", { fileId, name }),
   getSpaceMap: (level) => invoke("get_space_map", { level }),
   getStorageHistory: () => invoke("get_storage_history"),
   deleteStorageHistory: () => invoke("delete_storage_history", { confirm: true }),

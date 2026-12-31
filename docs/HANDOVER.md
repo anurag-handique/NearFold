@@ -22,13 +22,15 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   files only.
 - Watched folders, "Where did my file go?" and file rules, from `watch` and `rules`, joined in `crates/core/src/automatic.rs`,
   `recent.rs` and `file_rules.rs`. Checked on Linux with made-up files only.
-- Parts that nothing in the app uses yet: `code-map` and `suggest`, both in `crates/`, and in `assistant`
-  the summaries and the list of actions. Their READMEs say how to connect them.
+- Suggested names, tags and folders, summaries, requests and rules in the person's own words, from `suggest`, `assistant` and
+  `rules`, joined in `src-tauri/src/ai/work.rs` and `crates/core/src/assist.rs`. Checked on Linux with made-up model answers
+  only. **No real model has done any of these yet.**
+- A part that nothing in the app uses yet: `code-map`, in `crates/`.
 
 ## Next: try AI on Windows, then connect the other parts
 
 1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
-   never paths. When summaries (AI-05) are connected, add them to the report dialog with their sources.
+   never paths. Summaries (AI-05) are not in the report dialog yet.
 2. The index is at version 14. A change to it needs a new migration in `crates/core/migrations`. Never change a migration
    that is in `main`.
 3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.

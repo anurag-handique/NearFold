@@ -11,8 +11,8 @@ Status, 31 December 2026:
 - **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). Models can be
   added, search by meaning works, and questions about documents are answered with checked sources. All of it is off
   until the person switches it on and adds a model file. It was tried with the real models on Linux, not on Windows yet.
-  Names, dates and amounts are found in documents with fixed rules, without a model. Summaries and suggestions are separate
-  parts that the app does not use yet.
+  Names, dates and amounts are found in documents with fixed rules, without a model. Summaries, suggestions
+  and requests in own words are in the app, but no real model has been tried with them.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is switched
   on: it moves the files of one folder after approval, on one drive, and can undo it. Tables, reading
@@ -112,7 +112,8 @@ filepilot/
     storage-insights/ export/ reports/         space map, storage history, suggestions, saved copies
     schedule/ recent/          when a scan is due, and what is recent
     tables/ zip-read/ versions/ fields/ knowledge/   tables, ZIP files, versions, names and dates
-    code-map/ suggest/                               built, not used by the app yet
+    suggest/                                         names, tags and folders that a model suggests
+    code-map/                                        built, not used by the app yet
     rules/ watch/                                    file rules, and folders that are watched
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json

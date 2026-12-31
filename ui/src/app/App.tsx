@@ -63,7 +63,7 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -80,7 +80,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -144,6 +144,10 @@ function Ready({ store }: { store: Store }) {
       openActivity: (next) => {
         setActivityView(next);
         go("activity");
+      },
+      openSearch: (next) => {
+        setSearch({ ...NEW_SEARCH, ...next });
+        go("files");
       },
       showDialog,
     };

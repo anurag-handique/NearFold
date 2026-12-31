@@ -9,6 +9,8 @@ import { formatCount, formatNumber } from "../../shared/format";
 import { lastPart } from "../../shared/paths";
 import { useAnswer } from "../use-answer";
 import { useChanges } from "./use-changes";
+import { useAssistant } from "../ask/use-work";
+import { Folders } from "./Folders";
 import { Rules } from "./Rules";
 import { SORTED, inStyle, moveReason } from "./words";
 
@@ -19,21 +21,22 @@ const CHOICES = [
   ["month", "By month"],
 ] as const;
 
-const VIEWS = [
-  ["sort", "Sort a folder"],
-  ["rules", "Rules"],
-] as const;
+const SORT = ["sort", "Sort a folder"] as const;
+const SUGGEST = ["suggest", "Suggest folders"] as const;
+const RULES = ["rules", "Rules"] as const;
 
 /** Moves files after the person approved each one: one folder at a time, or as their rules suggest. */
 export function Organise() {
   const [view, setView] = useState("sort");
+  const { suggests } = useAssistant();
   const head = (
     <div className="spread storage-head">
       <h1>Organise</h1>
-      <Segments label="What to organise" value={view} choices={VIEWS} onChange={setView} />
+      <Segments label="What to organise" value={view} choices={suggests ? [SORT, SUGGEST, RULES] : [SORT, RULES]} onChange={setView} />
     </div>
   );
-  return view === "sort" ? <Sort head={head} /> : <Rules head={head} />;
+  if (view === "suggest" && suggests) return <Folders head={head} />;
+  return view !== "rules" ? <Sort head={head} /> : <Rules head={head} />;
 }
 
 /** Sorts the files of one folder into folders below it. Nothing moves before the person approves it. */
@@ -134,6 +137,8 @@ type PreviewProps = {
   /** Above the table, such as what the rules found. */
   title?: string;
   note?(item: PlanItem): string;
+  /** Above the table. */
+  before?: ReactNode;
   /** Below the table. */
   extra?: ReactNode;
   plan: MovePlan;
@@ -141,7 +146,7 @@ type PreviewProps = {
   onApprove(numbers: number[]): Promise<boolean>;
 };
 
-export function Preview({ plan, title, note, extra, onCancel, onApprove }: PreviewProps) {
+export function Preview({ plan, title, note, before, extra, onCancel, onApprove }: PreviewProps) {
   const possible = plan.items.filter((item) => item.problem === null);
   const plain = possible.filter((item) => !item.renamed);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(() => new Set(plain.map((item) => item.number)));
@@ -172,6 +177,7 @@ export function Preview({ plan, title, note, extra, onCancel, onApprove }: Previ
     <div className="page">
       <h1>{title ?? `Organise ${name}`}</h1>
       <p className="muted">Nothing has moved yet. Check each change, then approve.</p>
+      {before}
       <table className="skipped plan">
         <thead>
           <tr>
