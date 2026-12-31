@@ -116,7 +116,7 @@ export function Privacy() {
                 detail={
                   status.encrypted
                     ? "The index can’t be read without the key"
-                    : "People with access to your Windows account can read the index"
+                    : "People with access to your user account can read the index"
                 }
               >
                 <strong>{status.encrypted ? "On" : "Off"}</strong>

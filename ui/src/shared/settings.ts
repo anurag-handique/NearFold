@@ -34,7 +34,7 @@ export const SETTINGS = {
     title: "Dates and sizes",
     fallback: "system",
     choices: [
-      ["system", "Same as Windows"],
+      ["system", "Same as the system"],
       ["fixed", "Fixed formats"],
     ],
   },
@@ -42,7 +42,7 @@ export const SETTINGS = {
     title: "Theme",
     fallback: "system",
     choices: [
-      ["system", "Match Windows"],
+      ["system", "Match the system"],
       ["light", "Light"],
       ["dark", "Dark"],
     ],
@@ -88,7 +88,7 @@ export const SETTINGS = {
     title: "Reduce motion",
     fallback: "system",
     choices: [
-      ["system", "Same as Windows"],
+      ["system", "Same as the system"],
       ["on", "On"],
     ],
   },

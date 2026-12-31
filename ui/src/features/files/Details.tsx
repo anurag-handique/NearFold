@@ -89,7 +89,7 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       {texts && readable && !details?.archive && <Button onClick={() => showDialog({ name: "facts", file })}>Names and dates</Button>}
       {details?.tables && readable && <Button onClick={() => showDialog({ name: "tables", file })}>Show tables</Button>}
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
-      {file.missing && <p className="small muted">Its drive is not connected, so it can’t be opened.</p>}
+      {file.missing && <p className="small muted">Its folder is not connected or can’t be read, so it can’t be opened.</p>}
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}
       <dl>
         <dt>Type</dt>

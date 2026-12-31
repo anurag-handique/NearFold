@@ -12,7 +12,7 @@ function useMedia(query: string): boolean {
   );
 }
 
-/** The theme in use, after "Match Windows" has been worked out. */
+/** The theme in use, after "Match the system" has been worked out. */
 export function useTheme(): "light" | "dark" {
   const { value } = useSetting("appearance.theme");
   const dark = useMedia("(prefers-color-scheme: dark)");

@@ -71,6 +71,9 @@ AppImage (78.8 MiB) opened in extract-and-run mode, because the container has no
 The packages also hold `nearfold-extract-worker` and `nearfold-extract-pdf`, which read documents. The tests above
 were made before they were added.
 
+Tried again on 31 December 2026, in the same kind of container, with the reading programs inside: see
+[untested/13-linux.md](untested/13-linux.md).
+
 **Open before anyone gets the AppImage (REL-04).** It carries WebKitGTK, GTK and other system libraries, several
 under the LGPL. `THIRD-PARTY-NOTICES.txt` lists only our own packages, so the notices for those libraries and the
 offer of their source are missing. The DEB does not carry them.

@@ -13,7 +13,7 @@ use crate::log::{Event, Log};
 use crate::platform::{self, Name};
 use crate::policy::{self, Policy};
 use crate::types::Hold;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -302,6 +302,19 @@ fn record_end(scan: &Scan, state: &str, available: bool) -> Result<()> {
     Ok(())
 }
 
+/// A folder can be there and still give nothing back: no permission, or a network share that stopped
+/// answering. A scan of it must not end as if the folder were simply empty.
+fn check_listing(root: &Path) -> std::result::Result<(), &'static str> {
+    let first = std::fs::read_dir(root).and_then(|mut entries| entries.next().transpose());
+    match first {
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+            Err("permission_denied")
+        }
+        Err(_) => Err("root_unavailable"),
+    }
+}
+
 fn scan_root(scan: &Scan) -> Result<Outcome> {
     let mut writer = writer::Writer::new(scan)?;
     let unavailable = |writer: &mut writer::Writer<'_>, reason| {
@@ -310,7 +323,11 @@ fn scan_root(scan: &Scan) -> Result<Outcome> {
         writer.commit()?;
         Ok(Outcome::RootUnavailable)
     };
-    let root = match policy::check_root(&scan.root_path, scan.volume.as_deref()) {
+    let readable = || {
+        policy::check_root(&scan.root_path, scan.volume.as_deref())
+            .and_then(|root| check_listing(&root).map(|()| root))
+    };
+    let root = match readable() {
         Ok(root) => root,
         Err(reason) => return unavailable(&mut writer, reason),
     };
@@ -337,8 +354,8 @@ fn scan_root(scan: &Scan) -> Result<Outcome> {
         return Ok(Outcome::Stopped);
     }
     // A drive removed during the scan makes its folders look empty or gone. Believe the scan only
-    // if the root is still the same one now.
-    if let Err(reason) = policy::check_root(&scan.root_path, scan.volume.as_deref()) {
+    // if the root is still the same one now, and can still be listed.
+    if let Err(reason) = readable() {
         return unavailable(&mut writer, reason);
     }
     writer.finish()?;

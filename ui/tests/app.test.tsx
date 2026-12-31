@@ -366,7 +366,7 @@ test("skipped items have a plain reason and something to do", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet }));
   await user.click(rail().getByRole("button", { name: "Activity" }));
   const row = (await screen.findByText("Tax-2023")).closest("tr");
-  expect(row?.textContent).toBe("Tax-2023Windows denied accessCheck the folder permissions");
+  expect(row?.textContent).toBe("Tax-2023Access was deniedCheck the folder permissions");
 });
 
 test("Alerts lists what needs the person, with the one thing that helps", async () => {
@@ -764,7 +764,7 @@ test("settings are exported, imported after a look, and reset", async () => {
   };
   await user.click(button("Import settings"));
   const dialog = within(await screen.findByRole("dialog", { name: "Import these settings?" }));
-  dialog.getByText("Match Windows now, then Dark");
+  dialog.getByText("Match the system now, then Dark");
   dialog.getByText("*.bak");
   expect(core.settings["appearance.theme"]).toBe("system");
   await expectAccessible();

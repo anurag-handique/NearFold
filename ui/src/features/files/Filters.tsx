@@ -101,7 +101,7 @@ export function Filters({ search, onChange }: FiltersProps) {
         groups={[
           [{ label: "All folders", checked: !root, onSelect: () => onChange({ rootId: null }) }],
           roots.map(({ id, displayPath, status }) => ({
-            label: status === "unavailable" ? `${displayPath} (not connected)` : displayPath,
+            label: status === "unavailable" ? `${displayPath} (unavailable)` : displayPath,
             checked: id === search.rootId,
             onSelect: () => onChange({ rootId: id }),
           })),
