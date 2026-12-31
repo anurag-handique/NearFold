@@ -835,6 +835,24 @@ mod tests {
             .knowledge_entity("organisation", &organisations.items[0].key)
             .unwrap();
         assert!(named[0].line.contains("Northwind"));
+        let middle = nearfold_core::GraphPoint::Name {
+            of: "organisation".into(),
+            key: organisations.items[0].key.clone(),
+        };
+        let graph = engine.knowledge_graph(&middle).unwrap();
+        assert_eq!(graph.nodes[0].step, 0);
+        assert_eq!(
+            (graph.nodes[1].label.as_str(), graph.nodes[1].step),
+            ("rental agreement.txt", 1)
+        );
+        assert!(graph.nodes[2..].iter().all(|node| node.step == 2) && graph.nodes.len() > 3);
+        let why = graph.edges[0].evidence.as_ref().unwrap();
+        assert!(why.line.contains("Northwind"));
+        for edge in &graph.edges {
+            assert!(edge.evidence.is_some() && edge.one < graph.nodes.len());
+        }
+        let gone = nearfold_core::GraphPoint::File { file_id: 999_999 };
+        assert!(engine.knowledge_graph(&gone).unwrap().nodes.is_empty());
         let timeline = engine.knowledge_timeline(false).unwrap();
         assert!(timeline.events.iter().any(|one| one.day == "2026-01-02"));
         let unclear = &timeline.open[0];

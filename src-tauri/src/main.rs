@@ -127,6 +127,7 @@ fn main() {
             commands::documents::code_configs,
             commands::documents::search_code,
             commands::documents::knowledge_entities,
+            commands::documents::knowledge_graph,
             commands::documents::knowledge_entity,
             commands::documents::knowledge_timeline,
             commands::documents::knowledge_deadlines,
@@ -278,7 +279,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 126);
+        assert_eq!(permissions.len(), 127);
         assert!(capability.get("remote").is_none());
     }
 

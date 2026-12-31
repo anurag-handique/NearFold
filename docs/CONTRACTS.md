@@ -79,6 +79,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `ask_question` | `question`, `rootId?` | `Question` | In one approved folder, or in all. Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
 | `get_question` | none | `Question` or `null` | The last question and how far it is. An answer is in it only after `answer-check` supported every statement |
 | `drop_question` | none | nothing | Stops the work on it and forgets it |
+| `knowledge_graph` | `middle: GraphPoint` | `GraphView` | What is around a file, name, date, tag or collection, in two steps and at most 18 boxes. Every connection has its line, or is a tag or collection. Empty when the middle is gone |
 | `code_map` | none | `CodeMap` | Projects in the approved folders, from names in the index |
 | `code_configs` | `project?` | `ConfigFile[]` | Settings files of one project, by its folder, or of all. At most 500 |
 | `search_code` | `text`, `what`, `project?`, `cursor?` | `Page<CodeHit>` | Definitions or comments, 50 at a time |

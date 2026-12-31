@@ -109,6 +109,7 @@ fn main() {
         "code_configs",
         "search_code",
         "knowledge_entities",
+        "knowledge_graph",
         "knowledge_entity",
         "knowledge_timeline",
         "knowledge_deadlines",

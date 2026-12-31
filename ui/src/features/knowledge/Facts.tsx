@@ -1,7 +1,9 @@
 import { useCallback } from "react";
+import { useApp } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { FactValue } from "../../bridge/documents";
 import type { FileRow } from "../../bridge/types";
+import { Button } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { useAnswer } from "../use-answer";
 import { dayText, Source } from "./shared";
@@ -9,6 +11,7 @@ import "./knowledge.css";
 
 /** The dates, amounts and organisations of one document, each with its line, and related files. */
 export function Facts({ file, onClose }: { file: FileRow; onClose(): void }) {
+  const { openGraph } = useApp();
   const ask = useCallback((core: Core) => core.getFileFacts(file.id), [file.id]);
   const { answer, problem } = useAnswer(ask);
   const empty = answer && answer.dates.length + answer.amounts.length + answer.organisations.length + answer.related.length === 0;
@@ -20,6 +23,11 @@ export function Facts({ file, onClose }: { file: FileRow; onClose(): void }) {
         {empty && <p>None found. Only documents whose text Nearfold has read are looked at.</p>}
         {answer && (
           <>
+            {!empty && (
+              <Button small onClick={() => openGraph({ kind: "file", fileId: file.id })}>
+                Show in the graph
+              </Button>
+            )}
             <Values title="Dates" values={answer.dates} show={dayText} />
             <Values title="Amounts" values={answer.amounts} />
             <Values title="Organisations" values={answer.organisations} />

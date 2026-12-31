@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
-// documents whose text can be searched, ?ai for AI models and a question, ?storage for a storage history and suggestions, or ?library for tags, collections, saved searches and similar files.
+// documents whose text can be searched, ?ai for AI models and a question, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -40,6 +40,30 @@ if (options.has("ai")) {
           statements: [{ text: "The invoice must be paid within thirty days.", sources: [1] }],
           sources: [{ number: 1, passageId: 1, file, place, quote: "Payment is due within thirty days of the date above." }],
         };
+  }
+}
+if (options.has("graph")) {
+  core.write("notes.md", "Rent for Harbour Print is due on 5 March 2099.");
+  const [file, ...more] = core.files.slice(0, 9);
+  if (file) {
+    const evidence = { file, line: "Rent for Harbour Print is due on 5 March 2099." };
+    const middle = { kind: "name", of: "organisation", key: "harbour print" } as const;
+    core.entities = { items: [{ key: middle.key, name: "Harbour Print", sure: true, files: 9 }], total: 1, cut: false };
+    const nodes = [file, ...more].map(({ id, name }) => ({ point: { kind: "file", fileId: id } as const, label: name, step: 1 }));
+    const dates = nodes.map(({ point }, at) => ({ point: { ...point, kind: "date", key: "1" } as const, label: `2026-0${at + 1}-05 due`, step: 2 }));
+    core.graphs = [
+      {
+        nodes: [{ point: middle, label: "Harbour Print", step: 0 }, ...nodes, ...dates],
+        edges: nodes.flatMap((_, at) => [
+          { one: 0, other: at + 1, evidence, sure: true },
+          { one: at + 1, other: at + 1 + nodes.length, evidence, sure: false },
+        ]),
+        cut: true,
+      },
+    ];
+    const project = { folderId: 1, name: "lamp", displayPath: "D:\\Documents\\lamp", madeFor: ["rust" as const], inside: null };
+    core.code = { projects: [{ ...project, files: 84, codeFiles: 61, configs: 4 }], outlined: 61, waiting: 0, cut: false };
+    core.codeHits = [{ file, what: "struct", text: "LampConfig", inside: "settings", line: 8 }];
   }
 }
 if (options.has("library")) {

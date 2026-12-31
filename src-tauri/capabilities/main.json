@@ -114,6 +114,7 @@
     "allow-code-configs",
     "allow-search-code",
     "allow-knowledge-entities",
+    "allow-knowledge-graph",
     "allow-knowledge-entity",
     "allow-knowledge-timeline",
     "allow-knowledge-deadlines",

@@ -59,7 +59,8 @@ pub use extract::{ExtractPlan, ExtractProgress, ExtractReport, SkippedItem, Unpa
 pub use index::Index;
 pub use knowledge::{
     CheckItem, CheckResult, DateRow, DeadlineRow, Deadlines, Entities, EntityRow, Evidence,
-    FactValue, FileFacts, NoticeRow, OpenDate, RelatedFile, TimelineList,
+    FactValue, FileFacts, GraphEdge, GraphNode, GraphPoint, GraphView, NoticeRow, OpenDate,
+    RelatedFile, TimelineList,
 };
 pub use meaning::{MeaningModel, TOO_LONG};
 pub use nearfold_rules::MODEL_EXAMPLE as MODEL_RULE_EXAMPLE;

@@ -1,15 +1,18 @@
 import { FileText } from "lucide-react";
 import { useState } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
+import type { GraphPoint } from "../../bridge/documents";
 import { Button, Message, Panel, Segments } from "../../shared/controls";
 import { Code } from "./Code";
 import { Checks } from "./Checks";
 import { Reminders, Timeline } from "./Dates";
+import { Graph } from "./Graph";
 import { Names } from "./Names";
 import "./knowledge.css";
 
 const VIEWS = [
   ["names", "People and organisations"],
+  ["graph", "Graph"],
   ["timeline", "Timeline"],
   ["reminders", "Reminders"],
   ["checks", "Health checks"],
@@ -19,11 +22,11 @@ const VIEWS = [
 type View = (typeof VIEWS)[number][0];
 
 /** What the documents say, always with the line it comes from. */
-export function Knowledge() {
+export function Knowledge({ middle, onMiddle }: { middle: GraphPoint | null; onMiddle(middle: GraphPoint | null): void }) {
   const { store } = useApp();
   const { texts } = useAppState();
   const on = useSetting("search.contents").value === "on";
-  const [view, setView] = useState<View>("names");
+  const [view, setView] = useState<View>(middle ? "graph" : "names");
   return (
     <div className="page knowledge">
       <div className="spread storage-head">
@@ -42,7 +45,15 @@ export function Knowledge() {
         </Panel>
       ) : (
         <>
-          {view === "names" && <Names />}
+          {view === "names" && (
+            <Names
+              onGraph={(next) => {
+                onMiddle(next);
+                setView("graph");
+              }}
+            />
+          )}
+          {view === "graph" && <Graph middle={middle} onMiddle={onMiddle} />}
           {view === "timeline" && <Timeline />}
           {view === "reminders" && <Reminders />}
           {view === "checks" && <Checks />}

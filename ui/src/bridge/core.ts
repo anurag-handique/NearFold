@@ -322,6 +322,7 @@ export const tauriCore: Core = {
   cancelExtract: () => invoke("cancel_extract"),
   getExtractProgress: () => invoke("get_extract_progress"),
   revealExtracted: () => invoke("reveal_extracted"),
+  knowledgeGraph: (middle) => invoke("knowledge_graph", { middle }),
   codeMap: () => invoke("code_map"),
   codeConfigs: (project) => invoke("code_configs", { project }),
   searchCode: (text, what, project, cursor) => invoke("search_code", { text, what, project, cursor }),

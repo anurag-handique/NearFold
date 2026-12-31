@@ -1460,6 +1460,44 @@ test("code is searched by name and comment, and a project is explained with its 
   await expectAccessible();
 });
 
+test("the graph shows why things are connected, and any box can go in the middle", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 12, settings: quiet });
+  core.write("notes.md", "Rent for Harbour Print is due on 5 March 2099.");
+  const file = core.files.find(({ name }) => name === "notes.md")!;
+  const evidence = { file, line: "Rent for Harbour Print is due on 5 March 2099." };
+  const name = { kind: "name", of: "organisation", key: "harbour print" } as const;
+  const date = { kind: "date", fileId: file.id, key: "9007199254740993" } as const;
+  core.entities = { items: [{ key: "harbour print", name: "Harbour Print", sure: true, files: 1 }], total: 1, cut: false };
+  const nodes = [
+    { point: name, label: "Harbour Print", step: 0 },
+    { point: { kind: "file", fileId: file.id } as const, label: "notes.md", step: 1 },
+    { point: date, label: "2099-03-05 due", step: 2 },
+  ];
+  const edges = [
+    { one: 0, other: 1, evidence, sure: true },
+    { one: 1, other: 2, evidence, sure: false },
+  ];
+  core.graphs = [
+    { nodes, edges, cut: true },
+    { nodes: [{ ...nodes[2]!, step: 0 }], edges: [], cut: false },
+  ];
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Knowledge" }));
+  await user.click(await screen.findByRole("radio", { name: "Graph" }));
+  await user.click((await screen.findAllByRole("button", { name: "Harbour Print" }))[0]!);
+  await screen.findByRole("heading", { name: "Why connected: Harbour Print" });
+  screen.getByText(evidence.line);
+  screen.getByText(/more than fits here/);
+  await expectAccessible();
+  await user.click(button("5 March 2099 due"));
+  screen.getByText("Not sure: the rules can mistake this.");
+  await user.click(button("Put in the middle"));
+  await waitFor(() => expect(core.middles.at(-1)).toEqual(date));
+  await user.click(await screen.findByRole("button", { name: "Start with something else" }));
+  await screen.findByRole("heading", { name: "Start with" });
+  await expectAccessible();
+});
+
 test("without its programs, nothing about AI is shown", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.write("notes.md", "Text.");

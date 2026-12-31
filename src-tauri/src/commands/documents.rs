@@ -3,8 +3,8 @@
 use super::{App, on_this_pc};
 use nearfold_core::{
     CheckItem, CheckResult, CodeHit, CodeMap, CodeSearch, ConfigFile, Deadlines, Entities,
-    Evidence, ExtractPlan, ExtractProgress, ExtractReport, FileFacts, Page, Result, SystemLauncher,
-    TableExport, TableList, TimelineList, VersionGroup,
+    Evidence, ExtractPlan, ExtractProgress, ExtractReport, FileFacts, GraphPoint, GraphView, Page,
+    Result, SystemLauncher, TableExport, TableList, TimelineList, VersionGroup,
 };
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;
@@ -118,6 +118,11 @@ pub fn search_code(
 ) -> Result<Page<CodeHit>> {
     app.engine()?
         .search_code(&text, what, project, cursor.as_deref())
+}
+
+#[command(async)]
+pub fn knowledge_graph(app: State<'_, App>, middle: GraphPoint) -> Result<GraphView> {
+    app.engine()?.knowledge_graph(&middle)
 }
 
 #[command(async)]

@@ -25,6 +25,7 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 - Suggested names, tags and folders, summaries, requests and rules in the person's own words, from `suggest`, `assistant` and
   `rules`, joined in `src-tauri/src/ai/work.rs` and `crates/core/src/assist.rs`. Checked on Linux with made-up model answers
   only. **No real model has done any of these yet.**
+- The graph of connections, from `knowledge`, in `crates/core/src/knowledge.rs` and `ui/src/features/knowledge/Graph.tsx`.
 - Code: projects, settings files, definitions and comments, from `code-map`, joined in `crates/core/src/code.rs`. Outlines are
   made at the end of the job that reads text. Checked on Linux with made-up projects only.
 
