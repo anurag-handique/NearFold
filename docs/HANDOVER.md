@@ -17,9 +17,11 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
   is in `history.db`, not in the index, so it needed no migration. PDF reports are not built.
 - Recent files and scheduled scans, from `recent` and `schedule`, joined in `crates/core/src/recent.rs` and `automatic.rs`.
   Tried on Linux with made-up files and times only: not real sleep, a clock change, a battery or Windows' idle time.
-- Parts that nothing in the app uses yet: `fields`, `code-map`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
-  `rules` and `watch`, all in `crates/`, and in `assistant` the summaries and the list of actions. Their READMEs say how
-  to connect them.
+- Tables, search inside ZIP files and extracting them, versions, and the Knowledge screen with names, dates, a timeline,
+  reminders and checks, from `tables`, `zip-read`, `versions`, `fields` and `knowledge`. Checked on Linux with made-up
+  files only.
+- Parts that nothing in the app uses yet: `code-map`, `suggest`, `rules` and `watch`, all in `crates/`, and in `assistant`
+  the summaries and the list of actions. Their READMEs say how to connect them.
 
 Watched folders, "where did my file go" and file rules were connected and tested once, then left out to come later:
 commit `55fac82` has that code. Its migration needs a new number.
@@ -28,8 +30,8 @@ commit `55fac82` has that code. Its migration needs a new number.
 
 1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
    never paths. When summaries (AI-05) are connected, add them to the report dialog with their sources.
-2. Found fields belong in the index, so that needs a migration in `crates/core/migrations`. The index is
-   at version 10. Never change a migration that is in `main`.
+2. The index is at version 13. A change to it needs a new migration in `crates/core/migrations`. Never change a migration
+   that is in `main`.
 3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.
 4. Ask the owner before any model is downloaded. No model file is on the owner's PC now.
 5. Test the limits of `llama-server` on an ordinary Windows PC: with a real model, the memory limit, a file on a
@@ -41,10 +43,6 @@ yet waits for the full time limit. While waiting for the start, a try now ends a
 the old limit. On the owner's PC the real server with a made-up tiny model then started in 0.9 seconds.
 
 ## Open branches
-
-- `claude/project-thread-amufap`: tables, ZIP search and extraction, versions, names and dates, timeline,
-  reminders and checks, connected to the app. Builds on the recent files and schedules branch. Migrations 0011
-  to 0013. Full checks passed on Linux; not tried on Windows. The GitHub workflows were not run.
 
 | Branch | What it is | State |
 |---|---|---|
