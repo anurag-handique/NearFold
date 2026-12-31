@@ -2448,12 +2448,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-rules"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nearfold-vector-search"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
  "sqlite-vec",
  "tempfile",
+]
+
+[[package]]
+name = "nearfold-watch"
+version = "0.1.0"
+dependencies = [
+ "nearfold-core",
+ "rusqlite",
+ "rustix",
+ "tempfile",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
