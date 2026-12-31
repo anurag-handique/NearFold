@@ -37,7 +37,9 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 ### Known problems and limits
 
 - **Blocks a Windows release:** Windows crash reports can hold text from a document. They are switched off for
-  the programs that read documents and for the AI programs, but this has not been shown on an ordinary PC, and the uninstaller has not
+  the programs that read documents and for the AI programs, and on one PC
+  the document readers left none when they were crashed. This has not been shown for full memory dumps, the real
+  Tesseract and the AI programs, and the uninstaller has not
   been shown to remove those settings.
 - The Windows installer is not signed. It has been installed, opened and removed on GitHub's test machine
   and on one PC.

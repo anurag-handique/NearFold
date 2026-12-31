@@ -56,8 +56,9 @@ index.
 5. Try it on a PC without WebView2.
 6. With AI: add a model, search by meaning, ask a question. Uninstall, and check that the profile is gone.
 
-**Blocks the Windows release:** it is not proven that Windows keeps no crash report of the reading and AI programs. Such
-a report can hold parts of a document or question.
+**Blocks the Windows release:** Windows crash reports can hold parts of a document or question. On the owner's PC a crash of
+the text worker, the PDF reader and a stand-in for Tesseract left none (31 December 2026, made-up text). Not tested: full
+memory dumps, the real Tesseract, and the AI programs.
 
 ## Linux
 
