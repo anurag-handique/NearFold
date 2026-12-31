@@ -59,7 +59,8 @@ npm run check
 ```
 
 This runs the format, lint, type, test, licence and advisory checks, and needs a network connection for the
-current security advisories. GitHub runs the same checks and a release build on Windows and Linux.
+current security advisories. GitHub runs the same checks on Windows and Linux, and makes the
+release build on `main`.
 
 ## Where things are
 
