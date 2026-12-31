@@ -11,26 +11,27 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 - The organiser, which moves files, is built and still **switched off**: it needs the Cargo feature `organise`.
   The owner tried it on made-up files on 31 December 2026 and said **yes to switching it on in the normal app**, after
   the full checks and after tests with a full drive and with a move between two drives.
-- Parts that nothing in the app uses yet: `model-store`, `model-runner`, `vector-search`, `fields`,
-  `answer-check`, `answer-eval`, `code-map`, `assistant`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
-  `rules` and `watch`, all in `crates/`. Their READMEs say how to connect them. No real AI model was used with them yet.
+- AI, all off by default: adding model files, search by meaning, and questions with checked sources. The code is in
+  `src-tauri/src/ai.rs` and `ui/src/features/ask`. Tried with the real models on Linux only.
+- Parts that nothing in the app uses yet: `fields`, `code-map`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
+  `rules` and `watch`, all in `crates/`, and in `assistant` the summaries and the list of actions. Their READMEs say how
+  to connect them.
 
-## Next: connect those parts
+## Next: try AI on Windows, then connect the other parts
 
 1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
    never paths.
-2. Vectors and found fields belong in the index, so that needs a migration in `crates/core/migrations`. The index is
-   at version 8. Never change a migration that is in `main`.
+2. Found fields belong in the index, so that needs a migration in `crates/core/migrations`. The index is
+   at version 9. Never change a migration that is in `main`.
 3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.
 4. Ask the owner before any model is downloaded. No model file is on the owner's PC now.
-5. Before `llama-server` goes into an installer: check its SHA-256, add its licence, and test its limits on Windows.
+5. Test the limits of `llama-server` on an ordinary Windows PC: with a real model, the memory limit, a file on a
+   USB stick (FAT or exFAT), and that no crash report is kept. The last one blocks the Windows release.
+6. The official 8-bit file of the search model is on the list of models but was never tried; the 16-bit one was.
 
-Known and not fixed: on Windows each start of `model-runner` takes about 21 seconds. In
-`crates/model-runner/src/platform/windows.rs`, `Address::connect` uses `TcpStream::connect`, which seems to wait for
-the full time limit when `llama-server` does not listen yet. With `TcpStream::connect_timeout` and 250 ms it took
-half a second, and the tests with the stand-in server passed once. The 250 ms are a guess, and it was not tried
-with the real server. Every request uses the same function, so a busy server could then fail one: limit only the
-wait at the start.
+On Windows each start of `model-runner` took about 21 seconds, because connecting to a `llama-server` that does not listen
+yet waits for the full time limit. While waiting for the start, a try now ends after 250 ms. Later requests keep
+the old limit. Whether this is enough with the real server has to be measured on Windows.
 
 ## Open branches
 

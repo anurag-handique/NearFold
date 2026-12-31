@@ -13,7 +13,9 @@ finds music and videos by title, artist, length and format. If you switch it on,
 text in JPG and PNG pictures, which can contain mistakes. You can save searches, give files tags, notes and
 bookmarks, and compare similar documents.
 
-There is no AI assistant yet, and the installer has not been tried on a PC. What is done is in
+Search by meaning and answers to questions about your documents are built, but tried on Linux only. They are off
+until you switch them on and add a model file yourself; everything else works without them. Answers show their sources
+and can be wrong. What is done is in
 [docs/FEATURES.md](docs/FEATURES.md), and the plan is in [docs/PLAN.md](docs/PLAN.md).
 
 The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,

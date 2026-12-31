@@ -12,6 +12,9 @@ File contents, file names and paths, the index, later extracted text and prompts
 | First 8 KiB of contents, for the real file type | The file selected in Files, and files read for copies | Not stored; only the type is | No |
 | Text of documents, while "Search inside documents" is on | Documents in approved folders, by type. Files that usually hold passwords or keys are left out by name | The text itself, in the same database, up to 8 MiB for each document | No |
 | Short prints of document text, to find similar documents | The text in the index | Same database: hashes of words in groups of three, at most 1 KiB for each document. Deleted with the text | No |
+| Vectors: numbers that stand for the meaning of a passage, while "Search by meaning" is on | The text in the index | Same database. Deleted with the text. Something of the text can be guessed from them | No |
+| Questions and answers, while the assistant is on | What the person types, and passages from the index | Not stored: only the last one, in memory. They go through pipes to the locked-down AI process on this PC | No |
+| AI model files | The file the person picks | A checked copy in `ai-models` in the app data folder, until it is removed | No |
 | Record of moved files (stage 4) | Files the person approved for moving | Old and new paths in `changes.db`, beside the index. "Delete index" deletes it too | No |
 | Settings and scan errors | App | Same database | No |
 | Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
@@ -38,7 +41,11 @@ index file, such as an old backup of it, can then read that text, even after the
 | Hostile documents, pictures, music, videos and ZIP files | Read only in a separate process, which gets one open file and not its name or path. Size, depth, time and memory limits, no extraction to disk. The process runs with the person's own rights: there is **no sandbox yet**, so a document that takes it over could read other files. Text is shown as plain text only. A scanned page is drawn by that process and given to Tesseract, one more program, as a plain grey picture, with its own time and memory limits. A photo is unpacked by that same process, after its size was checked. Sound and video are never decoded |
 | Crafted file with settings | Read only after the person picks it, at most 256 KiB, every key and value checked against the known list, and refused as a whole if one is wrong. It cannot add a folder or remove a skip rule. Changes that protect less are shown apart and need their own yes |
 | Names on a locked screen | Notifications hold counts only. A folder's name appears only if the person switches that on; file names never. On Linux the text goes to the desktop through `notify-send`, without a shell |
-| Prompt injection (Phase 3) | Document text is data; model may only propose allow-listed tools; writes need your confirmation |
+| Prompt injection | Passages are marked as data for the model. Its answer is plain text and cannot start anything, and is shown only when `answer-check` finds each statement in the passage it names. A document that says something false can still give a false answer, so the sources are always shown |
+| A wrong answer | The check above, or "not enough in your documents". It is not proof: in the test on Linux 2 of 35 shown answers were wrong |
+| Crafted model file | Only files whose SHA-256 is on the shipped list are opened. A changed copy is refused |
+| AI process taken over or using too much | `nearfold-model-host` and `llama-server` run with no internet, can read only the model and their own and system files, have a memory limit, and end with the app. Linux: Landlock and seccomp. Windows: an AppContainer without rights and a job object. Without the lock-down nothing starts. Drives without access rights (FAT, exFAT) on Windows are untested |
+| Crash reports with parts of a document or question | Switched off for the reading and AI programs. **Not proven on Windows, and it blocks the Windows release** |
 | Damaged database | WAL, integrity check at start, and damage found later stops every command. On confirmation a new index is made beside the old one and then takes its place. Folders, rules and settings are checked again before they are kept. Originals are never touched |
 | Reading a file to compare it | Read-only and with a fixed amount of memory. The same checks as for opening. A file that changed since the scan, or while it was read, is not called a copy |
 | Losing or replacing a file while moving it | Only a rename on the same drive: nothing is read, copied or deleted, and the system refuses to replace a file. Each step is on the disk in the journal before the file moves, so after a stop the file is found on one side or the other. A file that changed since the plan stays |
@@ -48,7 +55,8 @@ index file, such as an old backup of it, can then read that text, even after the
 
 ## Network
 
-The app's own code opens no connections and has no update check or telemetry. The web component that shows the
+The app's own code opens no connections and has no update check or telemetry. The AI programs talk to each other
+over a local connection with an access key: a socket file on Linux, `127.0.0.1` inside the AppContainer on Windows. The web component that shows the
 window did contact Microsoft by itself on Windows, until it was started with its network use switched off. The
 measurements, before and after, are in [NETWORK.md](NETWORK.md). The switches are Chromium's and not promised to
 last, so the check has to be repeated for each release and after larger WebView2 updates.

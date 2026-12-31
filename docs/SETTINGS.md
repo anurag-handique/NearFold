@@ -61,7 +61,7 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Read scanned pages | Off, English, English and Hindi | Off | 2 | `scan.ocr` |
 | Read text in photos | On or off; shown when scanned pages are read, and uses the same languages | Off | 2 | `scan.photos` |
 | Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
-| Search by meaning | On, off; needs a model | Off | 3 | `search.semantic` |
+| Search by meaning | On, off; needs a search model and "Search inside documents" | Off | 3 | `search.meaning` |
 
 ## Folders and scans
 
@@ -138,12 +138,17 @@ or text editing uses are refused with the reason. The value names only what was 
 
 | Setting | Choices | Default | Key |
 |---|---|---|---|
-| Use a model on this PC | On, off | Off | `assistant.enabled` |
-| Model | Installed models, with size and licence | None | `assistant.model` |
-| Your preferences | Text, up to 2,000 characters | Empty | `assistant.preferences` |
+| Answer questions about your files | On, off; needs a model | Off | `assistant.on` |
+| Model | Fast (Gemma 4 E2B), Careful (Qwen3.5 4B) | Fast | `assistant.model` |
 | Answer style | Short, Normal, Detailed | Normal | `assistant.style` |
-| Unload when idle for | 5, 10, 30 minutes, never | 10 minutes | `assistant.unload` |
-| Keep question history | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
+
+Not built yet:
+
+| Setting | Choices | Default | Key |
+|---|---|---|---|
+| Your preferences | Text, up to 2,000 characters | Empty | `assistant.preferences` |
+| Unload when idle for (now always 5 minutes) | 5, 10, 30 minutes, never | 5 minutes | `assistant.unload` |
+| Keep question history (now never kept) | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
 | Suggest moving or renaming files (stage 4) | Never, ask first | Never | `assistant.suggestChanges` |
 
 "Your preferences" shapes tone and format only. It cannot grant permissions or switch off approval.

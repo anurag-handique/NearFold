@@ -7,9 +7,10 @@ Status, 31 December 2026:
 - **Stage 2** is built. Text inside documents is read, searched and shown, and what is inside a ZIP file can be
   listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
   (DOC-05). Documents inside ZIP files are not read yet.
-- **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). The model store,
-  the locked-down process for the model, the search by meaning, the finder of dates and amounts, the test questions,
-  the check of answers, and the part that asks and summarises are built as separate parts, and nothing in the app uses them: there is no assistant yet.
+- **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). Models can be
+  added, search by meaning works, and questions about documents are answered with checked sources. All of it is off
+  until the person switches it on and adds a model file. It was tried with the real models on Linux, not on Windows yet.
+  Summaries, suggestions and the finder of dates and amounts are separate parts that the app does not use yet.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is built
   and approved by the owner, and is switched on after the last tests. Tables, reading inside ZIP files, versions of
@@ -97,17 +98,18 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
-      migrations/             0001_init.sql to 0008_notes.sql
+      migrations/             0001_init.sql to 0009_meaning.sql
       tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
     protocol/                 messages between the app and the reading process
     extract-worker/           the separate process that reads documents
     extract-office/ extract-pdf/ media-info/   its readers
     hardware/                 what this PC has
-    model-store/ model-runner/ vector-search/ answer-check/ fields/ code-map/     built, not used by the app yet
-    assistant/ suggest/ versions/ knowledge/ tables/ zip-read/ rules/ watch/       the same
+    model-store/ model-runner/ vector-search/ answer-check/ assistant/     models, search by meaning, answers
+    fields/ code-map/         built, not used by the app yet
+    suggest/ versions/ knowledge/ tables/ zip-read/ rules/ watch/       the same
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
-  ui/src/                     app shell, features/{overview,files,collections,storage,activity,organise,privacy,settings}
+  ui/src/                     app shell, features/{overview,files,ask,collections,storage,activity,organise,privacy,settings}
   docs/
 ```
 
@@ -197,7 +199,7 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | PDF and OCR | settled 30 December 2026 | pdf_oxide for text, hayro for page images, Tesseract for OCR (D-06, D-07). Speed and memory for scanned pages on Windows are in D-07; PDF text is still to be measured there |
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
 | Background monitoring | on or off by default | Off |
-| Model download | in-app, or user-supplied files | User-supplied first, in-app later |
+| Model download | in-app, or user-supplied files | User-supplied first, which is built; in-app later |
 | Archives | settled 31 December 2026 | ZIP only for the first release; RAR may follow (D-10) |
 | Transcription | in the first release, or later | Stage 6 (D-11) |
 | macOS | later or never | Later; keep platform code isolated |

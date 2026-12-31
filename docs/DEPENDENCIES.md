@@ -28,11 +28,11 @@ in `Cargo.lock` and `package-lock.json`.
 | zip, only `deflate-flate2` (stage 2) | 9.10.1 | MIT | Opens Office files and lists ZIP files. `crates/zip-read` needs exactly this version, because it uses a reader marked unstable | Yes |
 | flate2 (stage 2) | 1.2.0 | MIT OR Apache-2.0 | Unpacks them, in safe Rust | Yes |
 | encoding_rs, chardetng (stage 2) | 0.8.44, 1.0.0 | (Apache-2.0 OR MIT) AND BSD-3-Clause; Apache-2.0 OR MIT | Recognise and read the encoding of text files | Yes |
-| sqlite-vec (SRC-07) | 0.1.9 | MIT OR Apache-2.0 | Stores and searches vectors | Not yet: the app does not use it |
-| getrandom, landlock, libc, seccompiler (AI-02) | 0.4.4, 0.4.8, 0.2.192, 0.5.0 | MIT OR Apache-2.0; see each package | The access key and, on Linux, the lock-down of the model process | Not yet: the app does not use it |
+| sqlite-vec (SRC-07) | 0.1.9 | MIT OR Apache-2.0 | Stores and searches vectors, linked into the app | Yes |
+| getrandom, landlock, enumflags2, libc, seccompiler (AI-02) | 0.4.4, 0.4.8, 0.7.12, 0.2.192, 0.5.0 | MIT OR Apache-2.0; see each package | The access key and, on Linux, the lock-down of the model process | Yes |
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
-| sha2 (AI-01) | 0.11.3 | MIT OR Apache-2.0 | SHA-256 checksums of AI model files | Not yet: the app does not use the model store |
+| sha2 (AI-01) | 0.11.3 | MIT OR Apache-2.0 | SHA-256 checksums of AI model files | Yes |
 | rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
 | rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Not yet: not connected to the app |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
@@ -138,6 +138,20 @@ package is not used. A bad scan can then be stopped without harming the reader. 
 checksum differs. It leaves out the libraries for pictures, archives and the network that Tesseract can use, so
 the program consists of Tesseract, Leptonica and the C++ runtime. Their licence texts are in
 `scripts/licences/` and go into the installer.
+
+## llama.cpp, a separate program
+
+The Windows installer holds the official build b13368 of `llama-server` for 64-bit processors, which runs on the
+processor only. `scripts/llama.mjs` downloads it from GitHub, refuses a file whose SHA-256 differs, and leaves out the other
+tools. Its MIT licence and those of the parts inside it go into the installer. **No model is included.** The Linux
+packages come without AI for now.
+
+That build needs Microsoft's C++ runtime and does not bring it. The script copies `msvcp140.dll`, `vcruntime140.dll` and
+`vcruntime140_1.dll` from the Visual Studio build tools. They are **not open source**: Microsoft allows passing them on
+with a program ("Distributable Code"). The note is in `scripts/licences/msvc-runtime.txt`. The alternative is to build llama.cpp
+ourselves with the runtime inside.
+
+Update llama.cpp regularly: nine security holes were published on 10 December 2026.
 
 ## Not yet verified
 

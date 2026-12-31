@@ -2,7 +2,7 @@
 
 89 screens, each in light and dark, in `design/screens/`. Open `design/gallery.html` to browse them all on one page.
 
-These are drawings with made-up files and numbers, not a working app. Each screen is added to the app only when the feature works. Model names such as "Example-small-model" are stand-ins: the first models were chosen later (D-08).
+These are drawings with made-up files and numbers, not a working app. Each screen is added to the app only when the feature works. Model names such as "Example-small-model" are stand-ins: the first models were chosen later (D-08). "Ask your files" and the list of models in Settings are built; the download, summaries, actions and suggestions are not.
 
 ## Everyday
 
