@@ -826,7 +826,7 @@ mod tests {
         )
         .unwrap();
         let engine = open(temp.path());
-        scan(&engine, &folder, JobKind::Scan);
+        scan(&engine, &folder, JobKind::Texts);
         let id = id_of(&engine, "rental agreement.txt");
 
         let organisations = engine.knowledge_entities("organisation").unwrap();
