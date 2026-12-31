@@ -2,8 +2,8 @@
 
 Measured on 30 December 2026. On 31 December, D-05 (vector search) and D-08 (model runtime and
 format) were chosen as recommended here, on Darsana's go-ahead: [DECISION-LINES.md](DECISION-LINES.md)
-has the lines for `docs/DECISIONS.md`. **The answer model is not chosen**: Qwen3.5 4B and Gemma 4 E2B
-are to be tried on a real PC first, with the test in [pc-test](pc-test/PROMPT.md).
+has the lines for `docs/DECISIONS.md`. The first answer models were chosen the same day,
+after a test on a [real Windows PC](#on-a-real-windows-pc).
 
 ## Recommendations
 
@@ -12,14 +12,16 @@ are to be tried on a real PC first, with the test in [pc-test](pc-test/PROMPT.md
 | D-05 | **sqlite-vec 0.1.9, exact search, next to FTS5** | Keyword search missed 11 of 21 reworded English searches and every search across languages. Search by meaning found nearly all of them. sqlite-vec builds from Rust with the SQLite version Nearfold already uses | It is the slowest engine tested, and its last stable release was in March |
 | D-08 | **llama.cpp with GGUF, as a separate process** | On the same two models it answered a little over twice as fast as ONNX Runtime and used less memory | Nine security holes, mostly in how it opens model files, were published in December |
 
-If D-08 goes this way, the model to try first is **Qwen3.5 4B**: the most accurate in every form tried,
-at about 26 seconds for a short answer on this machine. **Gemma 4 E2B** is the one to compare it with
-on a real PC: nearly as accurate with the right reply form, and more than three times faster, but it
-made up more answers.
+**Answer models, chosen by Darsana on 31 December 2026:** Gemma 4 E2B as the default and Qwen3.5 4B as an optional
+"slower, more careful" choice. This is a first choice, because the PC test was small. Two conditions come with it:
+
+- Before the app shows an answer, it must check that a cited passage supports it. If not, it says that there is not
+  enough evidence. This check is not built or measured yet.
+- No model is downloaded or bundled without asking first.
 
 ## In plain words
 
-These three were the most dependable in the tests, not the fastest.
+These three were the most dependable in the cloud tests, not the fastest.
 
 **1. sqlite-vec finds passages by meaning (D-05).** Today's search matches words. This also finds a
 notice about a "lift" when you type "elevator out of service". It adds to word search and does not
@@ -52,7 +54,7 @@ Gemma the most right answers:
 - *Judgement:* in an app about your own papers a made-up answer does more harm than a slow one, so Qwen
   comes first. The gap is a few questions in a small test. If Qwen is as slow on a real PC, Gemma
   could be the better default. With either, the app must check each answer against its source.
-- *Next step:* try both on a real PC before settling the model.
+- *Since then:* on a real PC Qwen was as slow as in the cloud, so Gemma was chosen as the default. See below.
 
 ## D-08: runtime and format
 
@@ -141,6 +143,30 @@ Speed and memory, with the processor limited to AVX2, which ordinary PCs have:
 
 Memory is the highest value seen with a 4,096-token context. It includes the model file, part of
 which the system can take back when it needs to.
+
+### On a real Windows PC
+
+Run on 31 December 2026 on an i7-9850H laptop (6 cores, 15.8 GiB memory, Windows 11) with 18 of the 52 questions,
+the answer-first JSON form and llama.cpp b13368. The full output is in `results/windows-pc.txt`.
+
+| | Gemma 4 E2B | Qwen3.5 4B |
+|---|---|---|
+| Middle time per answer, 4 threads | 8.3 s | 31.1 s |
+| Slowest answer | 9.6 s | 39.6 s |
+| Middle time with 6 threads, 3 questions only | 7.7 s | 27.3 s |
+| Fall in free memory while running | 2.7 GiB | 4.2 GiB |
+| Right, of 18 | 16 | 17 |
+| Right on the same questions in the cloud | 16 | 17 |
+
+- The speeds and results agree with the cloud machine, and the same questions went wrong. So this run confirms
+  speed and memory. It adds almost nothing about which model is more accurate: the 52 cloud questions remain the
+  evidence for that.
+- Both failed the subtraction. Gemma gave the two correct numbers without subtracting them; Qwen answered "3", which is wrong.
+- Gemma's other miss was an answer to a question the papers do not answer. In the cloud it did that for 4 of 12 such
+  questions, and Qwen for 1 of 12. This is Gemma's real weakness.
+
+This is why Gemma 4 E2B was chosen as the default: it is nearly four times faster and needs 1.5 GiB less memory. The
+required check of each answer against its cited passage is there for Gemma's weakness.
 
 ### The reply form changes the result
 
@@ -242,9 +268,8 @@ sqlite-vec's own faster index exists only in [test releases](https://github.com/
 
 ## What was not measured
 
-- **No ordinary PC.** Everything ran on a rented cloud machine: 4 cores of an Intel Xeon at 2.1 GHz,
-  15 GB memory, Linux. Expect different times on the i7-9850H laptop in PLAN.md, and measure there
-  before promising any speed. Nothing was run on Windows.
+- **Only one ordinary PC**, with two models and 18 questions. Everything else ran on a rented cloud machine: 4 cores of an Intel Xeon at 2.1 GHz,
+  15 GB memory, Linux. The vector engines and the search models were not run on Windows.
 - **The Hindi was written and checked by Claude, not by a Hindi speaker.** The same goes for judging the
   Hindi answers.
 - **The test set is small.** A difference of two or three questions between models means little.
@@ -255,7 +280,7 @@ sqlite-vec's own faster index exists only in [test releases](https://github.com/
   Hugging Face. LFM models were left out for their licence.
 - **sqlite-vec was tried from Rust on Linux only.** Whether it builds on Windows is not known.
 
-Licences are in [LICENCES.md](LICENCES.md), including one mismatch to settle for Gemma 4.
+Licences are in [LICENCES.md](LICENCES.md).
 
 ## Repeating it
 
@@ -280,6 +305,7 @@ Exact versions, sources and build details are in [VERSIONS.md](VERSIONS.md). Whe
 | `results/runtime-comparison.jsonl` | llama.cpp against ONNX Runtime |
 | `results/speed-runs/` | Every reply and time of the six-question speed runs |
 | `results/embedding-search.txt`, `vector-search.jsonl` | Search models, and vector engines |
+| `results/windows-pc.txt` | The test on a real Windows PC |
 | `results/reliability.txt` | The reliability test and the Rust check |
 | `results/model-files.txt` | Size and SHA-256 of every model file |
 | `pc-test/` | A small test of the two answer models for a real Windows PC. `scripts/make_pc_test.py` makes its questions |

@@ -9,11 +9,41 @@ file or shipped next to it; "maker" means the maker's own page.
 |---|---|---|---|
 | Qwen3.5 0.8B, 2B, 4B | Apache-2.0 | File; [maker, 2B](https://huggingface.co/Qwen/Qwen3.5-2B) | The maker calls the 2B model suited to prototyping and research. "201 languages"; Hindi is not named on the page |
 | Qwen3 1.7B | Apache-2.0 | Licence text shipped with the original weights | The GGUF file itself names no licence |
-| Gemma 4 E2B | Apache-2.0 | [Google](https://opensource.googleblog.com/2026/03/gemma-4-expanding-the-gemmaverse-with-apache-20.html) | **Mismatch:** the GGUF file tested still says `gemma`. Google's page and Docker's catalogue say Apache-2.0. Use a file with the right label before shipping |
+| Gemma 4 E2B | Apache-2.0 | [Google](https://opensource.googleblog.com/2026/03/gemma-4-expanding-the-gemmaverse-with-apache-20.html) | The label inside the GGUF file still says `gemma`. See "Gemma 4" below |
 | Granite 4.1 3B, 4.2 3B | Apache-2.0 | File; [maker, 4.2](https://huggingface.co/ibm-granite/granite-4.2-3b) | Hindi is not among the 12 languages IBM tested for 4.2 |
 | Ministral 3 3B | Apache-2.0 | File, with full text | |
 | Llama 3.2 3B | Llama 3.2 Community License | File, with full text | Not an open-source licence: naming and use rules, and a separate licence above 700 million monthly users |
 | LFM2.5, LFM3 (not tested) | LFM Open License 1.0 | [Maker](https://docs.liquid.ai/lfm/help/model-license) | Left out: commercial use is free only below 10 million US dollars yearly revenue |
+
+### Gemma 4
+
+Checked again on 31 December 2026. Every source that states the licence of Gemma 4 says Apache-2.0:
+
+- [Google's announcement](https://opensource.googleblog.com/2026/03/gemma-4-expanding-the-gemmaverse-with-apache-20.html)
+  calls Gemma 4 the first Gemma under Apache-2.0.
+- [Google's older Gemma terms](https://ai.google.dev/gemma/terms) do not list Gemma 4 and send the reader to a separate
+  [Gemma 4 licence](https://ai.google.dev/gemma/apache_2), which is Apache License 2.0.
+- [Google's own GGUF of this model](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) is marked `apache-2.0`.
+- Docker's record of the file we tested names [unsloth/gemma-4-E2B-it-qat-GGUF](https://huggingface.co/unsloth/gemma-4-e2b-it-qat-GGUF)
+  as its source, and that page is marked `apache-2.0` too.
+
+So the `gemma` label inside the file looks like a leftover, not a different licence. That is our reading; nobody at Unsloth
+or Google was asked. If Gemma is shipped, include the Apache-2.0 text and record these sources. A different file, such as
+Google's own, would need its own speed and answer test.
+
+### The two chosen models
+
+Both allow Nearfold's use, including passing the files on, by their makers' own pages. Read on 31 December 2026; not legal advice.
+
+| | Gemma 4 E2B | Qwen3.5 4B |
+|---|---|---|
+| Maker's licence | [Google](https://huggingface.co/google/gemma-4-E2B-it): `apache-2.0`, linked to the [Gemma 4 licence](https://ai.google.dev/gemma/docs/gemma_4_license) | [Qwen](https://huggingface.co/Qwen/Qwen3.5-4B): `apache-2.0`, with the [licence text](https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE), copyright 2026 Alibaba Cloud |
+| Extra rules on use | None on those pages | None on those pages |
+| File tested, made by Unsloth | [`apache-2.0`](https://huggingface.co/unsloth/gemma-4-e2b-it-qat-GGUF); label inside the file: `gemma` | [`apache-2.0`](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF); label inside the file: `apache-2.0` |
+
+If Nearfold passes a model file on, Apache-2.0 asks it to include the licence text, keep existing notices and say that the
+file was changed from the original (Unsloth made it smaller). It gives no right to use the makers' trademarks beyond naming
+where the model comes from. If people download the file themselves, show them its licence and source first.
 
 ## Models for search by meaning
 
