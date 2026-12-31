@@ -8,7 +8,8 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 - The app: scanning, search by name and inside documents, scanned PDF pages and photos, details of music and
   videos, ZIP lists, copies and storage, saved searches, tags, collections, notes, similar documents, activity
   and quiet hours. The owner tried the main parts on Windows.
-- The organiser, which moves files, is built and **switched off**: it needs the Cargo feature `organise`.
+- The organiser, which moves files, is built and still **switched off**: it needs the Cargo feature `organise`.
+  The owner tried it on made-up files on 31 December 2026 and everything worked, so it can be switched on.
 - Parts that nothing in the app uses yet: `model-store`, `model-runner`, `vector-search`, `fields`,
   `answer-check`, `answer-eval` and `code-map`, all in `crates/`.
 
@@ -26,7 +27,7 @@ Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATU
 
 | Branch | What it is | State |
 |---|---|---|
-| `stage-4-organiser-trial` | `node scripts/organiser-trial.mjs` makes an app that can move only its own made-up files, for the owner's review of ORG-01 to ORG-04. Also a limit on memory for reading documents (RES-03) | Its own tests passed on Linux. The full check was not run |
+| `stage-4-organiser-trial` | `node scripts/organiser-trial.mjs` makes an app that can move only its own made-up files. Also a limit on memory for reading documents (RES-03) | Its own tests passed on Linux, and the organiser tests on Windows. Run the full check, merge it, switch the organiser on in normal builds, and tick ORG-01 to ORG-04 and PRV-05 |
 | `claude/project-thread-t9s5yu` | A workflow that builds a test installer with the organiser on | Not made or checked here. That app can move real files after approval |
 
 The other branches are older, and their work is in `main`, except experiments that were given up. Look at
@@ -42,7 +43,6 @@ The other branches are older, and their work is in `main`, except experiments th
 
 ## What a person still has to test
 
-- The organiser, with the trial version above.
 - The installer on a PC without Nearfold, and removing it. It is not signed, so Windows will warn.
 - Narrator or another screen reader, and a file that is only online in OneDrive.
 
