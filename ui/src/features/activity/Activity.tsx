@@ -39,6 +39,17 @@ function told(job: ScanJob, path: string): string {
       interrupted: "Stopped while reading documents",
     }[job.state];
   }
+  if (job.kind === "meaning") {
+    return {
+      queued: "Prepare search by meaning",
+      running: "Preparing search by meaning",
+      paused: "Preparing search by meaning is paused",
+      completed: "Prepared new and changed documents for search by meaning",
+      cancelled: "Cancelled preparing search by meaning",
+      failed: "Could not finish preparing search by meaning",
+      interrupted: "Stopped while preparing search by meaning",
+    }[job.state];
+  }
   if (job.kind === "moves") return `${job.state === "queued" ? "Move files in" : "Moving files in"} ${path}`;
   return {
     queued: "Find exact copies",
@@ -57,6 +68,7 @@ const CONTINUES = "Starting it again goes on from there.";
 const SKIPPED = {
   scan: "Skipped items are not in search results unless an older entry exists.",
   copies: "These files were not compared. They can still be found by searching.",
+  meaning: "These documents can’t be found by meaning yet.",
   texts: "The text of these files can’t be searched. Their names still can.",
 };
 
@@ -240,6 +252,7 @@ function Skipped({ job, path }: { job: Finished; path: string }) {
     scan: () => store.scan([job.rootId]),
     copies: () => store.findCopies(),
     texts: () => store.readDocuments(),
+    meaning: () => store.prepareMeaning(),
   }[job.kind];
   const separator = path.includes("/") ? "/" : "\\";
   return (

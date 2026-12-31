@@ -229,6 +229,18 @@ mod tests {
     }
 
     #[test]
+    fn the_installer_with_ai_has_everything_that_the_other_one_has() {
+        let read = |text: &str| serde_json::from_str::<Value>(text).unwrap()["bundle"].clone();
+        let all = read(include_str!("../ai.conf.json"));
+        let usual = read(include_str!("../bundle.conf.json"));
+        let (all, usual) = (&all["externalBin"], &usual["externalBin"]);
+        let (all, usual) = (all.as_array().unwrap(), usual.as_array().unwrap());
+        // A list in the second file takes the place of the first one, so it has to name them all again.
+        assert!(usual.iter().all(|program| all.contains(program)));
+        assert_eq!(all.len(), usual.len() + 1);
+    }
+
+    #[test]
     fn only_app_pages_can_be_shown() {
         assert!(allowed("http://tauri.localhost/", false));
         assert!(allowed("tauri://localhost/", false));

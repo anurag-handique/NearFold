@@ -8,6 +8,11 @@ export const JOB_NAMES: Record<ScanJob["kind"], { doing: string; paused: string;
   scan: { doing: "Scanning", paused: "Scan paused", short: "scanning" },
   copies: { doing: "Finding exact copies", paused: "Finding copies is paused", short: "finding copies" },
   texts: { doing: "Reading documents", paused: "Reading documents is paused", short: "reading documents" },
+  meaning: {
+    doing: "Preparing search by meaning",
+    paused: "Preparing search by meaning is paused",
+    short: "preparing search by meaning",
+  },
   moves: { doing: "Moving files in", paused: "Moving files is paused", short: "moving files" },
 };
 

@@ -54,16 +54,32 @@ export function Alerts({ alerts }: { alerts: readonly Alert[] }) {
             </Line>
           );
         }
-        const copies = alert.kind === "copies";
+        const { title, again, run } = {
+          copies: {
+            title: "The last check for copies did not finish",
+            again: "Check for copies again",
+            run: () => store.findCopies(),
+          },
+          texts: {
+            title: "Reading documents did not finish",
+            again: "Read documents again",
+            run: () => store.readDocuments(),
+          },
+          meaning: {
+            title: "Preparing search by meaning did not finish",
+            again: "Prepare again",
+            run: () => store.prepareMeaning(),
+          },
+        }[alert.kind];
         return (
           <Line
             key={alert.kind}
             icon={TriangleAlert}
-            title={copies ? "The last check for copies did not finish" : "Reading documents did not finish"}
+            title={title}
             detail={`${when(alert.job)} Starting it again goes on from there.`}
           >
-            <Button small onClick={() => void (copies ? store.findCopies() : store.readDocuments())}>
-              {copies ? "Check for copies again" : "Read documents again"}
+            <Button small onClick={() => void run()}>
+              {again}
             </Button>
           </Line>
         );

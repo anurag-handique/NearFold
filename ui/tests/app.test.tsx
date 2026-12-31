@@ -1108,3 +1108,110 @@ test("without the organiser nothing about it is shown", async () => {
   await user.click(rail().getByRole("button", { name: "Activity" }));
   expect(screen.queryByRole("radio", { name: "Changes" })).toBeNull();
 });
+
+test("without its programs, nothing about AI is shown", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("notes.md", "Text.");
+  const user = await open(core);
+  expect(rail().queryByRole("button", { name: "Ask" })).toBeNull();
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("button", { name: "AI" })).toBeNull();
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  expect(screen.queryByRole("radio", { name: "By meaning" })).toBeNull();
+});
+
+test("a model file is added after the person saw what it is, and search by meaning uses it", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  core.write("notes.md", "The lift is closed for repair.");
+  core.meanings.set("elevator", "lift");
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  expect(screen.getAllByText("Not added")).toHaveLength(3);
+  await user.click(screen.getByRole("switch", { name: "Search by meaning" }));
+  await screen.findByText("A model for search is missing");
+  await expectAccessible();
+  await user.click(button("Add a model file…"));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("ai-models");
+  expect(core.ai?.adding).toBeNull();
+  await user.click(button("Add model"));
+  await screen.findByText(/^Copying nomic/);
+  await screen.findByText("1 of 1 document ready", undefined, { timeout: 5000 });
+  expect(screen.getAllByText("Added")).toHaveLength(1);
+  await user.type(screen.getByRole("textbox", { name: "Search files by name or folder" }), "elevator");
+  await user.click(screen.getByRole("radio", { name: "By meaning" }));
+  const places = await screen.findByRole("listbox", { name: "Places inside files" });
+  expect(places.textContent).toContain("The lift is closed for repair.");
+  await expectAccessible();
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("Remove nomic-embed-text-v2-moe"));
+  await user.click(button("Remove model"));
+  await waitFor(() => expect(core.ai?.models.some((model) => model.here)).toBe(false));
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await screen.findByText("Search by meaning is not ready");
+});
+
+function withQuestions(...models: string[]) {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi(...models);
+  const [file] = core.files;
+  if (!file) throw new Error("no file");
+  return { core, file, place: { kind: "page", number: 2, label: null, confidence: null } as const };
+}
+
+test("asking is off at first, and an answer is always shown with its sources", async () => {
+  const { core, file, place } = withQuestions("Gemma 4 E2B");
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.click(button("Switch on"));
+  expect(core.settings["assistant.on"]).toBe("on");
+  core.reply = {
+    state: "answered",
+    statements: [{ text: "It costs <b>40</b> euros.", sources: [1] }],
+    sources: [{ number: 1, passageId: 7, file, place, quote: "The price is 40 euros." }],
+  };
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "What does it cost?{Enter}");
+  await screen.findByText(/^Looking for passages/);
+  expect(button("Stop")).toBeTruthy();
+  const quote = await screen.findByText("The price is 40 euros.", undefined, { timeout: 3000 });
+  expect(quote.closest(".line")?.textContent).toContain("Page 2");
+  // Text of a model is never read as HTML.
+  screen.getByText(/It costs <b>40<\/b> euros\./);
+  await expectAccessible();
+  await user.click(button(`Open ${file.name}`));
+  expect(core.asked).toHaveLength(1);
+  // It is still there after a look at another screen, until it is cleared.
+  await user.click(rail().getByRole("button", { name: "Overview" }));
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await screen.findByText("The price is 40 euros.");
+  await user.click(button("Clear"));
+  expect(core.question).toBeNull();
+  expect(screen.queryByText("The price is 40 euros.")).toBeNull();
+});
+
+test("without enough evidence the app says so and names the closest documents", async () => {
+  const { core, file, place } = withQuestions("Gemma 4 E2B");
+  core.settings["assistant.on"] = "on";
+  core.reply = { state: "notEnough", why: "words_not_in_passage", closest: [{ passageId: 7, file, place }] };
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "Who won?{Enter}");
+  await screen.findByText("Your documents do not hold enough to answer this.", undefined, { timeout: 3000 });
+  screen.getByText(/so it is not shown/);
+  expect(button(`Open ${file.name}`)).toBeTruthy();
+  await expectAccessible();
+  core.reply = { state: "failed", problem: "The model did not start." };
+  await user.click(button("Get answer"));
+  await screen.findByText("The model did not start.", undefined, { timeout: 3000 });
+});
+
+test("asking needs a model for answers, not one for search", async () => {
+  const { core } = withQuestions("nomic-embed-text-v2-moe");
+  core.settings["assistant.on"] = "on";
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.click(button("Open AI settings"));
+  screen.getByRole("heading", { name: "Model files" });
+});

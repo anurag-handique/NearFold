@@ -4,7 +4,7 @@ export type Alert =
   | { kind: "away"; root: Root }
   /** The newest job of its kind stopped before its end, and not because the person asked. */
   | { kind: "scan"; root: Root; job: ScanJob }
-  | { kind: "copies" | "texts"; job: ScanJob };
+  | { kind: "copies" | "texts" | "meaning"; job: ScanJob };
 
 const stopped = (job: ScanJob) => job.state === "failed" || job.state === "interrupted";
 
@@ -16,7 +16,7 @@ export function findAlerts(roots: readonly Root[], jobs: readonly ScanJob[]): Al
     if (root.status === "unavailable") alerts.push({ kind: "away", root });
     else if (job && stopped(job)) alerts.push({ kind: "scan", root, job });
   }
-  for (const kind of ["copies", "texts"] as const) {
+  for (const kind of ["copies", "texts", "meaning"] as const) {
     const job = jobs.find((each) => each.kind === kind);
     if (job && stopped(job)) alerts.push({ kind, job });
   }

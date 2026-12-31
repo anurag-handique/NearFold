@@ -13,6 +13,7 @@
   ${EndIf}
 !macroend
 
+; The AI model runs in an AppContainer, for which Windows keeps a profile until it is told otherwise.
 ; Nearfold's readers turn off Windows error reports for themselves, because a report can hold parts of a document.
 ; Windows keeps that by file name, so it is taken back here.
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -20,4 +21,7 @@
   DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-extract-worker.exe"
   DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-extract-pdf.exe"
   DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-tesseract.exe"
+  DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "nearfold-model-host.exe"
+  DeleteRegValue HKCU "${NEARFOLD_NO_REPORTS}" "llama-server.exe"
+  System::Call 'userenv::DeleteAppContainerProfile(w "Nearfold.ModelRunner") i .r0'
 !macroend

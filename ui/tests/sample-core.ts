@@ -1,5 +1,6 @@
 import type { Core } from "../src/bridge/core";
 import type {
+  AiStatus,
   AppError,
   ArchivePage,
   ArchiveRow,
@@ -7,6 +8,7 @@ import type {
   ContentHit,
   Change,
   ChangeItem,
+  ChosenModel,
   DuplicateGroup,
   ErrorCode,
   Exclusion,
@@ -16,6 +18,7 @@ import type {
   GroupKind,
   ImportPreview,
   MovePlan,
+  Question,
   SortBy,
   Root,
   SavedChoices,
@@ -202,6 +205,109 @@ export class SampleCore implements Core {
     nested: true,
     complete: true,
   });
+  /** Null stands for a version without AI. */
+  ai: AiStatus | null = null;
+  /** As if this version came with AI. The names say which models were added. */
+  giveAi(...added: string[]): void {
+    const model = (name: string, purpose: "answers" | "search", size: number, maker: string, file: string) => ({
+      id: name,
+      name,
+      purpose,
+      size,
+      maker,
+      file,
+      licence: "Apache-2.0",
+      here: added.includes(name),
+      broken: false,
+    });
+    this.ai = {
+      models: [
+        model("Gemma 4 E2B", "answers", 2_620_370_976, "Google, packed by Unsloth", "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"),
+        model("Qwen3.5 4B", "answers", 2_740_937_888, "Alibaba, packed by Unsloth", "Qwen3.5-4B-Q4_K_M.gguf"),
+        model("nomic-embed-text-v2-moe", "search", 512_225_120, "Nomic AI", "nomic-embed-text-v2-moe.Q8_0.gguf"),
+      ],
+      adding: null,
+      problem: null,
+    };
+  }
+  /** The file that the next picker returns, by the name of its model. */
+  pickedModel: string | null = "nomic-embed-text-v2-moe";
+  getAiStatus = async () => {
+    const adding = this.ai?.adding;
+    if (this.ai && adding) {
+      adding.done += adding.total / 2;
+      if (adding.done > adding.total) {
+        for (const model of this.ai.models) if (model.name === adding.name) model.here = true;
+        this.ai.adding = null;
+        if (this.settings["search.meaning"] === "on") await this.prepareMeaning();
+      }
+    }
+    return structuredClone(this.ai);
+  };
+  chooseModel = async (): Promise<ChosenModel | null> => {
+    const model = this.ai?.models.find((each) => each.name === this.pickedModel);
+    if (!model) return null;
+    const { name, purpose, size, licence } = model;
+    return { id: 1, name, purpose, size, licence, folder: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\ai-models", free: 250e9, enoughSpace: true };
+  };
+  addModel = async () => {
+    const model = this.ai?.models.find((each) => each.name === this.pickedModel);
+    if (this.ai && model) this.ai.adding = { name: model.name, checking: false, done: 0, total: model.size };
+  };
+  cancelAddingModel = async () => {
+    if (this.ai) this.ai.adding = null;
+  };
+  removeModel = async (modelId: string) => {
+    for (const model of this.ai?.models ?? []) if (model.id === modelId) model.here = false;
+  };
+  /** Documents that can be found by meaning. */
+  prepared = 0;
+  getMeaningSummary = async () => {
+    if (!this.ai) return null;
+    const on = this.settings["search.meaning"] === "on";
+    const model = this.ai.models.some((each) => each.purpose === "search" && each.here);
+    return { on, model, documents: this.documents?.size ?? 0, ready: on ? this.prepared : 0 };
+  };
+  prepareMeaning = async () => {
+    const job = { ...(await this.readDocuments()), kind: "meaning" as const };
+    this.jobs[0] = job;
+    return { ...job };
+  };
+  /** What a search by meaning finds: words that stand for other words. */
+  meanings = new Map<string, string>();
+  searchMeaning = async (query: SearchQuery) => {
+    const page = await this.searchContents({ ...query, text: this.meanings.get(query.text) ?? "" });
+    for (const hit of page.items) hit.snippet = [{ text: hit.snippet.map(({ text }) => text).join(""), hit: false }];
+    return page;
+  };
+  /** What becomes of the next question. */
+  reply: Partial<Question> = {};
+  question: Question | null = null;
+  looks = 0;
+  askQuestion = async (question: string) => {
+    this.looks = 0;
+    this.question = {
+      id: (this.question?.id ?? 0) + 1,
+      question: question.trim(),
+      state: "searching",
+      model: "Gemma 4 E2B",
+      statements: [],
+      sources: [],
+      why: null,
+      closest: [],
+      problem: null,
+    };
+    return { ...this.question };
+  };
+  getQuestion = async () => {
+    this.looks += 1;
+    if (this.question?.state === "searching" && this.looks > 1) this.question = { ...this.question, state: "answering" };
+    else if (this.question?.state === "answering") this.question = { ...this.question, ...this.reply };
+    return this.question && { ...this.question };
+  };
+  dropQuestion = async () => {
+    this.question = null;
+  };
   readDocuments = async () => {
     this.#ids += 1;
     const job: ScanJob = {
@@ -251,7 +357,8 @@ export class SampleCore implements Core {
       Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
       return;
     }
-    if (job.kind === "texts") {
+    if (job.kind === "meaning") this.prepared = this.documents?.size ?? 0;
+    if (job.kind === "texts" || job.kind === "meaning") {
       Object.assign(job, { state: "completed", filesSeen: job.filesTotal, filesTotal: null, finishedMs: this.#now });
       return;
     }

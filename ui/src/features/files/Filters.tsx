@@ -22,18 +22,20 @@ const SORTS: readonly (readonly [Sort, string])[] = [
 const PLACES = [
   ["names", "Names"],
   ["inside", "Inside files"],
+  ["meaning", "By meaning"],
 ] as const;
 
 /** Only there when the text of documents can be searched. */
 export function WhereToSearch({ search, onChange }: FiltersProps) {
-  const { texts } = useAppState();
+  const { texts, meaning } = useAppState();
   if (!texts) return null;
+  const byMeaning = Boolean(meaning?.on) || search.meaning;
   return (
     <Segments
       label="Search in"
-      value={search.inside ? "inside" : "names"}
-      choices={PLACES}
-      onChange={(value) => onChange({ inside: value === "inside" })}
+      value={search.meaning ? "meaning" : search.inside ? "inside" : "names"}
+      choices={PLACES.filter(([place]) => place !== "meaning" || byMeaning)}
+      onChange={(value) => onChange({ inside: value === "inside", meaning: value === "meaning" })}
     />
   );
 }

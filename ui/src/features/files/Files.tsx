@@ -36,7 +36,7 @@ type FilesProps = {
 };
 
 export function Files(props: FilesProps) {
-  const { roots, texts } = useAppState();
+  const { roots, texts, meaning } = useAppState();
   const [open, setOpen] = useState<{ archive: FileRow | null; search: FileSearch } | null>(null);
   const addFolder = useAddFolder();
   if (roots.length === 0) {
@@ -62,6 +62,7 @@ export function Files(props: FilesProps) {
     onLookInside: (archive: FileRow) => setOpen({ archive, search: props.search }),
     onManageSaved: () => setOpen({ archive: null, search: props.search }),
   };
+  if (texts && meaning && props.search.meaning) return <Inside byMeaning {...list} />;
   return texts && props.search.inside ? <Inside {...list} /> : <Names {...list} />;
 }
 

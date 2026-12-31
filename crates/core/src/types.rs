@@ -189,6 +189,9 @@ pub struct SavedChoices {
     pub text: String,
     /// Search the text of documents instead of names.
     pub inside: bool,
+    /// Search documents by what they mean. Older saved searches do not say.
+    #[serde(default)]
+    pub meaning: bool,
     /// A group of file types, such as `pdf` or `image`.
     #[serde(rename = "type")]
     pub file_type: Option<String>,

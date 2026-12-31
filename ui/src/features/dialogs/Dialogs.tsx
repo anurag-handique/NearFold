@@ -1,9 +1,9 @@
 import { useApp, useAppState, type DialogName } from "../../app/context";
 import { useState } from "react";
-import type { ImportPreview, Root } from "../../bridge/types";
+import type { AiModel, ChosenModel, ImportPreview, Root } from "../../bridge/types";
 import { Button, Line, Panel, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
-import { formatCount } from "../../shared/format";
+import { formatCount, formatSize } from "../../shared/format";
 import { settingText } from "../../shared/settings";
 import { Grouping } from "../collections/Grouping";
 import { Confirm } from "./Confirm";
@@ -36,6 +36,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <ExportSettings onClose={close} />;
     case "importSettings":
       return <ImportSettings preview={dialog.preview} onClose={close} />;
+    case "addModel":
+      return <AddModel chosen={dialog.chosen} onClose={close} />;
+    case "removeModel":
+      return <RemoveModel model={dialog.model} onClose={close} />;
     case "resetSettings":
       return <ResetSettings onClose={close} />;
     case "deleteIndex":
@@ -201,6 +205,46 @@ function ImportSettings({ preview, onClose }: { preview: ImportPreview; onClose(
         )}
       </div>
     </Confirm>
+  );
+}
+
+function AddModel({ chosen, onClose }: { chosen: ChosenModel; onClose(): void }) {
+  const { store } = useApp();
+  const { id, name, purpose, size, licence, folder, free, enoughSpace } = chosen;
+  return (
+    <Confirm
+      title={`Add ${name}?`}
+      text="Nearfold copies the file to its own folder and checks that it is exactly the one that was tested. Your file stays where it is."
+      action="Add model"
+      look="main"
+      run={() => store.addModel(id)}
+      onClose={onClose}
+    >
+      <Panel>
+        <Line title="Used for" detail={purpose === "search" ? "Search by meaning" : "Answers to questions"} />
+        <Line
+          title="Space"
+          detail={`${formatSize(size)} needed${free === null ? "" : `, ${formatSize(free)} free`}${enoughSpace ? "" : ". That is not enough."}`}
+        />
+        <Line title="Licence" detail={licence} />
+        <Line title="Copied to" detail={<span className="path">{folder}</span>} />
+      </Panel>
+    </Confirm>
+  );
+}
+
+function RemoveModel({ model, onClose }: { model: AiModel; onClose(): void }) {
+  const { store } = useApp();
+  return (
+    <Confirm
+      title={`Remove ${model.name}?`}
+      text={`Deletes Nearfold’s own copy, ${formatSize(model.size)}. The file you added it from stays. ${
+        model.purpose === "search" ? "Search by meaning" : "Asking questions"
+      } needs a model to work.`}
+      action="Remove model"
+      run={() => store.removeModel(model.id)}
+      onClose={onClose}
+    />
   );
 }
 

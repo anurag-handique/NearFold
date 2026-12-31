@@ -1045,8 +1045,13 @@ mod tests {
     #[test]
     #[ignore = "needs llama.cpp and model files of gigabytes"]
     fn real_models_find_and_answer() {
-        let programs = PathBuf::from(std::env::var_os("NEARFOLD_AI_APP").unwrap());
-        let files = std::env::var_os("NEARFOLD_AI_MODELS").unwrap();
+        let set = |name| std::env::var_os(name);
+        let (Some(programs), Some(files)) = (set("NEARFOLD_AI_APP"), set("NEARFOLD_AI_MODELS"))
+        else {
+            println!("skipped: NEARFOLD_AI_APP and NEARFOLD_AI_MODELS are not set");
+            return;
+        };
+        let programs = PathBuf::from(programs);
         let temp = tempfile::tempdir().unwrap();
         let data = temp.path().join("data");
         let ai = Ai::beside(Some(&programs.join("nearfold")), None, &data);

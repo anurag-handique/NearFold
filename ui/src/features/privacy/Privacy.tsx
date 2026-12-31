@@ -9,7 +9,7 @@ import { PRODUCT_NAME } from "../../shared/product";
 
 export function Privacy() {
   const { store, openSettings, showDialog } = useApp();
-  const { roots, revision, texts } = useAppState();
+  const { roots, revision, texts, meaning, ai } = useAppState();
   const skipSystem = useSetting("scan.skipSystem").value === "on";
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -61,6 +61,12 @@ export function Privacy() {
               >
                 <strong>{status.networkFeatures.join(", ") || "None"}</strong>
               </Line>
+              {ai && (
+                <Line
+                  title="AI models"
+                  detail="They run on this PC in a separate process that is blocked from the internet and from your files"
+                />
+              )}
               <Line
                 title="Web component that shows this window"
                 detail="WebView2 on Windows, WebKitGTK on Linux. It made no requests in our last test, but a system update could change that."
@@ -79,6 +85,12 @@ export function Privacy() {
                       ? `The index also holds the text of ${formatCount(texts.read, "document")}`
                       : "None is stored"
                   }
+                />
+              )}
+              {meaning && meaning.ready > 0 && (
+                <Line
+                  title="Search by meaning"
+                  detail={`Numbers that describe what ${formatCount(meaning.ready, "document")} are about. They stay in the index too.`}
                 />
               )}
               <Line title="Log" detail={<span className="path">{status.logPath}</span>} />
