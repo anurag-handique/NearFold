@@ -79,7 +79,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `ask_question` | `question`, `rootId?` | `Question` | In one approved folder, or in all. Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
 | `get_question` | none | `Question` or `null` | The last question and how far it is. An answer is in it only after `answer-check` supported every statement |
 | `drop_question` | none | nothing | Stops the work on it and forgets it |
-| `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
+| `code_map` | none | `CodeMap` | Projects in the approved folders, from names in the index |
+| `code_configs` | `project?` | `ConfigFile[]` | Settings files of one project, by its folder, or of all. At most 500 |
+| `search_code` | `text`, `what`, `project?`, `cursor?` | `Page<CodeHit>` | Definitions or comments, 50 at a time |
+| `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |
 | `rename_suggested_folder` | `workId`, `folder`, `name` | `AiWork` | Another name for a suggested folder, and a new plan |

@@ -122,7 +122,26 @@ export type FileFacts = {
   related: { file: FileRow; because: string[] }[];
 };
 
+export type CodeProject = {
+  folderId: number;
+  name: string;
+  displayPath: string;
+  madeFor: ("rust" | "node" | "python")[];
+  files: number;
+  codeFiles: number;
+  configs: number;
+  inside: number | null;
+};
+export type CodeMap = { projects: CodeProject[]; outlined: number; waiting: number; cut: boolean };
+export type ConfigFile = { file: FileRow; what: string };
+export type CodeHit = { file: FileRow; what: string; text: string; inside: string | null; line: number };
+export type CodeSearch = "definitions" | "comments";
+
 export type KnowledgeCore = {
+  codeMap(): Promise<CodeMap>;
+  /** Of one project, by its folder, or of all. */
+  codeConfigs(project: number | null): Promise<ConfigFile[]>;
+  searchCode(text: string, what: CodeSearch, project: number | null, cursor: string | null): Promise<Page<CodeHit>>;
   knowledgeEntities(kind: EntityKind): Promise<Entities>;
   knowledgeEntity(kind: EntityKind, key: string): Promise<Evidence[]>;
   knowledgeTimeline(all: boolean): Promise<TimelineList>;

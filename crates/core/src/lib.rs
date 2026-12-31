@@ -13,6 +13,7 @@
 mod archive;
 mod assist;
 mod automatic;
+mod code;
 mod compare;
 mod content;
 mod copies;
@@ -51,6 +52,7 @@ mod versions;
 
 pub use assist::{Place as NewPlace, ReadFile, TextOf};
 pub use automatic::{Clock, IdleTime};
+pub use code::{CodeHit, CodeMap, CodeProject, CodeSearch, ConfigFile};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
 pub use extract::{ExtractPlan, ExtractProgress, ExtractReport, SkippedItem, Unpacked};

@@ -2415,6 +2415,7 @@ dependencies = [
  "blake3",
  "crossbeam-channel",
  "infer",
+ "nearfold-code-map",
  "nearfold-corpus",
  "nearfold-export",
  "nearfold-extract-office",

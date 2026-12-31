@@ -32,7 +32,7 @@ use nearfold_model_runner::{Answer as ModelAnswer, Failure, Question, Runner};
 pub use ask::{Answer, Reply, Statement, Why, ask};
 pub use pick::{MAX_PASSAGES, search_query, search_words};
 pub use preferences::{MAX_PREFERENCE_CHARS, Preferences, Style};
-pub use summary::{MAX_POINTS, Point, Summary, summarise};
+pub use summary::{MAX_POINTS, Point, Summary, explain, summarise};
 pub use tools::{Changes, Listed, MAX_LISTED, NameProblem, Proposal, Refused, check_name, propose};
 
 /// The longest question or request, in bytes.

@@ -2,6 +2,7 @@ import { FileText } from "lucide-react";
 import { useState } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import { Button, Message, Panel, Segments } from "../../shared/controls";
+import { Code } from "./Code";
 import { Checks } from "./Checks";
 import { Reminders, Timeline } from "./Dates";
 import { Names } from "./Names";
@@ -12,6 +13,7 @@ const VIEWS = [
   ["timeline", "Timeline"],
   ["reminders", "Reminders"],
   ["checks", "Health checks"],
+  ["code", "Code"],
 ] as const;
 
 type View = (typeof VIEWS)[number][0];
@@ -44,6 +46,7 @@ export function Knowledge() {
           {view === "timeline" && <Timeline />}
           {view === "reminders" && <Reminders />}
           {view === "checks" && <Checks />}
+          {view === "code" && <Code />}
         </>
       )}
     </div>

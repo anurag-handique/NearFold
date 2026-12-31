@@ -2,9 +2,9 @@
 
 use super::{App, on_this_pc};
 use nearfold_core::{
-    CheckItem, CheckResult, Deadlines, Entities, Evidence, ExtractPlan, ExtractProgress,
-    ExtractReport, FileFacts, Page, Result, SystemLauncher, TableExport, TableList, TimelineList,
-    VersionGroup,
+    CheckItem, CheckResult, CodeHit, CodeMap, CodeSearch, ConfigFile, Deadlines, Entities,
+    Evidence, ExtractPlan, ExtractProgress, ExtractReport, FileFacts, Page, Result, SystemLauncher,
+    TableExport, TableList, TimelineList, VersionGroup,
 };
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;
@@ -96,6 +96,28 @@ pub fn set_versions_apart(
     apart: bool,
 ) -> Result<()> {
     app.engine()?.set_versions_apart(file_id, &others, apart)
+}
+
+#[command(async)]
+pub fn code_map(app: State<'_, App>) -> Result<CodeMap> {
+    app.engine()?.code_map()
+}
+
+#[command(async)]
+pub fn code_configs(app: State<'_, App>, project: Option<i64>) -> Result<Vec<ConfigFile>> {
+    app.engine()?.code_configs(project)
+}
+
+#[command(async)]
+pub fn search_code(
+    app: State<'_, App>,
+    text: String,
+    what: CodeSearch,
+    project: Option<i64>,
+    cursor: Option<String>,
+) -> Result<Page<CodeHit>> {
+    app.engine()?
+        .search_code(&text, what, project, cursor.as_deref())
 }
 
 #[command(async)]

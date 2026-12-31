@@ -11,6 +11,7 @@ publish.workspace = true
 blake3 = "1.8.9"
 crossbeam-channel = "0.5.17"
 infer = "0.22.0"
+nearfold-code-map = { path = "../code-map" }
 nearfold-export = { path = "../export" }
 nearfold-extract-office = { path = "../extract-office" }
 nearfold-fields = { path = "../fields" }
