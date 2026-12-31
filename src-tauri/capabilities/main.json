@@ -62,6 +62,7 @@
     "allow-approve-moves",
     "allow-undo-change",
     "allow-list-changes",
-    "allow-list-change-items"
+    "allow-list-change-items",
+    "allow-get-hardware"
   ]
 }

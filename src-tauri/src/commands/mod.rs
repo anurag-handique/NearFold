@@ -1,6 +1,7 @@
 //! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
+use crate::hardware::ThisPc;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
     DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, FileDetails, FileGroup,
@@ -10,7 +11,7 @@ use nearfold_core::{
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use tauri::{State, WebviewWindow, command};
+use tauri::{AppHandle, Manager, State, WebviewWindow, command};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// The index, or the reason the app has none, such as a second copy already being open.
@@ -453,4 +454,16 @@ pub fn list_change_items(
     cursor: Option<String>,
 ) -> Result<Page<ChangeItem>> {
     organiser(&app)?.list_change_items(change_id, cursor.as_deref())
+}
+
+/// What this PC has, asked anew each time. The disk is the one that holds the index.
+#[command(async)]
+pub fn get_hardware(app: AppHandle) -> Result<ThisPc> {
+    let data = app.path().app_local_data_dir().map_err(|_| {
+        Error::new(
+            nearfold_core::ErrorCode::Unavailable,
+            "The app's folder could not be found.",
+        )
+    })?;
+    Ok(nearfold_hardware::detect(&data).into())
 }

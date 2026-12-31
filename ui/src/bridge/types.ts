@@ -335,3 +335,17 @@ export type ChangeItem = {
   state: "waiting" | "moving" | "moved" | "kept" | "returning" | "returned";
   reason: string | null;
 };
+
+/** Sizes are in bytes. `null` always means that the system did not say. */
+export type Hardware = {
+  memory: number | null;
+  memoryAvailable: number | null;
+  processor: string | null;
+  cores: number | null;
+  threads: number | null;
+  /** Empty when the system lists none. */
+  graphics: { name: string | null; memory: number | null; status: "ready" | "disabled" | "not_working" | null }[] | null;
+  /** The disk with the index. */
+  disk: number | null;
+  diskFree: number | null;
+};

@@ -34,6 +34,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `apply_import` | `importId`, `allowWeaker` | `Settings` | All in one transaction. Works once for each preview. Never adds a folder and never removes a skip rule. Changes marked `weaker` are left out unless `allowWeaker` is true |
 | `reset_settings` | `confirm: true` | `Settings` | Every choice goes back to its default. Folders, skip rules and the index stay |
 | `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
+| `get_hardware` | none | `ThisPc` | Memory, processor, graphics and the disk with the index, asked anew each time. `null` for what the system did not say. Not stored or logged |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
 | `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Joins the queue like a scan. `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |

@@ -8,6 +8,7 @@ import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 import { Shortcuts } from "./Shortcuts";
+import { ThisPc } from "./ThisPc";
 
 type Section = {
   id: SettingsSection;
@@ -435,6 +436,7 @@ function Performance() {
         </Panel>
         <p className="small muted">When work waits, Resume lets it go on until the quiet hours are over or the full-screen app is closed.</p>
       </section>
+      <ThisPc />
     </>
   );
 }

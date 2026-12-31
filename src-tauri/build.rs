@@ -60,6 +60,7 @@ fn main() {
         "undo_change",
         "list_changes",
         "list_change_items",
+        "get_hardware",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

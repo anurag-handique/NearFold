@@ -12,6 +12,7 @@ import type {
   Exclusion,
   FileDetails,
   FileGroup,
+  Hardware,
   GroupKind,
   ImportPreview,
   MovePlan,
@@ -803,6 +804,20 @@ export class SampleCore implements Core {
     encrypted: false,
     networkFeatures: [],
   });
+  hardware: Hardware = {
+    memory: 17_019_572_224,
+    memoryAvailable: 6_442_450_944,
+    processor: "Example Processor 9000",
+    cores: 6,
+    threads: 12,
+    graphics: [
+      { name: "Example Graphics 600", memory: 134_217_728, status: "ready" },
+      { name: "Example Graphics 4000", memory: 4_294_967_296, status: "disabled" },
+    ],
+    disk: 511_035_944_960,
+    diskFree: 259_845_521_408,
+  };
+  getHardware = async () => this.hardware;
   resetIndex = async () => {
     this.roots = [];
     this.jobs = [];

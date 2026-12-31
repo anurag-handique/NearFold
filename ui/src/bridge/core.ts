@@ -12,6 +12,7 @@ import type {
   ExclusionKind,
   Comparison,
   EmptyFolder,
+  Hardware,
   FileDetails,
   FileGroup,
   FileRow,
@@ -97,6 +98,7 @@ export type Core = {
   searchContents(query: SearchQuery): Promise<Page<ContentHit>>;
   /** Null when this version does not read documents. */
   getTextSummary(): Promise<TextSummary | null>;
+  getHardware(): Promise<Hardware>;
   /** Text around `at`, or from the beginning. `text` is what to mark in it. */
   readText(fileId: number, text: string, at: number | undefined, backwards: boolean): Promise<TextPage>;
   readDocuments(): Promise<ScanJob>;
@@ -174,6 +176,7 @@ export const tauriCore: Core = {
   undoChange: (changeId) => invoke("undo_change", { changeId }),
   listChanges: (cursor) => invoke("list_changes", { cursor }),
   listChangeItems: (changeId, cursor) => invoke("list_change_items", { changeId, cursor }),
+  getHardware: () => invoke("get_hardware"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

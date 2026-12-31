@@ -3,6 +3,7 @@
 
 mod commands;
 mod documents;
+mod hardware;
 #[cfg(windows)]
 mod web;
 mod window;
@@ -75,6 +76,7 @@ fn main() {
             commands::undo_change,
             commands::list_changes,
             commands::list_change_items,
+            commands::get_hardware,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -180,7 +182,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 59);
+        assert_eq!(permissions.len(), 60);
         assert!(capability.get("remote").is_none());
     }
 

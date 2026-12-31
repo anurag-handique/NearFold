@@ -104,7 +104,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 
 - [ ] **SRC-07 Semantic search** (should, AI). Can be off; ordinary search is unaffected. Needs SRC-05, AI-01.
 - [ ] **DOC-09 Structured fields: dates, amounts, organisations** (should, AI). Each value links to its source text. Needs SRC-05, AI-01.
-- [ ] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
+- [x] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
 - [ ] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02.
 - [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01.
 - [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05.

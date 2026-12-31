@@ -291,6 +291,35 @@ test("work that waits for quiet hours says so, and can be let through", async ()
   await screen.findByRole("heading", { name: "Scanning Documents" });
 });
 
+test("what this PC has is shown, and what the system did not say is not guessed", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  const show = async () => {
+    await user.keyboard("{Control>},{/Control}");
+    await user.click(await screen.findByRole("button", { name: "Performance" }));
+  };
+  await show();
+  await screen.findByText("Example Processor 9000, 6 cores, 12 threads");
+  screen.getByText("Example Graphics 600, 128.0 MB of its own");
+  screen.getByText("Example Graphics 4000, 4.0 GB of its own, switched off in Windows");
+  await expectAccessible();
+  core.hardware = {
+    memory: null,
+    memoryAvailable: null,
+    processor: null,
+    cores: null,
+    threads: null,
+    graphics: [],
+    disk: 1024 ** 3,
+    diskFree: 0,
+  };
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await show();
+  expect(await screen.findAllByText("Not known")).toHaveLength(2);
+  screen.getByText("None found");
+  screen.getByText("1.0 GB, 0 bytes free");
+});
+
 test("quiet hours are saved as whole times only", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   const user = await open(core);
