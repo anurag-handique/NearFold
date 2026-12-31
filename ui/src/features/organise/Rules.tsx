@@ -138,8 +138,7 @@ function TurnOn({ rule, onClose }: { rule: FileRule; onClose(): void }) {
   const { store } = useApp();
   const { preview, problem, busy, show } = usePreview();
   const [failed, setFailed] = useState<string | null>(null);
-  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once, when the dialog opens
-  useEffect(() => void show(rule.choices), []);
+  useEffect(() => void show(rule.choices), [show, rule]);
   const ready = preview !== null && !preview.cancelled;
   return (
     <Dialog wide title={`Turn on ${rule.choices.name}?`} onClose={onClose}>

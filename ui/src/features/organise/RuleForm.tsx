@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useApp } from "../../app/context";
 import type { FileRule, RuleAction, RuleChoices, RuleFolder, RulePreview } from "../../bridge/types";
 import { Button, Progress, Select } from "../../shared/controls";
@@ -14,24 +14,27 @@ export function usePreview() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => () => void store.core.cancelRulePreview().catch(() => undefined), [store]);
-  const show = async (choices: RuleChoices) => {
-    setBusy(true);
-    setProblem(null);
-    setPreview(null);
-    try {
-      setPreview(await store.core.previewRule(choices));
-    } catch (error) {
-      setProblem(store.explain(error).message);
-    }
-    setBusy(false);
-  };
+  const show = useCallback(
+    async (choices: RuleChoices) => {
+      setBusy(true);
+      setProblem(null);
+      setPreview(null);
+      try {
+        setPreview(await store.core.previewRule(choices));
+      } catch (error) {
+        setProblem(store.explain(error).message);
+      }
+      setBusy(false);
+    },
+    [store],
+  );
   return { preview, problem, busy, show, clear: () => setPreview(null) };
 }
 
 export function Matches({ preview }: { preview: RulePreview }) {
   const { files, matches, unknown } = preview;
   return (
-    <div role="status">
+    <div aria-live="polite">
       <p>
         {preview.cancelled ? "Stopped before the end. " : ""}
         {`${formatCount(matches, "existing file")} would match.`}
