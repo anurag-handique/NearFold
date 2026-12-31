@@ -2460,6 +2460,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-suggest"
+version = "0.1.0"
+dependencies = [
+ "nearfold-fields",
+ "nearfold-model-runner",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nearfold-vector-search"
 version = "0.1.0"
 dependencies = [
