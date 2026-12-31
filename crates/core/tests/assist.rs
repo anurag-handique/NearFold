@@ -153,14 +153,21 @@ fn a_file_moves_only_inside_its_own_folder_and_once() {
     let root = setup.engine.with(|index| index.add_root(&other)).unwrap();
     setup.scan(&root);
     let elsewhere = place(&setup, "elsewhere.pdf", Some("Papers"), None);
-    let refused = setup.engine.plan_places(top, &[elsewhere.clone()]);
+    let refused = setup
+        .engine
+        .plan_places(top, std::slice::from_ref(&elsewhere));
     assert_eq!(refused.unwrap_err().code, ErrorCode::NotFound);
 
     let home = setup.engine.folders_named(&["home".into()], 10).unwrap();
     let home = home.iter().find(|(_, name)| name == "Home").unwrap().0;
     assert!(setup.engine.plan_into(&[elsewhere.file], home).is_err());
     let b = place(&setup, "b.pdf", None, Some("c.pdf"));
-    assert!(setup.engine.plan_places(home, &[b.clone()]).is_err());
+    assert!(
+        setup
+            .engine
+            .plan_places(home, std::slice::from_ref(&b))
+            .is_err()
+    );
     assert!(
         setup
             .engine
