@@ -41,6 +41,8 @@ const SCHEDULE_IDLE: &str = "scan.scheduleIdle";
 const SCHEDULE_BATTERY: &str = "scan.scheduleBattery";
 /// Whether it is remembered which files were opened from Nearfold.
 pub const REMEMBER_OPENED: &str = "privacy.rememberOpened";
+/// Whether it is remembered where files were before they moved or went away.
+pub const REMEMBER_MOVED: &str = "privacy.rememberMoved";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
 pub const NOTIFY_PROBLEMS: &str = "notify.problems";
 pub const NOTIFY_NAMES: &str = "notify.showNames";
@@ -88,6 +90,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (SCHEDULE_BATTERY, OFF),
     (REDACT_LOGS, ON),
     (REMEMBER_OPENED, ON),
+    (REMEMBER_MOVED, ON),
     (MODE, &["balanced", "eco", "performance"]),
     (ECO_ON_BATTERY, ON),
     #[cfg(windows)]
@@ -122,6 +125,7 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
             ASSISTANT,
             PHOTOS,
             REMEMBER_OPENED,
+            REMEMBER_MOVED,
         ]
         .contains(&key)
             && value == "on"
@@ -395,7 +399,7 @@ mod tests {
         ] {
             assert!(!is_valid(SCHEDULE, bad), "{bad}");
         }
-        assert!(is_weaker(REMEMBER_OPENED, "on") && !is_weaker(REMEMBER_OPENED, "off"));
+        assert!(is_weaker(REMEMBER_OPENED, "on") && !is_weaker(REMEMBER_MOVED, "off"));
     }
 
     #[test]

@@ -9,7 +9,7 @@ import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 import { RecentPrivacy } from "../recent/RecentPrivacy";
 import { AiSection } from "./AiSection";
-import { Schedule } from "./Schedule";
+import { Schedule, useWatching } from "./Schedule";
 import { Shortcuts } from "./Shortcuts";
 import { ThisPc } from "./ThisPc";
 
@@ -341,6 +341,7 @@ function FoldersAndScans() {
   const { roots } = useAppState();
   const formats = useFormats();
   const addFolder = useAddFolder();
+  const watching = useWatching();
   return (
     <>
       <section className="group">
@@ -356,7 +357,7 @@ function FoldersAndScans() {
             <Line
               key={root.id}
               title={<span className="path">{root.displayPath}</span>}
-              detail={folderDetail(root, formats)}
+              detail={`${folderDetail(root, formats)}${root.watched ? `. ${watching.get(root.id) ?? "Watched for changes"}` : ""}`}
             >
               <Button
                 look="link"

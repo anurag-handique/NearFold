@@ -79,6 +79,15 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
   const { store, showDialog } = useApp();
   return (
     <Dialog wide title={`Manage ${root.displayPath}`} onClose={onClose}>
+      <Panel>
+        <Line
+          title="Watch for changes"
+          detail="Scans this folder by itself soon after something in it changes, while Nearfold is open."
+        >
+          <Switch label="Watch for changes" value={root.watched ? "on" : "off"} onChange={(next) => void store.setWatched(root.id, next === "on")} />
+        </Line>
+      </Panel>
+      <h3>Skipped here</h3>
       <SkipRules rootId={root.id} />
       <div className="dialog-footer">
         <Button onClick={() => showDialog({ name: "remove", rootId: root.id })}>Remove folder</Button>

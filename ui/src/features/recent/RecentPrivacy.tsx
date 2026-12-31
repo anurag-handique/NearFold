@@ -13,6 +13,7 @@ export function RecentPrivacy() {
   const remember = useSetting("privacy.rememberOpened");
   const { answer, problem, retry } = useAnswer(askFolders);
   const change = (action: () => Promise<unknown>) => void store.attempt(action).then(retry);
+  const moved = useSetting("privacy.rememberMoved");
   if (!remember.supported) return null;
   const { title } = SETTINGS["privacy.rememberOpened"];
   return (
@@ -58,6 +59,16 @@ export function RecentPrivacy() {
           ))
         )}
       </Panel>
+      {moved.supported && (
+        <Panel>
+          <Line
+            title={SETTINGS["privacy.rememberMoved"].title}
+            detail="Old places and names, also of files that are gone, for “Where did my file go?”. Kept for up to 180 days. Switching this off clears them."
+          >
+            <Switch label={SETTINGS["privacy.rememberMoved"].title} value={moved.value} onChange={moved.set} />
+          </Line>
+        </Panel>
+      )}
       <p className="small muted">Recent files leaves private folders out. Search still finds what is in them.</p>
     </section>
   );

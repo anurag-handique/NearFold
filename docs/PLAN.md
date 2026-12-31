@@ -20,7 +20,7 @@ Status, 31 December 2026:
   the app, but nobody has tried them by hand on Windows.
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Scheduled scans, storage history, names and links, a timeline, reminders and checks are in the app, but nobody has tried them
-  by hand on Windows. Rules and watched folders are built as separate parts that the app does not use yet.
+  by hand on Windows. Rules and watched folders are in the app, and wait for a try on Windows.
 
 [FEATURES.md](FEATURES.md) shows what has been proven, and [untested/](untested/README.md) what nobody has tried by hand yet.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
@@ -102,7 +102,7 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
-      migrations/             0001_init.sql to 0013_knowledge.sql
+      migrations/             0001_init.sql to 0014_watching.sql
       tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
     protocol/                 messages between the app and the reading process
     extract-worker/           the separate process that reads documents
@@ -112,7 +112,8 @@ filepilot/
     storage-insights/ export/ reports/         space map, storage history, suggestions, saved copies
     schedule/ recent/          when a scan is due, and what is recent
     tables/ zip-read/ versions/ fields/ knowledge/   tables, ZIP files, versions, names and dates
-    code-map/ suggest/ rules/ watch/                 built, not used by the app yet
+    code-map/ suggest/                               built, not used by the app yet
+    rules/ watch/                                    file rules, and folders that are watched
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
   ui/src/                     app shell, features/{overview,files,ask,collections,storage,activity,organise,privacy,settings}

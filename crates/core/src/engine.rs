@@ -7,6 +7,7 @@ use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
 use crate::export::{self, Stop};
 use crate::extract::Extraction;
+use crate::file_rules;
 use crate::index::{Index, parse_cursor};
 use crate::insights;
 use crate::knowledge::Knowledge;
@@ -24,9 +25,10 @@ use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
 use crate::types::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, EmptyFolder, ExportChoices, FoundText,
-    ImportPreview, LooseFolder, Page, Plan, RebuildResult, ReportFormat, ScanJob, SearchQuery,
-    SimilarGroup, SortBy, StorageSummary,
+    ImportPreview, LooseFolder, Page, Plan, RebuildResult, ReportFormat, RuleChoices, RulePreview,
+    RuleSuggestions, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageSummary,
 };
+use nearfold_watch::Timing as WatchTiming;
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -49,8 +51,9 @@ pub struct Parts {
     pub only: Option<PathBuf>,
     /// How many seconds nobody has used the PC. Without it, a scan that waits for that never starts.
     pub idle: Option<IdleTime>,
-    /// Another clock for the schedule, for tests.
+    /// Another clock for the schedule, and other waiting times for watched folders. For tests.
     pub clock: Option<Clock>,
+    pub watch_timing: Option<WatchTiming>,
 }
 
 pub struct Engine {
@@ -67,6 +70,9 @@ pub struct Engine {
     archive: Mutex<Option<Listing>>,
     /// The same for the last plan. Locked for as long as the journal is used from here.
     draft: Mutex<(i64, Option<Draft>)>,
+    /// The same for the last preview of a file rule, and how to stop the one that runs.
+    preview: Mutex<(i64, Option<nearfold_rules::Preview>)>,
+    stop_preview: Mutex<Option<Arc<AtomicBool>>>,
     /// How to stop the export that runs.
     export: Mutex<Option<Arc<Stop>>>,
     /// Held while the tables of a file are read, so that asking twice does not read it twice at once.
@@ -108,6 +114,8 @@ impl Engine {
             import: Mutex::new((0, None)),
             archive: Mutex::new(None),
             draft: Mutex::new((0, None)),
+            preview: Mutex::new((0, None)),
+            stop_preview: Mutex::new(None),
             export: Mutex::new(None),
             tables: Mutex::new(()),
             extraction: Extraction::default(),
@@ -122,6 +130,7 @@ impl Engine {
         self.cancel_export();
         self.cancel_extract();
         self.knowledge.close();
+        self.cancel_rule_preview();
         *self
             .index
             .write()
@@ -413,6 +422,53 @@ impl Engine {
         organise::list_items(&self.data, change, after)
     }
 
+    /// Says what a rule would do with the files that are there now. Changes nothing.
+    pub fn preview_rule(&self, choices: &RuleChoices) -> Result<RulePreview> {
+        let stop = Arc::new(AtomicBool::new(false));
+        // A new preview takes the place of one that still runs.
+        if let Some(older) = lock(&self.stop_preview).replace(Arc::clone(&stop)) {
+            older.store(true, Ordering::Relaxed);
+        }
+        let mut last = lock(&self.preview);
+        let id = last.0 + 1;
+        let (shown, preview) = self.with(|index| {
+            // The index is free for others while it looks through a large folder.
+            file_rules::preview(&index.own_reader()?, id, choices, &stop)
+        })?;
+        *last = (id, Some(preview));
+        Ok(shown)
+    }
+
+    pub fn cancel_rule_preview(&self) {
+        if let Some(stop) = &*lock(&self.stop_preview) {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Switches a rule on after the preview with this number, which must be of exactly this rule.
+    pub fn turn_rule_on(&self, id: i64, preview: i64) -> Result<()> {
+        let last = lock(&self.preview);
+        let preview = last
+            .1
+            .as_ref()
+            .filter(|_| last.0 == preview)
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "Preview the rule again."))?;
+        self.with(|index| index.turn_rule_on(id, preview))
+    }
+
+    /// What the rules that are on suggest for new files in an approved folder. Its plan is approved with
+    /// `approve_moves`. Changes nothing.
+    pub fn rule_suggestions(&self, root: i64) -> Result<RuleSuggestions> {
+        let mut last = lock(&self.draft);
+        self.settle_changes()?;
+        let go = AtomicBool::new(false);
+        let (shown, draft) = self.with(|index| {
+            file_rules::suggest(&index.own_reader()?, &self.data, last.0 + 1, root, &go)
+        })?;
+        *last = (shown.plan.id, Some(draft));
+        Ok(shown)
+    }
+
     fn start_moves(&self, root: &str) -> Result<ScanJob> {
         let started = self.with(|index| index.start_moves(root));
         if started.is_err() {
@@ -452,6 +508,7 @@ impl Engine {
             return Err(Error::invalid("Rebuilding the index must be confirmed."));
         }
         self.cancel_export();
+        self.cancel_rule_preview();
         let mut index = self
             .index
             .write()
@@ -485,6 +542,7 @@ impl Engine {
             return Err(Error::invalid("Deleting the index must be confirmed."));
         }
         self.cancel_export();
+        self.cancel_rule_preview();
         let mut index = self
             .index
             .write()

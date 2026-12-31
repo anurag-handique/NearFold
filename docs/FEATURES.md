@@ -174,7 +174,7 @@ folder except its own folder of made-up files.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
 - [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
 - [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
-- [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. Built as a separate part that only suggests (`crates/rules`). Not connected to the app.
+- [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. In the app: Organise, Rules. A rule is off until its matches were previewed, and only suggests a plan that the person approves. Tested on Linux with made-up files; not tried on Windows yet.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. In the app: Knowledge, and related files for a file. Not tried on Windows or on real documents.
 - [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. The connections are built (`crates/knowledge`). There is no screen.
 - [ ] **KNW-06 Timeline of documents and events** (could, UI). Wrong dates can be corrected. Needs DOC-09. In the app: Knowledge, Timeline. Not tried on Windows or on real documents.
@@ -182,8 +182,8 @@ folder except its own folder of made-up files.
 - [ ] **DEV-02 Symbol and comment search** (could, DOCS). Finds definitions in the supported languages. Needs DOC-06. Built as a separate part (`crates/code-map`). Not connected to the app.
 - [ ] **DEV-03 Explain and summarise source folders** (could, AI). Available only with a suitable model. Needs DEV-01, AI-05.
 - [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04.
-- [ ] **ADV-01 Watch chosen folders for changes** (should, CORE). Off by default; can be paused; misses nothing after a restart. Needs IDX-07, RES-01. Built as a separate part (`crates/watch`). Not connected to the app; ejecting drives and network drives were not tried.
-- [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. Built as a separate part (`crates/watch`). Not connected to the app.
+- [ ] **ADV-01 Watch chosen folders for changes** (should, CORE). Off by default; can be paused; misses nothing after a restart. Needs IDX-07, RES-01. In the app: "Watch for changes" for each folder. Tested on Linux with made-up files (`crates/watch`); not tried on Windows, with an ejected drive or on a network drive.
+- [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. In the app: from Recent and from a search without results. It knows only what scans noticed since this version. Not tried on Windows yet.
 - [ ] **ADV-03 Document health checks** (could, AI). Worded as checks, not legal or financial advice. Needs DOC-09. In the app: Knowledge, Health checks. The list is not saved. Not tried on Windows or on real documents.
 - [ ] **ADV-04 Plain-language automation rules** (could, AI). Visible, editable and previewable before activation. Needs ORG-06, ADV-01. The check of a rule written by a model is built (`crates/rules`). Not connected to the app, and not run with a real model.
 - [ ] **ADV-05 Encrypted vault, app lock and encrypted backup** (could, SAFE). Has its own threat model and recovery-key flow first. Needs PRV-02.

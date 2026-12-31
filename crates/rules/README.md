@@ -2,7 +2,8 @@
 
 A rule says: when a file is new (or changes) in a folder, and all conditions hold, then suggest a move, suggest a
 new name, or tell the person. This crate only answers with suggestions. It opens, moves and renames nothing, runs
-nothing, and has no action for deleting, opening or running a file. Not connected to the app yet.
+nothing, and has no action for deleting, opening or running a file. The app uses it through
+`crates/core/src/file_rules.rs`.
 
 - **Off until activated.** A new or changed rule is off. `RuleSet::turn_on` needs a complete `Preview` of exactly
   that rule.

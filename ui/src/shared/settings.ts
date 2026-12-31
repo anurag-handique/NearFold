@@ -176,6 +176,7 @@ export const SETTINGS = {
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
   "privacy.rememberOpened": { title: "Remember files I open", fallback: "on", choices: ON_OFF },
+  "privacy.rememberMoved": { title: "Remember where files were", fallback: "on", choices: ON_OFF },
   "shortcuts.keys": { title: "Shortcuts", fallback: "none", choices: [["none", "The usual keys"]] },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },

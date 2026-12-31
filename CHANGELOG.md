@@ -26,6 +26,10 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - See the files you opened from Nearfold and those that changed or arrived. Switch that record off, clear it, or keep
   private folders out of it.
 - Let Nearfold scan by itself every few hours, days or weeks while it is open. This is off until you switch it on.
+- Watch a folder and scan it soon after something in it changes. This is off until you switch it on for a folder.
+- Look up where a file was, when a scan found it moved, renamed or gone. This cannot recover deleted files.
+- Make rules that suggest a folder or a name for new files. You see what a rule matches before you turn it on, and
+  nothing moves until you approve it.
 - Export the data Nearfold keeps to a ZIP file, and a list of the files and notes of a tag or collection to Word or
   Markdown.
 - Sort the files of one folder into folders, by type or month. You see every move first and approve it, and you can

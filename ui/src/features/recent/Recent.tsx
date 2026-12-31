@@ -18,7 +18,7 @@ const PERIODS: Record<RecentGroup["period"], string> = {
 const KINDS: Record<RecentFile["kind"], string> = { opened: "Opened", added: "Added", changed: "Changed" };
 
 /** What was opened from Nearfold, and what changed or arrived, without looking at the disk. */
-export function Recent({ onClose }: { onClose(): void }) {
+export function Recent({ onClose, onFormer }: { onClose(): void; onFormer(): void }) {
   const { openSettings } = useApp();
   const { answer, problem, retry } = useAnswer(askRecent);
   return (
@@ -28,7 +28,10 @@ export function Recent({ onClose }: { onClose(): void }) {
           <Button look="icon" icon={ArrowLeft} aria-label="Back to the files" onClick={onClose} />
           <h1>Recent files</h1>
         </div>
-        <Button onClick={() => openSettings("privacy")}>Choose what is shown</Button>
+        <span className="buttons">
+          <Button onClick={onFormer}>Where did my file go?</Button>
+          <Button onClick={() => openSettings("privacy")}>Choose what is shown</Button>
+        </span>
       </div>
       <p className="muted">
         {answer && !answer.remembersOpened

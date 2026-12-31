@@ -48,7 +48,7 @@ const EMPTY: State = {
 };
 
 const POLL_MS = 500;
-/** With a schedule, scans can start without the interface. */
+/** With a schedule or a watched folder, scans can start without the interface. */
 const POLL_IDLE_MS = 5000;
 /** Counting files is dearer than reading progress, so it happens on every fourth poll. */
 const POLLS_PER_COUNT = 4;
@@ -69,7 +69,7 @@ export function openJobs(jobs: readonly ScanJob[]): ScanJob[] {
 
 /**
  * What the interface knows about folders, jobs and settings. While a job runs or waits it asks for
- * progress. The rest of the time it asks for nothing, or now and then whether the schedule started a scan. The queue itself is in the core.
+ * progress. The rest of the time it asks for nothing, or now and then whether a scan started by itself. The queue itself is in the core.
  */
 export class Store {
   readonly core: Core;
@@ -193,6 +193,15 @@ export class Store {
     await this.core.removeRoot(rootId);
     this.#set({ jobs: this.#state.jobs.filter((job) => job.rootId !== rootId) });
     await this.#readRoots();
+  }
+
+  /** Has a folder scanned by itself when something in it changes. */
+  async setWatched(rootId: number, on: boolean): Promise<void> {
+    await this.attempt(async () => {
+      const changed = await this.core.setWatched(rootId, on);
+      this.#set({ roots: this.#state.roots.map((root) => (root.id === rootId ? changed : root)) });
+      this.#watch();
+    });
   }
 
   async #readRoots(): Promise<void> {
@@ -372,7 +381,8 @@ export class Store {
   #watch(): void {
     clearTimeout(this.#timer);
     const busy = this.#state.jobs.some(isOpen);
-    if (!busy && settingValue(this.#state.settings, "scan.schedule") === "off") return;
+    const alone = settingValue(this.#state.settings, "scan.schedule") !== "off" || this.#state.roots.some((root) => root.watched);
+    if (!busy && !alone) return;
     this.#timer = setTimeout(() => void this.#poll(), busy ? POLL_MS : POLL_IDLE_MS);
   }
 

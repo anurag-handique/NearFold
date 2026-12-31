@@ -88,6 +88,15 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_automatic_status` | none | `AutomaticStatus` | The schedule: the next scan, why it waits, and whether it is paused |
 | `pause_automatic` | `minutes` or null | nothing | Null pauses until `resume_automatic`. A scan that the schedule started stops |
 | `resume_automatic` | none | nothing | |
+| `set_watched` | `rootId`, `on` | `Root` | Scans the folder soon after something in it changes, while the app is open. Pausing pauses this too |
+| `find_former_places` | `text` | `FormerPlace[]` | Files whose name holds the text and that a scan found moved, renamed or gone. Without private folders |
+| `list_rules`, `list_rule_folders` | none | `FileRules` or null, `RuleFolder[]` | Null without the organiser |
+| `save_rule` | `ruleId` or null, `choices` | the rule's ID | A new or changed rule is off |
+| `delete_rule`, `turn_rule_off` | `ruleId` | nothing | |
+| `preview_rule`, `cancel_rule_preview` | `choices`, none | `RulePreview`, nothing | Tries the rule on the files that are there. Changes nothing |
+| `turn_rule_on` | `ruleId`, `previewId` | nothing | Refused without a complete preview of exactly this rule |
+| `get_rule_suggestions` | `rootId` | `RuleSuggestions` | New files that a rule matches. Its plan is approved with `approve_moves` |
+| `dismiss_rule_files` | `fileIds` | nothing | Rules speak of these files again only when they change |
 | `get_recent_files` | none | `RecentFiles` | Files opened from Nearfold, changed or new, by day. Without private folders |
 | `forget_opened_files` | none | nothing | Clears the record of opened files |
 | `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |

@@ -1,4 +1,5 @@
-//! Recently changed and opened files (SRC-08). Everything comes from the index; no file is opened or looked at.
+//! Recently changed and opened files (SRC-08), and where files were before (ADV-02). Everything comes from
+//! the index; no file is opened or looked at.
 
 use crate::automatic::local_time;
 use crate::error::{Error, ErrorCode, Result};
@@ -7,12 +8,13 @@ use crate::policy::{self, ExclusionKind, SystemFolders};
 use crate::search;
 use crate::settings;
 use crate::types::{
-    FileRow, PrivateFolder, RecentFile, RecentFiles, RecentGroup, RecentKind, RecentMore,
-    RecentPeriod,
+    FileRow, FormerPlace, FoundAgain, HowSure, PrivateFolder, RecentFile, RecentFiles, RecentGroup,
+    RecentKind, RecentMore, RecentPeriod, WhereNow,
 };
 use nearfold_recent::{
     self as recent, CANDIDATES_SQL, File, Ignore, Item, Kind, Options, Period, Rules,
 };
+use nearfold_watch::{self as trail, Evidence, Now};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -20,6 +22,15 @@ use std::path::Path;
 
 /// The newest files that are looked at. Copying a large folder can bring in more.
 const LOOKED_AT: usize = 5000;
+const ANSWERS: usize = 20;
+/// How long former places are kept, and how many.
+const TRAIL_DAYS: i64 = 180;
+const TRAIL_ROWS: i64 = 50_000;
+/// The same for what file rules have not dealt with.
+const NEWS_DAYS: i64 = 30;
+const NEWS_ROWS: i64 = 10_000;
+/// Scans that watching started. A busy folder has many each day.
+const WATCH_SCANS: i64 = 100;
 const DAY_NS: i64 = 86_400_000_000_000;
 
 pub fn list(connection: &Connection, system: &SystemFolders) -> Result<RecentFiles> {
@@ -130,7 +141,7 @@ pub fn list(connection: &Connection, system: &SystemFolders) -> Result<RecentFil
     })
 }
 
-fn one_file(connection: &Connection, id: i64) -> Result<Option<FileRow>> {
+pub fn one_file(connection: &Connection, id: i64) -> Result<Option<FileRow>> {
     Ok(connection
         .prepare_cached(search::ONE_FILE)?
         .query_row([id], search::read_row)
@@ -176,8 +187,55 @@ pub fn forget_opened(connection: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// What is never shown in these lists: what a scan skips, and private folders.
+pub fn forget_trail(connection: &Connection) -> Result<()> {
+    Ok(trail::clear(connection)?)
+}
+
+/// Where files with this name were, and where they may be now.
+pub fn where_is(connection: &Connection, text: &str) -> Result<Vec<FormerPlace>> {
+    let mut places = Vec::new();
+    for answer in trail::where_is(connection, text, ANSWERS)? {
+        let (now, found) = match answer.now {
+            Now::Moved(file) => (WhereNow::Moved, vec![(file, HowSure::Followed)]),
+            Now::Maybe(matches) => {
+                let sure = |evidence| match evidence {
+                    Evidence::SameFile => HowSure::SameFile,
+                    Evidence::SameContents => HowSure::SameContents,
+                    Evidence::SameNameSizeAndDate => HowSure::SameNameSizeAndDate,
+                };
+                let matches = matches.iter().map(|one| (one.file, sure(one.evidence)));
+                (WhereNow::Maybe, matches.collect())
+            }
+            Now::NotListed => (WhereNow::NotListed, Vec::new()),
+        };
+        let mut files = Vec::new();
+        for (file, how_sure) in found {
+            if let Some(file) = one_file(connection, file)? {
+                files.push(FoundAgain { file, how_sure });
+            }
+        }
+        places.push(FormerPlace {
+            name: answer.name,
+            display_folder: answer.display_folder,
+            noticed_ms: answer.noticed_ns.div_euclid(1_000_000),
+            now,
+            files,
+        });
+    }
+    Ok(places)
+}
+
+/// What is never shown in recent files: what a scan skips, and private folders.
 fn rules(connection: &Connection, system: &SystemFolders) -> Result<Rules> {
+    let mut rules = skipped(connection, system)?;
+    for folder in private_folders(connection)? {
+        rules.private(&folder.display_path);
+    }
+    Ok(rules)
+}
+
+/// What a scan skips.
+fn skipped(connection: &Connection, system: &SystemFolders) -> Result<Rules> {
     let mut rules = Rules::new();
     for rule in policy::list_exclusions(connection)? {
         let kind = match rule.kind {
@@ -194,9 +252,6 @@ fn rules(connection: &Connection, system: &SystemFolders) -> Result<Rules> {
         for name in platform::SYSTEM_FOLDER_NAMES {
             rules.ignore(None, Ignore::FolderName((*name).to_owned()));
         }
-    }
-    for folder in private_folders(connection)? {
-        rules.private(&folder.display_path);
     }
     Ok(rules)
 }
@@ -246,8 +301,30 @@ pub fn remove_private(connection: &Connection, id: i64) -> Result<()> {
     }
 }
 
-/// Forgets opened files that these lists leave out now.
+/// Forgets former places that the skip rules hide now, so that a new rule leaves no names behind, and opened
+/// files that recent files leaves out.
 pub fn forget_hidden(connection: &Connection, system: &SystemFolders) -> Result<()> {
+    let skipped = skipped(connection, system)?;
+    // Windows marks hidden files in another way, which is not known any more for a file that is gone.
+    let by_dot = cfg!(unix) && settings::is_on(connection, settings::SKIP_HIDDEN)?;
+    let roots: HashMap<i64, String> = connection
+        .prepare_cached("SELECT id, path FROM scan_roots")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    trail::forget(connection, |root_id: i64, folder: &str, name: &str| {
+        by_dot
+            && folder
+                .split('/')
+                .chain([name])
+                .any(|part| part.starts_with('.'))
+            || !skipped.allows(&File {
+                root_id,
+                root: roots.get(&root_id).cloned().unwrap_or_default(),
+                folder: folder.to_owned(),
+                name: name.to_owned(),
+                ..File::default()
+            })
+    })?;
     let rules = rules(connection, system)?;
     let opened: Vec<(i64, File)> = connection
         .prepare_cached(
@@ -273,5 +350,28 @@ pub fn forget_hidden(connection: &Connection, system: &SystemFolders) -> Result<
             connection.execute("DELETE FROM opened_files WHERE file_id = ?1", [file])?;
         }
     }
+    Ok(())
+}
+
+/// Call it after each finished scan.
+pub fn after_scan(connection: &Connection, system: &SystemFolders) -> Result<()> {
+    if settings::is_on(connection, settings::REMEMBER_MOVED)? {
+        trail::tidy(connection, platform::now_ns(), TRAIL_DAYS, TRAIL_ROWS)?;
+    } else {
+        forget_trail(connection)?;
+    }
+    forget_hidden(connection, system)?;
+    connection.execute(
+        "DELETE FROM rule_news WHERE noticed_ns < ?1 OR file_id IN
+             (SELECT file_id FROM rule_news ORDER BY noticed_ns DESC LIMIT -1 OFFSET ?2)",
+        (platform::now_ns() - NEWS_DAYS * DAY_NS, NEWS_ROWS),
+    )?;
+    // The last scan of each folder stays, because it says what was skipped.
+    connection.execute(
+        "DELETE FROM scan_jobs WHERE origin = 'watch' AND finished_ns IS NOT NULL
+             AND id NOT IN (SELECT max(id) FROM scan_jobs WHERE state = 'completed' GROUP BY root_id, kind)
+             AND id NOT IN (SELECT id FROM scan_jobs WHERE origin = 'watch' ORDER BY id DESC LIMIT ?1)",
+        [WATCH_SCANS],
+    )?;
     Ok(())
 }
