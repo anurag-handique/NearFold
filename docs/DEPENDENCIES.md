@@ -26,6 +26,8 @@ in `Cargo.lock` and `package-lock.json`.
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
+| sha2 (AI-01) | 0.11.3 | MIT OR Apache-2.0 | SHA-256 checksums of AI model files | Not yet: the app does not use the model store |
+| rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Not yet, on Linux |
 | tauri-build | 2.8.1 | Apache-2.0 OR MIT | Build | No |
 | @tauri-apps/cli | 2.13.1 | Apache-2.0 OR MIT | Build | No |
 | vite, @vitejs/plugin-react | 8.4.6, 6.4.0 | MIT | Build | No |
