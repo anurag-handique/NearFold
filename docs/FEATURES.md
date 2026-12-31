@@ -20,7 +20,7 @@ Tick a box here only when the "done when" line has been shown to be true. Team c
 - [x] **IDX-02 Local SQLite database with migrations** (MVP, must, CORE). A new or older database opens at the current version. Needs APP-01.
 - [x] **IDX-03 Scanner that stores file metadata** (MVP, must, CORE). Index matches the disk on the test corpus. Needs IDX-01, IDX-02.
 - [x] **IDX-04 Default and custom exclusions** (MVP, must, SAFE). System, cache and browser folders are skipped by default. Needs IDX-01.
-- [ ] **IDX-05 Links, junctions and cloud-only files handled safely** (MVP, must, CORE). No loops, no escape, no download is triggered. Needs IDX-03. Links are proven; open until tried with a real cloud-only file.
+- [x] **IDX-05 Links, junctions and cloud-only files handled safely** (MVP, must, CORE). No loops, no escape, no download is triggered. Needs IDX-03. Links are proven, and the owner tried a real online-only OneDrive file on Windows on 31 December 2026: it was not downloaded.
 - [x] **IDX-06 Pause, resume and cancel a scan** (MVP, must, CORE). All three work mid-scan; an interrupted scan can be restarted. Needs IDX-03.
 - [x] **IDX-07 Incremental rescan** (MVP, must, CORE). Unchanged files are not opened again; new, changed, moved and removed files are found. Needs IDX-03.
 - [x] **IDX-08 Unavailable drives and unreadable folders** (MVP, must, CORE). Existing entries are kept and the reason is recorded. Needs IDX-07.
@@ -37,7 +37,7 @@ imitated by moving the folder away; no real drive was unplugged.
 - [x] **APP-05 First-run onboarding and folder choice** (MVP, must, UI). A new user reaches a running scan without reading help. Needs IDX-01, APP-06.
 - [x] **APP-06 App frame: navigation rail, search box, light and dark themes** (MVP, must, UI). Only screens that work are listed. Needs APP-01.
 - [x] **APP-07 Settings that survive restarts** (MVP, must, CORE). A changed setting is still set after a restart. Needs IDX-02.
-- [ ] **APP-08 Keyboard, contrast, scaling and screen-reader support** (MVP, must, UI). Every action works by keyboard; automated accessibility checks pass. Needs APP-06. Keyboard and automated checks pass; open until a screen reader has been tried.
+- [x] **APP-08 Keyboard, contrast, scaling and screen-reader support** (MVP, must, UI). Every action works by keyboard; automated accessibility checks pass. Needs APP-06. Keyboard and automated checks pass, and the owner tried Narrator on 31 December 2026. The screens added since then have not been tried with it.
 - [ ] **APP-09 Loading, empty, error and permission-denied states** (MVP, must, UI). Each screen has all four, seen with real conditions. Needs APP-06. Built and checked with made-up conditions; open until each state has been seen with real ones.
 - [x] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07.
 - [x] **IDX-09 Scan progress and error list on screen** (MVP, must, UI). Skipped files are listed with plain reasons. Needs IDX-06, IDX-08, APP-06.
@@ -49,8 +49,7 @@ imitated by moving the folder away; no real drive was unplugged.
 Ticks here were shown in the real window on Windows 11, with generated files. APP-05 was walked through by
 a script; no new user has tried it yet. SRC-04: Windows once showed "Pick an app" for a text file instead of
 Notepad. The same file opened correctly later and the cause was not found, so watch for it. Copy path was
-confirmed by hand. Still open: APP-08, until a
-screen reader is tried; APP-09, until every state has been seen with real conditions (a denied folder has).
+confirmed by hand. Still open: APP-09, until every state has been seen with real conditions (a denied folder has).
 
 A browser with made-up files checked every main screen and every part of Settings on 31 December 2026: contrast
 passes with all four accents in light and dark, nothing is cut off at 150% text in the smallest window, every
@@ -67,7 +66,7 @@ not answer or answers with an error. High contrast was looked at on Settings and
 - [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
 - [x] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
 - [x] **PRV-04 Measured proof of no network traffic** (MVP, must, QA). A traffic capture during scan and search is on file. Needs IDX-09, SRC-03.
-- [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The installer is built and has not been run on any PC.
+- [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The owner installed, ran and removed a test build without AI on their PC. Open: the present version, an update over an older one, and whether the index stays.
 - [ ] **REL-02 Linux DEB and AppImage** (MVP, must, QA). Installs and runs on the chosen distributions. Needs APP-04, APP-05. Tried in a cloud container only.
 - [x] **QLT-02 Repeatable benchmarks** (MVP, must, QA). Results recorded with the hardware used. Needs QLT-01, IDX-07, SRC-02.
 - [x] **QLT-03 Forced-shutdown and corruption recovery tests** (MVP, must, QA). No lost index and no changed originals. Needs IDX-12.
@@ -76,8 +75,8 @@ Ticks here were shown on Windows 11 with generated files. Storage totals equalle
 100,014 files and 329,733,607 bytes. Forced stops were tested by ending the process during a scan, a check
 for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 
-PRV-04 is measured on both systems, with the limits listed in [NETWORK.md](NETWORK.md). REL-01: the installer is
-built but was not run. REL-02: on Ubuntu 24.04 in a cloud container the DEB installed, opened without any network
+PRV-04 is measured on both systems, with the limits listed in [NETWORK.md](NETWORK.md). REL-01: a test build was
+installed, run and removed on the owner's PC, see [RELEASE.md](RELEASE.md). REL-02: on Ubuntu 24.04 in a cloud container the DEB installed, opened without any network
 and was removed again, leaving the index, and the AppImage opened in extract-and-run mode. Not tried: a real
 desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The licence list
 of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
@@ -214,7 +213,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 
 ### MVP acceptance (handover section 22)
 
-- [ ] Application launches on the target Windows environment (APP-01, REL-01) Opens on Windows 11; the installer has not been tried.
+- [ ] Application launches on the target Windows environment (APP-01, REL-01) Opens on Windows 11, also from a test installer; the present installer has not been tried.
 - [ ] Application launches on the target Linux environment (APP-04, REL-02) Opens in a cloud container; no real desktop has been tried.
 - [x] User can select a folder or drive (IDX-01, APP-05)
 - [x] Scanner respects permissions and exclusions (IDX-04, IDX-08)
@@ -228,7 +227,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 - [x] No paid API is required (APP-03)
 - [x] No file is moved, renamed, overwritten or deleted without approval (PRV-03)
 - [x] Errors are visible and do not crash the whole scan (IDX-08, IDX-09)
-- [ ] The app can operate offline after installation (PRV-04) The app uses no network; open until it has been installed on a test PC.
+- [ ] The app can operate offline after installation (PRV-04) The app uses no network; open until the present installer has been tried with the network off.
 - [ ] Dependency and model licences are documented (APP-03) Packages are; the notices for the libraries inside the AppImage are missing.
 
 ### MVP additions (handover section 14, missing from section 22)

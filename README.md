@@ -13,6 +13,10 @@ finds music and videos by title, artist, length and format. If you switch it on,
 text in JPG and PNG pictures, which can contain mistakes. You can save searches, give files tags, notes and
 bookmarks, and compare similar documents.
 
+It can also show the tables in Word, Excel and CSV files, search inside ZIP files and extract them, group likely
+versions of a document, list names and dates it finds, map your storage, scan at set times, and export reports. These
+are new and have not been tried by hand on Windows: see [docs/untested](docs/untested/README.md).
+
 Search by meaning and answers to questions about your documents are built, but tried on Linux only. They are off
 until you switch them on and add a model file yourself; everything else works without them. Answers show their sources
 and can be wrong. What is done is in

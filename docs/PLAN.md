@@ -2,23 +2,27 @@
 
 Status, 31 December 2026:
 
-- **Stages 0, 1a, 1b and 1c** are built and tested on Windows. Open: the installers on a real PC, a screen reader,
-  a real cloud-only file, and a rule on GitHub that stops a merge when a check fails.
+- **Stages 0, 1a, 1b and 1c** are built and tested on Windows. Open: the present
+  installers on a real PC, each screen's states with real conditions, and a rule on GitHub that stops a merge when a check
+  fails.
 - **Stage 2** is built. Text inside documents is read, searched and shown, and what is inside a ZIP file can be
   listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
-  (DOC-05). Documents inside ZIP files are not read yet.
+  (DOC-05). Documents inside ZIP files are read, except PDFs.
 - **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). Models can be
   added, search by meaning works, and questions about documents are answered with checked sources. All of it is off
   until the person switches it on and adds a model file. It was tried with the real models on Linux, not on Windows yet.
-  Summaries, suggestions and the finder of dates and amounts are separate parts that the app does not use yet.
+  Names, dates and amounts are found in documents with fixed rules, without a model. Summaries and suggestions are separate
+  parts that the app does not use yet.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is switched
-  on: it moves the files of one folder after approval, on one drive, and can undo it. Tables, reading inside ZIP files, versions of
-  a document and suggestions are built as separate parts that the app does not use yet.
+  on: it moves the files of one folder after approval, on one drive, and can undo it. Tables, reading
+  and extracting ZIP files, versions of a document, the space map, cleanup suggestions, export, reports and recent files are in
+  the app, but nobody has tried them by hand on Windows.
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
-  Links between documents, rules and watched folders are built as separate parts that the app does not use yet.
+  Scheduled scans, storage history, names and links, a timeline, reminders and checks are in the app, but nobody has tried them
+  by hand on Windows. Rules and watched folders are built as separate parts that the app does not use yet.
 
-[FEATURES.md](FEATURES.md) shows what has been proven.
+[FEATURES.md](FEATURES.md) shows what has been proven, and [untested/](untested/README.md) what nobody has tried by hand yet.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
 reliability, privacy, safety, performance, useful intelligence, advanced features, visual polish.
 
