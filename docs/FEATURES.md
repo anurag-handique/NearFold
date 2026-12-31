@@ -104,7 +104,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 ## Stage 3: Local AI
 
 - [ ] **SRC-07 Semantic search** (should, AI). Can be off; ordinary search is unaffected. Needs SRC-05, AI-01. In the app, off by default, with sqlite-vec and nomic-embed-text-v2-moe. Works on Linux with the real models (31 December 2026); not tried on Windows yet.
-- [ ] **DOC-09 Structured fields: dates, amounts, organisations** (should, AI). Each value links to its source text. Needs SRC-05, AI-01. A separate part that finds them with fixed rules is built (`crates/fields`). Not connected to the app.
+- [ ] **DOC-09 Structured fields: dates, amounts, organisations** (should, AI). Each value links to its source text. Needs SRC-05, AI-01. In the app: "Names and dates" for a file, each with its line. Not tried on Windows or on real documents.
 - [x] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
 - [ ] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02. In the app: Settings lists the models with size and licence, checks the SHA-256 of a file the person picks, copies it and can remove the copy. Nothing is downloaded. Works on Linux with the real models (31 December 2026); not tried on Windows yet.
 - [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. In the app (`crates/model-runner`). A crash or stall is tested with a stand-in program. The real `llama-server` ran in the lock-down on an ordinary Windows 11 PC, with a made-up tiny model only.
@@ -123,15 +123,15 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [x] **SRC-06 Saved searches** (could, UI). A saved search returns current results. Needs SRC-02.
 - [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03. In the app: files opened from Nearfold, with an off switch and a clear button, files that changed or arrived, and private folders that are left out. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [x] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05. Compares the text of documents; pictures are not compared.
-- [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03. Built as a separate part (`crates/versions`). Not connected to the app, and not measured on real documents.
+- [ ] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03. In the app: Storage, Versions. Not tried on Windows or on real documents.
 - [x] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
 - [x] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
 - [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02. In the app as a map and as a table, with the keyboard, on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01. In the app as lists to look at, each with its reason. Nothing can be moved or deleted there; downloads lead to the organiser with its own preview. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
-- [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. Built as a separate part for Word, Excel and CSV files (`crates/tables`). Not connected to the app. Tables in PDFs are not covered.
+- [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. In the app for Word, Excel and CSV files. Tables in PDFs are not covered. Not tried on Windows or on real documents.
 - [x] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01. Found as text, such as "3:45"; there is no filter by length.
-- [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. Built as a separate part (`crates/zip-read`). Not connected to the app. PDFs inside a ZIP are not covered.
-- [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. Built as a separate part (`crates/zip-read`). Not connected to the app.
+- [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. In the app. PDFs inside a ZIP are not covered. Not tried on Windows or on real documents.
+- [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. In the app: a plan first, then a new folder. Not tried on Windows or on real documents.
 - [x] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
 - [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02. In the app: a ZIP file with the parts the person chooses, not encrypted. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [x] **ORG-01 Operation planner and preview** (must, SAFE). Shows old path, new path, reason and conflicts; changes nothing. Needs IDX-07, PRV-03. Built for one folder, by type or by month.
@@ -176,16 +176,16 @@ folder except its own folder of made-up files.
 - [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
 - [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. Built as a separate part that only suggests (`crates/rules`). Not connected to the app.
-- [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. Built as a separate part (`crates/knowledge`). Not connected to the app, and not measured on real documents.
-- [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. The connections are built (`crates/knowledge`). There is no screen, and nothing is connected to the app.
-- [ ] **KNW-06 Timeline of documents and events** (could, UI). Wrong dates can be corrected. Needs DOC-09. Built as a separate part (`crates/knowledge`). Not connected to the app.
-- [ ] **KNW-07 Deadlines and local reminders** (could, AI). Off by default; shows the source text. Needs DOC-09. Built as a separate part (`crates/knowledge`). Not connected to the app.
+- [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. In the app: Knowledge, and related files for a file. Not tried on Windows or on real documents.
+- [ ] **KNW-05 Knowledge graph explorer** (could, UI). Every connection leads back to a source. Needs KNW-04. The connections are built (`crates/knowledge`). There is no screen.
+- [ ] **KNW-06 Timeline of documents and events** (could, UI). Wrong dates can be corrected. Needs DOC-09. In the app: Knowledge, Timeline. Not tried on Windows or on real documents.
+- [ ] **KNW-07 Deadlines and local reminders** (could, AI). Off by default; shows the source text. Needs DOC-09. In the app: Knowledge, Reminders. Shown only in the app, with no system notification. Not tried on Windows or on real documents.
 - [ ] **DEV-02 Symbol and comment search** (could, DOCS). Finds definitions in the supported languages. Needs DOC-06. Built as a separate part (`crates/code-map`). Not connected to the app.
 - [ ] **DEV-03 Explain and summarise source folders** (could, AI). Available only with a suitable model. Needs DEV-01, AI-05.
 - [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04.
 - [ ] **ADV-01 Watch chosen folders for changes** (should, CORE). Off by default; can be paused; misses nothing after a restart. Needs IDX-07, RES-01. Built as a separate part (`crates/watch`). Not connected to the app; ejecting drives and network drives were not tried.
 - [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. Built as a separate part (`crates/watch`). Not connected to the app.
-- [ ] **ADV-03 Document health checks** (could, AI). Worded as checks, not legal or financial advice. Needs DOC-09. Built as a separate part (`crates/knowledge`). Not connected to the app.
+- [ ] **ADV-03 Document health checks** (could, AI). Worded as checks, not legal or financial advice. Needs DOC-09. In the app: Knowledge, Health checks. The list is not saved. Not tried on Windows or on real documents.
 - [ ] **ADV-04 Plain-language automation rules** (could, AI). Visible, editable and previewable before activation. Needs ORG-06, ADV-01. The check of a rule written by a model is built (`crates/rules`). Not connected to the app, and not run with a real model.
 - [ ] **ADV-05 Encrypted vault, app lock and encrypted backup** (could, SAFE). Has its own threat model and recovery-key flow first. Needs PRV-02.
 

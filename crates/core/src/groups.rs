@@ -241,10 +241,14 @@ pub fn delete(connection: &Connection, id: i64) -> Result<()> {
     Ok(transaction.commit()?)
 }
 
-fn forget_unused(connection: &Connection) -> Result<()> {
+pub(crate) fn forget_unused(connection: &Connection) -> Result<()> {
     connection.execute(
         "DELETE FROM marked_files WHERE bookmarked_ns IS NULL AND note IS NULL AND NOT EXISTS
-             (SELECT 1 FROM group_files l WHERE l.marked_id = marked_files.id)",
+             (SELECT 1 FROM group_files l WHERE l.marked_id = marked_files.id)
+             AND NOT EXISTS (SELECT 1 FROM version_decisions d
+                 WHERE d.one_id = marked_files.id OR d.other_id = marked_files.id)
+             AND NOT EXISTS (SELECT 1 FROM date_corrections c WHERE c.marked_id = marked_files.id)
+             AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.marked_id = marked_files.id)",
         [],
     )?;
     Ok(())
@@ -337,7 +341,7 @@ pub fn take_out(connection: &Connection, group: i64, file: i64) -> Result<()> {
     Ok(transaction.commit()?)
 }
 
-fn mark(connection: &Connection, file: i64) -> Result<i64> {
+pub(crate) fn mark(connection: &Connection, file: i64) -> Result<i64> {
     let known: Option<i64> = connection
         .query_row(
             "SELECT id FROM marked_files WHERE file_id = ?1",
@@ -471,6 +475,21 @@ fn attach(connection: &Connection, marked: i64, file: i64) -> Result<()> {
              FROM (SELECT * FROM marked_files WHERE id = ?1) AS old WHERE m.id = ?2",
             (marked, other),
         )?;
+        // What would not fit is deleted with the old entry.
+        for column in ["one_id", "other_id"] {
+            connection.execute(
+                &format!(
+                    "UPDATE OR IGNORE version_decisions SET {column} = ?2 WHERE {column} = ?1"
+                ),
+                (marked, other),
+            )?;
+        }
+        for table in ["date_corrections", "reminders"] {
+            connection.execute(
+                &format!("UPDATE OR IGNORE {table} SET marked_id = ?2 WHERE marked_id = ?1"),
+                (marked, other),
+            )?;
+        }
         connection.execute("DELETE FROM marked_files WHERE id = ?1", [marked])?;
     } else {
         connection.execute(

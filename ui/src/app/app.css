@@ -682,16 +682,25 @@ mark {
   overflow-wrap: anywhere;
 }
 
-.list-archive th:nth-child(2) {
-  width: 8.5rem;
+.list-archive th:nth-child(1) {
+  width: 2.25rem;
 }
 
 .list-archive th:nth-child(3) {
-  width: 6rem;
+  width: 8.5rem;
 }
 
 .list-archive th:nth-child(4) {
+  width: 6rem;
+}
+
+.list-archive th:nth-child(5) {
   width: 11rem;
+}
+
+.archive-extract {
+  flex: none;
+  margin-inline-start: auto;
 }
 
 /* Collections */

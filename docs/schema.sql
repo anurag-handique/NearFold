@@ -252,3 +252,42 @@ CREATE TABLE private_folders (
     id    INTEGER PRIMARY KEY,
     path  TEXT    NOT NULL UNIQUE           -- the full path
 );
+
+-- Version 11: text of the documents inside ZIP files.
+ALTER TABLE passages ADD COLUMN inside TEXT;    -- the full name of the document inside the ZIP. NULL for any other file
+
+-- Skip rules hold inside ZIP files too, so another rule means that they are read again after the next scan.
+CREATE TRIGGER exclusions_ai AFTER INSERT ON exclusions BEGIN
+    UPDATE documents SET reader = -1 WHERE file_id IN (SELECT id FROM files WHERE ext = 'zip');
+END;
+CREATE TRIGGER exclusions_ad AFTER DELETE ON exclusions BEGIN
+    UPDATE documents SET reader = -1 WHERE file_id IN (SELECT id FROM files WHERE ext = 'zip');
+END;
+
+-- DUP-04: what the person said about two files being versions of one document.
+
+CREATE TABLE version_decisions (
+    one_id    INTEGER NOT NULL REFERENCES marked_files(id) ON DELETE CASCADE,
+    other_id  INTEGER NOT NULL REFERENCES marked_files(id) ON DELETE CASCADE,
+    together  INTEGER NOT NULL,          -- 0: never in one group
+    PRIMARY KEY (one_id, other_id)
+) WITHOUT ROWID;
+CREATE INDEX version_decisions_other ON version_decisions(other_id);
+
+-- KNW-06, KNW-07: what the person said about a date found in a document, and the reminders they made.
+-- `key` finds the date again after the document was read again; it changes when its line changes.
+
+CREATE TABLE date_corrections (
+    marked_id  INTEGER NOT NULL REFERENCES marked_files(id) ON DELETE CASCADE,
+    key        INTEGER NOT NULL,
+    day        TEXT,                      -- 'YYYY-MM-DD'; NULL: it is no date
+    PRIMARY KEY (marked_id, key)
+) WITHOUT ROWID;
+
+CREATE TABLE reminders (
+    marked_id    INTEGER NOT NULL REFERENCES marked_files(id) ON DELETE CASCADE,
+    key          INTEGER NOT NULL,
+    day          TEXT    NOT NULL,        -- the deadline when the reminder was made
+    days_before  INTEGER NOT NULL,
+    PRIMARY KEY (marked_id, key)
+) WITHOUT ROWID;

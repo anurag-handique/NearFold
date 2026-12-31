@@ -92,6 +92,23 @@
     "allow-forget-opened-files",
     "allow-list-private-folders",
     "allow-add-private-folder",
-    "allow-remove-private-folder"
+    "allow-remove-private-folder",
+    "allow-list-tables",
+    "allow-export-table",
+    "allow-plan-extract",
+    "allow-approve-extract",
+    "allow-cancel-extract",
+    "allow-get-extract-progress",
+    "allow-reveal-extracted",
+    "allow-list-versions",
+    "allow-set-versions-apart",
+    "allow-knowledge-entities",
+    "allow-knowledge-entity",
+    "allow-knowledge-timeline",
+    "allow-knowledge-deadlines",
+    "allow-correct-date",
+    "allow-set-reminder",
+    "allow-check-documents",
+    "allow-get-file-facts"
   ]
 }

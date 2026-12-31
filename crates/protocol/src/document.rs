@@ -1,6 +1,7 @@
 //! What can be asked about a document, and what comes back.
 
-use serde::{Deserialize, Serialize};
+use base64::{Engine, prelude::BASE64_STANDARD as STANDARD};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -26,6 +27,26 @@ pub enum Kind {
     Zip,
 }
 
+/// What to do with the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Task {
+    /// Its text, or for a ZIP the list of what is inside.
+    Read(Kind),
+    /// The tables of a Word, Excel or CSV file.
+    Tables(Kind),
+    /// The text of the documents inside a ZIP. Archives inside it stay closed, and PDFs are left out.
+    ZipDocuments,
+    /// The bytes of chosen items of a ZIP, given by their position in its list, from 0.
+    ZipItems { numbers: Vec<usize>, bytes: u64 },
+}
+
+impl From<Kind> for Task {
+    fn from(kind: Kind) -> Self {
+        Self::Read(kind)
+    }
+}
+
 /// How much one document may cost. The defaults are starting points, not measured optimums.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limits {
@@ -41,6 +62,13 @@ pub struct Limits {
     pub unpacked_bytes: u64,
     /// Items in a ZIP file.
     pub zip_entries: usize,
+    /// For the text of all documents in a ZIP together.
+    pub zip_time: Duration,
+    /// For the chosen items of a ZIP together.
+    pub unpack_time: Duration,
+    /// Cells of all tables of one document together, blank ones included.
+    pub cells: usize,
+    pub tables: usize,
     pub pdf: PdfLimits,
 }
 
@@ -71,6 +99,10 @@ impl Default for Limits {
             office_file_bytes: 1 << 30,
             unpacked_bytes: 1 << 30,
             zip_entries: 100_000,
+            zip_time: Duration::from_secs(5 * 60),
+            unpack_time: Duration::from_secs(60 * 60),
+            cells: 2_000_000,
+            tables: 1_000,
             pdf: PdfLimits::default(),
         }
     }
@@ -113,6 +145,99 @@ pub enum Item {
     Entry(ZipEntry),
     /// Only for [`Kind::Media`], once.
     Media(Media),
+    /// Only for [`Task::ZipDocuments`]: the full name of the document that the text after this is from.
+    /// Never use it as a path.
+    Inside(Name),
+    /// Only for [`Task::Tables`]. Its rows follow.
+    Table(Table),
+    Rows(Rows),
+    /// Only for [`Task::ZipItems`]: the next bytes of the item with this number.
+    Bytes {
+        number: usize,
+        bytes: Bytes,
+    },
+    /// The item is complete, or what came of it is worthless.
+    ItemEnd {
+        number: usize,
+        failure: Option<Failure>,
+    },
+}
+
+/// A table without its cells. The numbers in `place` start at 1.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Table {
+    pub place: TablePlace,
+    /// The width of the widest row. Shorter rows end in blank cells that are not sent.
+    pub columns: usize,
+    pub merged: bool,
+    pub nested: bool,
+    /// Formulas without a saved result.
+    pub uncalculated: u64,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TablePlace {
+    Rows {
+        first: u64,
+        last: u64,
+    },
+    Sheet {
+        sheet: Name,
+        /// Such as `B2:F20`.
+        range: String,
+        name: Option<Name>,
+    },
+    Document {
+        number: u64,
+        paragraph: u64,
+        after: Option<Name>,
+    },
+}
+
+/// Some rows of a table, as plain text.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Rows(pub Vec<Vec<String>>);
+
+impl Rows {
+    /// Cells, and the bytes of their text.
+    pub fn size(&self) -> (usize, usize) {
+        let cells = self.0.iter().flatten();
+        (cells.clone().count(), cells.map(String::len).sum())
+    }
+}
+
+impl fmt::Debug for Rows {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "({} rows)", self.0.len())
+    }
+}
+
+/// Part of a file, sent as Base64.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Bytes(pub Vec<u8>);
+
+impl fmt::Debug for Bytes {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "({} bytes)", self.0.len())
+    }
+}
+
+impl Serialize for Bytes {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&STANDARD.encode(&self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for Bytes {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        // The error of the decoder would quote a letter of the file.
+        let bytes = STANDARD.decode(text);
+        bytes.map(Self).map_err(|_| de::Error::custom("not Base64"))
+    }
 }
 
 /// A piece of text and where it is.

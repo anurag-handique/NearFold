@@ -103,7 +103,12 @@ impl Index {
     }
 
     /// Runs a change, asking a running scan to make room for it.
-    fn change<T>(&self, action: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    /// Reads on the connection that does not write.
+    pub(crate) fn read_with<T>(&self, action: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        action(&lock(&self.reader))
+    }
+
+    pub(crate) fn change<T>(&self, action: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let _room = self.queue.shared.make_room();
         action(&lock(&self.main))
     }
@@ -579,6 +584,9 @@ impl Index {
         details.archive = self
             .documents()
             .is_some_and(|reader| reader.lists(&details.file.name));
+        details.tables = self
+            .documents()
+            .is_some_and(|reader| reader.has_tables(&details.file.name));
         Ok(details)
     }
 

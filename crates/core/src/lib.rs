@@ -7,7 +7,7 @@
 //! this crate stores the text it finds. It never changes what is in a file. `organise` moves files to other
 //! folders, after the person approved each move; nothing else changes where files are. The only files it
 //! writes are its own index, journal, storage history and log, in the data folder it is given, and a file with
-//! settings, exported data or a report where the person asks for one. When the person asks to
+//! settings, exported data, a table or a report where the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
@@ -20,10 +20,12 @@ mod empty;
 mod engine;
 mod error;
 mod export;
+mod extract;
 mod groups;
 mod index;
 mod insights;
 mod jobs;
+mod knowledge;
 mod log;
 mod meaning;
 mod notices;
@@ -39,14 +41,21 @@ mod search;
 mod settings;
 mod similar;
 mod storage;
+mod tables;
 mod texts;
 mod transfer;
 mod types;
+mod versions;
 
 pub use automatic::{Clock, IdleTime};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
+pub use extract::{ExtractPlan, ExtractProgress, ExtractReport, SkippedItem, Unpacked};
 pub use index::Index;
+pub use knowledge::{
+    CheckItem, CheckResult, DateRow, DeadlineRow, Deadlines, Entities, EntityRow, Evidence,
+    FactValue, FileFacts, NoticeRow, OpenDate, RelatedFile, TimelineList,
+};
 pub use meaning::{MeaningModel, TOO_LONG};
 pub use nearfold_schedule::Time;
 pub use nearfold_storage_insights::{
@@ -59,8 +68,10 @@ pub use opening::{Launcher, SystemLauncher};
 pub use platform::{idle_seconds, surroundings};
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
+pub use tables::{TableExport, TableList, TablePart, TableView};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
 pub use types::*;
+pub use versions::{VersionGroup, VersionMember, VersionNote};
 
 /// The name shown to people. The one place in the Rust code where it is written.
 pub const PRODUCT_NAME: &str = "Nearfold";

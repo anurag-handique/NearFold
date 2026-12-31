@@ -1,0 +1,51 @@
+import { FileText } from "lucide-react";
+import { useState } from "react";
+import { useApp, useAppState, useSetting } from "../../app/context";
+import { Button, Message, Panel, Segments } from "../../shared/controls";
+import { Checks } from "./Checks";
+import { Reminders, Timeline } from "./Dates";
+import { Names } from "./Names";
+import "./knowledge.css";
+
+const VIEWS = [
+  ["names", "People and organisations"],
+  ["timeline", "Timeline"],
+  ["reminders", "Reminders"],
+  ["checks", "Health checks"],
+] as const;
+
+type View = (typeof VIEWS)[number][0];
+
+/** What the documents say, always with the line it comes from. */
+export function Knowledge() {
+  const { store } = useApp();
+  const { texts } = useAppState();
+  const on = useSetting("search.contents").value === "on";
+  const [view, setView] = useState<View>("names");
+  return (
+    <div className="page">
+      <div className="spread storage-head">
+        <h1>Knowledge</h1>
+        {texts && on && <Segments label="Knowledge view" value={view} choices={VIEWS} onChange={(next) => setView(next as View)} />}
+      </div>
+      {!texts || !on ? (
+        <Panel>
+          <Message icon={FileText} title="Find names and dates" text="Nearfold has to read your documents first. A copy of the text is kept in the index on this PC.">
+            {texts && (
+              <Button look="main" onClick={() => void store.setContents(true)}>
+                Read my documents
+              </Button>
+            )}
+          </Message>
+        </Panel>
+      ) : (
+        <>
+          {view === "names" && <Names />}
+          {view === "timeline" && <Timeline />}
+          {view === "reminders" && <Reminders />}
+          {view === "checks" && <Checks />}
+        </>
+      )}
+    </div>
+  );
+}

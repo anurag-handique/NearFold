@@ -1,7 +1,7 @@
 #![allow(dead_code)] // Each test program uses its own part of this.
 
 use nearfold_extract_worker::Extractor;
-use nearfold_extract_worker::protocol::{Failure, Item, Kind, Limits, Ocr, Place, Summary};
+use nearfold_extract_worker::protocol::{Failure, Item, Kind, Limits, Ocr, Place, Summary, Task};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::{self, File};
 use std::io::Write;
@@ -93,9 +93,13 @@ pub fn file(bytes: &[u8]) -> File {
 pub type Read = (Result<Summary, Failure>, Vec<Item>);
 
 pub fn read(extractor: &mut Extractor, file: &File, kind: Kind) -> Read {
+    run(extractor, file, &Task::Read(kind))
+}
+
+pub fn run(extractor: &mut Extractor, file: &File, task: &Task) -> Read {
     let mut items = Vec::new();
     let never = AtomicBool::new(false);
-    let result = extractor.extract(file, kind, &never, |item| items.push(item));
+    let result = extractor.run(file, task, &never, |item| items.push(item));
     (result, items)
 }
 
@@ -104,7 +108,7 @@ pub fn text(items: &[Item]) -> String {
         .iter()
         .filter_map(|item| match item {
             Item::Text(part) => Some(part.text.as_str()),
-            Item::Entry(_) | Item::Media(_) => None,
+            _ => None,
         })
         .collect();
     texts.join("\n")
@@ -113,7 +117,7 @@ pub fn text(items: &[Item]) -> String {
 pub fn text_bytes(items: &[Item]) -> usize {
     let bytes = |item: &Item| match item {
         Item::Text(part) => part.text.len(),
-        Item::Entry(_) | Item::Media(_) => 0,
+        _ => 0,
     };
     items.iter().map(bytes).sum()
 }
@@ -121,7 +125,7 @@ pub fn text_bytes(items: &[Item]) -> usize {
 pub fn place_of(item: &Item) -> &Place {
     match item {
         Item::Text(part) => &part.place,
-        Item::Entry(_) | Item::Media(_) => panic!("not text"),
+        _ => panic!("not text"),
     }
 }
 

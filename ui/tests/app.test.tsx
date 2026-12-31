@@ -99,12 +99,12 @@ test("a refused folder is explained where it was chosen", async () => {
 test("Welcome is not shown again, and only screens that work are listed", async () => {
   await open(new SampleCore({ folders: [DOCUMENTS], settings: quiet }));
   const names = rail().getAllByRole("button").map((each) => each.textContent);
-  expect(names).toEqual(["Overview", "Files", "Storage", "Activity", "Privacy", "Collections", "Settings"]);
+  expect(names).toEqual(["Overview", "Files", "Storage", "Activity", "Privacy", "Collections", "Knowledge", "Settings"]);
 });
 
 test("every screen passes the accessibility checks", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet }));
-  for (const name of ["Overview", "Files", "Storage", "Activity", "Privacy", "Collections", "Settings"]) {
+  for (const name of ["Overview", "Files", "Storage", "Activity", "Privacy", "Collections", "Knowledge", "Settings"]) {
     await user.click(rail().getByRole("button", { name }));
     if (name === "Files") await screen.findByRole("grid");
     await expectAccessible();
@@ -1168,7 +1168,7 @@ function withQuestions(...models: string[]) {
   core.giveAi(...models);
   const [file] = core.files;
   if (!file) throw new Error("no file");
-  return { core, file, place: { kind: "page", number: 2, label: null, confidence: null } as const };
+  return { core, file, place: { kind: "page", number: 2, label: null, confidence: null, inside: null } as const };
 }
 
 test("asking is off at first, and an answer is always shown with its sources", async () => {

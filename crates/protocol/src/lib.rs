@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 /// Raised when a message changes its meaning. The app and its worker ship together, so a difference
 /// means a broken installation.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// From the app to the worker.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ pub enum Request {
     Extract {
         /// Repeated in every reply about this document.
         id: u64,
-        kind: Kind,
+        task: Task,
         /// Windows: the file's handle, already opened inside the worker. Elsewhere the open file
         /// travels beside this message and the number means nothing.
         file: u64,

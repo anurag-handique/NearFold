@@ -4,15 +4,19 @@
 //! file that was checked and opened here for reading only. What comes back is stored as plain text with
 //! its place, and is only ever shown as plain text.
 
+use crate::archive;
 use crate::copies::Peek;
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
+use crate::extract::Unpacked;
 use crate::jobs::Background;
 use crate::meaning;
 use crate::platform;
+use crate::policy::InsideRules;
 use crate::search::{self, Binds};
 use crate::settings;
 use crate::similar;
+use crate::tables::TablePart;
 use crate::types::{
     ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
     SearchQuery, TextPage, TextPart, TextSummary,
@@ -80,6 +84,33 @@ pub trait DocumentReader: Send + Sync {
         _file: &File,
         _cancel: &AtomicBool,
         _sink: &mut dyn FnMut(ArchiveItem),
+    ) -> std::result::Result<bool, &'static str> {
+        Err(NOT_AVAILABLE)
+    }
+    /// Unpacks the items of an archive with these numbers, from 0, which hold `bytes` together, and hands
+    /// over what comes of them.
+    fn unpack(
+        &self,
+        _file: &File,
+        _numbers: &[usize],
+        _bytes: u64,
+        _cancel: &AtomicBool,
+        _sink: &mut dyn FnMut(Unpacked),
+    ) -> std::result::Result<(), &'static str> {
+        Err(NOT_AVAILABLE)
+    }
+    /// Whether tables can be found in files with this name.
+    fn has_tables(&self, _name: &str) -> bool {
+        false
+    }
+    /// Hands over every table of a document in order, each followed by its rows. Answers as `read` does. Can
+    /// be asked while a document is read.
+    fn tables(
+        &self,
+        _file: &File,
+        _name: &str,
+        _cancel: &AtomicBool,
+        _sink: &mut dyn FnMut(TablePart),
     ) -> std::result::Result<bool, &'static str> {
         Err(NOT_AVAILABLE)
     }
@@ -214,7 +245,8 @@ fn read_listed(
                 memory: settings::memory_limit(connection)?,
             };
             reader.limit_memory(chosen.memory);
-            let (found, passages) = read_one(job, reader, &place, &name, &chosen.languages);
+            let rules = InsideRules::load(connection, id)?;
+            let (found, passages) = read_one(job, reader, &place, &name, &chosen.languages, &rules);
             let paused = control.pauses.load(Ordering::Relaxed) > pauses;
             if found != Err(CANCELLED) || !paused || control.stop.load(Ordering::Acquire) {
                 break (chosen, found, passages);
@@ -278,6 +310,7 @@ fn read_one(
     place: &Peek,
     name: &str,
     languages: &[String],
+    rules: &InsideRules,
 ) -> (Found, Vec<Passage>) {
     let file = match place.open() {
         Ok(file) => file,
@@ -287,6 +320,14 @@ fn read_one(
     let mut room = MAX_TEXT;
     let mut full = false;
     let mut keep = |passage: Passage| {
+        if passage
+            .place
+            .inside
+            .as_deref()
+            .is_some_and(|name| rules.skips(name))
+        {
+            return;
+        }
         let mut text = clean(&passage.text);
         if text.len() > room {
             text.truncate(text.floor_char_boundary(room));
@@ -298,6 +339,10 @@ fn read_one(
             place.label = place.label.map(|label| {
                 let label = clean(&label).replace(char::is_whitespace, " ");
                 label.chars().take(MAX_LABEL).collect()
+            });
+            place.inside = place.inside.map(|name| {
+                let parts: Vec<_> = archive::parts(&name).map(archive::clean).collect();
+                parts.join("/")
             });
             // Reading a picture is hard work, so the mode counts here too.
             if place.confidence.is_some() {
@@ -320,7 +365,7 @@ fn read_one(
 }
 
 /// Without control characters, which mean nothing in text and could hide something.
-fn clean(text: &str) -> String {
+pub fn clean(text: &str) -> String {
     text.chars()
         .filter(|letter| !letter.is_control() || matches!(letter, '\n' | '\t'))
         .collect()
@@ -337,7 +382,13 @@ fn store(
     found: Found,
     passages: &[Passage],
 ) -> Result<bool> {
-    let print = similar::print(passages.iter().map(|passage| passage.text.as_str()));
+    let print = similar::print(
+        // A ZIP is not a version of a document in it.
+        passages
+            .iter()
+            .filter(|passage| passage.place.inside.is_none())
+            .map(|passage| passage.text.as_str()),
+    );
     let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
     // The person may have switched it off while this document was being read.
     if !settings::is_on(&transaction, settings::CONTENTS)? {
@@ -363,8 +414,8 @@ fn store(
     )?;
     if added > 0 {
         let mut insert = transaction.prepare_cached(
-            "INSERT INTO passages (file_id, kind, number, label, confidence, text)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO passages (file_id, kind, number, label, confidence, inside, text)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
         for Passage { place, text } in passages {
             insert.execute((
@@ -373,6 +424,7 @@ fn store(
                 place.number,
                 &place.label,
                 place.confidence,
+                &place.inside,
                 text,
             ))?;
         }
@@ -527,7 +579,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<Conte
     let sql = format!(
         "WITH hits AS MATERIALIZED (
              SELECT rowid AS id, rank AS score FROM passages_fts WHERE passages_fts MATCH {wanted})
-         SELECT p.id, p.file_id, p.kind, p.number, p.label, p.confidence
+         SELECT p.id, p.file_id, p.kind, p.number, p.label, p.confidence, p.inside
          FROM hits h JOIN passages p ON p.id = h.id JOIN files f ON f.id = p.file_id
          WHERE {conditions} ORDER BY h.score, p.id LIMIT {take} OFFSET {skip}"
     );
@@ -572,6 +624,7 @@ pub fn read_place(row: &Row<'_>, at: usize) -> rusqlite::Result<Place> {
         number: row.get(at + 1)?,
         label: row.get(at + 2)?,
         confidence: row.get(at + 3)?,
+        inside: row.get(at + 4)?,
     })
 }
 
@@ -645,7 +698,7 @@ pub fn read(
         (">=", "ASC")
     };
     let mut select = moment.prepare_cached(&format!(
-        "SELECT id, kind, number, label, confidence, text FROM passages
+        "SELECT id, kind, number, label, confidence, inside, text FROM passages
          WHERE file_id = ?1 AND id {compare} ?2 ORDER BY id {order} LIMIT ?3"
     ))?;
     let mut highlight = moment.prepare_cached(HIGHLIGHT)?;
@@ -664,7 +717,7 @@ pub fn read(
         };
         let text = match marked {
             Some(marked) => marked,
-            None => row.get(5)?,
+            None => row.get(6)?,
         };
         length += text.len();
         items.push(PassageRow {

@@ -2,6 +2,7 @@
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
 pub mod automatic;
+pub mod documents;
 
 use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView};
 use crate::hardware::ThisPc;

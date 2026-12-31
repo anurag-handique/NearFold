@@ -4,10 +4,11 @@ mod common;
 
 use common::*;
 use nearfold_extract_worker::protocol::{
-    Failure, Item, Kind, Limits, PageProblem, PdfLimits, Place,
+    Failure, Item, Kind, Limits, PageProblem, PdfLimits, Place, TablePlace, Task,
 };
 use nearfold_extract_worker::{Extractor, kind_of};
 use std::fs::File;
+use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -96,6 +97,83 @@ fn a_zip_file_is_listed() {
     assert!(items.iter().any(|item| {
         matches!(item, Item::Entry(entry) if entry.name.0 == "word/document.xml" && entry.size > 0)
     }));
+}
+
+#[test]
+fn tables_come_with_their_place_and_cells() {
+    let mut extractor = extractor(Limits::default());
+    let csv = file(b"name,price\nquince,12\npear,9\n");
+    let (result, items) = run(&mut extractor, &csv, &Task::Tables(Kind::Csv));
+    assert!(!result.unwrap().truncated);
+    let [Item::Table(table), Item::Rows(rows)] = &items[..] else {
+        panic!("{items:?}");
+    };
+    assert_eq!(table.place, TablePlace::Rows { first: 1, last: 3 });
+    assert_eq!((table.columns, rows.0.len()), (2, 3));
+    assert_eq!(rows.0[1], ["quince", "12"]);
+
+    let (result, _) = run(&mut extractor, &csv, &Task::Tables(Kind::Pdf));
+    assert_eq!(result, Err(Failure::Internal));
+}
+
+fn zip_of(items: &[(&str, &[u8])]) -> File {
+    let mut writer = zip::ZipWriter::new(tempfile::tempfile().unwrap());
+    for (name, content) in items {
+        let options = zip::write::SimpleFileOptions::default();
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(content).unwrap();
+    }
+    writer.finish().unwrap()
+}
+
+#[test]
+fn the_documents_in_a_zip_are_read_and_named() {
+    let inside = zip_of(&[
+        ("notes/one.txt", b"first words"),
+        ("notes/.env", b"password=1"),
+        ("broken.docx", b"not a document"),
+        ("older.zip", b"PK"),
+        ("two.md", b"# Two\nsecond words"),
+    ]);
+    let mut extractor = extractor(Limits::default());
+    let (result, items) = run(&mut extractor, &inside, &Task::ZipDocuments);
+    assert_eq!(result.unwrap().incomplete, 1);
+    let names: Vec<_> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Inside(name) => Some(name.0.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, ["notes/one.txt", "two.md"]);
+    let text = text(&items);
+    assert!(text.contains("first words") && text.contains("second words"));
+    assert!(!text.contains("password"));
+}
+
+#[test]
+fn chosen_items_of_a_zip_arrive_whole() {
+    let large: Vec<u8> = (0..200_000_u32).flat_map(u32::to_le_bytes).collect();
+    let packed = zip_of(&[("a.bin", &large), ("b.txt", b"no"), ("c.txt", b"yes")]);
+    let mut extractor = extractor(Limits::default());
+    let mut task = |bytes| {
+        let numbers = vec![0, 2];
+        run(&mut extractor, &packed, &Task::ZipItems { numbers, bytes })
+    };
+    let (result, items) = task(large.len() as u64 + 3);
+    assert!(result.is_ok());
+    let mut found = [Vec::new(), Vec::new(), Vec::new()];
+    let mut ended = Vec::new();
+    for item in items {
+        match item {
+            Item::Bytes { number, bytes } => found[number].extend(bytes.0),
+            Item::ItemEnd { number, failure } => ended.push((number, failure)),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!(found[0] == large && found[1].is_empty() && found[2] == b"yes");
+    assert_eq!(ended, [(0, None), (2, None)]);
+    assert_eq!(task(large.len() as u64).0, Err(Failure::TooLarge));
 }
 
 #[test]

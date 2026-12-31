@@ -1,7 +1,11 @@
 import type { Place } from "../../bridge/types";
 
 /** Where in a document something is, such as "Page 4". */
-export function placeName({ kind, number, label, confidence }: Place): string {
+export function placeName({ inside, ...place }: Place): string {
+  return inside === null ? ownPlace(place) : `${inside}, ${ownPlace(place).replace(/^[A-Z](?=[a-z]+ \d)/, (letter) => letter.toLowerCase())}`;
+}
+
+function ownPlace({ kind, number, label, confidence }: Omit<Place, "inside">): string {
   // A photo has no pages.
   if (kind === "page" && number === null) return "In the picture, and may be wrong";
   const at = number ?? "";

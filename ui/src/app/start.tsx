@@ -4,6 +4,7 @@ import type { Core } from "../bridge/core";
 import "../shared/tokens.css";
 import "../shared/controls.css";
 import "./app.css";
+import "../features/documents/documents.css";
 import { App } from "./App";
 import { Store } from "./store";
 

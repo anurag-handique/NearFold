@@ -285,6 +285,8 @@ pub struct FileDetails {
     pub text: Option<DocumentText>,
     /// What is inside it can be listed.
     pub archive: bool,
+    /// Tables can be looked for in it.
+    pub tables: bool,
     /// Its tags and collections. `files` is not counted here.
     pub groups: Vec<FileGroup>,
     pub bookmarked: bool,
@@ -501,6 +503,8 @@ pub struct Place {
     pub label: Option<String>,
     /// From 0 to 100, for text recognised from a picture: the engine's own estimate.
     pub confidence: Option<f64>,
+    /// For a document inside a ZIP file: its full name there. Never use it as a path.
+    pub inside: Option<String>,
 }
 
 /// A piece of a document's text, as a reader hands it over.

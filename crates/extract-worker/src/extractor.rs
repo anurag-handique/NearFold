@@ -2,7 +2,7 @@
 
 use crate::platform::{self, Pipe};
 use nearfold_protocol::{
-    Failure, Item, Kind, Limits, Ocr, Reply, Request, Setup, Summary, VERSION, read_line,
+    Failure, Item, Kind, Limits, Ocr, Reply, Request, Setup, Summary, Task, VERSION, read_line,
     write_line,
 };
 use std::fs::File;
@@ -107,6 +107,17 @@ impl Extractor {
         file: &File,
         kind: Kind,
         cancel: &AtomicBool,
+        on_item: impl FnMut(Item),
+    ) -> Result<Summary, Failure> {
+        self.run(file, &Task::Read(kind), cancel, on_item)
+    }
+
+    /// The same for any [`Task`].
+    pub fn run(
+        &mut self,
+        file: &File,
+        task: &Task,
+        cancel: &AtomicBool,
         mut on_item: impl FnMut(Item),
     ) -> Result<Summary, Failure> {
         let metadata = file.metadata().map_err(|_| Failure::Unreadable)?;
@@ -127,7 +138,7 @@ impl Extractor {
             };
             let id = self.next_id;
             self.next_id += 1;
-            match self.read(&mut running, id, file, kind, cancel, &mut on_item) {
+            match self.read(&mut running, id, file, task, cancel, &mut on_item) {
                 // It ended while it was waiting, so this document is not the cause and nothing of it
                 // was handed over.
                 End::NeverStarted if reused => {}
@@ -191,27 +202,29 @@ impl Extractor {
         running: &mut Running,
         id: u64,
         file: &File,
-        kind: Kind,
+        task: &Task,
         cancel: &AtomicBool,
         on_item: &mut impl FnMut(Item),
     ) -> End {
         let limits = &self.setup.limits;
-        let time = match kind {
-            Kind::Pdf | Kind::Picture => limits.pdf.total_time,
-            _ => limits.time,
+        let time = match task {
+            Task::Read(Kind::Pdf | Kind::Picture) => limits.pdf.total_time,
+            Task::Read(_) | Task::Tables(_) => limits.time,
+            Task::ZipDocuments => limits.zip_time,
+            Task::ZipItems { .. } => limits.unpack_time,
         };
         let mut file = file;
         if file.rewind().is_err() {
             return End::Finished(Err(Failure::Unreadable));
         }
-        if !running.send_file(id, kind, file) {
+        if !running.send_file(id, task, file) {
             return End::NeverStarted;
         }
         let mut end = Instant::now() + time + GRACE;
         let mut started = false;
         // Why the worker was asked to stop. Until it has, what it still sends is thrown away.
         let mut stopping = None;
-        let mut allowance = Allowance::new(limits);
+        let mut allowance = Allowance::new(limits, task);
         loop {
             let listen = stopping.is_none().then_some(cancel);
             let reply = match running.next(end, listen) {
@@ -276,29 +289,51 @@ struct Allowance {
     text_bytes: usize,
     /// Other items: ZIP entries, descriptions and empty pages.
     others: usize,
+    cells: usize,
+    /// Unpacked from a ZIP.
+    bytes: u64,
 }
 
 impl Allowance {
-    fn new(limits: &Limits) -> Self {
+    fn new(limits: &Limits, task: &Task) -> Self {
         Self {
             text_bytes: limits.output_bytes,
             others: limits.zip_entries.max(limits.pdf.pages as usize),
+            cells: limits.cells,
+            bytes: match task {
+                Task::ZipItems { bytes, .. } => *bytes,
+                _ => 0,
+            },
         }
     }
 
     fn permits(&mut self, item: &Item) -> bool {
-        let (left, cost) = match item {
-            Item::Text(part) if !part.text.is_empty() => (&mut self.text_bytes, part.text.len()),
-            Item::Text(_) | Item::Entry(_) | Item::Media(_) => (&mut self.others, 1),
-        };
-        match left.checked_sub(cost) {
-            Some(rest) => {
-                *left = rest;
-                true
+        match item {
+            Item::Text(part) if !part.text.is_empty() => {
+                take(&mut self.text_bytes, part.text.len())
             }
-            None => false,
+            Item::Rows(rows) => {
+                let (cells, bytes) = rows.size();
+                take(&mut self.cells, cells) && take(&mut self.text_bytes, bytes)
+            }
+            Item::Bytes { bytes, .. } => take(&mut self.bytes, bytes.0.len() as u64),
+            Item::Text(_)
+            | Item::Entry(_)
+            | Item::Media(_)
+            | Item::Inside(_)
+            | Item::Table(_)
+            | Item::ItemEnd { .. } => take(&mut self.others, 1),
         }
     }
+}
+
+/// Takes `cost` from what is `left`, if that is enough.
+fn take<T: Copy + PartialOrd + std::ops::SubAssign>(left: &mut T, cost: T) -> bool {
+    let enough = cost <= *left;
+    if enough {
+        *left -= cost;
+    }
+    enough
 }
 
 enum Next {
@@ -327,10 +362,11 @@ impl Running {
                 .is_some_and(|pipe| pipe.send(&line).is_ok())
     }
 
-    fn send_file(&mut self, id: u64, kind: Kind, file: &File) -> bool {
+    fn send_file(&mut self, id: u64, task: &Task, file: &File) -> bool {
         let line = |file| {
             let mut line = Vec::new();
-            write_line(&mut line, &Request::Extract { id, kind, file }).map(|()| line)
+            let task = task.clone();
+            write_line(&mut line, &Request::Extract { id, task, file }).map(|()| line)
         };
         self.pipe
             .as_mut()

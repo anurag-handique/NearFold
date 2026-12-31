@@ -2298,6 +2298,7 @@ dependencies = [
  "nearfold-hostile-corpus",
  "nearfold-model-runner",
  "nearfold-model-store",
+ "nearfold-tables",
  "serde",
  "serde_json",
  "tauri",
@@ -2306,6 +2307,7 @@ dependencies = [
  "tempfile",
  "webview2-com",
  "windows",
+ "zip",
 ]
 
 [[package]]
@@ -2349,11 +2351,17 @@ dependencies = [
  "infer",
  "nearfold-corpus",
  "nearfold-export",
+ "nearfold-extract-office",
+ "nearfold-fields",
+ "nearfold-knowledge",
  "nearfold-recent",
  "nearfold-reports",
  "nearfold-schedule",
  "nearfold-storage-insights",
+ "nearfold-tables",
  "nearfold-vector-search",
+ "nearfold-versions",
+ "nearfold-zip-read",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2415,9 +2423,12 @@ dependencies = [
  "nearfold-extract-pdf",
  "nearfold-media-info",
  "nearfold-protocol",
+ "nearfold-tables",
+ "nearfold-zip-read",
  "rustix",
  "tempfile",
  "windows-sys 0.101.0",
+ "zip",
 ]
 
 [[package]]
@@ -2488,6 +2499,7 @@ dependencies = [
 name = "nearfold-protocol"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "serde",
  "serde_json",
 ]

@@ -46,6 +46,7 @@ impl DocumentReader for Lines {
                     number: Some(at as i64 + 1),
                     label: None,
                     confidence: None,
+                    inside: None,
                 },
                 text: line.to_owned(),
             });

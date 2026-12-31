@@ -69,7 +69,7 @@ impl From<reports::Error> for Error {
 
 /// The dialog has asked about a file that is there now. One that appears after this was never asked about,
 /// so it is not replaced.
-fn overwrite(path: &Path) -> Overwrite {
+pub fn overwrite(path: &Path) -> Overwrite {
     if path.symlink_metadata().is_ok() {
         Overwrite::Replace
     } else {
@@ -77,7 +77,7 @@ fn overwrite(path: &Path) -> Overwrite {
     }
 }
 
-fn check_ending(path: &Path, extension: &str) -> Result<()> {
+pub fn check_ending(path: &Path, extension: &str) -> Result<()> {
     if path
         .extension()
         .is_some_and(|given| given.eq_ignore_ascii_case(extension))

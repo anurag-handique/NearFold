@@ -204,6 +204,8 @@ export type FileDetails = FileRow & {
   text: { problem: string | null; partial: boolean } | null;
   /** What is inside it can be listed. */
   archive: boolean;
+  /** Tables can be looked for in it. */
+  tables: boolean;
   /** Its tags and collections. Their files are not counted here. */
   groups: FileGroup[];
   bookmarked: boolean;
@@ -243,6 +245,8 @@ export type Place = {
   label: string | null;
   /** From 0 to 100, for text read from a picture. */
   confidence: number | null;
+  /** The full name of the document inside a ZIP file. */
+  inside: string | null;
 };
 
 export type TextPart = { text: string; hit: boolean };

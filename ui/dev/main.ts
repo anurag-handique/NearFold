@@ -31,7 +31,7 @@ if (options.has("ai")) {
   core.prepared = 2;
   core.meanings.set("deadline", "payment");
   const file = core.files.find(({ name }) => name === "Invoice-0412-Harbour-Print.pdf");
-  const place = { kind: "page", number: 1, label: null, confidence: null } as const;
+  const place = { kind: "page", number: 1, label: null, confidence: null, inside: null } as const;
   if (file) {
     core.reply = options.has("nothing")
       ? { state: "notEnough", why: "not_in_passages", closest: [{ passageId: 1, file, place }] }

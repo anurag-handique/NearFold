@@ -6,6 +6,9 @@ import { Dialog } from "../../shared/Dialog";
 import { formatCount, formatSize } from "../../shared/format";
 import { settingText } from "../../shared/settings";
 import { Grouping } from "../collections/Grouping";
+import { Extract } from "../documents/Extract";
+import { Facts } from "../knowledge/Facts";
+import { Tables } from "../documents/Tables";
 import { Confirm } from "./Confirm";
 import { ExportData, ExportReport } from "./Export";
 import { QuickActions } from "./QuickActions";
@@ -51,6 +54,12 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <DeleteIndex onClose={close} />;
     case "rebuildIndex":
       return <RebuildIndex onClose={close} />;
+    case "tables":
+      return <Tables file={dialog.file} onClose={close} />;
+    case "facts":
+      return <Facts file={dialog.file} onClose={close} />;
+    case "extract":
+      return <Extract plan={dialog.plan} onClose={close} />;
   }
 }
 

@@ -40,7 +40,7 @@ pub fn load(connection: &Connection, file: i64) -> Result<Document> {
         ));
     };
     let mut select = connection.prepare_cached(
-        "SELECT id, kind, number, label, confidence, text FROM passages WHERE file_id = ?1 ORDER BY id",
+        "SELECT id, kind, number, label, confidence, inside, text FROM passages WHERE file_id = ?1 ORDER BY id",
     )?;
     let mut rows = select.query([file])?;
     let mut pieces = Vec::new();
@@ -49,7 +49,7 @@ pub fn load(connection: &Connection, file: i64) -> Result<Document> {
         split(
             row.get(0)?,
             &place,
-            row.get_ref(5)?.as_str().unwrap_or_default(),
+            row.get_ref(6)?.as_str().unwrap_or_default(),
             &mut pieces,
         );
     }
@@ -423,6 +423,7 @@ mod tests {
             number: Some(1),
             label: None,
             confidence: None,
+            inside: None,
         };
         let mut pieces = Vec::new();
         split(1, &place, text, &mut pieces);

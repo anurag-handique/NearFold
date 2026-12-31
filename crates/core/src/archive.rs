@@ -94,13 +94,13 @@ fn read(
     Ok((items, complete))
 }
 
-fn parts(path: &str) -> impl Iterator<Item = &str> {
+pub fn parts(path: &str) -> impl Iterator<Item = &str> {
     path.split('/')
         .filter(|part| !part.is_empty() && *part != ".")
 }
 
 /// Letters that change the order of others could make a program look like a picture.
-fn clean(name: &str) -> String {
+pub fn clean(name: &str) -> String {
     let hidden = |letter: char| {
         letter.is_control() || matches!(letter, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
     };

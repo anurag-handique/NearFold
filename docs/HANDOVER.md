@@ -42,6 +42,10 @@ the old limit. On the owner's PC the real server with a made-up tiny model then 
 
 ## Open branches
 
+- `claude/project-thread-amufap`: tables, ZIP search and extraction, versions, names and dates, timeline,
+  reminders and checks, connected to the app. Builds on the recent files and schedules branch. Migrations 0011
+  to 0013. Full checks passed on Linux; not tried on Windows. The GitHub workflows were not run.
+
 | Branch | What it is | State |
 |---|---|---|
 | `claude/project-thread-t9s5yu` | A workflow that builds a test installer with the organiser on | Not made or checked here. That app can move real files after approval |

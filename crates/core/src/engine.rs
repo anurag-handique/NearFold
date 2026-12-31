@@ -6,8 +6,10 @@ use crate::compare;
 use crate::empty;
 use crate::error::{Error, ErrorCode, Result};
 use crate::export::{self, Stop};
+use crate::extract::Extraction;
 use crate::index::{Index, parse_cursor};
 use crate::insights;
+use crate::knowledge::Knowledge;
 use crate::log::{Event, Log};
 use crate::meaning::{self, MeaningModel};
 use crate::notices::Notify;
@@ -67,6 +69,12 @@ pub struct Engine {
     draft: Mutex<(i64, Option<Draft>)>,
     /// How to stop the export that runs.
     export: Mutex<Option<Arc<Stop>>>,
+    /// Held while the tables of a file are read, so that asking twice does not read it twice at once.
+    pub(crate) tables: Mutex<()>,
+    /// Names and dates found in documents.
+    knowledge: Knowledge,
+    /// Extracting from a ZIP file.
+    extraction: Extraction,
 }
 
 impl Engine {
@@ -101,6 +109,9 @@ impl Engine {
             archive: Mutex::new(None),
             draft: Mutex::new((0, None)),
             export: Mutex::new(None),
+            tables: Mutex::new(()),
+            extraction: Extraction::default(),
+            knowledge: Knowledge::default(),
         })
     }
 
@@ -109,11 +120,34 @@ impl Engine {
     pub fn close(&self) {
         // It uses the index until it ends.
         self.cancel_export();
+        self.cancel_extract();
+        self.knowledge.close();
         *self
             .index
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) =
             Err(Error::new(ErrorCode::Unavailable, "Nearfold is closing."));
+    }
+
+    pub(crate) fn knowledge(&self) -> &Knowledge {
+        &self.knowledge
+    }
+
+    pub(crate) fn extraction(&self) -> &Extraction {
+        &self.extraction
+    }
+
+    pub(crate) fn system(&self) -> &SystemFolders {
+        &self.system
+    }
+
+    pub(crate) fn only(&self) -> Option<&Path> {
+        self.parts.only.as_deref()
+    }
+
+    /// Nearfold's own folder.
+    pub(crate) fn data(&self) -> &Path {
+        &self.data
     }
 
     fn open_index(&self) -> Result<Index> {

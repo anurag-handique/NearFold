@@ -24,6 +24,7 @@ nearfold-extract-worker = { path = "../crates/extract-worker" }
 nearfold-hardware = { path = "../crates/hardware" }
 nearfold-model-runner = { path = "../crates/model-runner" }
 nearfold-model-store = { path = "../crates/model-store" }
+nearfold-tables = { path = "../crates/tables" }
 serde = { version = "1.0.230", features = ["derive"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
@@ -40,6 +41,7 @@ windows = { version = "0.62.2", features = [
 nearfold-hostile-corpus = { path = "../crates/hostile-corpus" }
 serde_json = "1"
 tempfile = "3"
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
 
 [lints]
 workspace = true

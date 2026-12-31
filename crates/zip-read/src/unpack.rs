@@ -1,11 +1,12 @@
 //! ARC-03: unpacks chosen items to a folder, after the person has seen the plan and approved it.
 
 use crate::guard::Guard;
-use crate::item::{Broken, Items, Next, Packed, list};
+use crate::item::{Broken, Items, Next, list};
 use crate::platform::Mark;
 use crate::types::{Limits, Reason};
 use nearfold_extract_office::ZipEntry;
 use std::collections::{HashMap, HashSet};
+use std::convert::Infallible;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -109,8 +110,22 @@ pub fn plan(
     cancelled: &dyn Fn() -> bool,
     chosen: &dyn Fn(usize, &ZipEntry) -> bool,
 ) -> Result<Plan, Error> {
-    let (folder, new_folder) = resolve(folder)?;
+    // First, because it costs least.
+    resolve(folder)?;
     let entries = list(&mut input, &limits.list, cancelled)?;
+    plan_listed(entries, folder, limits.bytes, cancelled, chosen)
+}
+
+/// The same for a list that was already made by [`list_zip`](nearfold_extract_office::list_zip), perhaps in
+/// another process. `most` is how many bytes may be written.
+pub fn plan_listed(
+    entries: Vec<ZipEntry>,
+    folder: &Path,
+    most: u64,
+    cancelled: &dyn Fn() -> bool,
+    chosen: &dyn Fn(usize, &ZipEntry) -> bool,
+) -> Result<Plan, Error> {
+    let (folder, new_folder) = resolve(folder)?;
     let mut items: Vec<Planned> = entries
         .into_iter()
         .enumerate()
@@ -130,7 +145,7 @@ pub fn plan(
             size = size.saturating_add(item.size);
         }
     }
-    if size > limits.bytes {
+    if size > most {
         return Err(Reason::TooLarge.into());
     }
     Ok(Plan {
@@ -284,6 +299,19 @@ pub struct UnpackReport {
     pub stopped: Option<Reason>,
 }
 
+impl Plan {
+    /// Whether `entries` is still the list that this plan was made from.
+    pub fn fits(&self, entries: &[ZipEntry]) -> bool {
+        self.items.iter().all(|item| {
+            entries.get(item.number).is_some_and(|entry| {
+                (&entry.name, entry.size, entry.folder, entry.link)
+                    == (&item.name, item.size, item.folder, false)
+                    || item.problem == Some(Problem::Link) && entry.link
+            })
+        })
+    }
+}
+
 /// Writes the items of an approved plan. Never replaces, follows or runs anything.
 ///
 /// `input` must be the same ZIP. `mark` is what [`Mark::of`] gives for it. `progress` gets the number of
@@ -297,14 +325,7 @@ pub fn unpack(
     progress: &mut dyn FnMut(u64),
 ) -> Result<UnpackReport, Error> {
     let entries = list(&mut input, &limits.list, cancelled)?;
-    let same = |item: &Planned| {
-        entries.get(item.number).is_some_and(|entry| {
-            (&entry.name, entry.size, entry.folder, entry.link)
-                == (&item.name, item.size, item.folder, false)
-                || item.problem == Some(Problem::Link) && entry.link
-        })
-    };
-    if !plan.items.iter().all(same) {
+    if !plan.fits(&entries) {
         return Err(Error::Changed);
     }
     let whole = Limits {
@@ -314,54 +335,277 @@ pub fn unpack(
     let guard = Guard::new(&whole, cancelled);
     let mut items = Items::open(input, &guard)?;
 
-    let mut report = UnpackReport::default();
-    if plan.new_folder {
-        // Fails if something appeared there since.
-        fs::create_dir(&plan.folder).map_err(|_| Error::Folder)?;
-        report.folders.push(String::new());
-    } else if !is_real_folder(&plan.folder) {
-        return Err(Error::Folder);
-    }
-    let planned: HashMap<usize, &Planned> =
-        plan.items.iter().map(|item| (item.number, item)).collect();
-    let mut bytes = 0;
+    let mut writer = Writer::begin(plan, mark)?;
     let result = items.walk(&entries, |number, _, packed| {
-        let Some(&item) = planned.get(&number) else {
-            return Ok(Next::Go);
-        };
-        let result = match item.problem {
-            Some(problem) => Err(Stopped::Item(Failure::Problem(problem))),
-            None => write_item(item, packed, plan, mark, &mut report, &mut |length| {
-                bytes += length;
-                progress(bytes);
-            }),
-        };
+        match writer.start(number) {
+            Start::Go => {}
+            Start::Done => return Ok(Next::Go),
+            Start::Stop => return Ok(Next::Stop),
+        }
+        let result = packed.unpack(&mut |piece| {
+            writer.write(piece)?;
+            progress(writer.bytes);
+            Ok(())
+        });
         match result {
-            Ok(()) => report.written.push(number),
-            Err(Stopped::Item(failure)) => {
-                report.failed.push((number, failure));
-                if failure == Failure::DiskFull {
-                    return Ok(Next::Stop);
-                }
-            }
-            Err(Stopped::File(reason)) => return Err(reason),
+            Ok(()) => writer.end(Ok(())),
+            Err(Broken::Item(reason)) => writer.end(Err(Failure::Zip(reason))),
+            Err(Broken::Write(failure)) => writer.end(Err(failure)),
+            Err(Broken::File(reason)) => return Err(reason),
         }
         Ok(Next::Go)
     });
-    report.stopped = result.err();
-    if report
-        .failed
-        .last()
-        .is_some_and(|last| last.1 == Failure::DiskFull)
-    {
-        report.stopped = Some(Reason::TooLarge);
-    }
-    Ok(report)
+    Ok(writer.finish(result.err()))
 }
 
-enum Stopped {
-    Item(Failure),
-    File(Reason),
+/// Unpacks the items with these numbers and hands them to `sink`, for a [`Writer`] in another process.
+/// Folders and links are left out. Fails before the first one if they hold more than `limits.bytes`.
+pub fn stream(
+    mut input: impl Read + Seek,
+    numbers: &[usize],
+    limits: &UnpackLimits,
+    cancelled: &dyn Fn() -> bool,
+    sink: &mut dyn FnMut(usize, Piece<'_>),
+) -> Result<(), Reason> {
+    let entries = list(&mut input, &limits.list, cancelled)?;
+    let wanted: HashSet<usize> = numbers.iter().copied().collect();
+    let wanted =
+        |number: usize, entry: &ZipEntry| wanted.contains(&number) && !entry.folder && !entry.link;
+    let size = entries
+        .iter()
+        .enumerate()
+        .filter(|(number, entry)| wanted(*number, entry))
+        .fold(0_u64, |sum, (_, entry)| sum.saturating_add(entry.size));
+    if size > limits.bytes {
+        return Err(Reason::TooLarge);
+    }
+    let whole = Limits {
+        time: limits.time,
+        ..limits.list.clone()
+    };
+    let guard = Guard::new(&whole, cancelled);
+    Items::open(input, &guard)?.walk(&entries, |number, entry, packed| {
+        if !wanted(number, entry) {
+            return Ok(Next::Go);
+        }
+        let result = packed.unpack::<Infallible>(&mut |piece| {
+            sink(number, Piece::Bytes(piece));
+            Ok(())
+        });
+        match result {
+            Ok(()) => sink(number, Piece::End(Ok(()))),
+            Err(Broken::Item(reason)) => sink(number, Piece::End(Err(reason))),
+            Err(Broken::File(reason)) => return Err(reason),
+            Err(Broken::Write(never)) => match never {},
+        }
+        Ok(Next::Go)
+    })
+}
+
+/// What [`stream`] hands over.
+#[derive(Debug)]
+pub enum Piece<'a> {
+    Bytes(&'a [u8]),
+    /// After an error, what came of the item is worthless.
+    End(Result<(), Reason>),
+}
+
+/// What to do after [`Writer::start`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    /// Write its bytes, then end it.
+    Go,
+    /// Nothing more to do for this item: it is a folder, was left out, or is not in the plan.
+    Done,
+    /// The disk is full.
+    Stop,
+}
+
+/// Puts the items of an approved plan on the disk. Never replaces, follows or runs anything. A file that was
+/// not ended is removed again.
+pub struct Writer<'a> {
+    plan: &'a Plan,
+    planned: HashMap<usize, &'a Planned>,
+    mark: Option<&'a Mark>,
+    report: UnpackReport,
+    open: Option<Open>,
+    bytes: u64,
+}
+
+struct Open {
+    number: usize,
+    path: PathBuf,
+    file: File,
+    left: u64,
+}
+
+impl<'a> Writer<'a> {
+    /// Makes the folder if it is a new one. `mark` is what [`Mark::of`] gives for the ZIP.
+    pub fn begin(plan: &'a Plan, mark: Option<&'a Mark>) -> Result<Self, Error> {
+        let mut report = UnpackReport::default();
+        if plan.new_folder {
+            // Fails if something appeared there since.
+            fs::create_dir(&plan.folder).map_err(|_| Error::Folder)?;
+            report.folders.push(String::new());
+        } else if !is_real_folder(&plan.folder) {
+            return Err(Error::Folder);
+        }
+        Ok(Self {
+            plan,
+            planned: plan.items.iter().map(|item| (item.number, item)).collect(),
+            mark,
+            report,
+            open: None,
+            bytes: 0,
+        })
+    }
+
+    /// Written so far, all items together.
+    pub fn bytes(&self) -> u64 {
+        self.bytes
+    }
+
+    pub fn start(&mut self, number: usize) -> Start {
+        self.drop_open();
+        if self.is_full() {
+            return Start::Stop;
+        }
+        let Some(&item) = self.planned.get(&number) else {
+            return Start::Done;
+        };
+        let made = match item.problem {
+            Some(problem) => Err(Failure::Problem(problem)),
+            None => self.make(item),
+        };
+        match made {
+            Ok(Some(open)) => {
+                self.open = Some(open);
+                Start::Go
+            }
+            Ok(None) => {
+                self.report.written.push(number);
+                Start::Done
+            }
+            Err(failure) => {
+                self.report.failed.push((number, failure));
+                if self.is_full() {
+                    Start::Stop
+                } else {
+                    Start::Done
+                }
+            }
+        }
+    }
+
+    /// The folders on the way, and the empty file unless the item is a folder itself.
+    fn make(&mut self, item: &Planned) -> Result<Option<Open>, Failure> {
+        let mut path = self.plan.folder.clone();
+        let mut below = String::new();
+        let mut parts = item.path.split('/').peekable();
+        while let Some(part) = parts.next() {
+            path.push(part);
+            if parts.peek().is_none() && !item.folder {
+                break;
+            }
+            if !below.is_empty() {
+                below.push('/');
+            }
+            below.push_str(part);
+            match fs::create_dir(&path) {
+                Ok(()) => self.report.folders.push(below.clone()),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                    if !is_real_folder(&path) {
+                        return Err(Failure::Problem(Problem::Blocked));
+                    }
+                }
+                Err(error) => return Err(failure(&error)),
+            }
+        }
+        if item.folder {
+            return Ok(None);
+        }
+        // Fails if anything has this name, also a link that leads nowhere.
+        let file = File::create_new(&path).map_err(|error| failure(&error))?;
+        // First, so that there is no moment in which the content is there without it.
+        if self.mark.is_some_and(|mark| !mark.put(&path)) {
+            self.report.unmarked += 1;
+        }
+        Ok(Some(Open {
+            number: item.number,
+            path,
+            file,
+            left: item.size,
+        }))
+    }
+
+    /// Fails if the item holds more than the plan says, or cannot be written. Then end it with that failure.
+    pub fn write(&mut self, piece: &[u8]) -> Result<(), Failure> {
+        let open = self.open.as_mut().ok_or(Failure::NotWritten)?;
+        let length = piece.len() as u64;
+        open.left = open
+            .left
+            .checked_sub(length)
+            .ok_or(Failure::Zip(Reason::Damaged))?;
+        open.file
+            .write_all(piece)
+            .map_err(|error| failure(&error))?;
+        self.bytes += length;
+        Ok(())
+    }
+
+    /// Does nothing when no file was started.
+    pub fn end(&mut self, result: Result<(), Failure>) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let number = open.number;
+        let result = match result {
+            Ok(()) if open.left > 0 => Err(Failure::Zip(Reason::Damaged)),
+            other => other,
+        };
+        match result {
+            Ok(()) => {
+                self.open = None;
+                self.report.written.push(number);
+            }
+            Err(failure) => {
+                self.drop_open();
+                self.report.failed.push((number, failure));
+            }
+        }
+    }
+
+    /// `stopped` says why it ended before the last item, if it did.
+    pub fn finish(mut self, stopped: Option<Reason>) -> UnpackReport {
+        self.drop_open();
+        self.report.stopped = if self.is_full() {
+            Some(Reason::TooLarge)
+        } else {
+            stopped
+        };
+        std::mem::take(&mut self.report)
+    }
+
+    fn is_full(&self) -> bool {
+        self.report
+            .failed
+            .last()
+            .is_some_and(|last| last.1 == Failure::DiskFull)
+    }
+
+    /// Removes the file that was made last, if it is incomplete.
+    fn drop_open(&mut self) {
+        if let Some(open) = self.open.take() {
+            drop(open.file);
+            let _ = fs::remove_file(&open.path);
+        }
+    }
+}
+
+impl Drop for Writer<'_> {
+    fn drop(&mut self) {
+        self.drop_open();
+    }
 }
 
 fn failure(error: &io::Error) -> Failure {
@@ -376,60 +620,4 @@ fn failure(error: &io::Error) -> Failure {
 /// False for links and junctions, wherever they lead.
 fn is_real_folder(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|found| found.is_dir())
-}
-
-fn write_item<R: Read + Seek>(
-    item: &Planned,
-    packed: Packed<'_, '_, R>,
-    plan: &Plan,
-    mark: Option<&Mark>,
-    report: &mut UnpackReport,
-    written: &mut dyn FnMut(u64),
-) -> Result<(), Stopped> {
-    let mut path = plan.folder.clone();
-    let mut below = String::new();
-    let mut parts = item.path.split('/').peekable();
-    while let Some(part) = parts.next() {
-        path.push(part);
-        if parts.peek().is_none() && !item.folder {
-            break;
-        }
-        if !below.is_empty() {
-            below.push('/');
-        }
-        below.push_str(part);
-        match fs::create_dir(&path) {
-            Ok(()) => report.folders.push(below.clone()),
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                if !is_real_folder(&path) {
-                    return Err(Stopped::Item(Failure::Problem(Problem::Blocked)));
-                }
-            }
-            Err(error) => return Err(Stopped::Item(failure(&error))),
-        }
-    }
-    if item.folder {
-        return Ok(());
-    }
-    // Fails if anything has this name, also a link that leads nowhere.
-    let mut file = File::create_new(&path).map_err(|error| Stopped::Item(failure(&error)))?;
-    // First, so that there is no moment in which the content is there without it.
-    if mark.is_some_and(|mark| !mark.put(&path)) {
-        report.unmarked += 1;
-    }
-    let result = packed.unpack(&mut |piece| {
-        file.write_all(piece)?;
-        written(piece.len() as u64);
-        Ok(())
-    });
-    drop(file);
-    result.map_err(|broken| {
-        // This is the file that was made a moment ago, and it is incomplete.
-        let _ = fs::remove_file(&path);
-        match broken {
-            Broken::Item(reason) => Stopped::Item(Failure::Zip(reason)),
-            Broken::File(reason) => Stopped::File(reason),
-            Broken::Write(error) => Stopped::Item(failure(&error)),
-        }
-    })
 }

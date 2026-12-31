@@ -2,12 +2,14 @@
 //! translates between the two; nothing in the app itself ever parses a document.
 
 use nearfold_core::{
-    ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind,
+    ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind, TablePart,
+    Unpacked,
 };
 use nearfold_extract_worker::protocol::{
-    self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits,
+    self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
 };
 use nearfold_extract_worker::{Extractor, kind_of};
+use nearfold_tables::{Place as TablePlace, Table};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -124,9 +126,8 @@ impl DocumentReader for Worker {
         }
     }
 
-    /// The list of files in a ZIP is not text of a document.
     fn reads(&self, name: &str) -> bool {
-        kind_of(name).is_some_and(|kind| !matches!(kind, Kind::Zip | Kind::Picture))
+        kind_of(name).is_some_and(|kind| kind != Kind::Picture)
     }
 
     fn reads_scans(&self) -> bool {
@@ -153,9 +154,18 @@ impl DocumentReader for Worker {
             current.languages = languages.to_vec();
         }
         let mut pages = false;
+        let mut inside = None;
+        // For a ZIP, the documents in it.
+        let task = match kind {
+            Kind::Zip => Task::ZipDocuments,
+            kind => Task::Read(kind),
+        };
         current
             .extractor
-            .extract(file, kind, cancel, |item| {
+            .run(file, &task, cancel, |item| {
+                if let Item::Inside(name) = &item {
+                    inside = Some(name.0.clone());
+                }
                 if let Item::Media(media) = &item {
                     sink(description(media));
                 }
@@ -166,6 +176,7 @@ impl DocumentReader for Worker {
                     if kind == Kind::Picture {
                         place.number = None;
                     }
+                    place.inside.clone_from(&inside);
                     sink(Passage {
                         place,
                         text: part.text,
@@ -217,6 +228,91 @@ impl DocumentReader for Worker {
             })
             .map(|summary| !summary.truncated)
             .map_err(code)
+    }
+
+    fn unpack(
+        &self,
+        file: &File,
+        numbers: &[usize],
+        bytes: u64,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(Unpacked),
+    ) -> Result<(), &'static str> {
+        let task = Task::ZipItems {
+            numbers: numbers.to_vec(),
+            bytes,
+        };
+        Extractor::new(self.program.clone(), Limits::default(), None)
+            .run(file, &task, cancel, |item| match item {
+                Item::Bytes { number, bytes } => sink(Unpacked::Bytes(number, bytes.0)),
+                Item::ItemEnd { number, failure } => {
+                    sink(Unpacked::End(number, failure.is_none()));
+                }
+                _ => {}
+            })
+            .map(|_| ())
+            .map_err(code)
+    }
+
+    fn has_tables(&self, name: &str) -> bool {
+        // The older formats have no reader for tables.
+        let old = |ending: &str| {
+            ["doc", "dot", "xls", "xlt"]
+                .iter()
+                .any(|old| ending.eq_ignore_ascii_case(old))
+        };
+        matches!(kind_of(name), Some(Kind::Word | Kind::Excel | Kind::Csv))
+            && name
+                .rsplit_once('.')
+                .is_some_and(|(_, ending)| !old(ending))
+    }
+
+    /// Like `list`, in a process of its own.
+    fn tables(
+        &self,
+        file: &File,
+        name: &str,
+        cancel: &AtomicBool,
+        sink: &mut dyn FnMut(TablePart),
+    ) -> Result<bool, &'static str> {
+        let kind = kind_of(name).ok_or(Failure::Unsupported.code())?;
+        Extractor::new(self.program.clone(), Limits::default(), None)
+            .run(file, &Task::Tables(kind), cancel, |item| match item {
+                Item::Table(table) => sink(TablePart::Start(empty_table(table))),
+                Item::Rows(rows) => sink(TablePart::Rows(rows.0)),
+                _ => {}
+            })
+            .map(|summary| !summary.truncated && summary.incomplete == 0)
+            .map_err(code)
+    }
+}
+
+fn empty_table(from: worker::Table) -> Table {
+    use worker::TablePlace as From;
+    Table {
+        place: match from.place {
+            From::Rows { first, last } => TablePlace::Rows { first, last },
+            From::Sheet { sheet, range, name } => TablePlace::Sheet {
+                sheet: sheet.0,
+                range,
+                name: name.map(|name| name.0),
+            },
+            From::Document {
+                number,
+                paragraph,
+                after,
+            } => TablePlace::Document {
+                number,
+                paragraph,
+                after: after.map(|name| name.0),
+            },
+        },
+        columns: from.columns,
+        rows: Vec::new(),
+        merged: from.merged,
+        nested: from.nested,
+        uncalculated: from.uncalculated,
+        truncated: from.truncated,
     }
 }
 
@@ -292,6 +388,7 @@ fn description(media: &worker::Media) -> Passage {
             number: None,
             label: Some(label.to_owned()),
             confidence: None,
+            inside: None,
         },
         text: lines.join("\n"),
     }
@@ -357,6 +454,7 @@ fn place(from: worker::Place) -> Place {
         number: number.and_then(|number| i64::try_from(number).ok()),
         label: label.map(|worker::Name(label)| label),
         confidence,
+        inside: None,
     }
 }
 
@@ -668,6 +766,225 @@ mod tests {
         }
         found.sort();
         found
+    }
+
+    fn id_of(engine: &Engine, name: &str) -> i64 {
+        let rows = indexed(engine);
+        rows.iter().find(|row| row.name == name).unwrap().id
+    }
+
+    /// Documents inside a ZIP are found, except where a skip rule says otherwise.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn documents_in_real_zips_are_found_and_skip_rules_hold() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let mut zip = zip::ZipWriter::new(File::create(folder.join("old.zip")).unwrap());
+        for (name, text) in [
+            ("2024/pie.txt", "One\nA quince pie"),
+            ("node_modules/x.txt", "quince"),
+            ("private/y.txt", "quince"),
+            ("keys/.env", "quince"),
+        ] {
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(name, options).unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        let engine = open(temp.path());
+        engine
+            .with(|index| {
+                index.add_exclusion(None, nearfold_core::ExclusionKind::DirName, "private")
+            })
+            .unwrap();
+        assert_eq!(scan(&engine, &folder, JobKind::Texts).errors, 0);
+        let query = SearchQuery {
+            text: "quince".into(),
+            ..SearchQuery::default()
+        };
+        let page = engine.with(|index| index.search_contents(&query)).unwrap();
+        let [hit] = &page.items[..] else {
+            panic!("{:?}", page.items);
+        };
+        assert_eq!(hit.file.name, "old.zip");
+        assert_eq!(hit.place.inside.as_deref(), Some("2024/pie.txt"));
+        assert_eq!(hit.place.number, Some(2));
+    }
+
+    /// Names, dates, reminders and checks from text the real worker read.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn facts_are_found_with_their_lines_and_reminders_are_kept() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        fs::write(
+            folder.join("rental agreement.txt"),
+            "Rental agreement\nTenant: Asha Rao\nOwner: Northwind Traders Pvt. Ltd.\n\
+             Signed on 2 January 2026\nRent ₹25,000 due on 5 March 2099\nValid until 03/04/2099\n",
+        )
+        .unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Texts);
+        let id = id_of(&engine, "rental agreement.txt");
+
+        let organisations = engine.knowledge_entities("organisation").unwrap();
+        assert_eq!(organisations.items.len(), 1, "{organisations:?}");
+        let named = engine
+            .knowledge_entity("organisation", &organisations.items[0].key)
+            .unwrap();
+        assert!(named[0].line.contains("Northwind"));
+        let timeline = engine.knowledge_timeline(false).unwrap();
+        assert!(timeline.events.iter().any(|one| one.day == "2026-01-02"));
+        let unclear = &timeline.open[0];
+        assert_eq!(unclear.readings.len(), 2);
+        // The person says which it is, and can take that back.
+        engine
+            .correct_date(id, &unclear.key, Some("2099-04-03"), false)
+            .unwrap();
+        assert!(engine.knowledge_timeline(false).unwrap().open.is_empty());
+
+        let deadlines = engine.knowledge_deadlines().unwrap();
+        assert!(deadlines.due.is_empty());
+        let due = deadlines
+            .upcoming
+            .iter()
+            .find(|one| one.day.as_deref() == Some("2099-03-05"))
+            .unwrap();
+        assert_eq!(due.days_before, None);
+        engine.set_reminder(id, &due.key, Some(u16::MAX)).unwrap();
+        let deadlines = engine.knowledge_deadlines().unwrap();
+        assert!(
+            deadlines
+                .upcoming
+                .iter()
+                .any(|one| one.days_before.is_some())
+        );
+        engine.set_reminder(id, &due.key, None).unwrap();
+
+        let item = |words: &str| nearfold_core::CheckItem {
+            words: vec![words.into()],
+            count: 1,
+            most_months: None,
+            must_be_valid: false,
+        };
+        let checked = engine
+            .check_documents(&[item("rental agreement"), item("passport")])
+            .unwrap();
+        assert_eq!((checked[0].state, checked[1].state), ("present", "missing"));
+
+        let facts = engine.file_facts(id).unwrap();
+        assert!(!facts.dates.is_empty() && !facts.amounts.is_empty());
+        assert!(facts.amounts[0].readings[0].starts_with('₹'));
+    }
+
+    /// Extracting through the real worker, into a new folder that nothing is replaced in.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn real_zips_are_extracted_after_a_plan() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let big = "words ".repeat(100_000);
+        let mut zip = zip::ZipWriter::new(File::create(folder.join("old.zip")).unwrap());
+        for (name, text) in [
+            ("2024/a.txt", big.as_str()),
+            ("2024/empty.txt", ""),
+            ("b.txt", "bee"),
+            ("../escape.txt", "no"),
+        ] {
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(name, options).unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Scan);
+        let id = id_of(&engine, "old.zip");
+        let into = temp.path().join("out");
+        fs::create_dir(&into).unwrap();
+
+        // Nothing is written by planning.
+        let plan = engine.plan_extract(id, &[], &into).unwrap();
+        assert_eq!((plan.files, plan.skipped_count), (3, 1));
+        assert_eq!(fs::read_dir(&into).unwrap().count(), 0);
+        assert!(engine.approve_extract(plan.id + 1).is_err());
+        let report = engine.approve_extract(plan.id).unwrap();
+        assert_eq!(
+            (report.files, report.failed_count, report.stopped),
+            (3, 1, None)
+        );
+        assert_eq!(
+            fs::read_to_string(into.join("old/2024/a.txt")).unwrap(),
+            big
+        );
+        assert_eq!(fs::read_to_string(into.join("old/b.txt")).unwrap(), "bee");
+        assert!(!into.join("escape.txt").exists() && !temp.path().join("escape.txt").exists());
+        // Once only, and again only into another folder.
+        assert!(engine.approve_extract(plan.id).is_err());
+        let again = engine.plan_extract(id, &["2024".into()], &into).unwrap();
+        assert!(again.folder.ends_with("old (2)"));
+        assert_eq!(engine.approve_extract(again.id).unwrap().files, 2);
+        assert!(!into.join("old (2)/b.txt").exists());
+        // Never into Nearfold's own folder.
+        assert!(
+            engine
+                .plan_extract(id, &[], &temp.path().join("data"))
+                .is_err()
+        );
+    }
+
+    /// Tables through the real worker, to a CSV file.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn real_tables_are_shown_and_saved() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("costs.csv"), "Region,Sum\n=1+1,\"4,12,000\"\n").unwrap();
+        let sheet = nearfold_hostile_corpus::all()
+            .into_iter()
+            .find(|file| file.path == "office/ordinary.xlsx")
+            .unwrap();
+        fs::write(folder.join("sheet.xlsx"), sheet.bytes).unwrap();
+        fs::write(folder.join("broken.docx"), "PK\x03\x04").unwrap();
+        fs::write(folder.join("notes.txt"), "a,b").unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Texts);
+        let id = id_of(&engine, "costs.csv");
+        assert!(engine.with(|index| index.get_file(id)).unwrap().tables);
+        let list = engine.list_tables(id).unwrap();
+        assert_eq!(
+            (list.problem, list.complete, list.tables.len()),
+            (None, true, 1)
+        );
+        let table = &list.tables[0];
+        assert_eq!((table.rows, table.columns), (2, 2));
+        assert_eq!(table.place, "Rows 1 to 2");
+        assert_eq!(table.start[0], ["Region", "Sum"]);
+
+        let name = engine.table_file_name(id, 1).unwrap();
+        assert_eq!(name, "costs table 1.csv");
+        let target = temp.path().join(name);
+        assert_eq!(engine.export_table(id, 1, &target).unwrap().guarded, 1);
+        let saved = fs::read_to_string(&target).unwrap();
+        assert!(
+            saved.starts_with("\u{feff}Region,Sum\r\n'=1+1,\"4,12,000\"\r\n"),
+            "{saved}"
+        );
+        assert!(saved.contains("Source,costs.csv,"));
+        let sheet = engine.list_tables(id_of(&engine, "sheet.xlsx")).unwrap();
+        assert!(sheet.tables[0].place.starts_with("Sheet \""));
+        // Neither a table that is not there nor a place in Nearfold's own folder.
+        let other = temp.path().join("other.csv");
+        assert!(engine.export_table(id, 2, &other).is_err() && !other.exists());
+        let own = temp.path().join("data").join("t.csv");
+        assert!(engine.export_table(id, 1, &own).is_err() && !own.exists());
+
+        let broken = engine.list_tables(id_of(&engine, "broken.docx")).unwrap();
+        assert!(broken.problem.is_some() && broken.tables.is_empty());
+        assert!(engine.list_tables(id_of(&engine, "notes.txt")).is_err());
     }
 
     /// Pictures of pages, in English, in Hindi, and one that lies on its side.

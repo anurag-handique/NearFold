@@ -35,6 +35,9 @@ type Marked = (
 /// Marked file, since when it has a bookmark, its note and when that was changed.
 type Note = (i64, Option<i64>, Option<String>, Option<i64>);
 
+/// Marked file, the date it is about, the day, and for a reminder how long before.
+type Dated = (i64, i64, Option<String>, Option<i64>);
+
 #[derive(Default)]
 struct Saved {
     /// `None` when that part could not be read to its end.
@@ -49,6 +52,10 @@ struct Saved {
     links: (Vec<(i64, i64, i64)>, bool),
     notes: (Vec<Note>, bool),
     private: (Vec<String>, bool),
+    /// Two marked files and whether they belong together.
+    versions: (Vec<(i64, i64, bool)>, bool),
+    /// Corrected dates, without a number of days, and reminders with one.
+    dates: (Vec<Dated>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -135,6 +142,21 @@ fn read(path: &Path) -> Result<Saved> {
             rows(
                 &old,
                 "SELECT id, bookmarked_ns, note, noted_ns FROM marked_files",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        }),
+        versions: since(12, version, || {
+            rows(
+                &old,
+                "SELECT one_id, other_id, together FROM version_decisions",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+        }),
+        dates: since(13, version, || {
+            rows(
+                &old,
+                "SELECT marked_id, key, day, NULL FROM date_corrections
+                 UNION ALL SELECT marked_id, key, day, days_before FROM reminders",
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
         }),
@@ -260,6 +282,27 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
             *link,
         )?;
     }
+    for (marked, key, day, days_before) in &saved.dates.0 {
+        let sql = match days_before {
+            None => {
+                "INSERT OR IGNORE INTO date_corrections (marked_id, key, day)
+                 SELECT ?1, ?2, ?3 WHERE ?4 IS NULL AND EXISTS (SELECT 1 FROM marked_files WHERE id = ?1)"
+            }
+            Some(_) => {
+                "INSERT OR IGNORE INTO reminders (marked_id, key, day, days_before)
+                 SELECT ?1, ?2, ?3, ?4 WHERE ?3 IS NOT NULL AND EXISTS (SELECT 1 FROM marked_files WHERE id = ?1)"
+            }
+        };
+        transaction.execute(sql, (marked, key, day, days_before))?;
+    }
+    for decision in &saved.versions.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO version_decisions (one_id, other_id, together)
+             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM marked_files WHERE id = ?1)
+                 AND EXISTS (SELECT 1 FROM marked_files WHERE id = ?2)",
+            *decision,
+        )?;
+    }
     transaction.execute(
         "INSERT OR IGNORE INTO app_settings VALUES ('index.ready', 'yes')",
         [],
@@ -277,6 +320,8 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
             && saved.groups.1
             && saved.marked.1
             && saved.links.1
-            && saved.notes.1,
+            && saved.notes.1
+            && saved.versions.1
+            && saved.dates.1,
     })
 }

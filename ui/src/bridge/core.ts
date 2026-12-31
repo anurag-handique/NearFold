@@ -52,9 +52,10 @@ import type {
   TextPage,
   TextSummary,
 } from "./types";
+import type { DocumentsCore } from "./documents";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
-export type Core = {
+export type Core = DocumentsCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -257,6 +258,23 @@ export const tauriCore: Core = {
   listPrivateFolders: () => invoke("list_private_folders"),
   addPrivateFolder: () => invoke("add_private_folder"),
   removePrivateFolder: (folderId) => invoke("remove_private_folder", { folderId }),
+  listTables: (fileId) => invoke("list_tables", { fileId }),
+  exportTable: (fileId, number) => invoke("export_table", { fileId, number }),
+  planExtract: (fileId, chosen) => invoke("plan_extract", { fileId, chosen }),
+  approveExtract: (planId) => invoke("approve_extract", { planId }),
+  cancelExtract: () => invoke("cancel_extract"),
+  getExtractProgress: () => invoke("get_extract_progress"),
+  revealExtracted: () => invoke("reveal_extracted"),
+  knowledgeEntities: (kind) => invoke("knowledge_entities", { kind }),
+  knowledgeEntity: (kind, key) => invoke("knowledge_entity", { kind, key }),
+  knowledgeTimeline: (all) => invoke("knowledge_timeline", { all }),
+  knowledgeDeadlines: () => invoke("knowledge_deadlines"),
+  correctDate: (fileId, key, day, clear) => invoke("correct_date", { fileId, key, day, clear }),
+  setReminder: (fileId, key, daysBefore) => invoke("set_reminder", { fileId, key, daysBefore }),
+  checkDocuments: (items) => invoke("check_documents", { items }),
+  getFileFacts: (fileId) => invoke("get_file_facts", { fileId }),
+  listVersions: (cursor) => invoke("list_versions", { cursor }),
+  setVersionsApart: (fileId, others, apart) => invoke("set_versions_apart", { fileId, others, apart }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

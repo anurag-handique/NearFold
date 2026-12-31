@@ -1202,6 +1202,7 @@ mod tests {
                         number: Some(number),
                         label: None,
                         confidence: None,
+                        inside: None,
                     },
                     text: line.into(),
                 });
