@@ -112,7 +112,9 @@ impl Engine {
         let file = peek.open().map_err(|_| changed())?;
         let mut items = Vec::new();
         reader
-            .list(&file, &AtomicBool::new(false), &mut |item| items.push(item))
+            .list(&name, &file, &AtomicBool::new(false), &mut |item| {
+                items.push(item)
+            })
             .map_err(|_| Error::new(ErrorCode::Unavailable, "The ZIP file could not be listed."))?;
         if !peek.unchanged(&file) {
             return Err(changed());
@@ -363,7 +365,7 @@ impl Engine {
             let file = index.get_file(id)?;
             let reader = index
                 .documents()
-                .filter(|_| file.archive)
+                .filter(|reader| file.archive && reader.unpacks(&file.file.name))
                 .ok_or_else(|| Error::invalid("This file cannot be extracted."))?;
             Ok((Arc::clone(reader), index.peek(id)?, file.file.name))
         })
@@ -441,6 +443,7 @@ fn entry(item: &ArchiveItem) -> ZipEntry {
         size: item.size.try_into().unwrap_or(0),
         packed: 0,
         modified: None,
+        utc: false,
         folder: item.folder,
         encrypted: item.encrypted,
         nested: item.nested,

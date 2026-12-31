@@ -98,7 +98,7 @@ of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
 
 DOC-01 to DOC-04, DOC-06 and ARC-01 were shown on Windows 11 with the made-up files of `nearfold-hostile-corpus`,
 through the real worker, the index and a search: every file that must be readable was found, every one that must be
-refused was refused, and nothing was written beside the index. ARC-01 lists `.zip` files only.
+refused was refused, and nothing was written beside the index. ARC-01 lists `.zip` files; `.rar` files came later (ARC-04).
 
 ## Stage 3: Local AI
 
@@ -172,7 +172,7 @@ folder except its own folder of made-up files.
 - [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01. In the app: one schedule for all folders, every few hours, days or weeks, only while Nearfold is open, with a pause. Tested on Linux with made-up times (31 December 2026). Waiting until the person is away works on Windows only, and nothing of it was tried there yet.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01. In the app: measured after each scan that finishes, by month and by folder. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
-- [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
+- [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Built: names, sizes and dates, never unpacked (D-22). Compared on Linux with another program on 60 real files. Not tried on Windows.
 - [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. In the app: Organise, Rules. A rule is off until its matches were previewed, and only suggests a plan that the person approves. Tested on Linux with made-up files; not tried on Windows yet.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. In the app: Knowledge, and related files for a file. Not tried on Windows or on real documents.

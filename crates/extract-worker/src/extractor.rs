@@ -59,6 +59,15 @@ pub fn kind_of(name: &str) -> Option<Kind> {
     })
 }
 
+/// The reader that lists what is inside an archive, by its name only. A RAR is never read for its text, so
+/// [`kind_of`] says nothing about it.
+pub fn archive_kind(name: &str) -> Option<Kind> {
+    let (_, extension) = name.rsplit_once('.')?;
+    [("zip", Kind::Zip), ("rar", Kind::Rar)]
+        .into_iter()
+        .find_map(|(known, kind)| extension.eq_ignore_ascii_case(known).then_some(kind))
+}
+
 /// Reads one document at a time in its own worker process. For more at once, make more of these.
 ///
 /// The process is started by the first document, kept for the following ones and ended on drop.

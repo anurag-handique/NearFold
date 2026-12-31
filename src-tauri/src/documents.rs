@@ -8,7 +8,7 @@ use nearfold_core::{
 use nearfold_extract_worker::protocol::{
     self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
 };
-use nearfold_extract_worker::{Extractor, kind_of};
+use nearfold_extract_worker::{Extractor, archive_kind, kind_of};
 use nearfold_tables::{Place as TablePlace, Table};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::File;
@@ -206,22 +206,28 @@ impl DocumentReader for Worker {
     }
 
     fn lists(&self, name: &str) -> bool {
-        kind_of(name) == Some(Kind::Zip)
+        archive_kind(name).is_some()
+    }
+
+    fn unpacks(&self, name: &str) -> bool {
+        archive_kind(name) == Some(Kind::Zip)
     }
 
     /// Somebody is waiting for this, so it has a process of its own that is ended afterwards.
     fn list(
         &self,
+        name: &str,
         file: &File,
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(ArchiveItem),
     ) -> Result<bool, &'static str> {
+        let kind = archive_kind(name).ok_or(Failure::Unsupported.code())?;
         let limits = Limits {
             time: Duration::from_secs(20),
             ..Limits::default()
         };
         Extractor::new(self.program.clone(), limits, None)
-            .extract(file, Kind::Zip, cancel, |item| {
+            .extract(file, kind, cancel, |item| {
                 if let Item::Entry(entry) = item {
                     sink(archive_item(entry));
                 }
@@ -401,8 +407,14 @@ fn archive_item(entry: worker::ZipEntry) -> ArchiveItem {
         size: entry.size.try_into().unwrap_or(i64::MAX),
         modified: entry.modified.map(|time| {
             format!(
-                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
-                time.year, time.month, time.day, time.hour, time.minute, time.second
+                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}",
+                time.year,
+                time.month,
+                time.day,
+                time.hour,
+                time.minute,
+                time.second,
+                if entry.utc { "Z" } else { "" }
             )
         }),
         nested: entry.nested,
@@ -775,6 +787,34 @@ mod tests {
     fn id_of(engine: &Engine, name: &str) -> i64 {
         let rows = indexed(engine);
         rows.iter().find(|row| row.name == name).unwrap().id
+    }
+
+    /// A RAR is listed when somebody asks. Its text is never read, and nothing can be taken out of it.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn a_rar_is_only_listed() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let real = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-office/tests/fixtures/rar/"
+        );
+        for name in ["rar5-subdirs.rar", "rar5-hpsw.rar"] {
+            fs::copy(Path::new(real).join(name), folder.join(name)).unwrap();
+        }
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Scan);
+        let id = id_of(&engine, "rar5-subdirs.rar");
+        let page = engine.list_archive(id, "sub/with space", None).unwrap();
+        assert_eq!(page.problem, None);
+        assert_eq!(page.items[0].name, "long fn.txt");
+        let modified = page.items[0].modified.as_deref();
+        assert_eq!(modified, Some("2020-07-20T18:02:17Z"));
+        assert!(engine.plan_extract(id, &[], temp.path()).is_err());
+        let locked = id_of(&engine, "rar5-hpsw.rar");
+        let page = engine.list_archive(locked, "", None).unwrap();
+        assert_eq!(page.problem.as_deref(), Some("password_protected"));
     }
 
     /// Documents inside a ZIP are found, except where a skip rule says otherwise.

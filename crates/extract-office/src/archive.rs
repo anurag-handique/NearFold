@@ -8,7 +8,7 @@ use std::io::{Read, Seek};
 use zip::unstable::read::ZipIterable;
 
 /// The directory is read once and its names are kept.
-const DIRECTORY_BYTES: u64 = 64 << 20;
+pub const DIRECTORY_BYTES: u64 = 64 << 20;
 /// Below this size a high ratio is harmless.
 const BOMB_FROM: u64 = 1 << 30;
 const BOMB_RATIO: u64 = 200;
@@ -19,15 +19,19 @@ pub struct ZipListing {
     /// Totals as the file claims them.
     pub size: u64,
     pub packed: u64,
+    /// One part of a larger archive, so the other files are not here.
+    pub partial: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ZipEntry {
     /// The full name with `/` between folders. Show it as plain text; never use it as a path.
     pub name: String,
     pub size: u64,
     pub packed: u64,
     pub modified: Option<Modified>,
+    /// `modified` is in UTC. Otherwise it is the local time of whoever packed the file.
+    pub utc: bool,
     pub folder: bool,
     pub encrypted: bool,
     /// Another archive. It is never opened.
@@ -98,6 +102,7 @@ pub fn list(input: impl Read + Seek, limits: &Limits, guard: &Guard<'_>) -> Resu
                 minute: time.minute(),
                 second: time.second(),
             }),
+            utc: false,
             folder: entry.is_dir(),
             encrypted: entry.encrypted(),
             nested: !entry.is_dir() && is_archive(&name),
@@ -111,13 +116,17 @@ pub fn list(input: impl Read + Seek, limits: &Limits, guard: &Guard<'_>) -> Resu
     if places.windows(2).any(|pair| pair[1].0 < pair[0].1) {
         return Err(Reason::Hostile.into());
     }
-    if listing.size > BOMB_FROM && listing.size / BOMB_RATIO > listing.packed {
+    if is_bomb(&listing) {
         return Err(Reason::SuspiciousCompression.into());
     }
     Ok(listing)
 }
 
-fn is_archive(name: &str) -> bool {
+pub fn is_bomb(listing: &ZipListing) -> bool {
+    listing.size > BOMB_FROM && listing.size / BOMB_RATIO > listing.packed
+}
+
+pub fn is_archive(name: &str) -> bool {
     const EXTENSIONS: &[&str] = &[
         "7z", "ace", "arj", "br", "bz2", "cab", "ear", "gz", "iso", "jar", "lz", "lz4", "lzh",
         "lzma", "rar", "tar", "tbz2", "tgz", "txz", "war", "xz", "z", "zip", "zipx", "zst",
@@ -127,7 +136,7 @@ fn is_archive(name: &str) -> bool {
 }
 
 /// Judged by the rules of Windows on every system, because a ZIP can be moved from one to the other.
-fn is_unsafe(name: &str) -> bool {
+pub fn is_unsafe(name: &str) -> bool {
     // A folder's name ends with a slash.
     let path = name.strip_suffix(['/', '\\']).unwrap_or(name);
     path.is_empty() || name.starts_with(['/', '\\']) || path.split(['/', '\\']).any(is_unsafe_part)

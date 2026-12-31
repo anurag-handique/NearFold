@@ -57,7 +57,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `set_file_groups` | `fileId`, `groupIds`, `newTags`, `note` | nothing | All or nothing. The file is then in exactly these groups. Tags in `newTags` are made if needed. An empty `note` removes the note; at most 10,000 characters |
 | `set_bookmark` | `fileId`, `on` | nothing | |
 | `take_out_of_group` | `groupId`, `fileId` | nothing | |
-| `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
+| `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP or RAR holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
 | `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
 | `list_loose_folders` | none | `LooseFolder[]` or `null` | Folders with two or more files of their own, at most 200. `null` when this version cannot move files; the interface then shows nothing about it, and the next five commands are refused |
 | `plan_moves` | `folderId`, `by` | `MovePlan` | Changes nothing. At most 1,000 files. Only the last plan can be approved |

@@ -210,7 +210,7 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
 | Background monitoring | on or off by default | Off |
 | Model download | in-app, or user-supplied files | User-supplied first, which is built; in-app later |
-| Archives | settled 31 December 2026 | ZIP only for the first release; RAR may follow (D-10) |
+| Archives | settled 31 December 2026 | ZIP only for the first release (D-10). RAR files are listed, not unpacked (D-22) |
 | Transcription | in the first release, or later | Stage 6 (D-11) |
 | macOS | later or never | Later; keep platform code isolated |
 | Model runtime | settled 31 December 2026 | llama.cpp with GGUF, as a separate process. First models: Gemma 4 E2B, with Qwen3.5 4B as an option (D-08) |
