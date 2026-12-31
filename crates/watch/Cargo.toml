@@ -1,0 +1,30 @@
+[package]
+name = "nearfold-watch"
+description = "Notices changes in watched folders and remembers where files were. Reads names only. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.7", features = ["event", "fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+nearfold-core = { path = "../core" }
+tempfile = "3"
+
+[lints]
+workspace = true

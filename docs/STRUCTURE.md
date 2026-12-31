@@ -3,7 +3,8 @@
 This is the target layout, planned before the code; what exists today is in section 5 of
 [PLAN.md](PLAN.md). Built differently: inside `core`, copies, storage, the job queue and the organiser are single files
 rather than folders, the readers for documents are crates of their own (`extract-office`, `extract-pdf`,
-`media-info`), and there is no `CODEOWNERS` or `NOTICE` file. A folder is created when its first real file is written, so the repository
+`media-info`), so are the parts for AI, search by meaning, tables, ZIP files, links, rules and watched folders (most
+not connected yet, see [HANDOVER.md](HANDOVER.md)), and there is no `CODEOWNERS` or `NOTICE` file. A folder is created when its first real file is written, so the repository
 never contains empty placeholders.
 
 ```

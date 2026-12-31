@@ -21,7 +21,7 @@ const light = [
 const heavy = [
   ["Rust licences and advisories", "cargo deny --locked check"],
   ["Rust lint", "cargo clippy --workspace --all-targets --locked -- -D warnings"],
-  ["Rust tests", "cargo test --workspace --locked"],
+  ["Rust tests", "cargo test --workspace --locked --no-fail-fast"],
   ["Document programs", "cargo build --locked -p nearfold-extract-worker -p nearfold-extract-pdf --bins"],
   // Downloads the public source of Tesseract once and builds it, which takes some minutes the first time.
   ["Reader for scanned pages", `node scripts/tesseract.mjs "${programs}"`],

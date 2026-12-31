@@ -1,0 +1,70 @@
+# Handover
+
+Status, 31 December 2026. For whoever goes on with Nearfold. [FEATURES.md](FEATURES.md) says what is proven, and
+[PLAN.md](PLAN.md) section 8 lists the open decisions.
+
+## What is in `main`
+
+- The app: scanning, search by name and inside documents, scanned PDF pages and photos, details of music and
+  videos, ZIP lists, copies and storage, saved searches, tags, collections, notes, similar documents, activity
+  and quiet hours. The owner tried the main parts on Windows.
+- The organiser, which moves files, is built and still **switched off**: it needs the Cargo feature `organise`.
+  The owner tried it on made-up files on 31 December 2026 and said **yes to switching it on in the normal app**, after
+  the full checks and after tests with a full drive and with a move between two drives.
+- Parts that nothing in the app uses yet: `model-store`, `model-runner`, `vector-search`, `fields`,
+  `answer-check`, `answer-eval`, `code-map`, `assistant`, `suggest`, `versions`, `knowledge`, `tables`, `zip-read`,
+  `rules` and `watch`, all in `crates/`. Their READMEs say how to connect them. No real AI model was used with them yet.
+
+## Next: connect those parts
+
+1. Add screens and commands in `src-tauri/` and `ui/`; keep to [CONTRACTS.md](CONTRACTS.md). Commands take IDs,
+   never paths.
+2. Vectors and found fields belong in the index, so that needs a migration in `crates/core/migrations`. The index is
+   at version 8. Never change a migration that is in `main`.
+3. Every AI answer goes through `answer-check` before it is shown. Text in documents is never an instruction.
+4. Ask the owner before any model is downloaded. No model file is on the owner's PC now.
+5. Before `llama-server` goes into an installer: check its SHA-256, add its licence, and test its limits on Windows.
+
+Known and not fixed: on Windows each start of `model-runner` takes about 21 seconds. In
+`crates/model-runner/src/platform/windows.rs`, `Address::connect` uses `TcpStream::connect`, which seems to wait for
+the full time limit when `llama-server` does not listen yet. With `TcpStream::connect_timeout` and 250 ms it took
+half a second, and the tests with the stand-in server passed once. The 250 ms are a guess, and it was not tried
+with the real server. Every request uses the same function, so a busy server could then fail one: limit only the
+wait at the start.
+
+## Open branches
+
+| Branch | What it is | State |
+|---|---|---|
+| `stage-4-organiser-trial` | `node scripts/organiser-trial.mjs` makes an app that can move only its own made-up files. Also a limit on memory for reading documents (RES-03) | Its own tests passed on Linux, and the organiser tests on Windows. Run the full check, test a full drive and two drives, switch the organiser on in normal builds, merge it, and tick ORG-01 to ORG-04, PRV-05 and RES-03 |
+| `claude/project-thread-t9s5yu` | A workflow that builds a test installer with the organiser on | Not made or checked here. That app can move real files after approval |
+
+The other branches are older, and their work is in `main`, except experiments that were given up. Look at
+`git log main..<branch>` before you delete one.
+
+## Checks and builds
+
+- `npm ci`, then `npm run check` runs everything. The first time takes long, because it builds Tesseract.
+  `cargo-deny` has to be installed: `cargo install cargo-deny --locked`.
+- GitHub runs the same on Windows and Linux for each pull request and for `main`. It keeps compiled libraries
+  from `main`, skips changes to documents only, and makes the release build only on `main`.
+- `npm run build` makes the program and `npm run bundle` the installer: [RELEASE.md](RELEASE.md).
+
+## What a person still has to test
+
+- The installer on a PC without Nearfold, and removing it. It is not signed, so Windows will warn.
+- Narrator or another screen reader, and a file that is only online in OneDrive.
+
+## Traps
+
+- An older build refuses an index from a newer one. Copy the index folder before you try a new version:
+  `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`.
+- Tests must never close, use or type into the owner's own windows. Keep window tests few and short.
+- WebView2 contacts Microsoft by itself unless it is started as in `src-tauri/src/web.rs`. Repeat the check in
+  [NETWORK.md](NETWORK.md) for each release.
+- The AppImage lacks the licence texts of the system libraries inside it. Do not hand it out yet.
+- If GitHub is set to require the checks before a merge, a pull request with only documents would wait for
+  ever, because its checks are skipped.
+- When a file reader improves, raise its version in `src-tauri/src/documents.rs`, or old files keep their old text.
+- Tick a feature in FEATURES.md and in `NearFold-Tracker.xlsx` together.
+- Commits and pull requests carry no AI attribution, and use the owner's private GitHub address.

@@ -2322,6 +2322,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-assistant"
+version = "0.1.0"
+dependencies = [
+ "nearfold-answer-check",
+ "nearfold-answer-eval",
+ "nearfold-model-runner",
+ "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nearfold-code-map"
 version = "0.1.0"
 
@@ -2409,6 +2421,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-knowledge"
+version = "0.1.0"
+dependencies = [
+ "nearfold-fields",
+]
+
+[[package]]
 name = "nearfold-media-info"
 version = "0.1.0"
 dependencies = [
@@ -2453,12 +2472,65 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-rules"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "nearfold-suggest"
+version = "0.1.0"
+dependencies = [
+ "nearfold-fields",
+ "nearfold-model-runner",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "nearfold-tables"
+version = "0.1.0"
+dependencies = [
+ "nearfold-extract-office",
+ "nearfold-hostile-corpus",
+ "quick-xml 0.43.0",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-vector-search"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
  "sqlite-vec",
  "tempfile",
+]
+
+[[package]]
+name = "nearfold-versions"
+version = "0.1.0"
+
+[[package]]
+name = "nearfold-watch"
+version = "0.1.0"
+dependencies = [
+ "nearfold-core",
+ "rusqlite",
+ "rustix",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "nearfold-zip-read"
+version = "0.1.0"
+dependencies = [
+ "nearfold-extract-office",
+ "nearfold-hostile-corpus",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]
