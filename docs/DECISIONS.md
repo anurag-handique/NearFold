@@ -169,7 +169,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 ## D-17 Encrypted vault (ADV-05)
 
 - **Decided:** by Anurag on 31 December 2026. Build it after the public release, with the RustCrypto packages. Show the recovery key once. Offer to remove the originals only after the encrypted copies are checked, and only with approval. Start with text preview only, without taking files out to open them. Get an outside review before release. No separate app lock before the vault exists.
-- **Still open:** How a file that is not plain text comes back out of the vault. Settle it before any original may be removed.
+- **Getting files out:** Save a copy to a folder the person picks, for any file type, by Darsana on 31 December 2026. The copy is not encrypted. No opening in other programs.
 - **Evidence:** `research/vault/README.md`.
 
 ## D-18 Voice (VOI-01 to VOI-06, DOC-11)
