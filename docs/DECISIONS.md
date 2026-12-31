@@ -1,6 +1,6 @@
 # Decisions
 
-The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08 and D-10 are settled; the rest are open.
+The open list is section 8 of [PLAN.md](PLAN.md); this file holds the detail behind it. D-01 to D-08, D-10 and D-15 to D-18 are settled; the rest are open.
 When one is settled, record the choice and date here and in the workbook. Licence notes are not legal advice.
 
 ## D-01 Product name
@@ -159,6 +159,24 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** GPL-3.0 conflicts with shipping it inside a MIT/Apache-2.0 app without review. Each voice has its own licence.
 - **Recommendation:** Decide at stage 5. Default to a permissive engine, or an optional separate download after legal review.
 - **Needed by:** Start of stage 5.
+- **Decided:** The voices already on the PC, by Anurag on 31 December 2026. See D-18.
+
+## D-16 Recent files
+
+- **Decided:** by Anurag on 31 December 2026. Remember the files opened from Nearfold, with an off switch and a clear button. Show new and changed files too. Add a list of private folders, which recent files leaves out.
+- **Not built yet:** The app records no opened files and has no private folders.
+
+## D-17 Encrypted vault (ADV-05)
+
+- **Decided:** by Anurag on 31 December 2026. Build it after the public release, with the RustCrypto packages. Show the recovery key once. Offer to remove the originals only after the encrypted copies are checked, and only with approval. Start with text preview only, without taking files out to open them. Get an outside review before release. No separate app lock before the vault exists.
+- **Still open:** How a file that is not plain text comes back out of the vault. Settle it before any original may be removed.
+- **Evidence:** `research/vault/README.md`.
+
+## D-18 Voice (VOI-01 to VOI-06, DOC-11)
+
+- **Decided:** by Anurag on 31 December 2026. sherpa-onnx as the engine and the voices already on the PC for replies. Hindi is in the first voice version only if it tests well. No wake word, and no model that bans commercial use.
+- **Limit:** The test needs about 1 GB of downloads. It comes after AI answers work in the app, and Anurag is asked again just before downloading.
+- **Evidence:** `research/voice/README.md`.
 
 ## Sources
 
