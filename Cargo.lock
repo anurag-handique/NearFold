@@ -2272,6 +2272,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-code-map"
+version = "0.1.0"
+
+[[package]]
 name = "nearfold-core"
 version = "0.1.0"
 dependencies = [
