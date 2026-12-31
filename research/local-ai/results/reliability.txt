@@ -1,0 +1,39 @@
+Output of scripts/robust.py, run on 31 December 2026 (vec0 is sqlite-vec 0.1.9, vec1 is from APSW 3.55.0.0).
+== vec0
+self match True
+deleted row gone True
+update works True
+  short insert: refused (Dimension mismatch for inserted vector for the "e" column. Expected 64)
+  short search: refused (Dimension mismatch for query vector for the "e" column. Expected 64 di)
+  empty insert: refused (Inserted vector for the "e" column is invalid: zero-length vectors are)
+  empty search: refused (Query vector on the "e" column is invalid: zero-length vectors are not)
+  odd insert: refused (Inserted vector for the "e" column is invalid: invalid float32 vector )
+  odd search: refused (Query vector on the "e" column is invalid: invalid float32 vector BLOB)
+  nan insert: accepted []
+  nan search: accepted [(4096,), (4097,), (4098,)]
+  text insert: refused (Inserted vector for the "e" column is invalid: JSON array parsing erro)
+  text search: refused (Query vector on the "e" column is invalid: JSON array parsing error: I)
+  null insert: refused (Inserted vector for the "e" column is invalid: Input must have type BL)
+  null search: refused (Query vector on the "e" column is invalid: Input must have type BLOB ()
+rollback clean True
+sudden kill x8, failures: 0
+== vec1
+self match True
+deleted row gone True
+update works True
+  short insert: refused (vec1: unexpected vector blob size 40 bytes, expected 256)
+  short search: refused (vec1: unexpected vector blob size 40 bytes, expected 256)
+  empty insert: refused (vec1: unexpected vector blob size 0 bytes, expected 256)
+  empty search: refused (vec1: unexpected vector blob size 0 bytes, expected 256)
+  odd insert: refused (vec1: unexpected vector blob size 3 bytes, expected 256)
+  odd search: refused (vec1: unexpected vector blob size 3 bytes, expected 256)
+  nan insert: refused (vec1: non-finite value not allowed in vector)
+  nan search: refused (vec1: non-finite value not allowed in vector)
+  text insert: refused (vec1: unexpected vector type TEXT, expected BLOB)
+  text search: refused (vec1: unexpected vector blob size 5 bytes, expected 256)
+  null insert: refused (vec1: unexpected vector type NULL, expected BLOB)
+  null search: refused (vec1: unexpected vector blob size 0 bytes, expected 256)
+rollback clean True
+sudden kill x8, failures: 0
+== sqlite-vec-check.rs (Linux)
+sqlite 3.55.0 sqlite-vec v0.1.9 nearest=2
