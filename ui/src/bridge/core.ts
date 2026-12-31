@@ -18,6 +18,8 @@ import type {
   EmptyFolder,
   Hardware,
   FileDetails,
+  FileRules,
+  FormerPlace,
   FileGroup,
   FileRow,
   GroupFile,
@@ -34,6 +36,10 @@ import type {
   RecentFiles,
   ReportFormat,
   Root,
+  RuleChoices,
+  RuleFolder,
+  RulePreview,
+  RuleSuggestions,
   SavedChoices,
   SavedSearch,
   ScanError,
@@ -170,6 +176,25 @@ export type Core = DocumentsCore & {
   /** Opens the system's folder picker. False when the person cancelled. */
   addPrivateFolder(): Promise<boolean>;
   removePrivateFolder(folderId: number): Promise<void>;
+  setWatched(rootId: number, on: boolean): Promise<Root>;
+  /** Where files with this in their name were, and where they may be now. */
+  findFormerPlaces(text: string): Promise<FormerPlace[]>;
+  /** Null when this version cannot move files. */
+  listRules(): Promise<FileRules | null>;
+  listRuleFolders(): Promise<RuleFolder[]>;
+  /** A new or changed rule is off. Returns its ID. */
+  saveRule(ruleId: number | null, choices: RuleChoices): Promise<number>;
+  deleteRule(ruleId: number): Promise<void>;
+  /** Changes nothing. */
+  previewRule(choices: RuleChoices): Promise<RulePreview>;
+  cancelRulePreview(): Promise<void>;
+  /** Needs a complete preview of exactly this rule. */
+  turnRuleOn(ruleId: number, previewId: number): Promise<void>;
+  turnRuleOff(ruleId: number): Promise<void>;
+  /** For new files in one approved folder. Changes nothing. */
+  getRuleSuggestions(rootId: number): Promise<RuleSuggestions>;
+  /** The rules speak of these files again only when they change. */
+  dismissRuleFiles(fileIds: number[]): Promise<void>;
 };
 
 /** The one place in the interface that calls Tauri. */
@@ -263,6 +288,18 @@ export const tauriCore: Core = {
   listPrivateFolders: () => invoke("list_private_folders"),
   addPrivateFolder: () => invoke("add_private_folder"),
   removePrivateFolder: (folderId) => invoke("remove_private_folder", { folderId }),
+  setWatched: (rootId, on) => invoke("set_watched", { rootId, on }),
+  findFormerPlaces: (text) => invoke("find_former_places", { text }),
+  listRules: () => invoke("list_rules"),
+  listRuleFolders: () => invoke("list_rule_folders"),
+  saveRule: (ruleId, choices) => invoke("save_rule", { ruleId, choices }),
+  deleteRule: (ruleId) => invoke("delete_rule", { ruleId }),
+  previewRule: (choices) => invoke("preview_rule", { choices }),
+  cancelRulePreview: () => invoke("cancel_rule_preview"),
+  turnRuleOn: (ruleId, previewId) => invoke("turn_rule_on", { ruleId, previewId }),
+  turnRuleOff: (ruleId) => invoke("turn_rule_off", { ruleId }),
+  getRuleSuggestions: (rootId) => invoke("get_rule_suggestions", { rootId }),
+  dismissRuleFiles: (fileIds) => invoke("dismiss_rule_files", { fileIds }),
   listTables: (fileId) => invoke("list_tables", { fileId }),
   exportTable: (fileId, number) => invoke("export_table", { fileId, number }),
   planExtract: (fileId, chosen) => invoke("plan_extract", { fileId, chosen }),

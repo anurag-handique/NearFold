@@ -8,6 +8,8 @@ export type Root = {
   status: "ready" | "scanning" | "paused" | "unavailable";
   lastScanMs: number | null;
   files: number;
+  /** Scanned by itself when something in it changes. */
+  watched: boolean;
 };
 
 /** What a file with settings would change. Nothing has changed yet. */
@@ -48,7 +50,11 @@ export type ScanJob = {
 };
 
 /** Scans at set times. */
+/** For all but the first three, the folder is scanned from time to time instead. */
+export type WatchState = "watching" | "starting" | "paused" | "gone" | "notSupported" | "tooMany" | "failed";
 export type AutomaticStatus = {
+  /** Only the watched ones. */
+  folders: { rootId: number; state: WatchState }[];
   paused: boolean;
   /** Null while paused means until the person ends it. */
   pausedUntilMs: number | null;
@@ -476,11 +482,13 @@ export type ErrorCode =
 
 export type AppError = { code: ErrorCode; message: string };
 
-export type SortBy = "type" | "month";
+export type SortBy = "type" | "month" | "rules";
 export type LooseFolder = { id: number; displayPath: string; files: number };
 export type PlanItem = {
   number: number;
   name: string;
+  /** Where it is now, inside the folder that is organised. Empty for that folder itself. */
+  folder: string;
   /** Inside the folder that is organised. */
   newFolder: string;
   newName: string;
@@ -522,4 +530,75 @@ export type Hardware = {
   /** The disk with the index. */
   disk: number | null;
   diskFree: number | null;
+};
+
+/** A place where a file was, and where it may be now. */
+export type FormerPlace = {
+  name: string;
+  displayFolder: string;
+  /** The scan that noticed it. It happened some time before. */
+  noticedMs: number;
+  now: "moved" | "maybe" | "notListed";
+  files: { file: FileRow; howSure: "followed" | "sameFile" | "sameContents" | "sameNameSizeAndDate" }[];
+};
+
+export type RuleAction =
+  /** To a folder inside the same approved folder. May hold {year} and {month}. */
+  | { kind: "move"; to: string }
+  /** Without the type. Holds {name}. */
+  | { kind: "rename"; name: string }
+  | { kind: "tell" };
+/** Empty lists are no condition. */
+export type RuleChoices = {
+  name: string;
+  /** From `listRuleFolders`. 0 when a saved rule's folder is not listed now. */
+  folder: number;
+  below: boolean;
+  changed: boolean;
+  types: string[];
+  nameWords: string[];
+  textWords: string[];
+  largerThan: number | null;
+  smallerThan: number | null;
+  action: RuleAction;
+};
+export type FileRule = {
+  id: number;
+  on: boolean;
+  /** What it does, in a sentence made from the rule itself. */
+  text: string;
+  choices: RuleChoices;
+  problems: string[];
+  /** Names of rules that would send a file round and round together with this one. */
+  circle: string[];
+};
+export type FileRules = { rules: FileRule[]; lost: number; roots: { id: number; displayPath: string }[] };
+export type RuleFolder = { id: number; displayPath: string };
+export type RuleMatch = {
+  fileId: number;
+  name: string;
+  displayFolder: string;
+  /** Null when it stays in its folder. */
+  newFolder: string | null;
+  newName: string | null;
+  renamed: boolean;
+  problem: string | null;
+};
+export type RulePreview = {
+  id: number;
+  text: string;
+  /** The first ones. */
+  files: RuleMatch[];
+  matches: number;
+  /** Files whose text was not read, so that they may match. */
+  unknown: number;
+  cancelled: boolean;
+};
+export type RuleSuggestions = {
+  /** Approved with `approveMoves`. The number of an item is its place in `files`. */
+  plan: MovePlan;
+  files: { fileId: number; rule: string }[];
+  told: { rule: string; file: FileRow }[];
+  unknown: number;
+  broken: string[];
 };

@@ -36,7 +36,8 @@ pub struct Ended {
     /// Items that could not be read, beyond those of the last finished scan of the same folder.
     unread: i64,
     took: Duration,
-    /// It started by itself and would tell the same again and again: the drive is away.
+    /// It started by itself and would tell the same again and again: a watched folder, or a drive that is
+    /// away.
     repeats: bool,
 }
 
@@ -59,7 +60,7 @@ impl Ended {
         connection.query_row(
             &format!(
                 "SELECT j.kind, j.state, r.path, j.files_seen, {}, {}, 
-                        j.origin = 'schedule' AND r.status = 'unavailable'
+                        j.origin = 'watch' OR j.origin = 'schedule' AND r.status = 'unavailable'
                  FROM scan_jobs j JOIN scan_roots r ON r.id = j.root_id WHERE j.id = ?1",
                 unread.replace('?', "j.id"),
                 unread.replace(

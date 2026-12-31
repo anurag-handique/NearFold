@@ -83,17 +83,19 @@ fn names_around(folder: &Path) -> HashSet<String> {
 /// What was planned, kept in memory until the person approves it.
 pub struct Draft {
     pub shown: Plan,
-    root: String,
-    volume: Option<String>,
-    moves: Vec<Move>,
+    /// The approved folder, and one move for each item that is shown.
+    pub root: String,
+    pub volume: Option<String>,
+    pub moves: Vec<Move>,
 }
 
-struct Move {
-    from: String,
-    to: String,
-    size: i64,
-    modified_ns: Option<i64>,
-    file_id: Option<Vec<u8>>,
+/// Both paths are inside the approved folder, with '/' between names.
+pub struct Move {
+    pub from: String,
+    pub to: String,
+    pub size: i64,
+    pub modified_ns: Option<i64>,
+    pub file_id: Option<Vec<u8>>,
 }
 
 /// Folders that hold files of their own, the fullest first.
@@ -119,6 +121,9 @@ pub fn loose_folders(index: &Connection) -> Result<Vec<LooseFolder>> {
 
 /// Looks at the index and the disk and says what would move where. Changes nothing.
 pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draft> {
+    if by == SortBy::Rules {
+        return Err(Error::invalid("Choose how to sort the files."));
+    }
     let (root, volume, relative): (String, Option<String>, String) = index
         .query_row(
             "SELECT r.path, r.volume_id, d.rel_path FROM directories d
@@ -160,6 +165,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
             SortBy::Type => home(&extension).map(str::to_owned),
             // Only files that have a home, here too: a program must not lose the files beside it.
             SortBy::Month => home(&extension).and(row.get::<_, Option<String>>(6)?),
+            SortBy::Rules => None,
         };
         let Some(to) = to else { continue };
         // The names of Office's lock files.
@@ -195,6 +201,7 @@ pub fn plan(index: &Connection, id: i64, folder: i64, by: SortBy) -> Result<Draf
         items.push(PlanItem {
             number: items.len() as i64,
             name: name.clone(),
+            folder: String::new(),
             new_folder: to.clone(),
             new_name: new_name.clone(),
             renamed,
@@ -265,7 +272,7 @@ fn next_name(name: &str, last: &str) -> String {
     format!("{stem} ({}){extension}", number + 1)
 }
 
-fn join(folder: &str, name: &str) -> String {
+pub fn join(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_owned()
     } else {
@@ -280,7 +287,7 @@ fn gone() -> Error {
     )
 }
 
-fn real_root(root: &str, volume: Option<&str>) -> Result<PathBuf> {
+pub fn real_root(root: &str, volume: Option<&str>) -> Result<PathBuf> {
     policy::check_root(Path::new(root), volume).map_err(|_| {
         Error::new(
             ErrorCode::Unavailable,
@@ -391,6 +398,25 @@ pub fn approve(data: &Path, draft: &Draft, numbers: &[i64]) -> Result<(i64, Stri
     }
     transaction.commit()?;
     Ok((change, draft.root.clone()))
+}
+
+/// Files of an approved folder that are where Nearfold last put them, and unchanged since: their path for
+/// comparing, size and date.
+pub fn handled(data: &Path, root: &str) -> Result<HashSet<(String, i64, Option<i64>)>> {
+    let Some(journal) = open(data, false)? else {
+        return Ok(HashSet::new());
+    };
+    Ok(journal
+        .prepare(
+            "SELECT iif(i.state = 'returned', i.from_path, i.to_path), i.size, i.modified_ns
+             FROM items i JOIN changes c ON c.id = i.change_id
+             WHERE c.root = ?1 AND i.state IN ('moved', 'returned')",
+        )?
+        .query_map([root], |row| {
+            let path: String = row.get(0)?;
+            Ok((platform::compare_key(&path), row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 /// Asks for a change to be undone. Returns the approved folder it belongs to.

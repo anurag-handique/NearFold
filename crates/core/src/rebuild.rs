@@ -3,6 +3,7 @@
 
 use crate::db;
 use crate::error::Result;
+use crate::file_rules;
 use crate::policy::{self, ExclusionKind};
 use crate::settings;
 use crate::types::RebuildResult;
@@ -16,7 +17,8 @@ const NEW: &str = "index-new.db";
 pub const FILES: &[&str] = &["index.db-wal", "index.db-shm", "index.db"];
 const NEW_FILES: &[&str] = &["index-new.db-wal", "index-new.db-shm", NEW];
 
-type Folder = (i64, String, Option<String>, i64);
+/// The last value says whether it was watched.
+type Folder = (i64, String, Option<String>, i64, bool);
 type Rule = (Option<i64>, String, String);
 /// Name, choices, whether it was limited to a folder, and that folder.
 type Search = (String, String, bool, Option<i64>);
@@ -89,8 +91,20 @@ fn read(path: &Path) -> Result<Saved> {
     Ok(Saved {
         folders: rows(
             &old,
-            "SELECT id, path, volume_id, added_ns FROM scan_roots",
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            if version < 14 {
+                "SELECT id, path, volume_id, added_ns, 0 FROM scan_roots"
+            } else {
+                "SELECT id, path, volume_id, added_ns, watched FROM scan_roots"
+            },
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
         ),
         rules: rows(
             &old,
@@ -198,12 +212,12 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     let new = db::open(path)?;
     let transaction = new.unchecked_transaction()?;
     let (mut folders, mut rules_kept) = (0, saved.rules.1);
-    for (id, path, volume, added) in &saved.folders.0 {
+    for (id, path, volume, added, watched) in &saved.folders.0 {
         if *id > 0 && Path::new(path).is_absolute() && !path.contains('\0') {
             folders += transaction.execute(
-                "INSERT OR IGNORE INTO scan_roots (id, path, volume_id, added_ns)
-                 VALUES (?1, ?2, ?3, ?4)",
-                (id, path, volume, added),
+                "INSERT OR IGNORE INTO scan_roots (id, path, volume_id, added_ns, watched)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                (id, path, volume, added, watched),
             )?;
         }
     }
@@ -233,6 +247,7 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     }
     for (key, value) in &saved.settings.0 {
         settings::restore(&transaction, key, value)?;
+        file_rules::restore(&transaction, key, value)?;
     }
     for path in &saved.private.0 {
         transaction.execute(

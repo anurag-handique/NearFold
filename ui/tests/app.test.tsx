@@ -1111,6 +1111,126 @@ test("nothing moves before it is approved, taken names are left out, and moves c
   expect(screen.queryByRole("button", { name: `Undo in ${DOWNLOADS}` })).toBeNull();
 });
 
+test("a rule is tried before it is turned on, and what it suggests is approved like any other plan", async () => {
+  const core = new SampleCore({ folders: [DOWNLOADS], files: 12, settings: quiet });
+  core.organise = true;
+  const loose = core.files.filter((file) => file.displayFolder === DOWNLOADS).length;
+  expect(loose).toBeGreaterThan(1);
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Organise" }));
+  await user.click(screen.getByRole("radio", { name: "Rules" }));
+  await screen.findByText("No rules yet");
+  await expectAccessible();
+  await user.click(button("New rule"));
+  await expectAccessible();
+  await user.click(button("Save, turned off"));
+  await screen.findByText("Give the rule a name.");
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Sort them");
+  await user.type(screen.getByRole("textbox", { name: /^Folder, inside/ }), "Sorted");
+  await user.type(screen.getByRole("textbox", { name: "Larger than, in MB" }), "x");
+  await user.click(button("Preview matches"));
+  await screen.findByText("Enter sizes as numbers of MB, such as 2.5.");
+  await user.clear(screen.getByRole("textbox", { name: "Larger than, in MB" }));
+  await user.click(button("Preview matches"));
+  await screen.findByText(`${loose} existing files would match.`);
+  await user.click(button("Save, turned off"));
+  const on = await screen.findByRole("switch", { name: "Use Sort them" });
+  expect(on).toHaveProperty("checked", false);
+  expect(core.rules[0]?.choices).toMatchObject({ changed: false, types: [], action: { kind: "move", to: "Sorted" } });
+
+  // Closing the look turns nothing on.
+  await user.click(on);
+  await screen.findByText(`${loose} existing files would match.`);
+  await expectAccessible();
+  await user.click(button("Cancel"));
+  expect(core.rules[0]?.on).toBe(false);
+  await user.click(screen.getByRole("switch", { name: "Use Sort them" }));
+  await waitFor(() => expect(button("Turn on")).toHaveProperty("disabled", false));
+  await user.click(button("Turn on"));
+  await user.click(await screen.findByRole("button", { name: `Show suggestions for ${DOWNLOADS}` }));
+  await screen.findByRole("heading", { name: "Suggested by your rules" });
+  await expectAccessible();
+  expect(core.changes).toEqual([]);
+  await user.click(button(`Move ${loose} files`));
+  await screen.findByRole("heading", { name: `${loose} files moved` });
+  expect(core.changes[0]).toMatchObject({ by: "rules", moved: loose });
+  await user.click(button("Done"));
+  await user.click(await screen.findByRole("button", { name: "Delete Sort them" }));
+  await user.click(button("Delete rule"));
+  await screen.findByText("No rules yet");
+});
+
+test("a rule that only tells lists the files, and they can be cleared", async () => {
+  const core = new SampleCore({ folders: [DOWNLOADS], files: 12, settings: quiet });
+  core.organise = true;
+  const { name } = core.files.find((file) => file.displayFolder === DOWNLOADS)!;
+  const id = await core.saveRule(null, {
+    name: "Tell me",
+    folder: core.roots[0]!.id,
+    below: false,
+    changed: false,
+    types: [],
+    nameWords: [],
+    textWords: [],
+    largerThan: null,
+    smallerThan: null,
+    action: { kind: "tell" },
+  });
+  core.rules = core.rules.map((rule) => ({ ...rule, on: rule.id === id }));
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Organise" }));
+  await user.click(screen.getByRole("radio", { name: "Rules" }));
+  await user.click(await screen.findByRole("button", { name: `Show suggestions for ${DOWNLOADS}` }));
+  await screen.findByRole("region", { name: "Your rules noticed" });
+  await user.click(button(`Show ${name} in its folder`));
+  expect(core.asked).toEqual([`reveal ${name}`]);
+  await expectAccessible();
+  await user.click(button("Clear these suggestions"));
+  await user.click(await screen.findByRole("button", { name: `Show suggestions for ${DOWNLOADS}` }));
+  await screen.findByText("No suggestions now");
+});
+
+test("where a file was is looked up by name, with how sure the answer is", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 5, settings: quiet });
+  const file = core.files[0]!;
+  core.formerPlaces = [
+    { name: "budget.xlsx", displayFolder: "D:\\Documents\\Old", noticedMs: Date.now(), now: "maybe", files: [{ file, howSure: "sameContents" }] },
+    { name: "budget-draft.xlsx", displayFolder: DOCUMENTS, noticedMs: Date.now(), now: "notListed", files: [] },
+  ];
+  const user = await open(core);
+  await user.type(screen.getByRole("textbox", { name: "Search files by name or folder" }), "budget");
+  await user.click(await screen.findByRole("button", { name: "Where did my file go?" }));
+  await screen.findByRole("heading", { name: "Where did my file go?" });
+  await screen.findByText(/It can also be a copy that was always there/);
+  screen.getByText(/It may be deleted, skipped, or outside your folders/);
+  screen.getByText(/It cannot recover deleted files/);
+  await expectAccessible();
+  await user.click(button(`Show ${file.name} in its folder`));
+  expect(core.asked).toEqual([`reveal ${file.name}`]);
+  const name = screen.getByRole("textbox", { name: "Name, or part of a name" });
+  await user.clear(name);
+  await user.type(name, "holiday");
+  await user.click(button("Look"));
+  await screen.findByText("Nothing noticed about that name");
+});
+
+test("a folder is watched after the person switched it on, and that can be paused", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 5, settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("Folders and scans"));
+  await user.click(button(/^Manage/));
+  const watch = await screen.findByRole("switch", { name: "Watch for changes" });
+  expect(watch).toHaveProperty("checked", false);
+  await user.click(watch);
+  await waitFor(() => expect(core.roots[0]?.watched).toBe(true));
+  await expectAccessible();
+  await user.click(button("Done"));
+  await screen.findByText(/Watched for changes/);
+  screen.getByText("Watched folders");
+  await expectAccessible();
+});
+
 test("without the organiser nothing about it is shown", async () => {
   const user = await open(new SampleCore({ folders: [DOWNLOADS], settings: { ...quiet, "general.lastScreen": "organise", "general.startScreen": "last" } }));
   expect(rail().queryByRole("button", { name: "Organise" })).toBeNull();

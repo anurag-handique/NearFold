@@ -7,6 +7,7 @@ use crate::db;
 use crate::empty;
 use crate::engine::Parts;
 use crate::error::{Error, ErrorCode, Result};
+use crate::file_rules;
 use crate::groups;
 use crate::insights;
 use crate::jobs::{Active, Origin, Queue, running};
@@ -27,10 +28,11 @@ use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
     AutomaticStatus, Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion,
-    FileDetails, FileGroup, FileRow, FoundText, GroupFile, GroupKind, ImportPreview, JobKind,
-    JobState, LooseFolder, MeaningSummary, Page, PrivacyStatus, PrivateFolder, RecentFiles, Root,
-    RootStatus, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy,
-    StorageHistory, SuggestionEntry, TextPage, TextSummary, WindowPlace,
+    FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText, GroupFile, GroupKind,
+    ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page, PrivacyStatus,
+    PrivateFolder, RecentFiles, Root, RootStatus, RuleChoices, RuleFolder, SavedChoices,
+    SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageHistory,
+    SuggestionEntry, TextPage, TextSummary, WindowPlace,
 };
 use nearfold_storage_insights::cleanup::{Kind as SuggestionKind, Suggestion};
 use nearfold_storage_insights::map::{Level as SpaceLevel, SpaceMap};
@@ -158,7 +160,7 @@ impl Index {
         let mut select = connection.prepare_cached(
             "SELECT r.id, r.path, r.status, r.last_scan_ns,
                     (SELECT count(*) FROM directories d JOIN files f ON f.dir_id = d.id
-                     WHERE d.root_id = r.id AND f.missing_ns IS NULL)
+                     WHERE d.root_id = r.id AND f.missing_ns IS NULL), r.watched
              FROM scan_roots r ORDER BY r.path COLLATE NOCASE",
         )?;
         let rows = select.query_map([], |row| {
@@ -173,6 +175,7 @@ impl Index {
                 },
                 last_scan_ms: row.get::<_, Option<i64>>(3)?.map(to_ms),
                 files: row.get(4)?,
+                watched: row.get(5)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -222,6 +225,7 @@ impl Index {
         // Its measurements go at once, not only after the next scan.
         self.queue.shared.record_history(&lock(&self.reader));
         self.log.write(Event::RootRemoved { root: id });
+        self.queue.shared.automatic.reload();
         Ok(())
     }
 
@@ -253,7 +257,7 @@ impl Index {
                 (root, kind.as_str(), &pattern),
             )?;
             let id = connection.last_insert_rowid();
-            // Nothing is kept about files that are skipped now.
+            // The lists of recent and former places must not go on naming what is skipped now.
             recent::forget_hidden(connection, &self.queue.shared.system)?;
             Ok(Exclusion {
                 id,
@@ -262,6 +266,7 @@ impl Index {
                 pattern,
             })
         })
+        .inspect(|_| self.queue.shared.automatic.reload())
     }
 
     pub fn remove_exclusion(&self, id: i64) -> Result<()> {
@@ -274,9 +279,20 @@ impl Index {
                 _ => Ok(()),
             }
         })
+        .inspect(|()| self.queue.shared.automatic.reload())
     }
 
-    // Scheduled scans and recent files
+    // Scans that start by themselves, and what comes from them
+
+    /// Has a folder scanned by itself when something in it changes.
+    pub fn set_watched(&self, id: i64, on: bool) -> Result<Root> {
+        self.change(|connection| {
+            connection.execute("UPDATE scan_roots SET watched = ?2 WHERE id = ?1", (id, on))?;
+            Ok(())
+        })?;
+        self.queue.shared.automatic.reload();
+        self.root(id)
+    }
 
     pub fn automatic_status(&self) -> Result<AutomaticStatus> {
         Ok(self.queue.shared.automatic.status())
@@ -335,6 +351,46 @@ impl Index {
     pub(crate) fn opened(&self, file: i64) -> Result<()> {
         let system = &self.queue.shared.system;
         self.change(|connection| recent::opened(connection, system, file))
+    }
+
+    /// Where files with such a name were, and where they may be now.
+    pub fn where_is(&self, text: &str) -> Result<Vec<FormerPlace>> {
+        if text.trim().is_empty() || text.chars().count() > 200 {
+            return Err(Error::invalid("Enter a part of the file's name."));
+        }
+        recent::where_is(&self.own_reader()?, text)
+    }
+
+    // File rules
+
+    pub fn list_rules(&self) -> Result<FileRules> {
+        file_rules::list(&lock(&self.reader))
+    }
+
+    pub fn rule_folders(&self) -> Result<Vec<RuleFolder>> {
+        file_rules::folders(&self.own_reader()?)
+    }
+
+    /// A new rule, or a changed one, is off.
+    pub fn save_rule(&self, id: Option<i64>, choices: &RuleChoices) -> Result<i64> {
+        self.change(|connection| file_rules::keep(connection, id, choices))
+    }
+
+    pub fn delete_rule(&self, id: i64) -> Result<()> {
+        self.change(|connection| file_rules::delete(connection, id))
+    }
+
+    pub fn turn_rule_off(&self, id: i64) -> Result<()> {
+        self.change(|connection| file_rules::turn_off(connection, id))
+    }
+
+    pub(crate) fn turn_rule_on(&self, id: i64, preview: &nearfold_rules::Preview) -> Result<()> {
+        self.change(|connection| file_rules::turn_on(connection, id, preview))
+    }
+
+    /// Stops the rules from speaking of these files until they change again.
+    pub fn dismiss_rule_files(&self, files: &[i64]) -> Result<()> {
+        self.change(|connection| file_rules::dismiss(connection, files))
     }
 
     // Scans
@@ -830,6 +886,9 @@ impl Index {
             if !settings::is_on(&transaction, settings::REMEMBER_OPENED)? {
                 recent::forget_opened(&transaction)?;
             }
+            if !settings::is_on(&transaction, settings::REMEMBER_MOVED)? {
+                recent::forget_trail(&transaction)?;
+            }
             if before && !contents(&transaction)? {
                 // Switched off means that no text is kept. A job that is reading notices this too.
                 texts::forget_all(&transaction)?;
@@ -855,7 +914,8 @@ impl Index {
         })?;
         self.log.set_redact(redact);
         self.queue.shared.pace.set(limits);
-        self.queue.shared.automatic.ring();
+        // Skip rules and settings can both come in with a file.
+        self.queue.shared.automatic.reload();
         self.prepare_meaning_if_needed_and_possible();
         self.get_settings()
     }

@@ -101,6 +101,7 @@ fn main() {
             commands::cancel_export,
             commands::export_report,
             commands::automatic::get_automatic_status,
+            commands::automatic::set_watched,
             commands::automatic::pause_automatic,
             commands::automatic::resume_automatic,
             commands::automatic::get_recent_files,
@@ -125,6 +126,17 @@ fn main() {
             commands::documents::set_reminder,
             commands::documents::check_documents,
             commands::documents::get_file_facts,
+            commands::automatic::find_former_places,
+            commands::automatic::list_rules,
+            commands::automatic::list_rule_folders,
+            commands::automatic::save_rule,
+            commands::automatic::delete_rule,
+            commands::automatic::preview_rule,
+            commands::automatic::cancel_rule_preview,
+            commands::automatic::turn_rule_on,
+            commands::automatic::turn_rule_off,
+            commands::automatic::get_rule_suggestions,
+            commands::automatic::dismiss_rule_files,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -258,7 +270,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 106);
+        assert_eq!(permissions.len(), 118);
         assert!(capability.get("remote").is_none());
     }
 
