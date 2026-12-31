@@ -61,8 +61,7 @@ The other branches are older, and their work is in `main`, except experiments th
 
 ## What a person still has to test
 
-- The installer on a PC without Nearfold, and removing it. It is not signed, so Windows will warn.
-- Narrator or another screen reader, and a file that is only online in OneDrive.
+The list is in [UNTESTED.md](UNTESTED.md). Every merge into `main` keeps it up to date.
 
 ## Traps
 

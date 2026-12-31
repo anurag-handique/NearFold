@@ -16,6 +16,7 @@ for now. What is built and proven is in [FEATURES.md](FEATURES.md).
 | Adding a setting | [SETTINGS.md](SETTINGS.md) | [CONTRACTS.md](CONTRACTS.md) |
 | Settling a choice | [DECISIONS.md](DECISIONS.md) | PLAN.md section 8 |
 | Reviewing safety or privacy | [THREAT-MODEL.md](THREAT-MODEL.md) | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Testing by hand | [UNTESTED.md](UNTESTED.md) | [FEATURES.md](FEATURES.md) |
 | Making an installer | [RELEASE.md](RELEASE.md) | [NETWORK.md](NETWORK.md) |
 | Adding a package | [DEPENDENCIES.md](DEPENDENCIES.md) | |
 
