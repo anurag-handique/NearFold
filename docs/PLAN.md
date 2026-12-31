@@ -205,4 +205,4 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Transcription | in the first release, or later | Stage 6 (D-11) |
 | macOS | later or never | Later; keep platform code isolated |
 | Model runtime | settled 31 December 2026 | llama.cpp with GGUF, as a separate process. First models: Gemma 4 E2B, with Qwen3.5 4B as an option (D-08) |
-| Speech output | current Piper (GPL-3.0), or a permissive engine | Permissive engine, decided at stage 5 |
+| Speech output | settled 31 December 2026 | The voices already on the PC (D-15, D-18) |
