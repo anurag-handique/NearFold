@@ -35,6 +35,9 @@ pub struct Parts {
     pub reader: Option<Arc<dyn DocumentReader>>,
     /// Without it, background work does not notice the battery, the clock or a full-screen app.
     pub look: Option<LookAround>,
+    /// When given, no other folder can be added and no file outside it can move. For builds that try something
+    /// new on made-up files.
+    pub only: Option<PathBuf>,
 }
 
 pub struct Engine {

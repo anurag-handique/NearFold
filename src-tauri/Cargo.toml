@@ -10,6 +10,8 @@ publish.workspace = true
 [features]
 # Moving files. Off until the owner has reviewed it; see docs/FEATURES.md, ORG-01 to ORG-04.
 organise = []
+# For reviewing it: the app keeps everything beside its program and can only use its folder of made-up files.
+organise-trial = ["organise"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.1", features = [] }

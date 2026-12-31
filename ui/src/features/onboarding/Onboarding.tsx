@@ -116,7 +116,7 @@ function GetStarted({ onBack, onNext }: { onBack(): void; onNext(): void }) {
 
 function ChooseFolders({ onBack, onStart }: { onBack(): void; onStart(): void }) {
   const { store } = useApp();
-  const { roots, texts } = useAppState();
+  const { roots, texts, organise } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -135,7 +135,7 @@ function ChooseFolders({ onBack, onStart }: { onBack(): void; onStart(): void })
     <StepPage
       mark="small"
       title="Choose the folders to search"
-      intro={`${PRODUCT_NAME} reads only the folders you add. It won’t move, rename or delete anything.`}
+      intro={`${PRODUCT_NAME} reads only the folders you add. ${organise ? "It moves files only after you approve it, and deletes nothing." : "It won’t move, rename or delete anything."}`}
     >
       <Panel>
         {roots.map((root) => (
