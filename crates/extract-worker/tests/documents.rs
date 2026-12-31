@@ -113,7 +113,9 @@ fn tables_come_with_their_place_and_cells() {
     assert_eq!(rows.0[1], ["quince", "12"]);
 
     let (result, _) = run(&mut extractor, &csv, &Task::Tables(Kind::Pdf));
-    assert_eq!(result, Err(Failure::Internal));
+    assert_eq!(result, Err(Failure::Damaged));
+    let (result, _) = run(&mut extractor, &csv, &Task::Tables(Kind::PowerPoint));
+    assert_eq!(result, Err(Failure::Unsupported));
 }
 
 fn zip_of(items: &[(&str, &[u8])]) -> File {
