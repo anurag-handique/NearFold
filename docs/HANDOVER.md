@@ -27,7 +27,8 @@ Known and not fixed: on Windows each start of `model-runner` takes about 21 seco
 `crates/model-runner/src/platform/windows.rs`, `Address::connect` uses `TcpStream::connect`, which seems to wait for
 the full time limit when `llama-server` does not listen yet. With `TcpStream::connect_timeout` and 250 ms it took
 half a second, and the tests with the stand-in server passed once. The 250 ms are a guess, and it was not tried
-with the real server.
+with the real server. Every request uses the same function, so a busy server could then fail one: limit only the
+wait at the start.
 
 ## Open branches
 
