@@ -578,6 +578,11 @@ mark {
   overflow-wrap: anywhere;
 }
 
+/* Buttons keep their words on one line, which here would push past the pane. */
+.details dd .button-link {
+  white-space: normal;
+}
+
 .details-note {
   display: block;
   color: var(--warning);
