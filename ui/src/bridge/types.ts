@@ -96,7 +96,8 @@ export type SavedSearch = {
   folderGone: boolean;
 };
 
-export type GroupKind = "tag" | "collection";
+/** Bookmarks and notes are lists that are there by themselves. They cannot be made, renamed or deleted. */
+export type GroupKind = "tag" | "collection" | "bookmarks" | "notes";
 
 export type FileGroup = {
   id: number;
@@ -140,7 +141,7 @@ export type Comparison = {
 
 export type EmptyFolder = { id: number; displayPath: string };
 
-export type GroupFile = { file: FileRow; addedMs: number };
+export type GroupFile = { file: FileRow; addedMs: number; note: string | null };
 
 export type FileRow = {
   id: number;
@@ -166,6 +167,8 @@ export type FileDetails = FileRow & {
   archive: boolean;
   /** Its tags and collections. Their files are not counted here. */
   groups: FileGroup[];
+  bookmarked: boolean;
+  note: string | null;
 };
 
 /** A file or folder inside an archive. The names come from the archive. */

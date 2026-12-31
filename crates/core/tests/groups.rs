@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, GroupKind, Root};
+use nearfold_core::{ErrorCode, GroupKind, Root, SearchQuery};
 use std::fs;
 use std::path::Path;
 
@@ -16,7 +16,7 @@ fn tag(setup: &Setup, name: &str, tags: &[&str]) {
     let file = id(setup, name);
     setup
         .engine
-        .with(|index| index.set_file_groups(file, &[], &tags))
+        .with(|index| index.set_file_groups(file, &[], &tags, ""))
         .unwrap();
 }
 
@@ -65,7 +65,7 @@ fn a_file_can_be_in_several_groups_and_nothing_on_the_disk_changes() {
         let tags: Vec<String> = tags.iter().map(|&tag| tag.to_owned()).collect();
         setup
             .engine
-            .with(|index| index.set_file_groups(file, groups, &tags))
+            .with(|index| index.set_file_groups(file, groups, &tags, ""))
     };
     set("a.txt", &[tax, office], &["urgent", "URGENT"]).unwrap();
     set("b.txt", &[office], &[]).unwrap();
@@ -217,4 +217,141 @@ fn removing_a_folder_forgets_which_files_had_tags() {
     let root = setup.add();
     setup.scan(&root);
     assert_eq!(groups(&setup), ["keep: "]);
+}
+
+fn note(setup: &Setup, name: &str, note: &str) {
+    let file = id(setup, name);
+    let set = |index: &nearfold_core::Index| index.set_file_groups(file, &[], &[], note);
+    setup.engine.with(set).unwrap();
+}
+
+fn found(setup: &Setup, text: &str) -> Vec<String> {
+    let query = SearchQuery {
+        text: text.into(),
+        ..SearchQuery::default()
+    };
+    let files = find(&setup.engine, &query);
+    files.into_iter().map(|file| file.name).collect()
+}
+
+fn note_of(setup: &Setup, name: &str) -> (bool, Option<String>) {
+    let file = id(setup, name);
+    let details = setup.engine.with(|index| index.get_file(file)).unwrap();
+    (details.bookmarked, details.note)
+}
+
+#[test]
+fn a_file_is_found_by_the_words_of_its_note() {
+    let setup = Setup::new();
+    setup.write("laptop.pdf", "a");
+    setup.write("other.pdf", "b");
+    let root = setup.add();
+    setup.scan(&root);
+    let before = snapshot(&setup.files);
+    note(
+        &setup,
+        "laptop.pdf",
+        "  Warranty runs until\r\nNovember. ÄRGER 100%  ",
+    );
+    let kept = "Warranty runs until\nNovember. ÄRGER 100%";
+    assert_eq!(note_of(&setup, "laptop.pdf"), (false, Some(kept.into())));
+    // Every word counts, and each may be in the name, the folder or the note.
+    for text in [
+        "warranty",
+        "WARRANTY november",
+        "laptop warranty",
+        "ärger",
+        "100%",
+    ] {
+        assert_eq!(found(&setup, text), ["laptop.pdf"], "{text}");
+    }
+    assert!(found(&setup, "warranty december").is_empty());
+    assert_eq!(found(&setup, "pdf"), ["laptop.pdf", "other.pdf"]);
+    let long = "x".repeat(10_001);
+    let file = id(&setup, "laptop.pdf");
+    let error = setup
+        .engine
+        .with(|index| index.set_file_groups(file, &[], &["new".into()], &long))
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::InvalidInput);
+    assert_eq!(groups(&setup), ["Notes: laptop.pdf"]);
+    note(&setup, "laptop.pdf", " \n ");
+    assert_eq!(note_of(&setup, "laptop.pdf"), (false, None));
+    assert!(found(&setup, "warranty").is_empty());
+    assert!(groups(&setup).is_empty());
+    assert_eq!(snapshot(&setup.files), before);
+}
+
+#[test]
+fn bookmarks_and_notes_follow_their_file_and_are_lists_of_their_own() {
+    let setup = Setup::new();
+    let path = setup.write("deep/plan.txt", "x");
+    setup.write("spare.txt", "y");
+    let root = setup.add();
+    setup.scan(&root);
+    let file = id(&setup, "plan.txt");
+    let bookmark = |file, on| setup.engine.with(|index| index.set_bookmark(file, on));
+    bookmark(file, true).unwrap();
+    bookmark(file, true).unwrap();
+    note(&setup, "plan.txt", "ask first");
+    assert_eq!(groups(&setup), ["Bookmarks: plan.txt", "Notes: plan.txt"]);
+    // Saving the tags of a file leaves its bookmark alone.
+    tag(&setup, "spare.txt", &["later"]);
+    fs::rename(&path, setup.files.join("renamed.txt")).unwrap();
+    setup.scan(&root);
+    assert_eq!(
+        note_of(&setup, "renamed.txt"),
+        (true, Some("ask first".into()))
+    );
+
+    let lists = setup.engine.with(|index| index.list_groups()).unwrap();
+    let (marks, notes) = (lists[0].id, lists[1].id);
+    let page = setup
+        .engine
+        .with(|index| index.list_group_files(notes, None));
+    assert_eq!(page.unwrap().items[0].note.as_deref(), Some("ask first"));
+    for list in [marks, notes] {
+        let renamed = setup.engine.with(|index| index.rename_group(list, "Mine"));
+        assert_eq!(renamed.unwrap_err().code, ErrorCode::NotFound);
+        setup.engine.with(|index| index.delete_group(list)).unwrap();
+    }
+    for kind in [GroupKind::Bookmarks, GroupKind::Notes] {
+        let made = setup.engine.with(|index| index.add_group(kind, "Mine"));
+        assert_eq!(made.unwrap_err().code, ErrorCode::InvalidInput);
+    }
+    let file = id(&setup, "renamed.txt");
+    let take_out = |list| {
+        setup
+            .engine
+            .with(|index| index.take_out_of_group(list, file))
+    };
+    take_out(marks).unwrap();
+    take_out(notes).unwrap();
+    assert_eq!(
+        note_of(&setup, "renamed.txt"),
+        (false, Some("ask first".into()))
+    );
+    assert_eq!(bookmark(9999, true).unwrap_err().code, ErrorCode::NotFound);
+}
+
+#[test]
+fn a_note_written_at_the_new_place_joins_the_old_one() {
+    let setup = Setup::new();
+    let (one, two) = (setup.files.join("one"), setup.files.join("two"));
+    let (one_root, two_root) = (add_folder(&setup, &one), add_folder(&setup, &two));
+    let path = setup.write("one/away.txt", "x");
+    setup.scan(&one_root);
+    note(&setup, "away.txt", "first");
+    let file = id(&setup, "away.txt");
+    let bookmark = setup.engine.with(|index| index.set_bookmark(file, true));
+    bookmark.unwrap();
+    // The folder it went to is scanned first, so for a while the file has two entries.
+    fs::rename(&path, two.join("moved.txt")).unwrap();
+    setup.scan(&two_root);
+    note(&setup, "moved.txt", "second");
+    for _ in 0..3 {
+        setup.scan(&one_root);
+    }
+    let both = Some("first\nsecond".to_owned());
+    assert_eq!(note_of(&setup, "moved.txt"), (true, both));
 }

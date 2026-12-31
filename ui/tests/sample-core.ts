@@ -294,6 +294,8 @@ export class SampleCore implements Core {
         text: null,
         archive: extension === "zip",
         groups: [],
+        bookmarked: false,
+        note: null,
       });
       root.files += 1;
     }
@@ -439,17 +441,25 @@ export class SampleCore implements Core {
   }
   /** Files are in groups by ID, with the group's own list as the only record. */
   groups: (Omit<FileGroup, "files"> & { members: number[] })[] = [];
-  listGroups = async () =>
-    this.groups
+  #fixedGroups = () =>
+    [
+      { id: -1, kind: "bookmarks" as const, name: "Bookmarks", files: this.files.filter((file) => file.bookmarked) },
+      { id: -2, kind: "notes" as const, name: "Notes", files: this.files.filter((file) => file.note) },
+    ].filter(({ files }) => files.length > 0);
+  listGroups = async (): Promise<FileGroup[]> => [
+    ...this.#fixedGroups().map((group) => ({ ...group, files: group.files.length })),
+    ...this.groups
       .map(({ members, ...group }) => ({ ...group, files: members.length }))
-      .toSorted((a, b) => (`${a.kind} ${a.name}` < `${b.kind} ${b.name}` ? -1 : 1));
-  listGroupFiles = async (groupId: number) => ({
-    items: (this.groups.find(({ id }) => id === groupId)?.members ?? []).map((id) => ({
-      file: this.#file(id),
-      addedMs: this.#now,
-    })),
-    nextCursor: null,
-  });
+      .toSorted((a, b) => (`${a.kind} ${a.name}` < `${b.kind} ${b.name}` ? -1 : 1)),
+  ];
+  listGroupFiles = async (groupId: number) => {
+    const fixed = this.#fixedGroups().find(({ id }) => id === groupId)?.files.map(({ id }) => id);
+    const members = fixed ?? this.groups.find(({ id }) => id === groupId)?.members ?? [];
+    return {
+      items: members.map((id) => ({ file: this.#file(id), addedMs: this.#now, note: this.#file(id).note })),
+      nextCursor: null,
+    };
+  };
   addGroup = async (kind: GroupKind, name: string) => {
     if (this.groups.some((each) => each.kind === kind && each.name.toLowerCase() === name.toLowerCase())) {
       throw fail("INVALID_INPUT", `There is a ${kind} with this name already.`);
@@ -465,7 +475,11 @@ export class SampleCore implements Core {
   deleteGroup = async (groupId: number) => {
     this.groups = this.groups.filter(({ id }) => id !== groupId);
   };
-  setFileGroups = async (fileId: number, groupIds: number[], newTags: string[]) => {
+  setBookmark = async (fileId: number, on: boolean) => {
+    this.#file(fileId).bookmarked = on;
+  };
+  setFileGroups = async (fileId: number, groupIds: number[], newTags: string[], note: string) => {
+    this.#file(fileId).note = note.trim() || null;
     const wanted = [...groupIds];
     for (const name of newTags) wanted.push(await this.addGroup("tag", name));
     for (const group of this.groups) {
@@ -474,6 +488,7 @@ export class SampleCore implements Core {
     }
   };
   takeOutOfGroup = async (groupId: number, fileId: number) => {
+    if (groupId === -1) return this.setBookmark(fileId, false);
     const group = this.groups.find(({ id }) => id === groupId);
     if (group) group.members = group.members.filter((id) => id !== fileId);
   };

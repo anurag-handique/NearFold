@@ -32,6 +32,9 @@ type Marked = (
     Option<i64>,
 );
 
+/// Marked file, since when it has a bookmark, its note and when that was changed.
+type Note = (i64, Option<i64>, Option<String>, Option<i64>);
+
 #[derive(Default)]
 struct Saved {
     /// `None` when that part could not be read to its end.
@@ -44,6 +47,7 @@ struct Saved {
     marked: (Vec<Marked>, bool),
     /// Group, marked file and when it was added.
     links: (Vec<(i64, i64, i64)>, bool),
+    notes: (Vec<Note>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -124,6 +128,13 @@ fn read(path: &Path) -> Result<Saved> {
                 &old,
                 "SELECT group_id, marked_id, added_ns FROM group_files",
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+        }),
+        notes: since(8, version, || {
+            rows(
+                &old,
+                "SELECT id, bookmarked_ns, note, noted_ns FROM marked_files",
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
         }),
     })
@@ -221,6 +232,12 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
             marked.clone(),
         )?;
     }
+    for note in &saved.notes.0 {
+        transaction.execute(
+            "UPDATE marked_files SET bookmarked_ns = ?2, note = ?3, noted_ns = ?4 WHERE id = ?1",
+            note.clone(),
+        )?;
+    }
     for link in &saved.links.0 {
         transaction.execute(
             "INSERT OR IGNORE INTO group_files (group_id, marked_id, added_ns)
@@ -242,6 +259,10 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
         folders_kept: saved.folders.1,
         rules_kept,
         settings_kept: saved.settings.1,
-        library_kept: saved.searches.1 && saved.groups.1 && saved.marked.1 && saved.links.1,
+        library_kept: saved.searches.1
+            && saved.groups.1
+            && saved.marked.1
+            && saved.links.1
+            && saved.notes.1,
     })
 }

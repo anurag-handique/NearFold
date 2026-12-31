@@ -46,7 +46,7 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
     let tagged = setup.find("")[0].clone();
     setup
         .engine
-        .with(|index| index.set_file_groups(tagged.id, &[], &["Keep".into()]))
+        .with(|index| index.set_file_groups(tagged.id, &[], &["Keep".into()], "a word"))
         .unwrap();
     let (rules, settings) = index(&setup);
     let files = snapshot(&setup.files);

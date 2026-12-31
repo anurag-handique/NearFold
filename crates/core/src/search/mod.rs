@@ -209,6 +209,8 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
             text: None,
             archive: false,
             groups: Vec::new(),
+            bookmarked: false,
+            note: None,
             file,
         })
     });
@@ -218,6 +220,7 @@ pub fn details(connection: &Connection, file: i64) -> Result<Option<FileDetails>
     details.copies = copies::count_others(connection, file)?;
     details.text = texts::state_of(connection, file)?;
     details.groups = groups::of_file(connection, file)?;
+    (details.bookmarked, details.note) = groups::marks_of(connection, file)?;
     Ok(Some(details))
 }
 
@@ -292,12 +295,16 @@ fn conditions(
     if words.len() > MAX_WORDS {
         return Err(Error::invalid("Search for fewer words."));
     }
-    // Each word may be in the name or in the folder path.
+    // Each word may be in the name, in the folder path or, from three letters on, in the note.
     for word in &words {
         let plain = binds.text(word.as_str());
         let in_name = if letters(word) >= INDEXED_LETTERS {
             let quoted = binds.text(format!("\"{}\"", word.replace('"', "\"\"")));
-            format!("f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {quoted})")
+            format!(
+                "f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {quoted})
+                 OR f.id IN (SELECT file_id FROM marked_files
+                             WHERE file_id IS NOT NULL AND contains_text(note, {plain}))"
+            )
         } else {
             format!("contains_text(f.name, {plain})")
         };

@@ -470,9 +470,20 @@ impl Index {
         self.change(|connection| groups::delete(connection, id))
     }
 
-    /// Puts a file in exactly these groups and in tags with these names, which are made if needed.
-    pub fn set_file_groups(&self, file: i64, groups: &[i64], new_tags: &[String]) -> Result<()> {
-        self.change(|connection| groups::set(connection, file, groups, new_tags))
+    /// Puts a file in exactly these groups and in tags with these names, which are made if needed. An
+    /// empty note removes the note.
+    pub fn set_file_groups(
+        &self,
+        file: i64,
+        groups: &[i64],
+        new_tags: &[String],
+        note: &str,
+    ) -> Result<()> {
+        self.change(|connection| groups::set(connection, file, groups, new_tags, note))
+    }
+
+    pub fn set_bookmark(&self, file: i64, on: bool) -> Result<()> {
+        self.change(|connection| groups::set_bookmark(connection, file, on))
     }
 
     pub fn take_out_of_group(&self, group: i64, file: i64) -> Result<()> {

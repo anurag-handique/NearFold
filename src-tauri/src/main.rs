@@ -68,6 +68,7 @@ fn main() {
             commands::delete_group,
             commands::set_file_groups,
             commands::take_out_of_group,
+            commands::set_bookmark,
             commands::list_loose_folders,
             commands::plan_moves,
             commands::approve_moves,
@@ -173,7 +174,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 58);
+        assert_eq!(permissions.len(), 59);
         assert!(capability.get("remote").is_none());
     }
 

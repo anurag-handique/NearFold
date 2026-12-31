@@ -63,8 +63,9 @@ export type Core = {
   renameGroup(groupId: number, name: string): Promise<void>;
   /** Deletes the tag or collection, never a file. */
   deleteGroup(groupId: number): Promise<void>;
-  /** Puts a file in exactly these groups, and in tags with these names, which are made if needed. */
-  setFileGroups(fileId: number, groupIds: number[], newTags: string[]): Promise<void>;
+  /** Puts a file in exactly these groups, and in tags with these names, which are made if needed. An empty note removes it. */
+  setFileGroups(fileId: number, groupIds: number[], newTags: string[], note: string): Promise<void>;
+  setBookmark(fileId: number, on: boolean): Promise<void>;
   takeOutOfGroup(groupId: number, fileId: number): Promise<void>;
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
@@ -137,7 +138,8 @@ export const tauriCore: Core = {
   addGroup: (kind, name) => invoke("add_group", { kind, name }),
   renameGroup: (groupId, name) => invoke("rename_group", { groupId, name }),
   deleteGroup: (groupId) => invoke("delete_group", { groupId }),
-  setFileGroups: (fileId, groupIds, newTags) => invoke("set_file_groups", { fileId, groupIds, newTags }),
+  setFileGroups: (fileId, groupIds, newTags, note) => invoke("set_file_groups", { fileId, groupIds, newTags, note }),
+  setBookmark: (fileId, on) => invoke("set_bookmark", { fileId, on }),
   takeOutOfGroup: (groupId, fileId) => invoke("take_out_of_group", { groupId, fileId }),
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),

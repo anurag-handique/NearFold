@@ -111,7 +111,7 @@ fn reasons(engine: &Engine, change: i64) -> BTreeMap<String, String> {
 fn tag_all(engine: &Engine) {
     for file in find(engine, &SearchQuery::default()) {
         engine
-            .with(|index| index.set_file_groups(file.id, &[], &["all".into()]))
+            .with(|index| index.set_file_groups(file.id, &[], &["all".into()], ""))
             .unwrap();
     }
 }

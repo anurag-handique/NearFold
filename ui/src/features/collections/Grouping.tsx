@@ -7,13 +7,14 @@ import { Dialog } from "../../shared/Dialog";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** The tags and collections of one file. Nothing is kept until Save. */
+/** The tags, collections and note of one file. Nothing is kept until Save. */
 export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) {
   const { store } = useApp();
   const [all, setAll] = useState<FileGroup[] | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [added, setAdded] = useState<readonly string[]>([]);
   const [tag, setTag] = useState("");
+  const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,6 +24,7 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
         if (!current) return;
         setAll(groups);
         setChosen(new Set(details.groups.map(({ id }) => id)));
+        setNote(details.note ?? "");
       },
       (error: unknown) => current && setProblem(store.explain(error).message),
     );
@@ -55,7 +57,7 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
   };
   const save = () => {
     const next = withTyped();
-    store.core.setFileGroups(file.id, [...next.chosen], [...next.added]).then(
+    store.core.setFileGroups(file.id, [...next.chosen], [...next.added], note).then(
       () => {
         store.libraryChanged();
         onClose();
@@ -65,7 +67,7 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
   };
 
   return (
-    <Dialog title="Tags and collections" onClose={onClose}>
+    <Dialog title="Tags, collections and note" onClose={onClose}>
       <p className="path muted">{file.name}</p>
       <div className="grouping">
         <h3 className="small muted">Tags</h3>
@@ -110,8 +112,18 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
             ))}
           </div>
         )}
+        <label className="note-field">
+          <span className="small muted">Note</span>
+          <textarea
+            rows={4}
+            maxLength={10_000}
+            disabled={!all}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
       </div>
-      <p className="small muted">Stored on this PC. The file itself is not changed.</p>
+      <p className="small muted">Search finds the file by the words of its note. Stored on this PC. The file itself is not changed.</p>
       <p className="problem" role="alert">
         {problem}
       </p>

@@ -647,7 +647,7 @@ fn a_document_keeps_its_text_and_tags_when_it_is_moved_and_moved_back() {
     let engine = &setup.engine;
     let file = setup.find("letter.txt")[0].id;
     engine
-        .with(|index| index.set_file_groups(file, &[], &["garden".into()]))
+        .with(|index| index.set_file_groups(file, &[], &["garden".into()], ""))
         .unwrap();
     let idle = || {
         let mut quiet = 0;

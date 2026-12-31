@@ -217,3 +217,8 @@ CREATE TABLE document_prints (
     text_hash  BLOB    NOT NULL,            -- BLAKE3 of the words; equal means the same words in order
     sketch     BLOB    NOT NULL             -- the 128 smallest hashes of three words in a row, sorted
 );
+
+-- Version 8: bookmarks and notes. Only adds things. They follow a file as its tags do.
+ALTER TABLE marked_files ADD COLUMN bookmarked_ns INTEGER;  -- since when, NULL without a bookmark
+ALTER TABLE marked_files ADD COLUMN note TEXT;              -- what the person wrote, never empty
+ALTER TABLE marked_files ADD COLUMN noted_ns INTEGER;       -- when the note was last changed

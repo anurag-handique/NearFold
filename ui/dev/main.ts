@@ -29,8 +29,10 @@ if (options.has("library")) {
   const receipts = await core.addGroup("tag", "receipts");
   const tax = await core.addGroup("collection", "Tax 2025");
   await core.addGroup("collection", "Office move");
-  await core.setFileGroups(first ?? 0, [receipts, tax], ["urgent"]);
-  for (const id of [second, third]) await core.setFileGroups(id ?? 0, [tax], []);
+  await core.setFileGroups(first ?? 0, [receipts, tax], ["urgent"], "Warranty runs until November 2027.");
+  await core.setBookmark(first ?? 0, true);
+  await core.setBookmark(third ?? 0, true);
+  for (const id of [second, third]) await core.setFileGroups(id ?? 0, [tax], [], "");
   await core.saveSearch("Invoices this week", {
     text: "invoice",
     inside: false,

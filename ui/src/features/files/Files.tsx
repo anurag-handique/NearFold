@@ -159,7 +159,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
               },
               { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(menu.file) },
               {
-                label: "Tags and collections…",
+                label: "Tags, collections and note…",
                 icon: Tag,
                 onSelect: () => showDialog({ name: "grouping", file: menu.file }),
               },

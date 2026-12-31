@@ -171,9 +171,15 @@ pub fn set_file_groups(
     file_id: i64,
     group_ids: Vec<i64>,
     new_tags: Vec<String>,
+    note: String,
 ) -> Result<()> {
     app.engine()?
-        .with(|index| index.set_file_groups(file_id, &group_ids, &new_tags))
+        .with(|index| index.set_file_groups(file_id, &group_ids, &new_tags, &note))
+}
+
+#[command(async)]
+pub fn set_bookmark(app: State<'_, App>, file_id: i64, on: bool) -> Result<()> {
+    app.engine()?.with(|index| index.set_bookmark(file_id, on))
 }
 
 #[command(async)]

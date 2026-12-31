@@ -53,6 +53,7 @@ fn main() {
         "delete_group",
         "set_file_groups",
         "take_out_of_group",
+        "set_bookmark",
         "list_loose_folders",
         "plan_moves",
         "approve_moves",

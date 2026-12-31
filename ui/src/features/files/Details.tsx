@@ -1,4 +1,4 @@
-import { Bookmark, Tag, X } from "lucide-react";
+import { Bookmark, Star, Tag, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { useApp, useAppState, useFormats } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
@@ -58,6 +58,21 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       <header>
         <FileIcon large extension={file.extension} />
         <h2>{file.name}</h2>
+        {details && (
+          <Button
+            look="icon"
+            icon={Star}
+            aria-label="Bookmark"
+            aria-pressed={details.bookmarked}
+            title={details.bookmarked ? "Remove the bookmark" : "Bookmark this file"}
+            onClick={() =>
+              void store.attempt(async () => {
+                await store.core.setBookmark(file.id, !details.bookmarked);
+                store.libraryChanged();
+              })
+            }
+          />
+        )}
         {onClose && <Button look="icon" icon={X} aria-label="Close details" onClick={onClose} />}
       </header>
       <div className="buttons">
@@ -116,9 +131,15 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
                 </span>
               ))}
               <Button look="link" onClick={() => showDialog({ name: "grouping", file })}>
-                {details.groups.length > 0 ? "Change" : "Add tags or collections"}
+                {details.groups.length > 0 || details.note ? "Change" : "Add tags, collections or a note"}
               </Button>
             </dd>
+          </>
+        )}
+        {details?.note && (
+          <>
+            <dt>Note</dt>
+            <dd className="note">{details.note}</dd>
           </>
         )}
         <dt>Folder</dt>

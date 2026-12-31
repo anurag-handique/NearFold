@@ -786,8 +786,8 @@ test("a file is put in collections and given tags, found there, and taken out ag
 
   await user.keyboard("{Control>}k{/Control}Invoice-tracker.xlsx");
   await waitFor(() => expect(rows()).toHaveLength(1));
-  await user.click(await screen.findByRole("button", { name: "Add tags or collections" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Tags and collections" }));
+  await user.click(await screen.findByRole("button", { name: "Add tags, collections or a note" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Tags, collections and note" }));
   await user.click(await dialog.findByRole("checkbox", { name: "Tax 2025" }));
   await user.click(dialog.getByRole("checkbox", { name: "Office move" }));
   await user.type(dialog.getByRole("combobox", { name: "New tag" }), "urgent{Enter}");
@@ -814,6 +814,42 @@ test("a file is put in collections and given tags, found there, and taken out ag
   await screen.findByRole("button", { name: /^Office move ?1 file$/ });
   expect(core.groups.map(({ name }) => name).toSorted()).toEqual(["Office move", "receipts", "urgent"]);
   expect(core.files).toHaveLength(40);
+});
+
+const star = () => screen.findByRole("button", { name: "Bookmark" });
+
+test("a file is bookmarked, given a note, and both are listed", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}Invoice-tracker.xlsx");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect((await star()).getAttribute("aria-pressed")).toBe("false");
+  await user.click(await star());
+  await waitFor(async () => expect((await star()).getAttribute("aria-pressed")).toBe("true"));
+  await user.click(button("Add tags, collections or a note"));
+  const field = await screen.findByRole("textbox", { name: "Note" });
+  await waitFor(() => expect(field).toHaveProperty("disabled", false));
+  await user.type(field, "Warranty runs until November.{Enter}Ask first.");
+  await expectAccessible();
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  const details = within(screen.getByRole("complementary", { name: "Details" }));
+  await details.findByText(/^Warranty runs until November\.\s+Ask first\.$/);
+
+  await user.click(rail().getByRole("button", { name: "Collections" }));
+  await user.click(await screen.findByRole("button", { name: /^Notes ?1 file$/ }));
+  await screen.findByText(/^Warranty runs/);
+  expect(screen.queryByRole("button", { name: /^(Rename|Delete|Take)/ })).toBeNull();
+  await expectAccessible();
+  await user.click(button("Change the note of Invoice-tracker.xlsx"));
+  const again = await screen.findByRole("textbox", { name: "Note" });
+  await waitFor(() => expect(again).toHaveProperty("value", "Warranty runs until November.\nAsk first."));
+  await user.clear(again);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  // Its last note is gone, and so is the list.
+  await user.click(await screen.findByRole("button", { name: /^Bookmarks ?1 file$/ }));
+  await user.click(await screen.findByRole("button", { name: "Take Invoice-tracker.xlsx out of this list" }));
+  await screen.findByText("No collections or tags yet");
+  expect(core.files.some(({ bookmarked, note }) => bookmarked || note)).toBe(false);
 });
 
 test("old files and empty folders are shown as facts, never as safe to delete", async () => {

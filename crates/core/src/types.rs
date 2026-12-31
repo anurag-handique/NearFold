@@ -236,6 +236,9 @@ pub struct FileDetails {
     pub archive: bool,
     /// Its tags and collections. `files` is not counted here.
     pub groups: Vec<FileGroup>,
+    pub bookmarked: bool,
+    /// What the person wrote about it.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,6 +246,10 @@ pub struct FileDetails {
 pub enum GroupKind {
     Tag,
     Collection,
+    /// Every file with a bookmark. Always there, so it cannot be made, renamed or deleted.
+    Bookmarks,
+    /// Every file with a note. Always there as well.
+    Notes,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -320,8 +327,9 @@ pub struct EmptyFolder {
 #[serde(rename_all = "camelCase")]
 pub struct GroupFile {
     pub file: FileRow,
-    /// When it was put in the group.
+    /// When it was put in the group. For notes, when the note was last changed.
     pub added_ms: i64,
+    pub note: Option<String>,
 }
 
 /// One item of an archive, as the archive describes it. The name comes from the archive: never use it as

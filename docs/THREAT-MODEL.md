@@ -14,7 +14,7 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Short prints of document text, to find similar documents | The text in the index | Same database: hashes of words in groups of three, at most 1 KiB for each document. Deleted with the text | No |
 | Record of moved files (stage 4) | Files the person approved for moving | Old and new paths in `changes.db`, beside the index. "Delete index" deletes it too | No |
 | Settings and scan errors | App | Same database | No |
-| Saved searches, tags and collections: their names, and for each file in one its place, size and dates | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags are there again if it comes back. At once when its folder leaves Nearfold | No |
+| Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
 
 A hash does not show what a file says, but someone with the index and a copy of a file can tell that you

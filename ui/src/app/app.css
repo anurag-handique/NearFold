@@ -780,6 +780,41 @@ mark {
   color: var(--text);
 }
 
+.note-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.note-field textarea {
+  min-height: 4.5rem;
+  max-height: 40vh;
+  padding: var(--space-2) 0.625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+/* What a person wrote, with its own lines. */
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+td .note {
+  max-height: 4.5rem;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* A bookmark that is set. */
+.details header button[aria-pressed="true"] .icon {
+  color: var(--accent);
+  fill: currentColor;
+}
+
 /* Storage */
 
 .panel-text {

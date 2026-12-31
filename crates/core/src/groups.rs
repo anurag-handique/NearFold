@@ -11,6 +11,19 @@ use std::collections::HashSet;
 
 const PAGE: usize = 100;
 const MAX_GROUPS: i64 = 1000;
+const MAX_NOTE: usize = 10_000;
+/// Lists that are always there: their number, their kind, and the column that puts a file in them.
+const BOOKMARKS: i64 = -1;
+const NOTES: i64 = -2;
+const FIXED: [(i64, GroupKind, &str, &str); 2] = [
+    (
+        BOOKMARKS,
+        GroupKind::Bookmarks,
+        "Bookmarks",
+        "bookmarked_ns",
+    ),
+    (NOTES, GroupKind::Notes, "Notes", "noted_ns"),
+];
 /// How long the groups of a file that is gone are kept, in case it comes back.
 const KEEP_LOST_NS: i64 = 90 * 24 * 3600 * 1_000_000_000;
 
@@ -19,6 +32,8 @@ impl GroupKind {
         match self {
             Self::Tag => "tag",
             Self::Collection => "collection",
+            Self::Bookmarks => "bookmarks",
+            Self::Notes => "notes",
         }
     }
 }
@@ -37,7 +52,26 @@ fn read_group(row: &Row<'_>) -> rusqlite::Result<FileGroup> {
     })
 }
 
+/// Bookmarks and notes come first, once there are any.
 pub fn list(connection: &Connection) -> Result<Vec<FileGroup>> {
+    let mut all = Vec::new();
+    for (id, kind, name, since) in FIXED {
+        let files = connection
+            .prepare_cached(&format!(
+                "SELECT count(*) FROM marked_files m JOIN files f ON f.id = m.file_id
+                 WHERE m.{since} IS NOT NULL AND f.missing_ns IS NULL"
+            ))?
+            .query_row([], |row| row.get(0))?;
+        if files > 0 {
+            let name = name.to_owned();
+            all.push(FileGroup {
+                id,
+                kind,
+                name,
+                files,
+            });
+        }
+    }
     let mut select = connection.prepare_cached(
         "SELECT g.id, g.kind, g.name,
                 (SELECT count(*) FROM group_files l JOIN marked_files m ON m.id = l.marked_id
@@ -45,8 +79,10 @@ pub fn list(connection: &Connection) -> Result<Vec<FileGroup>> {
                  WHERE l.group_id = g.id AND f.missing_ns IS NULL)
          FROM file_groups g ORDER BY g.kind, g.name",
     )?;
-    let groups = select.query_map([], read_group)?;
-    Ok(groups.collect::<rusqlite::Result<_>>()?)
+    for group in select.query_map([], read_group)? {
+        all.push(group?);
+    }
+    Ok(all)
 }
 
 /// The groups that one file is in. Their file counts are left at 0.
@@ -65,29 +101,37 @@ pub fn files(connection: &Connection, group: i64, cursor: Option<&str>) -> Resul
     let start: usize = cursor
         .map_or(Ok(0), str::parse)
         .map_err(|_| Error::invalid("The next page could not be found."))?;
+    let members = match FIXED.iter().find(|(id, ..)| *id == group) {
+        Some((.., since)) => format!(
+            "SELECT id AS marked_id, {since} AS added_ns FROM marked_files
+             WHERE {since} IS NOT NULL AND ?1 < 0"
+        ),
+        None => "SELECT marked_id, added_ns FROM group_files WHERE group_id = ?1".to_owned(),
+    };
     // Both steps see the same moment, even while a scan is writing.
     let moment = connection.unchecked_transaction()?;
-    let found: Vec<(i64, i64)> = moment
-        .prepare_cached(
-            "SELECT f.id, l.added_ns
-             FROM group_files l JOIN marked_files m ON m.id = l.marked_id
+    let found: Vec<(i64, i64, Option<String>)> = moment
+        .prepare_cached(&format!(
+            "SELECT f.id, l.added_ns, m.note
+             FROM ({members}) l JOIN marked_files m ON m.id = l.marked_id
              JOIN files f ON f.id = m.file_id
-             WHERE l.group_id = ?1 AND f.missing_ns IS NULL
-             ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?2 OFFSET ?3",
-        )?
+             WHERE f.missing_ns IS NULL
+             ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?2 OFFSET ?3"
+        ))?
         .query_map((group, PAGE as i64 + 1, start as i64), |row| {
-            Ok((row.get(0)?, row.get(1)?))
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
         })?
         .collect::<rusqlite::Result<_>>()?;
     let mut select = moment.prepare_cached(search::ONE_FILE)?;
     let items = found
         .iter()
         .take(PAGE)
-        .map(|(file, added)| {
+        .map(|(file, added, note)| {
             let file: FileRow = select.query_row([file], search::read_row)?;
             Ok(GroupFile {
                 file,
                 added_ms: added.div_euclid(1_000_000),
+                note: note.clone(),
             })
         })
         .collect::<Result<_>>()?;
@@ -95,6 +139,17 @@ pub fn files(connection: &Connection, group: i64, cursor: Option<&str>) -> Resul
         items,
         next_cursor: (found.len() > PAGE).then(|| (start + PAGE).to_string()),
     })
+}
+
+/// Whether a file has a bookmark, and its note.
+pub fn marks_of(connection: &Connection, file: i64) -> Result<(bool, Option<String>)> {
+    let marks = connection
+        .prepare_cached(
+            "SELECT bookmarked_ns IS NOT NULL, note FROM marked_files WHERE file_id = ?1",
+        )?
+        .query_row([file], |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()?;
+    Ok(marks.unwrap_or_default())
 }
 
 /// The group with that name, made if there is none.
@@ -125,9 +180,10 @@ fn find_or_add(connection: &Connection, kind: GroupKind, name: &str) -> Result<i
 }
 
 fn taken(kind: GroupKind) -> Error {
-    Error::invalid(match kind {
-        GroupKind::Tag => "There is a tag with this name already.",
-        GroupKind::Collection => "There is a collection with this name already.",
+    Error::invalid(if kind == GroupKind::Tag {
+        "There is a tag with this name already."
+    } else {
+        "There is a collection with this name already."
     })
 }
 
@@ -136,6 +192,9 @@ fn gone() -> Error {
 }
 
 pub fn add(connection: &Connection, kind: GroupKind, name: &str) -> Result<i64> {
+    if !matches!(kind, GroupKind::Tag | GroupKind::Collection) {
+        return Err(Error::invalid("Only tags and collections can be made."));
+    }
     let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
     let count = |connection: &Connection| -> Result<i64> {
         Ok(connection.query_row("SELECT count(*) FROM file_groups", [], |row| row.get(0))?)
@@ -184,15 +243,28 @@ pub fn delete(connection: &Connection, id: i64) -> Result<()> {
 
 fn forget_unused(connection: &Connection) -> Result<()> {
     connection.execute(
-        "DELETE FROM marked_files WHERE NOT EXISTS
+        "DELETE FROM marked_files WHERE bookmarked_ns IS NULL AND note IS NULL AND NOT EXISTS
              (SELECT 1 FROM group_files l WHERE l.marked_id = marked_files.id)",
         [],
     )?;
     Ok(())
 }
 
-/// Puts a file in exactly these groups, and in tags with these names, which are made if needed.
-pub fn set(connection: &Connection, file: i64, groups: &[i64], new_tags: &[String]) -> Result<()> {
+/// Puts a file in exactly these groups, and in tags with these names, which are made if needed. An empty
+/// note removes the note.
+pub fn set(
+    connection: &Connection,
+    file: i64,
+    groups: &[i64],
+    new_tags: &[String],
+    note: &str,
+) -> Result<()> {
+    let note = note.trim().replace("\r\n", "\n").replace('\0', "");
+    if note.chars().count() > MAX_NOTE {
+        return Err(Error::invalid(
+            "The note is too long. It can have 10,000 characters.",
+        ));
+    }
     if groups.len() + new_tags.len() > MAX_GROUPS as usize {
         return Err(Error::invalid("That is too many tags."));
     }
@@ -222,11 +294,39 @@ pub fn set(connection: &Connection, file: i64, groups: &[i64], new_tags: &[Strin
             return Err(gone());
         }
     }
+    let note = Some(note).filter(|note| !note.is_empty());
+    transaction.execute(
+        "UPDATE marked_files SET note = ?2, noted_ns = iif(?2 IS NULL, NULL, ?3)
+         WHERE id = ?1 AND note IS NOT ?2",
+        (marked, note, platform::now_ns()),
+    )?;
     forget_unused(&transaction)?;
     Ok(transaction.commit()?)
 }
 
+pub fn set_bookmark(connection: &Connection, file: i64, on: bool) -> Result<()> {
+    let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
+    if on {
+        let marked = mark(&transaction, file)?;
+        transaction.execute(
+            "UPDATE marked_files SET bookmarked_ns = ?2 WHERE id = ?1 AND bookmarked_ns IS NULL",
+            (marked, platform::now_ns()),
+        )?;
+    } else {
+        transaction.execute(
+            "UPDATE marked_files SET bookmarked_ns = NULL WHERE file_id = ?1",
+            [file],
+        )?;
+        forget_unused(&transaction)?;
+    }
+    Ok(transaction.commit()?)
+}
+
+/// Out of the notes nothing is taken: that would delete what the person wrote.
 pub fn take_out(connection: &Connection, group: i64, file: i64) -> Result<()> {
+    if group == BOOKMARKS {
+        return set_bookmark(connection, file, false);
+    }
     let transaction = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
     transaction.execute(
         "DELETE FROM group_files WHERE group_id = ?1
@@ -358,6 +458,17 @@ fn attach(connection: &Connection, marked: i64, file: i64) -> Result<()> {
         connection.execute(
             "INSERT OR IGNORE INTO group_files (group_id, marked_id, added_ns)
              SELECT group_id, ?2, added_ns FROM group_files WHERE marked_id = ?1",
+            (marked, other),
+        )?;
+        // Both notes are kept, because a person wrote both.
+        connection.execute(
+            "UPDATE marked_files AS m SET
+                 bookmarked_ns = ifnull(m.bookmarked_ns, old.bookmarked_ns),
+                 note = CASE WHEN m.note IS NULL OR m.note = old.note THEN old.note
+                             WHEN old.note IS NULL THEN m.note
+                             ELSE old.note || char(10) || m.note END,
+                 noted_ns = ifnull(m.noted_ns, old.noted_ns)
+             FROM (SELECT * FROM marked_files WHERE id = ?1) AS old WHERE m.id = ?2",
             (marked, other),
         )?;
         connection.execute("DELETE FROM marked_files WHERE id = ?1", [marked])?;

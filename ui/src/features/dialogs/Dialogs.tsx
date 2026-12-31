@@ -84,7 +84,7 @@ function RemoveFolder({ root, onClose }: { root: Root; onClose(): void }) {
   return (
     <Confirm
       title={`Remove ${root.displayPath}?`}
-      text="Nearfold forgets this folder and its index. No file on your drive is changed."
+      text="Nearfold forgets this folder and its index, with the tags, bookmarks and notes of its files. No file on your drive is changed."
       action="Remove folder"
       run={() => store.removeFolder(root.id)}
       onClose={onClose}
@@ -97,7 +97,7 @@ function RebuildIndex({ onClose }: { onClose(): void }) {
   return (
     <Confirm
       title="Rebuild the index?"
-      text="Your files are not affected. Nearfold keeps the folders, skip rules, settings, saved searches, tags and collections that can still be read, then scans your folders again."
+      text="Your files are not affected. Nearfold keeps the folders, skip rules, settings, saved searches, tags, collections, bookmarks and notes that can still be read, then scans your folders again."
       action="Rebuild index"
       look="main"
       run={() => store.rebuildIndex()}
@@ -112,7 +112,7 @@ function DeleteIndex({ onClose }: { onClose(): void }) {
   return (
     <Confirm
       title="Delete the index?"
-      text={`Your files stay where they are. The folder list, skip rules, settings, saved searches, tags and collections are deleted too. You will need to add folders and scan again before you can search.${
+      text={`Your files stay where they are. The folder list, skip rules, settings, saved searches, tags, collections, bookmarks and notes are deleted too. You will need to add folders and scan again before you can search.${
         organise ? " The record of moved files is also deleted, so earlier moves can no longer be undone." : ""
       }`}
       action="Delete index"
