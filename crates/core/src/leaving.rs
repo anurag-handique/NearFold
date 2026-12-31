@@ -2,6 +2,7 @@
 //! once the person approved that, and takes everything about it out of the index. The encryption is somewhere else.
 
 use crate::copies::Peek;
+use crate::policy::ExclusionKind;
 use crate::scanner::reason;
 use crate::{Engine, Error, ErrorCode, Index, Result, platform};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -120,12 +121,20 @@ impl Engine {
         self.with(|index| index.forget_file(id))
     }
 
-    /// Whether the folder is inside one that Nearfold may read. The vault then gets a skip rule there.
-    pub fn is_approved(&self, folder: &Path) -> Result<bool> {
+    /// Leaves a folder out of every scan, when it is inside one that Nearfold may read. The rule gets the folder's
+    /// one true path, because Windows also knows folders by short names, which no scan ever meets.
+    pub fn leave_out(&self, folder: &Path) -> Result<()> {
+        let folder = std::fs::canonicalize(folder)?;
         self.with(|index| {
-            Ok(index.list_roots()?.iter().any(|root| {
-                crate::policy::is_same_or_inside(folder, Path::new(&root.display_path))
-            }))
+            let approved = index.list_roots()?.iter().any(|root| {
+                crate::policy::is_same_or_inside(&folder, Path::new(&root.display_path))
+            });
+            if approved {
+                let path = platform::display_path(&folder);
+                // It says no when the rule is there already.
+                let _ = index.add_exclusion(None, ExclusionKind::Path, &path);
+            }
+            Ok(())
         })
     }
 }

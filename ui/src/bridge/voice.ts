@@ -1,0 +1,39 @@
+export type VoiceModel = {
+  id: string;
+  name: string;
+  language: "en" | "hi";
+  maker: string;
+  licence: string;
+  size: number;
+  /** Its files are in Nearfold's folder. */
+  here: boolean;
+  /** Bytes of a download that stopped before the end. */
+  partial: number;
+};
+export type VoiceStatus = {
+  models: VoiceModel[];
+  adding: { id: string; done: number; total: number } | null;
+  /** Why the last download did not work. */
+  problem: string | null;
+};
+/** `words` are those of the text to search for, without such as "show me the". */
+export type Said = { text: string; words: string };
+
+/** Requests by voice. The sound never reaches the window. Part of `Core`. */
+export type VoiceCore = {
+  /** Null when this version comes without voice. */
+  getVoice(): Promise<VoiceStatus | null>;
+  /** Opens the microphone. It closes by itself after a minute. */
+  startListening(): Promise<void>;
+  /** Closes the microphone and returns what was said. */
+  finishListening(): Promise<Said>;
+  /** Closes the microphone, forgets what was said, and stops reading aloud. */
+  stopVoice(): Promise<void>;
+  /** With the voices that are on this PC already. */
+  readAloud(text: string): Promise<void>;
+  downloadVoiceModel(modelId: string): Promise<void>;
+  /** What has arrived is kept, to go on later. */
+  cancelVoiceDownload(): Promise<void>;
+  /** Also deletes what a stopped download left. */
+  removeVoiceModel(modelId: string): Promise<void>;
+};

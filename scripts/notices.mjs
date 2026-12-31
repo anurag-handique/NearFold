@@ -25,6 +25,7 @@ const ELSEWHERE = {
   selectors: { like: "cssparser" },
   "sqlite-vec": { text: "sqlite-vec.txt" },
   taffy: { text: "taffy.txt" },
+  dasp_sample: { text: "dasp.txt" },
   "webview2-com": { text: "webview2-rs.txt" },
   "webview2-com-macros": { text: "webview2-rs.txt" },
   "webview2-com-sys": { text: "webview2-rs.txt" },
@@ -85,6 +86,11 @@ if (target.includes("windows")) {
   all.push(
     { name: "llama.cpp, with the parts inside it", version: "b13368", licence: "MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause", source: "https://github.com/ggml-org/llama.cpp", texts: [kept("llama.txt")] },
     { name: "Microsoft Visual C++ runtime", version: "from the build tools", licence: "Microsoft Distributable Code", source: "https://visualstudio.microsoft.com/license-terms/", texts: [kept("msvc-runtime.txt")] },
+  );
+  // Fetched by scripts/speech.mjs.
+  all.push(
+    { name: "sherpa-onnx, with the parts inside it and Silero VAD", version: "2.0.4", licence: "Apache-2.0 AND MIT AND BSD-2-Clause AND BSD-3-Clause AND MPL-2.0", source: "https://github.com/k2-fsa/sherpa-onnx (Eigen: https://gitlab.com/libeigen/eigen)", texts: [kept("sherpa-onnx.txt")] },
+    { name: "ONNX Runtime, with the parts inside it", version: "1.28.2", licence: "MIT and others", source: "https://github.com/microsoft/onnxruntime", texts: [kept("onnxruntime.txt")] },
   );
   all.push({ name: "Microsoft Edge WebView2 SDK (loader)", version: "in webview2-com-sys", licence: "BSD-3-Clause", source: "https://www.nuget.org/packages/Microsoft.Web.WebView2", texts: [kept("webview2-sdk.txt")] });
 }

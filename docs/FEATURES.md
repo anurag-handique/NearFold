@@ -161,11 +161,11 @@ folder except its own folder of made-up files.
 
 ## Stage 5: Voice
 
-- [ ] **VOI-01 Microphone capture with push-to-talk** (should, AI). Listening is always visible; nothing is recorded otherwise. Needs AI-06.
-- [ ] **VOI-02 Local speech-to-text** (should, AI). Works with networking off. Needs VOI-01, AI-01.
-- [ ] **VOI-03 Voice requests through allowed tools** (should, SAFE). Sensitive actions need confirmation. Needs VOI-02, AI-06.
-- [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03.
-- [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01.
+- [ ] **VOI-01 Microphone capture with push-to-talk** (should, AI). Listening is always visible; nothing is recorded otherwise. Needs AI-06. Built: the Talk button and Ctrl+Space. Not tried with a real microphone.
+- [ ] **VOI-02 Local speech-to-text** (should, AI). Works with networking off. Needs VOI-01, AI-01. Built, for English and Hindi, measured on Linux with recorded speech. Not tried on Windows.
+- [ ] **VOI-03 Voice requests through allowed tools** (should, SAFE). Sensitive actions need confirmation. Needs VOI-02, AI-06. Built: spoken words are a request to Ask, or a file search without a model. Not tried with a real answer model.
+- [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03. Built with the voices of the PC. Not heard by anyone yet.
+- [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01. Built, without a choice of microphone. Not tried by hand.
 
 ## Stage 6: Advanced
 
@@ -181,7 +181,7 @@ folder except its own folder of made-up files.
 - [ ] **KNW-07 Deadlines and local reminders** (could, AI). Off by default; shows the source text. Needs DOC-09. In the app: Knowledge, Reminders. Shown only in the app, with no system notification. Not tried on Windows or on real documents.
 - [ ] **DEV-02 Symbol and comment search** (could, DOCS). Finds definitions in the supported languages. Needs DOC-06. In the app under Knowledge, Code, for Rust, TypeScript, JavaScript and Python, in all code or one project. Made from the text in the index after documents are read, without installed packages. 60,000 names were searched in about 0.1 seconds on Linux. Not tried on Windows or by hand.
 - [ ] **DEV-03 Explain and summarise source folders** (could, AI). Available only with a suitable model. Needs DEV-01, AI-05. In the app: "Explain" beside a project, with a source for each point; points the code does not clearly support are left out. Files that may hold passwords are never given to the model. Checked with made-up model answers only: no real model has done this yet.
-- [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04.
+- [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04. Left out by D-18.
 - [ ] **ADV-01 Watch chosen folders for changes** (should, CORE). Off by default; can be paused; misses nothing after a restart. Needs IDX-07, RES-01. In the app: "Watch for changes" for each folder. Tested on Linux with made-up files (`crates/watch`); not tried on Windows, with an ejected drive or on a network drive.
 - [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. In the app: from Recent and from a search without results. It knows only what scans noticed since this version. Not tried on Windows yet.
 - [ ] **ADV-03 Document health checks** (could, AI). Worded as checks, not legal or financial advice. Needs DOC-09. In the app: Knowledge, Health checks. The list is not saved. Not tried on Windows or on real documents.

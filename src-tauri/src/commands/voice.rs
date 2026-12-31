@@ -1,0 +1,73 @@
+//! Requests by voice. The window never gets the sound, only what was said.
+
+use super::App;
+use crate::voice::{Said, Voice, VoiceStatus};
+use nearfold_core::{Error, ErrorCode, Result};
+use std::sync::Arc;
+use tauri::{State, command};
+
+type Held<'a> = State<'a, Arc<Voice>>;
+
+/// Nothing when this version comes without voice.
+#[command(async)]
+pub fn get_voice(voice: Held<'_>) -> Option<VoiceStatus> {
+    voice.status()
+}
+
+/// Opens the microphone. It closes by itself after a minute.
+#[command(async)]
+pub fn start_listening(app: State<'_, App>, voice: Held<'_>) -> Result<()> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    voice.listen(&settings)
+}
+
+/// Closes the microphone and returns what was said.
+#[command(async)]
+pub fn finish_listening(app: State<'_, App>, voice: Held<'_>) -> Result<Said> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    voice.finish(&settings)
+}
+
+/// Closes the microphone, forgets what was said, and stops reading aloud.
+#[command(async)]
+pub fn stop_voice(voice: Held<'_>) {
+    voice.cancel();
+}
+
+/// Reads an answer aloud, if the person has switched that on.
+#[command(async)]
+pub fn read_aloud(app: State<'_, App>, voice: Held<'_>, text: String) -> Result<()> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    let is_on = |key: &str| settings.get(key).is_some_and(|value| value == "on");
+    if !is_on("voice.on") || !is_on("voice.read") {
+        return Err(Error::new(
+            ErrorCode::NotAllowed,
+            "Reading aloud is switched off.",
+        ));
+    }
+    voice.say(&text)
+}
+
+/// Only the person starts this, for one model of the list.
+#[command(async)]
+pub fn download_voice_model(voice: Held<'_>, model_id: String) -> Result<()> {
+    voice.download(&model_id)
+}
+
+/// What has arrived is kept, to go on later.
+#[command(async)]
+pub fn cancel_voice_download(voice: Held<'_>) -> Result<()> {
+    voice.cancel_download()
+}
+
+/// Deletes Nearfold's copy of the model, or what a stopped download left.
+#[command(async)]
+pub fn remove_voice_model(voice: Held<'_>, model_id: String, confirm: bool) -> Result<()> {
+    if !confirm {
+        return Err(Error::new(
+            ErrorCode::InvalidInput,
+            "Removing a model must be confirmed.",
+        ));
+    }
+    voice.remove(&model_id)
+}

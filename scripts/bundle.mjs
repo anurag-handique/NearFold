@@ -8,8 +8,8 @@ for (const command of [
   "node scripts/notices.mjs",
   "node scripts/readers.mjs",
   "node scripts/tesseract.mjs",
-  // The Linux packages come without AI until it was tried in them.
-  ...(windows ? ["node scripts/llama.mjs"] : []),
+  // The Linux packages come without AI and voice until they were tried in them.
+  ...(windows ? ["node scripts/llama.mjs", "node scripts/speech.mjs"] : []),
   `npx tauri build --config src-tauri/bundle.conf.json${windows ? " --config src-tauri/ai.conf.json" : ""} --bundles ${bundles}`,
 ]) {
   const { status } = spawnSync(command, { shell: true, stdio: "inherit" });

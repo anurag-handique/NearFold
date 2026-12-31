@@ -2,7 +2,7 @@
 
 **Changed after the measurements below:** the version with AI can now download a model, only after the person
 pressed **Download** and agreed (D-19). It asks Hugging Face for that one file. The measurements were made before
-this existed and did not include it. Without that click, nothing in the app's code asks the network for anything.
+this existed and did not include it. The same holds for the two speech models. Without that click, nothing in the app's code asks the network for anything.
 
 Measured on 30 and 31 December 2026, for PRV-04.
 

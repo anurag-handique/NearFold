@@ -762,8 +762,9 @@ mod tests {
             if path.is_dir() {
                 found.extend(all_paths(&path));
             }
-            // SQLite's own short-lived file: the history of space is written right after a scan.
-            if !path.to_string_lossy().ends_with("-journal") {
+            // The history of space is written a moment after a scan, with SQLite's own short-lived file.
+            let name = path.file_name().unwrap().to_string_lossy();
+            if !name.starts_with("history.db") && !name.ends_with("-journal") {
                 found.push(path);
             }
         }

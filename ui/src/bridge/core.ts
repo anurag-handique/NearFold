@@ -62,9 +62,10 @@ import type {
 } from "./types";
 import type { DocumentsCore } from "./documents";
 import type { VaultCore } from "./vault";
+import type { VoiceCore } from "./voice";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
-export type Core = DocumentsCore & VaultCore & {
+export type Core = DocumentsCore & VaultCore & VoiceCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -358,6 +359,14 @@ export const tauriCore: Core = {
   readVaultText: (itemId) => invoke("read_vault_text", { itemId }),
   saveVaultCopy: (itemId) => invoke("save_vault_copy", { itemId }),
   removeFromVault: (itemId) => invoke("remove_from_vault", { itemId, confirm: true }),
+  getVoice: () => invoke("get_voice"),
+  startListening: () => invoke("start_listening"),
+  finishListening: () => invoke("finish_listening"),
+  stopVoice: () => invoke("stop_voice"),
+  readAloud: (text) => invoke("read_aloud", { text }),
+  downloadVoiceModel: (modelId) => invoke("download_voice_model", { modelId }),
+  cancelVoiceDownload: () => invoke("cancel_voice_download"),
+  removeVoiceModel: (modelId) => invoke("remove_voice_model", { modelId, confirm: true }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

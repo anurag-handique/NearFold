@@ -73,6 +73,31 @@ pub fn source(sha256: &str) -> Option<Source> {
             "ffbcf4c99e5d617dda10ec8c0e9f75754b0cbb80",
             "nomic-embed-text-v2-moe.f16.gguf"
         ),
+        "ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823" => hugging_face!(
+            "csukuangfj/sherpa-onnx-whisper-base.en",
+            "59eea950fc76df2453efb57e6c0fd334548e8ffe",
+            "base.en-encoder.int8.onnx"
+        ),
+        "f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41" => hugging_face!(
+            "csukuangfj/sherpa-onnx-whisper-base.en",
+            "59eea950fc76df2453efb57e6c0fd334548e8ffe",
+            "base.en-decoder.int8.onnx"
+        ),
+        "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930" => hugging_face!(
+            "csukuangfj/sherpa-onnx-whisper-base.en",
+            "59eea950fc76df2453efb57e6c0fd334548e8ffe",
+            "base.en-tokens.txt"
+        ),
+        "915c71e04dd7e5378a4057fdebb252b3a587188e4e99db6d7ce0909ad5ad05fa" => hugging_face!(
+            "NiranjanYadavIN/indicconformer-sherpa-onnx",
+            "dc0fe4b4f11c4970a76b2935a4191d7da3d128cc",
+            "hi/model.int8.onnx"
+        ),
+        "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2" => hugging_face!(
+            "NiranjanYadavIN/indicconformer-sherpa-onnx",
+            "dc0fe4b4f11c4970a76b2935a4191d7da3d128cc",
+            "tokens.txt"
+        ),
         _ => None,
     }
 }

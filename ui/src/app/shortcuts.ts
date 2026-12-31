@@ -6,6 +6,7 @@ type Shortcut = { id: string; label: string; keys: string; fixed?: boolean };
 export const SHORTCUTS = [
   { id: "search", label: "Go to search", keys: "ctrl+k" },
   { id: "actions", label: "Quick actions", keys: "ctrl+shift+k" },
+  { id: "talk", label: "Talk, while you hold the keys", keys: "ctrl+space", fixed: true },
   { id: "open", label: "Open the selected file", keys: "enter", fixed: true },
   { id: "reveal", label: "Show in folder", keys: "ctrl+enter" },
   { id: "clear", label: "Clear the search or close a panel", keys: "escape", fixed: true },
@@ -75,7 +76,7 @@ export function writeKeys(keys: Keys): string {
 
 /** "ctrl+shift+p" as it is printed on the keys: Ctrl, Shift, P. */
 export function keyNames(keys: string): string[] {
-  const names: Record<string, string> = { ctrl: "Ctrl", shift: "Shift", enter: "Enter", escape: "Esc" };
+  const names: Record<string, string> = { ctrl: "Ctrl", shift: "Shift", enter: "Enter", space: "Space", escape: "Esc" };
   const parts = /^(ctrl\+)?(shift\+)?(.+)$/u.exec(keys)?.slice(1) ?? [];
   return parts.flatMap((part) => {
     if (!part) return [];

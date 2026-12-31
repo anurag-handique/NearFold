@@ -39,6 +39,8 @@ in `Cargo.lock` and `package-lock.json`.
 | zeroize (ADV-05) | 1.9.2 | Apache-2.0 OR MIT | Wipes keys from memory | Yes |
 | ureq, only `native-tls-no-default` (AI-01, D-19) | 3.6.1 | MIT OR Apache-2.0 | Downloads an AI model when the person asks. Brings `ureq-proto`, `utf8-zero`, `der` and `rustls-pki-types` | Yes |
 | native-tls (through ureq) | 0.2.18 | MIT OR Apache-2.0 | The system's TLS: `schannel` 0.1.31 (MIT) on Windows, `openssl` 0.10.83 (Apache-2.0) and the system's OpenSSL on Linux | Yes |
+| cpal (VOI-01) | 0.18.2 | Apache-2.0 | The microphone: WASAPI on Windows, ALSA on Linux. Brings `dasp_sample`. Building on Linux needs `libasound2-dev` | Yes |
+| libloading (VOI-02) | 0.9.1 | ISC | Loads the speech library in its own process | Yes |
 | rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
 | rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Watched folders on Linux |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
@@ -158,6 +160,17 @@ with a program ("Distributable Code"). The note is in `scripts/licences/msvc-run
 ourselves with the runtime inside.
 
 Update llama.cpp regularly: nine security holes were published on 10 December 2026.
+
+## sherpa-onnx, for speech
+
+`scripts/speech.mjs` downloads the official build 2.0.4 **without speech synthesis** from GitHub, with ONNX Runtime 1.28.2
+inside, and the Silero VAD model v5 from its maker's repository. It refuses a file whose SHA-256 differs. sherpa-onnx is
+Apache-2.0; ONNX Runtime and Silero VAD are MIT. The part without synthesis is used because it holds nothing under the
+GPL. Only our own program `nearfold-speech-host` loads these libraries. The Windows installer includes them; the Linux
+packages come without voice for now.
+
+**No speech model is included.** The person can download two: Whisper base.en (MIT, 161 MB) and AI4Bharat IndicConformer
+Hindi (MIT, 198 MB), both already converted for sherpa-onnx by others, at one fixed version and checksum.
 
 ## Not yet verified
 

@@ -102,6 +102,12 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `read_vault_text` | `itemId` | `{ text, cut }` | Plain text, the first 1 MiB, in memory only. `text` is null for other files |
 | `save_vault_copy` | `itemId` | `string \| null` | Rust opens the folder picker. Not encrypted. Never replaces a file |
 | `remove_from_vault` | `itemId`, `confirm` | none | Deletes the encrypted copy for good |
+| `get_voice` | none | `VoiceStatus` or `null` | The speech models with their state, a download and any problem. Null in a build without voice |
+| `start_listening` | none | none | Opens the microphone, for at most 60 seconds. Refused while voice is off or without a model |
+| `finish_listening` | none | `{ text, words }` | Closes the microphone and turns the sound into text. `words` is what to search for. Starts nothing by itself |
+| `stop_voice` | none | none | Closes the microphone and drops the sound, or stops reading aloud |
+| `read_aloud` | `text` | none | With a voice of this PC. Only when that is switched on |
+| `download_voice_model`, `cancel_voice_download`, `remove_voice_model` | `id`; none; `id` | none | IDs from the shipped list only |
 | `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |

@@ -1,6 +1,7 @@
 import { toAppError, type Core } from "../bridge/core";
 import type { AiStatus, AppError, MeaningSummary, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
 import type { VaultView } from "../bridge/vault";
+import type { VoiceStatus } from "../bridge/voice";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -25,6 +26,8 @@ export type State = {
   ai: AiStatus | null;
   /** Null until it was asked for. */
   vault: VaultView | null;
+  /** Null when this version comes without voice. */
+  voice: VoiceStatus | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
   /** Goes up when tags or collections were changed here. */
@@ -46,6 +49,7 @@ const EMPTY: State = {
   meaning: null,
   ai: null,
   vault: null,
+  voice: null,
   revision: 0,
   library: 0,
   organise: false,
@@ -121,7 +125,7 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs, texts, loose, meaning, ai, vault] = await Promise.all([
+      const [settings, roots, jobs, texts, loose, meaning, ai, vault, voice] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
@@ -130,6 +134,7 @@ export class Store {
         this.core.getMeaningSummary(),
         this.core.getAiStatus(),
         this.core.getVault(),
+        this.core.getVoice(),
       ]);
       this.#set({
         phase: "ready",
@@ -140,12 +145,14 @@ export class Store {
         meaning,
         ai,
         vault,
+        voice,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
         organise: loose !== null,
       });
       this.#watch();
       if (ai?.adding) void this.attempt(() => this.#readAi());
+      if (voice?.adding) void this.attempt(() => this.#readVoice());
       this.#afterRebuild();
     } catch (problem) {
       this.#set({ phase: "failed", failure: toAppError(problem) });
@@ -450,6 +457,35 @@ export class Store {
     this.#set({ settings: await this.core.resetSettings(), session: {} });
     this.#watch();
     this.notify("info", "All settings are back to how they were at first.");
+  }
+
+  // Voice
+
+  async downloadVoiceModel(modelId: string): Promise<void> {
+    await this.core.downloadVoiceModel(modelId);
+    await this.#readVoice();
+  }
+
+  async cancelVoiceDownload(): Promise<void> {
+    await this.attempt(async () => {
+      await this.core.cancelVoiceDownload();
+      await this.#readVoice();
+    });
+  }
+
+  async removeVoiceModel(modelId: string): Promise<void> {
+    await this.core.removeVoiceModel(modelId);
+    await this.#readVoice();
+  }
+
+  #voiceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Asks again until a download has ended. */
+  async #readVoice(): Promise<void> {
+    clearTimeout(this.#voiceTimer);
+    const voice = await this.core.getVoice();
+    this.#set({ voice });
+    if (voice?.adding) this.#voiceTimer = setTimeout(() => void this.attempt(() => this.#readVoice()), POLL_MS);
   }
 
   // Vault

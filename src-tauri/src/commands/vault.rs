@@ -2,6 +2,7 @@
 
 use super::{App, on_this_pc};
 use crate::vault::{AddReport, LockView, SecretKind, VaultText, VaultView, Vaults};
+use crate::voice::Voice;
 use nearfold_core::{Error, ErrorCode, Result};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -44,7 +45,8 @@ pub fn unlock_app(vaults: Held<'_>, kind: SecretKind, secret: String) -> Result<
 }
 
 #[command(async)]
-pub fn lock_app(vaults: Held<'_>) {
+pub fn lock_app(vaults: Held<'_>, voice: State<'_, Arc<Voice>>) {
+    voice.cancel();
     vaults.lock_app();
     vaults.lock();
 }

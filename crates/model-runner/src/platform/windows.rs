@@ -544,6 +544,16 @@ pub fn confine(setup: &Setup) -> Result<Confined, Failure> {
     })
 }
 
+/// For a host that does the work itself. The app put it into the AppContainer and gave that the right to read
+/// both folders.
+pub fn confine_reading(_programs: &Path, _model: &Path, _memory: u64) -> Result<(), Failure> {
+    if in_container().unwrap_or(false) {
+        Ok(())
+    } else {
+        Err(Failure::NotConfined)
+    }
+}
+
 /// Reads as empty and swallows what is written. The app opened it as the host's error output.
 pub fn nothing() -> io::Result<Stdio> {
     Ok(io::stderr().as_handle().try_clone_to_owned()?.into())

@@ -2,13 +2,14 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from "react"
 import type { AiModel, ChosenModel, FileGroup, FileRow, ImportPreview } from "../bridge/types";
 import type { ExtractPlan, GraphPoint } from "../bridge/documents";
 import type { VaultItem } from "../bridge/vault";
+import type { VoiceModel } from "../bridge/voice";
 import type { Formats } from "../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../shared/settings";
 import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "knowledge" | "ask" | "settings";
-export type SettingsSection = "general" | "appearance" | "search" | "ai" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
+export type SettingsSection = "general" | "appearance" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "versions" | "old" | "map" | "suggestions" | "history";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
@@ -24,6 +25,7 @@ export type DialogName =
   | { name: "addModel"; chosen: ChosenModel }
   | { name: "removeModel"; model: AiModel }
   | { name: "downloadModel"; model: AiModel }
+  | { name: "downloadVoice" | "removeVoice"; model: VoiceModel }
   | { name: "resetSettings" }
   | { name: "deleteIndex" }
   | { name: "rebuildIndex" }
@@ -47,6 +49,8 @@ export type AppContext = {
   openActivity(view: ActivityView): void;
   /** Shows Files with this search. */
   openSearch(search: { text: string; inside: boolean }): void;
+  /** Shows Ask and starts on what was said there. Changes still need the person's approval. */
+  openAsk(request: string): void;
   /** Shows what is connected to something. */
   openGraph(middle: GraphPoint): void;
   showDialog(dialog: DialogName | null): void;
