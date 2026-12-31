@@ -24,6 +24,7 @@ Each merge into `main` adds its lines here. What a feature must do is in [FEATUR
 | [Installer](11-installer.md) | 2 |
 | [Organiser](12-organiser.md) | 1 |
 | [Linux](13-linux.md) | 1 |
+| [Details pane](14-details-pane.md) | 1 |
 
 ## Merged on 31 December 2026 without a trial build
 
