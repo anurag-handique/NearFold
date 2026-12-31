@@ -1,15 +1,16 @@
 # Local AI: evidence for D-05 and D-08
 
-Measured on 30 December 2026. **Nothing here is decided.** D-05 (vector search) and D-08 (model
-runtime and format) are for Anurag to choose; this folder holds the measurements and one
-recommendation for each.
+Measured on 30 December 2026. On 31 December, D-05 (vector search) and D-08 (model runtime and
+format) were chosen as recommended here, on Darsana's go-ahead: [DECISION-LINES.md](DECISION-LINES.md)
+has the lines for `docs/DECISIONS.md`. **The answer model is not chosen**: Qwen3.5 4B and Gemma 4 E2B
+are to be tried on a real PC first, with the test in [pc-test](pc-test/PROMPT.md).
 
 ## Recommendations
 
 | Decision | Recommendation | Main reason | Main doubt |
 |---|---|---|---|
 | D-05 | **sqlite-vec 0.1.9, exact search, next to FTS5** | Keyword search missed 11 of 21 reworded English searches and every search across languages. Search by meaning found nearly all of them. sqlite-vec builds from Rust with the SQLite version Nearfold already uses | It is the slowest engine tested, and its last stable release was in March |
-| D-08 | **llama.cpp with GGUF, as a separate process** | On the same two models it answered a little over twice as fast as ONNX Runtime and used less memory | Several security holes in how it opens model files were published in December |
+| D-08 | **llama.cpp with GGUF, as a separate process** | On the same two models it answered a little over twice as fast as ONNX Runtime and used less memory | Nine security holes, mostly in how it opens model files, were published in December |
 
 If D-08 goes this way, the model to try first is **Qwen3.5 4B**: the most accurate in every form tried,
 at about 26 seconds for a short answer on this machine. **Gemma 4 E2B** is the one to compare it with
@@ -33,8 +34,8 @@ replace it.
 **2. llama.cpp runs the AI model on the computer, and GGUF is the file type the model comes in (D-08).**
 - *Measured:* with the same two models it took about 10 seconds an answer, against 22 to 23 for ONNX
   Runtime, and 2.6 GB of memory against 3.2 to 3.4 GB. Every model tested came ready to use as GGUF.
-- *Drawback:* security holes in how it opens model files were published in December. Whether the tested
-  version has the fixes was not checked.
+- *Drawback:* security holes in how it opens model files were published in December. The app must ship a
+  version with the fixes, and open only known model files.
 
 **3. Qwen3.5 4B writes the answers.** Against its closest rival, Gemma 4 E2B, in the reply form that gave
 Gemma the most right answers:
@@ -75,18 +76,29 @@ per second. Reading the passages takes most of the time, and that is where the t
 | Use from Rust | As a separate program over a local connection (tested), or the `llama-cpp-2` crate 0.1.161 (not tested) | `ort` crate, 2.0.0-rc.15, still a release candidate; it does not describe any chat support (not tested) |
 | Licence | MIT | MIT |
 
-**Security.** Several holes in reading GGUF files were published on 10 December 2026, such as
+**Security.** Nine holes, mostly in reading GGUF files, were published on 10 December 2026, such as
 [CVE-2026-131828](https://intel.fencer.dev/CVE-2026-131828) and
 [CVE-2026-131833](https://radar.offseq.com/threat/llamacpp-gguf-file-parsing-setswapattern-heap-based-buffer-overflow-remote-code-execution-cve-2026-0df97d122e377169).
 A harmful model file could run code as the user. The project's own policy says to run untrusted models
-in a sandbox. We did not check whether the version tested here is affected. This bears on D-09,
+in a sandbox. This bears on D-09,
 where the default is that people supply their own model file. If llama.cpp is chosen:
 
-- use a build that has the fixes, and plan for regular updates;
+- use build b13368 (version 1.2.0, 16 December) or later, and plan for regular updates;
 - accept only files whose SHA-256 is on a list we ship, or warn clearly;
 - run it as a separate process with no network and no access to the user's folders;
 - set an access key on the local connection: by default the server has none and accepts requests from
   any web page (it prints this warning when it starts).
+
+The fixes were made before the holes were published. We compared the source code for the five newest
+([31336](https://github.com/ggml-org/llama.cpp/pull/31336),
+[32130](https://github.com/ggml-org/llama.cpp/pull/32130),
+[32131](https://github.com/ggml-org/llama.cpp/pull/32131),
+[32132](https://github.com/ggml-org/llama.cpp/pull/32132) and
+[32133](https://github.com/ggml-org/llama.cpp/pull/32133)): both the version tested here (23 November) and
+b13368 contain them. The other four
+([24091](https://github.com/ggml-org/llama.cpp/pull/24091), [26051](https://github.com/ggml-org/llama.cpp/pull/26051),
+[27071](https://github.com/ggml-org/llama.cpp/pull/27071), [29276](https://github.com/ggml-org/llama.cpp/pull/29276))
+are marked as merged on GitHub, but we did not look for them in the code. New holes can appear at any time.
 
 ## Answer models
 
@@ -270,6 +282,7 @@ Exact versions, sources and build details are in [VERSIONS.md](VERSIONS.md). Whe
 | `results/embedding-search.txt`, `vector-search.jsonl` | Search models, and vector engines |
 | `results/reliability.txt` | The reliability test and the Rust check |
 | `results/model-files.txt` | Size and SHA-256 of every model file |
+| `pc-test/` | A small test of the two answer models for a real Windows PC. `scripts/make_pc_test.py` makes its questions |
 
 Not kept: the model files, and the numbers made from text for the engine tests. Both can be made again
 with the steps above.
