@@ -61,9 +61,10 @@ import type {
   TextSummary,
 } from "./types";
 import type { DocumentsCore } from "./documents";
+import type { VaultCore } from "./vault";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
-export type Core = DocumentsCore & {
+export type Core = DocumentsCore & VaultCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -336,6 +337,27 @@ export const tauriCore: Core = {
   getFileFacts: (fileId) => invoke("get_file_facts", { fileId }),
   listVersions: (cursor) => invoke("list_versions", { cursor }),
   setVersionsApart: (fileId, others, apart) => invoke("set_versions_apart", { fileId, others, apart }),
+  getLock: () => invoke("get_lock"),
+  unlockApp: (kind, secret) => invoke("unlock_app", { kind, secret }),
+  lockApp: () => invoke("lock_app"),
+  setAppLock: (on) => invoke("set_app_lock", { on }),
+  stillHere: () => invoke("still_here"),
+  getVault: () => invoke("get_vault"),
+  createVault: (password) => invoke("create_vault", { password }),
+  chooseVault: () => invoke("choose_vault"),
+  forgetVault: () => invoke("forget_vault"),
+  confirmRecovery: (key) => invoke("confirm_recovery", { key }),
+  unlockVault: (kind, secret) => invoke("unlock_vault", { kind, secret }),
+  lockVault: () => invoke("lock_vault"),
+  setVaultIdle: (minutes) => invoke("set_vault_idle", { minutes }),
+  changeVaultPassword: (kind, secret, password) => invoke("change_vault_password", { kind, secret, password }),
+  newRecoveryKey: (password) => invoke("new_recovery_key", { password }),
+  addToVault: (fileIds) => invoke("add_to_vault", { fileIds }),
+  cancelVaultWork: () => invoke("cancel_vault_work"),
+  removeOriginal: (itemId, fileId) => invoke("remove_original", { itemId, fileId, confirm: true }),
+  readVaultText: (itemId) => invoke("read_vault_text", { itemId }),
+  saveVaultCopy: (itemId) => invoke("save_vault_copy", { itemId }),
+  removeFromVault: (itemId) => invoke("remove_from_vault", { itemId, confirm: true }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

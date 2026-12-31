@@ -53,7 +53,7 @@ import type {
 } from "../src/bridge/types";
 import { highlight } from "../src/shared/highlight";
 import { SETTINGS } from "../src/shared/settings";
-import { SampleDocuments } from "./sample-documents";
+import { SampleVault } from "./sample-vault";
 
 /**
  * A stand-in for the Rust core, with made-up files. For tests and the development page only: the app
@@ -120,7 +120,7 @@ function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
   return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
 }
 
-export class SampleCore extends SampleDocuments implements Core {
+export class SampleCore extends SampleVault implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
   changesPage = 50;
@@ -962,7 +962,10 @@ export class SampleCore extends SampleDocuments implements Core {
   revealFolder = async (id: number) => {
     this.asked.push(`reveal ${this.emptyFolders.find((each) => each.id === id)?.displayPath}`);
   };
-  getSettings = async () => ({ ...this.settings });
+  getSettings = async () => {
+    if (this.appLocked) throw fail("LOCKED", "Nearfold is locked.");
+    return { ...this.settings };
+  };
   setSetting = async (key: string, value: string) => {
     if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");
     this.settings[key] = value;

@@ -170,7 +170,11 @@ pub fn notify(app: &AppHandle, notice: Notice) {
         let Some(window) = app.get_webview_window("main") else {
             return;
         };
-        if window.is_focused().unwrap_or(false) {
+        let locked = app
+            .try_state::<std::sync::Arc<crate::vault::Vaults>>()
+            .is_some_and(|vaults| vaults.is_locked());
+        // A notification can name folders, which nobody should read on a locked Nearfold.
+        if locked || window.is_focused().unwrap_or(false) {
             return;
         }
         nearfold_core::show_notice(notice, move || {

@@ -1,0 +1,24 @@
+[package]
+name = "nearfold-vault"
+description = "Encrypted copies of chosen files, readable only with a password or a recovery key. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aead-stream = { version = "0.6.0", features = ["alloc"] }
+argon2 = "0.6.0"
+blake3 = "1.8.9"
+chacha20poly1305 = "0.11.0"
+getrandom = "0.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+zeroize = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

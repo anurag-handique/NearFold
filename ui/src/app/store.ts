@@ -1,5 +1,6 @@
 import { toAppError, type Core } from "../bridge/core";
 import type { AiStatus, AppError, MeaningSummary, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
+import type { VaultView } from "../bridge/vault";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -22,6 +23,8 @@ export type State = {
   meaning: MeaningSummary | null;
   /** Null when this version comes without AI. Nothing about it is shown then. */
   ai: AiStatus | null;
+  /** Null until it was asked for. */
+  vault: VaultView | null;
   /** Goes up when the files in the index may have changed. */
   revision: number;
   /** Goes up when tags or collections were changed here. */
@@ -42,6 +45,7 @@ const EMPTY: State = {
   texts: null,
   meaning: null,
   ai: null,
+  vault: null,
   revision: 0,
   library: 0,
   organise: false,
@@ -117,7 +121,7 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs, texts, loose, meaning, ai] = await Promise.all([
+      const [settings, roots, jobs, texts, loose, meaning, ai, vault] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
@@ -125,6 +129,7 @@ export class Store {
         this.core.listLooseFolders(),
         this.core.getMeaningSummary(),
         this.core.getAiStatus(),
+        this.core.getVault(),
       ]);
       this.#set({
         phase: "ready",
@@ -134,6 +139,7 @@ export class Store {
         texts,
         meaning,
         ai,
+        vault,
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
         organise: loose !== null,
@@ -162,10 +168,10 @@ export class Store {
 
   readonly dismiss = (): void => this.#set({ notice: null });
 
-  /** Turns any problem into an `AppError`. A damaged index replaces every screen, because nothing else can work. */
+  /** Turns any problem into an `AppError`. A damaged index, or the lock, replaces every screen, because nothing else can work. */
   readonly explain = (problem: unknown): AppError => {
     const error = toAppError(problem);
-    if (error.code === "INDEX_DAMAGED") this.#set({ phase: "failed", failure: error });
+    if (error.code === "INDEX_DAMAGED" || error.code === "LOCKED") this.#set({ phase: "failed", failure: error });
     return error;
   };
 
@@ -445,6 +451,26 @@ export class Store {
     this.#watch();
     this.notify("info", "All settings are back to how they were at first.");
   }
+
+  // Vault
+
+  async readVault(): Promise<void> {
+    this.#set({ vault: await this.core.getVault() });
+  }
+
+  /** It can lock by itself, and so can the window. */
+  async checkLock(): Promise<void> {
+    try {
+      const { locked } = await this.core.getLock();
+      if (locked) this.reload();
+      else await this.readVault();
+    } catch {
+      // The next check, or the next thing the person does, says what is wrong.
+    }
+  }
+
+  /** A file left the index because its original was deleted. */
+  filesChanged = (): void => this.#set({ revision: this.#state.revision + 1 });
 
   // Tags and collections
 

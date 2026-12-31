@@ -537,6 +537,7 @@ export type ErrorCode =
   | "NOT_OPENABLE"
   | "INDEX_DAMAGED"
   | "INDEX_TOO_NEW"
+  | "LOCKED"
   | "INTERNAL";
 
 export type AppError = { code: ErrorCode; message: string };

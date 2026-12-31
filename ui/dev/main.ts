@@ -1,6 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
+// ?vault for a vault, with &locked for the lock screen, or
 // documents whose text can be searched, ?ai for AI models and a question, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
@@ -41,6 +42,20 @@ if (options.has("ai")) {
           sources: [{ number: 1, passageId: 1, file, place, quote: "Payment is due within thirty days of the date above." }],
         };
   }
+}
+if (options.has("vault")) {
+  core.vault = {
+    ...core.vault,
+    state: "open",
+    folder: "D:\\Safe\\Nearfold vault",
+    confirmed: true,
+    items: [
+      { id: "a", name: "Passport scan.pdf", from: "D:\\Documents\\Passport scan.pdf", size: 1_840_000, addedMs: 0, there: true },
+      { id: "b", name: "Lease.txt", from: "D:\\Documents\\Home\\Lease.txt", size: 4096, addedMs: 0, there: true },
+    ],
+    appLock: true,
+  };
+  if (options.has("locked")) core.appLocked = true;
 }
 if (options.has("graph")) {
   core.write("notes.md", "Rent for Harbour Print is due on 5 March 2099.");

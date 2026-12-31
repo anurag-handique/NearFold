@@ -41,6 +41,8 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
   move. Get suggested names, tags, folders and rules. Nothing changes until you approve it. This has not been tried with
   a real model yet.
 - See how documents, names, dates, tags and collections are connected, each connection with the line it comes from.
+- Keep encrypted copies of files in a vault that opens with a password or a recovery key, and lock Nearfold's window. The
+  encryption has had no outside review yet. The lock screen encrypts nothing.
 - Find projects among your code, with their settings files, and search functions, types and comments in Rust, TypeScript,
   JavaScript and Python. With a model, have a project explained. Code is never run.
 - Show the tables of Word, Excel and CSV files and save one as CSV. Search the text of documents inside ZIP

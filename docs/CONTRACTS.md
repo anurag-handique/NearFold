@@ -83,6 +83,25 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `code_map` | none | `CodeMap` | Projects in the approved folders, from names in the index |
 | `code_configs` | `project?` | `ConfigFile[]` | Settings files of one project, by its folder, or of all. At most 500 |
 | `search_code` | `text`, `what`, `project?`, `cursor?` | `Page<CodeHit>` | Definitions or comments, 50 at a time |
+| `get_lock` | none | `{ locked, on }` | Whether the window is locked. With `unlock_app` the only command that works then; `main` refuses the others with `LOCKED` |
+| `unlock_app` | `kind`, `secret` | none | `kind` is `password` or `recovery` |
+| `lock_app` | none | none | Locks the vault too |
+| `set_app_lock` | `on` | none | Only with an open vault |
+| `still_here` | none | none | Someone uses the window. At most every 20 seconds |
+| `get_vault` | none | `VaultView` | State, files while it is open, and progress |
+| `create_vault` | `password` | `string \| null` | Rust opens the folder picker. Returns the recovery key, once. Null when cancelled |
+| `choose_vault` | none | `boolean` | Rust opens the folder picker for a vault made before |
+| `forget_vault` | none | none | Forgets the place. Changes nothing in the vault |
+| `confirm_recovery` | `key` | none | The person wrote the key down. No file goes in before |
+| `unlock_vault`, `lock_vault` | `kind`, `secret`; none | none | Locking stops work on it |
+| `set_vault_idle` | `minutes` | none | 0, 5, 10, 30 or 60. 0 is never |
+| `change_vault_password` | `kind`, `secret`, `password` | none | Needs the old password or the recovery key |
+| `new_recovery_key` | `password` | `string` | Ends the old one |
+| `add_to_vault` | `fileIds` | `AddReport` | Encrypts and checks copies. At most 500. `cancel_vault_work` stops it |
+| `remove_original` | `itemId`, `fileId`, `confirm` | none | Reads the copy once more, compares the original with it, deletes the original for good and forgets it in the index |
+| `read_vault_text` | `itemId` | `{ text, cut }` | Plain text, the first 1 MiB, in memory only. `text` is null for other files |
+| `save_vault_copy` | `itemId` | `string \| null` | Rust opens the folder picker. Not encrypted. Never replaces a file |
+| `remove_from_vault` | `itemId`, `confirm` | none | Deletes the encrypted copy for good |
 | `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |
@@ -354,7 +373,7 @@ type AppError = { code: ErrorCode; message: string };
 type ErrorCode =
   | "NOT_FOUND" | "NOT_ALLOWED" | "PERMISSION_DENIED" | "UNAVAILABLE"
   | "ALREADY_RUNNING" | "INVALID_INPUT" | "NOT_OPENABLE" | "INDEX_DAMAGED"
-  | "INDEX_TOO_NEW" | "INTERNAL";
+  | "INDEX_TOO_NEW" | "LOCKED" | "INTERNAL";
 ```
 
 - `errors` counts everything skipped, links included.
@@ -371,7 +390,8 @@ type ErrorCode =
   `stopped`, or one of the reasons above.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
-- `INDEX_TOO_NEW` means a newer version of Nearfold made the index. It is not changed.
+- `INDEX_TOO_NEW` means a newer version of Nearfold made the index, or the vault. It is not changed.
+- `LOCKED` means the window is locked. The interface then shows only the lock.
 
 `message` is plain text for the person. It must not contain file contents or a stack trace.
 
