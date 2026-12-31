@@ -86,6 +86,7 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
         </Button>
       </div>
       {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
+      {texts && readable && !details?.archive && <Button onClick={() => showDialog({ name: "facts", file })}>Names and dates</Button>}
       {details?.tables && readable && <Button onClick={() => showDialog({ name: "tables", file })}>Show tables</Button>}
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its drive is not connected, so it can’t be opened.</p>}

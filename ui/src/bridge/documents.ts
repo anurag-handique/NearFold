@@ -23,7 +23,7 @@ export type TableList = {
 };
 
 /** What the interface can ask about documents beyond their text. Part of `Core`. */
-export type DocumentsCore = {
+export type DocumentsCore = KnowledgeCore & {
   /** Reads the file again, which can take some seconds. */
   listTables(fileId: number): Promise<TableList>;
   /** Rust opens the system's dialog. Null means cancelled. `guarded` cells would have run as a formula and got a mark. */
@@ -85,4 +85,52 @@ export type ExtractReport = {
   unmarked: number;
   /** Why it ended early: "cancelled", "disk_full" or another fixed word. */
   stopped: string | null;
+};
+
+/** A line of a document: the evidence for what is shown with it. */
+export type Evidence = { file: FileRow; line: string };
+export type EntityKind = "person" | "organisation" | "topic";
+export type Entities = {
+  items: { key: string; name: string; sure: boolean; files: number }[];
+  total: number;
+  cut: boolean;
+};
+export type TimelineList = {
+  events: { evidence: Evidence; key: string; day: string; meaning: string | null; corrected: boolean }[];
+  /** Dates with more than one reading or without a year. */
+  open: { evidence: Evidence; key: string; readings: string[]; meaning: string | null }[];
+  cut: boolean;
+};
+export type Deadlines = {
+  due: { file: FileRow; key: string; day: string; daysLeft: number; line: string | null; corrected: boolean }[];
+  upcoming: { evidence: Evidence; key: string; day: string | null; meaning: string | null; daysBefore: number | null }[];
+  cut: boolean;
+};
+export type CheckItem = { words: string[]; count: number; mostMonths: number | null; mustBeValid: boolean };
+export type CheckResult = {
+  state: "present" | "missing" | "tooFew" | "old" | "ended" | "dateUnknown";
+  months: number | null;
+  ended: string | null;
+  found: FileRow[];
+  mentioned: FileRow[];
+};
+export type FactValue = { readings: string[]; line: string };
+export type FileFacts = {
+  dates: FactValue[];
+  amounts: FactValue[];
+  organisations: FactValue[];
+  related: { file: FileRow; because: string[] }[];
+};
+
+export type KnowledgeCore = {
+  knowledgeEntities(kind: EntityKind): Promise<Entities>;
+  knowledgeEntity(kind: EntityKind, key: string): Promise<Evidence[]>;
+  knowledgeTimeline(all: boolean): Promise<TimelineList>;
+  knowledgeDeadlines(): Promise<Deadlines>;
+  /** `day` null says that it is no date. `clear` takes the correction back. */
+  correctDate(fileId: number, key: string, day: string | null, clear: boolean): Promise<void>;
+  /** Null removes the reminder. */
+  setReminder(fileId: number, key: string, daysBefore: number | null): Promise<void>;
+  checkDocuments(items: CheckItem[]): Promise<CheckResult[]>;
+  getFileFacts(fileId: number): Promise<FileFacts>;
 };

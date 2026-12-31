@@ -5,6 +5,7 @@ import { Ask } from "../features/ask/Ask";
 import { Collections } from "../features/collections/Collections";
 import { Dialogs } from "../features/dialogs/Dialogs";
 import { Files } from "../features/files/Files";
+import { Knowledge } from "../features/knowledge/Knowledge";
 import { NEW_SEARCH, type FileSearch } from "../features/files/query";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { Organise } from "../features/organise/Organise";
@@ -34,7 +35,7 @@ import { SHORTCUTS, screenFor } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
-const SCREENS: readonly string[] = ["overview", "files", "storage", "organise", "activity", "privacy", "collections", "ask", "settings"];
+const SCREENS: readonly string[] = ["overview", "files", "storage", "organise", "activity", "privacy", "collections", "knowledge", "ask", "settings"];
 
 function firstScreen({ settings, organise, ai }: State): Screen {
   const start = settingValue(settings, "general.startScreen");
@@ -283,6 +284,7 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
         {screen === "organise" && <Organise />}
         {screen === "privacy" && <Privacy />}
         {screen === "collections" && <Collections />}
+        {screen === "knowledge" && <Knowledge />}
         {children}
       </main>
       <StatusBar />

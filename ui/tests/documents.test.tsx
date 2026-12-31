@@ -105,3 +105,38 @@ test("versions are shown with reasons, and one can be kept out and taken back", 
     [one.id, [two.id], false],
   ]);
 });
+
+test("dates are shown with their line, can be corrected and reminded of, and a list can be checked", async () => {
+  const sample = new SampleCore({ folders: ["D:\\Documents"], settings: quiet });
+  sample.documents = new Map([[1, ["Text."]]]);
+  const { core, user } = await open(sample);
+  const file = versionFile(1, "lease.docx");
+  const evidence = { file, line: "Rent due on 5 March 2099" };
+  core.entities = { items: [{ key: "n", name: "Northwind Ltd", sure: false, files: 1 }], total: 1, cut: false };
+  core.evidence = [evidence];
+  core.timeline = { events: [{ evidence, key: "7", day: "2099-03-05", meaning: "due", corrected: false }], open: [{ evidence, key: "8", readings: ["2099-04-03", "2099-03-04"], meaning: null }], cut: false };
+  core.deadlines = { due: [], upcoming: [{ evidence, key: "7", day: "2099-03-05", meaning: "due", daysBefore: null }], cut: false };
+  core.checks = [{ state: "missing", months: null, ended: null, found: [], mentioned: [] }];
+
+  await user.click(button("Knowledge"));
+  await user.click(await screen.findByRole("button", { name: "Northwind Ltd" }));
+  await screen.findByText("Rent due on 5 March 2099");
+  await expectAccessible();
+  await user.click(screen.getByRole("radio", { name: "Timeline" }));
+  await user.click(await screen.findByRole("button", { name: "It is 3 April 2099" }));
+  await expectAccessible();
+  await user.click(screen.getByRole("radio", { name: "Reminders" }));
+  await user.selectOptions(await screen.findByRole("combobox"), "7");
+  await expectAccessible();
+  await user.click(screen.getByRole("radio", { name: "Health checks" }));
+  screen.getByText("These are checks to help you, not legal or financial advice.");
+  await user.type(screen.getByRole("textbox", { name: "Document 1" }), "passport, visa");
+  await user.click(button("Check"));
+  await screen.findByText("No file found. It may have another name");
+  await expectAccessible();
+  expect(core.said).toEqual([
+    [1, "8", "2099-04-03", false],
+    [1, "7", 7],
+    [[{ words: ["passport", "visa"], count: 1, mostMonths: null, mustBeValid: false }]],
+  ]);
+});

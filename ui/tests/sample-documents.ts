@@ -1,5 +1,5 @@
 import type { Page } from "../src/bridge/types";
-import type { DocumentsCore, ExtractPlan, ExtractReport, TableList, VersionGroup } from "../src/bridge/documents";
+import type { DocumentsCore, ExtractPlan, ExtractReport, TableList, VersionGroup, CheckItem, CheckResult, Deadlines, Entities, Evidence, FileFacts, TimelineList } from "../src/bridge/documents";
 
 /** The part of the made-up core that answers about single documents. */
 export class SampleDocuments implements DocumentsCore {
@@ -66,6 +66,29 @@ export class SampleDocuments implements DocumentsCore {
   revealExtracted = async () => {
     this.revealed += 1;
   };
+  entities: Entities = { items: [], total: 0, cut: false };
+  evidence: Evidence[] = [];
+  timeline: TimelineList = { events: [], open: [], cut: false };
+  deadlines: Deadlines = { due: [], upcoming: [], cut: false };
+  checks: CheckResult[] = [];
+  facts: FileFacts = { dates: [], amounts: [], organisations: [], related: [] };
+  /** What the person said about dates, reminders and lists. */
+  said: unknown[][] = [];
+  knowledgeEntities = async () => this.entities;
+  knowledgeEntity = async () => this.evidence;
+  knowledgeTimeline = async () => this.timeline;
+  knowledgeDeadlines = async () => this.deadlines;
+  correctDate = async (...what: [number, string, string | null, boolean]) => {
+    this.said.push(what);
+  };
+  setReminder = async (...what: [number, string, number | null]) => {
+    this.said.push(what);
+  };
+  checkDocuments = async (items: CheckItem[]) => {
+    this.said.push([items]);
+    return this.checks;
+  };
+  getFileFacts = async () => this.facts;
   versions: Page<VersionGroup> = { items: [], nextCursor: null };
   apart: [number, number[], boolean][] = [];
   listVersions = async () => this.versions;
