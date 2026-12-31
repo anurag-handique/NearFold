@@ -16,6 +16,8 @@ pub const INCLUDE_OFFLINE: &str = "search.includeOffline";
 pub const CONTENTS: &str = "search.contents";
 /// Whether documents can also be found by what they mean. Needs a model file and the text of documents.
 pub const MEANING: &str = "search.meaning";
+/// Whether questions can be put to an AI model on this PC. Only the app applies it and the next two.
+const ASSISTANT: &str = "assistant.on";
 /// The languages in which scanned pages are read, by Tesseract's codes, or "off".
 pub const SCANS: &str = "scan.ocr";
 /// Whether photos and other pictures are read too, in the same languages.
@@ -61,6 +63,9 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (INCLUDE_OFFLINE, ON),
     (CONTENTS, ON),
     (MEANING, OFF),
+    (ASSISTANT, OFF),
+    ("assistant.model", &["fast", "careful"]),
+    ("assistant.style", &["normal", "short", "detailed"]),
     ("scan.onOpen", ON),
     (SCANS, &["off", "eng", "eng+hin"]),
     (PHOTOS, OFF),
@@ -93,7 +98,7 @@ pub fn is_valid(key: &str, value: &str) -> bool {
 pub fn is_weaker(key: &str, value: &str) -> bool {
     let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
     guards.contains(&key) && value == "off"
-        || [NOTIFY_NAMES, CONTENTS, MEANING, PHOTOS].contains(&key) && value == "on"
+        || [NOTIFY_NAMES, CONTENTS, MEANING, ASSISTANT, PHOTOS].contains(&key) && value == "on"
         || key == SCANS && value != "off"
 }
 

@@ -15,9 +15,12 @@ organise = []
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+nearfold-assistant = { path = "../crates/assistant" }
 nearfold-core = { path = "../crates/core" }
 nearfold-extract-worker = { path = "../crates/extract-worker" }
 nearfold-hardware = { path = "../crates/hardware" }
+nearfold-model-runner = { path = "../crates/model-runner" }
+nearfold-model-store = { path = "../crates/model-store" }
 serde = { version = "1.0.230", features = ["derive"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"

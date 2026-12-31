@@ -1,16 +1,18 @@
 //! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
+use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView};
 use crate::hardware::ThisPc;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
     DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, FileDetails, FileGroup,
-    FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder, Page, Plan, PrivacyStatus,
-    RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery,
-    SimilarGroup, SortBy, StorageSummary, SystemLauncher, TextPage, TextSummary,
+    FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder, MeaningSummary, Page, Plan,
+    PrivacyStatus, RebuildResult, Result, Root, SavedChoices, SavedSearch, ScanError, ScanJob,
+    SearchQuery, SimilarGroup, SortBy, StorageSummary, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tauri::{AppHandle, Manager, State, WebviewWindow, command};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
@@ -291,8 +293,17 @@ pub fn get_settings(app: State<'_, App>) -> Result<Settings> {
 }
 
 #[command(async)]
-pub fn set_setting(app: State<'_, App>, key: String, value: String) -> Result<Settings> {
-    app.engine()?.with(|index| index.set_setting(&key, &value))
+pub fn set_setting(
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    key: String,
+    value: String,
+) -> Result<Settings> {
+    let settings = app
+        .engine()?
+        .with(|index| index.set_setting(&key, &value))?;
+    ai.follow(&settings);
+    Ok(settings)
 }
 
 /// The system's dialog asks before a file is replaced. Returns false when the person cancelled.
@@ -336,19 +347,32 @@ pub fn choose_import(app: State<'_, App>, window: WebviewWindow) -> Result<Optio
 }
 
 #[command(async)]
-pub fn apply_import(app: State<'_, App>, import_id: i64, allow_weaker: bool) -> Result<Settings> {
-    app.engine()?.apply_import(import_id, allow_weaker)
+pub fn apply_import(
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    import_id: i64,
+    allow_weaker: bool,
+) -> Result<Settings> {
+    let settings = app.engine()?.apply_import(import_id, allow_weaker)?;
+    ai.follow(&settings);
+    Ok(settings)
 }
 
 #[command(async)]
-pub fn reset_settings(app: State<'_, App>, confirm: bool) -> Result<Settings> {
+pub fn reset_settings(
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    confirm: bool,
+) -> Result<Settings> {
     if !confirm {
         return Err(Error::new(
             nearfold_core::ErrorCode::InvalidInput,
             "Resetting the settings must be confirmed.",
         ));
     }
-    app.engine()?.with(|index| index.reset_settings())
+    let settings = app.engine()?.with(|index| index.reset_settings())?;
+    ai.follow(&settings);
+    Ok(settings)
 }
 
 #[command(async)]
@@ -357,8 +381,11 @@ pub fn get_privacy_status(app: State<'_, App>) -> Result<PrivacyStatus> {
 }
 
 #[command(async)]
-pub fn reset_index(app: State<'_, App>, confirm: bool) -> Result<()> {
-    app.engine()?.reset_index(confirm)
+pub fn reset_index(app: State<'_, App>, ai: State<'_, Arc<Ai>>, confirm: bool) -> Result<()> {
+    app.engine()?.reset_index(confirm)?;
+    // An answer names files and holds text of them.
+    ai.drop_question();
+    Ok(())
 }
 
 #[command(async)]
@@ -466,4 +493,96 @@ pub fn get_hardware(app: AppHandle) -> Result<ThisPc> {
         )
     })?;
     Ok(nearfold_hardware::detect(&data).into())
+}
+
+// AI on this PC. Without the programs for it, the first one says `None` and the others are refused.
+
+#[command(async)]
+pub fn get_ai_status(ai: State<'_, Arc<Ai>>) -> Option<AiStatus> {
+    ai.status()
+}
+
+/// Lets the person choose a model file they already have and says what it is. Copies nothing.
+#[command(async)]
+pub fn choose_model(ai: State<'_, Arc<Ai>>, window: WebviewWindow) -> Result<Option<ChosenModel>> {
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose an AI model file")
+        .add_filter("AI models", &["gguf"])
+        .blocking_pick_file();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    ai.examine(&on_this_pc(picked)?).map(Some)
+}
+
+/// Copies the file that was chosen, after the person saw what it is.
+#[command(async)]
+pub fn add_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, chosen_id: i64) -> Result<()> {
+    ai.add(chosen_id, move || {
+        if let Ok(engine) = handle.state::<App>().engine() {
+            // Refused when search by meaning is switched off, which is fine.
+            let _ = engine.with(|index| index.prepare_meaning_if_needed());
+        }
+    })
+}
+
+#[command(async)]
+pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>) -> Result<()> {
+    ai.cancel_adding()
+}
+
+/// Deletes Nearfold's own copy of a model. The interface asks first.
+#[command(async)]
+pub fn remove_model(ai: State<'_, Arc<Ai>>, model_id: String, confirm: bool) -> Result<()> {
+    if !confirm {
+        return Err(Error::new(
+            nearfold_core::ErrorCode::InvalidInput,
+            "Removing a model must be confirmed.",
+        ));
+    }
+    ai.remove(&model_id)
+}
+
+#[command(async)]
+pub fn get_meaning_summary(app: State<'_, App>) -> Result<Option<MeaningSummary>> {
+    app.engine()?.with(|index| index.meaning_summary())
+}
+
+#[command(async)]
+pub fn prepare_meaning(app: State<'_, App>) -> Result<ScanJob> {
+    app.engine()?.with(|index| index.prepare_meaning())
+}
+
+#[command(async)]
+pub fn search_meaning(app: State<'_, App>, query: SearchQuery) -> Result<Page<ContentHit>> {
+    app.engine()?.search_meaning(&query)
+}
+
+/// Starts on a question. The answer comes with `get_question`, and only after it was checked.
+#[command(async)]
+pub fn ask_question(
+    handle: AppHandle,
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    question: String,
+) -> Result<QuestionView> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    ai.ask(&question, &settings, move |work| {
+        if let Ok(engine) = handle.state::<App>().engine() {
+            work(engine);
+        }
+    })
+}
+
+#[command(async)]
+pub fn get_question(ai: State<'_, Arc<Ai>>) -> Result<Option<QuestionView>> {
+    ai.question()
+}
+
+#[command(async)]
+pub fn drop_question(ai: State<'_, Arc<Ai>>) {
+    ai.drop_question();
 }

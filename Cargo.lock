@@ -2291,10 +2291,13 @@ dependencies = [
 name = "nearfold"
 version = "0.1.0"
 dependencies = [
+ "nearfold-assistant",
  "nearfold-core",
  "nearfold-extract-worker",
  "nearfold-hardware",
  "nearfold-hostile-corpus",
+ "nearfold-model-runner",
+ "nearfold-model-store",
  "serde",
  "serde_json",
  "tauri",
