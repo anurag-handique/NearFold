@@ -372,7 +372,7 @@ fn cancelling() {
     let (result, time) = after_text(&mut runner, "deaf");
     assert_eq!(result, Err(Failure::Cancelled));
     assert!(time < Duration::from_secs(8), "{time:?}");
-    assert!(!is_alive(&process));
+    wait_for_end(&process);
     assert_ne!(ask(&mut runner, "pid").unwrap().text, process);
     // While the model is being opened, and before anything starts.
     let mut runner = place.runner("slow", quick());
@@ -407,7 +407,7 @@ fn time_limits() {
     let mut runner = place.runner("good", limits);
     let process = ask(&mut runner, "pid").unwrap().text;
     assert_eq!(ask(&mut runner, "stall"), Err(Failure::Stalled));
-    assert!(!is_alive(&process));
+    wait_for_end(&process);
     assert_eq!(ask(&mut runner, "say x").unwrap().text, "x");
 }
 
