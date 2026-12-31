@@ -2491,6 +2491,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-recent"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+]
+
+[[package]]
 name = "nearfold-reports"
 version = "0.1.0"
 dependencies = [
@@ -2504,6 +2511,14 @@ dependencies = [
 
 [[package]]
 name = "nearfold-rules"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "nearfold-schedule"
 version = "0.1.0"
 dependencies = [
  "serde",
