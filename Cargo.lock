@@ -2275,6 +2275,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-answer-check"
+version = "0.1.0"
+dependencies = [
+ "nearfold-answer-eval",
+ "serde_json",
+]
+
+[[package]]
 name = "nearfold-answer-eval"
 version = "0.1.0"
 dependencies = [
