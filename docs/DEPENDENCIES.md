@@ -30,6 +30,7 @@ in `Cargo.lock` and `package-lock.json`.
 | encoding_rs, chardetng (stage 2) | 0.8.44, 1.0.0 | (Apache-2.0 OR MIT) AND BSD-3-Clause; Apache-2.0 OR MIT | Recognise and read the encoding of text files | Yes |
 | sqlite-vec (SRC-07) | 0.1.9 | MIT OR Apache-2.0 | Stores and searches vectors, linked into the app | Yes |
 | getrandom, landlock, enumflags2, libc, seccompiler (AI-02) | 0.4.4, 0.4.8, 0.7.12, 0.2.192, 0.5.0 | MIT OR Apache-2.0; see each package | The access key and, on Linux, the lock-down of the model process | Yes |
+| crc32fast (ARC-04) | 1.5.0 | MIT OR Apache-2.0 | Checksums of the headers in RAR files | Yes |
 | base64 (ARC-03) | 0.23.1 | MIT OR Apache-2.0 | Bytes of unpacked files in the worker's JSON messages | Yes |
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |

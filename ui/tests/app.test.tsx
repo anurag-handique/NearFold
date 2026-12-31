@@ -594,6 +594,19 @@ test("what is inside a ZIP file is listed by folder, and nothing in it can be op
   await screen.findByRole("grid");
 });
 
+test("what is inside a RAR file is listed, and nothing can be taken out", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const [file] = core.files;
+  if (file) Object.assign(file, { name: "holiday.rar", extension: "rar", archive: true });
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}holiday.rar");
+  await user.click(await screen.findByRole("button", { name: "See what is inside" }));
+  await screen.findByText(/as a RAR\. Listed without extracting\./);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Extract/ })).toBeNull();
+  await expectAccessible();
+});
+
 test("a search is saved by name, run again with current results, renamed and deleted", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   const user = await open(core);

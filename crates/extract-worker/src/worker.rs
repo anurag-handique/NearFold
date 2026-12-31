@@ -137,7 +137,7 @@ fn serve(setup: &Setup, job: &Job) {
         Task::Read(Kind::Pdf) => read_pdf(setup, job, false, &mut out),
         Task::Read(Kind::Picture) => read_pdf(setup, job, true, &mut out),
         Task::Read(Kind::Media) => describe(setup, job, &mut out),
-        Task::Read(Kind::Zip) => list_zip(setup, job, &mut out),
+        Task::Read(kind @ (Kind::Zip | Kind::Rar)) => list_archive(setup, job, *kind, &mut out),
         &Task::Read(kind) => read_office(setup, job, kind, &mut out),
         &Task::Tables(kind) => read_tables(setup, job, kind, &mut out),
         Task::ZipDocuments => read_zip(setup, job, &mut out),
@@ -240,17 +240,25 @@ fn describe(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure>
     })
 }
 
-fn list_zip(setup: &Setup, job: &Job, out: &mut Out) -> Result<Summary, Failure> {
+fn list_archive(setup: &Setup, job: &Job, kind: Kind, out: &mut Out) -> Result<Summary, Failure> {
     let limits = convert::office_limits(&setup.limits);
     let cancelled = || job.cancel.load(Ordering::Relaxed);
-    let listing = office::list_zip(&job.file, &limits, &cancelled).map_err(convert::reason)?;
+    let listing = match kind {
+        Kind::Rar => office::list_rar(&job.file, &limits, &cancelled),
+        _ => office::list_zip(&job.file, &limits, &cancelled),
+    }
+    .map_err(convert::reason)?;
+    let truncated = listing.partial;
     for entry in listing.entries {
         if cancelled() {
             return Err(Failure::Cancelled);
         }
         out.push(Item::Entry(convert::entry(entry)));
     }
-    Ok(Summary::default())
+    Ok(Summary {
+        truncated,
+        ..Summary::default()
+    })
 }
 
 /// The most text in one row of a table. No program shows more, and a message must not grow without end.

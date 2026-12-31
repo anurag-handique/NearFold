@@ -226,3 +226,13 @@ Chosen while building, 1 January 2027, within D-18. Anurag said not to wait for 
 - **No wake word** (VOI-06), as D-18 says.
 - **Licence:** ISC is now allowed in `deny.toml`. It is as permissive as MIT.
 - **Not on Linux packages yet:** They come without AI and voice.
+
+## D-22 RAR files are listed, not unpacked (ARC-04)
+
+Chosen while building, 1 January 2027. Anurag said not to wait for him.
+
+- **Licence:** The source of UnRAR may be used in other programs, but not to recreate RAR's compression. That extra rule makes it not open source, and every ready package for Rust that wraps it carries the rule along. Nearfold is free and open source, so it is not used.
+- **Chosen:** A small reader of our own for the headers only, in `crates/extract-office/src/rar.rs`. RARLAB publishes how they are built. It covers RAR 1.5 to 7 and holds no unpacking at all, so there is nothing to attack in it either.
+- **What that means:** Names, sizes and dates can be seen. Files in a RAR cannot be searched or taken out; the person's own program does that. If the names are encrypted, Nearfold says so.
+- **Checked against:** The list that another open source program (rarfile 4.5) gives for its own 60 test files. All names, sizes, folders, links and passwords agreed; dates in old files can be one second off, because they are stored in steps of two.
+- **Cost:** `crc32fast` for the checksums, which the ZIP package used already.

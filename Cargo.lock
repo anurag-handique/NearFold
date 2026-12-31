@@ -2664,6 +2664,7 @@ name = "nearfold-extract-office"
 version = "0.1.0"
 dependencies = [
  "chardetng",
+ "crc32fast",
  "encoding_rs",
  "flate2",
  "quick-xml 0.43.0",

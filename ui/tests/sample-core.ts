@@ -493,7 +493,7 @@ export class SampleCore extends SampleVoice implements Core {
         openable: extension !== "exe",
         copies: 0,
         text: null,
-        archive: extension === "zip",
+        archive: extension === "zip" || extension === "rar",
         tables: extension === "xlsx" || extension === "docx",
         groups: [],
         bookmarked: false,

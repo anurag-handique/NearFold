@@ -43,6 +43,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - See how documents, names, dates, tags and collections are connected, each connection with the line it comes from.
 - Keep encrypted copies of files in a vault that opens with a password or a recovery key, and lock Nearfold's window. The
   encryption has had no outside review yet. The lock screen encrypts nothing.
+- See what is inside a RAR file. It is only listed: nothing in it can be searched or taken out.
 - Talk to Nearfold in English or Hindi, by holding Ctrl+Space. The words become text on your computer, the sound is not
   kept, and speech models are downloaded only when you agree. Not tried with a real microphone yet.
 - Find projects among your code, with their settings files, and search functions, types and comments in Rust, TypeScript,

@@ -19,7 +19,7 @@ pub fn office_kind(kind: Kind) -> Option<office::Kind> {
         Kind::Word => office::Kind::Word,
         Kind::Excel => office::Kind::Excel,
         Kind::PowerPoint => office::Kind::PowerPoint,
-        Kind::Pdf | Kind::Picture | Kind::Media | Kind::Zip => return None,
+        Kind::Pdf | Kind::Picture | Kind::Media | Kind::Zip | Kind::Rar => return None,
     })
 }
 
@@ -165,6 +165,7 @@ pub fn entry(entry: office::ZipEntry) -> ZipEntry {
             minute: time.minute,
             second: time.second,
         }),
+        utc: entry.utc,
         folder: entry.folder,
         encrypted: entry.encrypted,
         nested: entry.nested,

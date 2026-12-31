@@ -34,6 +34,7 @@ fn items() -> Vec<Item> {
         size: u64::MAX,
         packed: 1,
         modified: None,
+        utc: true,
         folder: false,
         encrypted: false,
         nested: false,

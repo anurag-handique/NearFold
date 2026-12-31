@@ -254,15 +254,16 @@ impl Engine {
     pub fn list_archive(&self, id: i64, folder: &str, cursor: Option<&str>) -> Result<ArchivePage> {
         // Taken first, so that asking twice at once reads the archive only once.
         let mut last = lock(&self.archive);
-        let (peek, reader) = self.with(|index| {
+        let (peek, reader, name) = self.with(|index| {
+            let name = index.get_file(id)?.file.name;
             let reader = index
                 .documents()
-                .filter(|_| index.get_file(id).is_ok_and(|file| file.archive))
+                .filter(|reader| reader.lists(&name))
                 .ok_or_else(|| Error::invalid("What is inside this file cannot be listed."))?;
-            Ok((index.peek(id)?, Arc::clone(reader)))
+            Ok((index.peek(id)?, Arc::clone(reader), name))
         })?;
         // The index is free while the archive is read.
-        archive::list(&mut last, &*reader, &peek, id, folder, cursor)
+        archive::list(&mut last, &*reader, &peek, (id, &name), folder, cursor)
     }
 
     /// Places in documents that are close in meaning to what was typed, the closest first.

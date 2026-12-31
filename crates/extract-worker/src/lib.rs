@@ -23,5 +23,5 @@ mod extractor;
 #[doc(hidden)]
 pub mod platform;
 
-pub use extractor::{Extractor, kind_of};
+pub use extractor::{Extractor, archive_kind, kind_of};
 pub use nearfold_protocol as protocol;

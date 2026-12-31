@@ -14,7 +14,7 @@ const NOTES: Record<NonNullable<ArchiveRow["note"]>, string> = {
   unsafe_name: "Unsafe name",
 };
 
-/** What is inside a ZIP file, one folder at a time. Nothing is unpacked, so nothing here can be opened. */
+/** What is inside a ZIP or RAR file, one folder at a time. Nothing is unpacked, so nothing here can be opened. */
 export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
   const { store, showDialog } = useApp();
   const formats = useFormats();
@@ -24,6 +24,9 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const place = folder.join("/");
+  // These are only listed: the licence of UnRAR does not suit this app (D-22).
+  const listOnly = file.extension === "rar";
+  const type = listOnly ? "RAR" : "ZIP";
 
   // Opening a folder replaces the button that was pressed.
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each folder starts here
@@ -70,11 +73,11 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
           </h1>
           {page && !refused && (
             <p className="muted">
-              {`${formatCount(page.files, "file")}, ${formatSize(page.size)} unpacked, ${formatSize(file.size)} as a ZIP. Listed without extracting.`}
+              {`${formatCount(page.files, "file")}, ${formatSize(page.size)} unpacked, ${formatSize(file.size)} as a ${type}. Listed without extracting.`}
             </p>
           )}
         </div>
-        {page && !refused && page.files > 0 && (
+        {page && !refused && page.files > 0 && !listOnly && (
           <Button look="main" className="archive-extract" onClick={() => void extract()}>
             {chosen.size > 0 ? `Extract ${formatCount(chosen.size, "item")}…` : "Extract all…"}
           </Button>
@@ -89,7 +92,7 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
       ) : (
         <>
           {folder.length > 0 && (
-            <nav className="crumbs" aria-label="Place in the ZIP file">
+            <nav className="crumbs" aria-label={`Place in the ${type} file`}>
               {[file.name, ...folder].map((name, depth) => (
                 // The same name can come twice, at another depth.
                 // oxlint-disable-next-line react/no-array-index-key
@@ -107,12 +110,12 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
             </nav>
           )}
           {page.items.length === 0 ? (
-            <Message icon={ArchiveIcon} title="Nothing in here" text="This folder of the ZIP file is empty." />
+            <Message icon={ArchiveIcon} title="Nothing in here" text={`This folder of the ${type} file is empty.`} />
           ) : (
             <Items
               page={page}
               formats={formats}
-              chosen={chosen}
+              chosen={listOnly ? null : chosen}
               pathOf={(name) => [...folder, name].join("/")}
               onChoose={choose}
               onFolder={(name) => setFolder([...folder, name])}
@@ -126,8 +129,8 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
           {(page.nested || !page.complete) && (
             <p className="small muted with-icon">
               <TriangleAlert className="icon" aria-hidden />
-              {page.complete ? "" : "The list is not complete. "}
-              {page.nested && "This ZIP file holds other archives. Nested archives are not opened."}
+              {page.complete ? "" : listOnly ? "This is one part of a larger archive, and only this part is listed. " : "The list is not complete. "}
+              {page.nested && `This ${type} file holds other archives. Nested archives are not opened.`}
             </p>
           )}
         </>
@@ -139,7 +142,8 @@ export function Archive({ file, onClose }: { file: FileRow; onClose(): void }) {
 type ItemsProps = {
   page: ArchivePage;
   formats: Formats;
-  chosen: ReadonlySet<string>;
+  /** None when nothing can be taken out. */
+  chosen: ReadonlySet<string> | null;
   pathOf(name: string): string;
   onChoose(path: string): void;
   onFolder(name: string): void;
@@ -147,12 +151,14 @@ type ItemsProps = {
 
 function Items({ page, formats, chosen, pathOf, onChoose, onFolder }: ItemsProps) {
   return (
-    <table className="list list-archive">
+    <table className={`list list-archive${chosen ? "" : " list-only"}`}>
       <thead>
         <tr>
-          <th scope="col">
-            <span className="hidden">Chosen</span>
-          </th>
+          {chosen && (
+            <th scope="col">
+              <span className="hidden">Chosen</span>
+            </th>
+          )}
           <th scope="col">Name</th>
           <th scope="col">
             <span className="hidden">Note</span>
@@ -167,17 +173,19 @@ function Items({ page, formats, chosen, pathOf, onChoose, onFolder }: ItemsProps
       </thead>
       <tbody>
         {page.items.map((item, index) => (
-          // A ZIP file can hold two items with the same name.
+          // An archive can hold two items with the same name.
           // oxlint-disable-next-line react/no-array-index-key
           <tr key={index}>
-            <td>
-              <input
-                type="checkbox"
-                aria-label={`Extract ${item.name}`}
-                checked={chosen.has(pathOf(item.name))}
-                onChange={() => onChoose(pathOf(item.name))}
-              />
-            </td>
+            {chosen && (
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={`Extract ${item.name}`}
+                  checked={chosen.has(pathOf(item.name))}
+                  onChange={() => onChoose(pathOf(item.name))}
+                />
+              </td>
+            )}
             <td>
               {item.folder ? (
                 <button type="button" className="cell-name" title={item.name} onClick={() => onFolder(item.name)}>

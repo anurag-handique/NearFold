@@ -78,10 +78,15 @@ pub trait DocumentReader: Send + Sync {
     fn lists(&self, _name: &str) -> bool {
         false
     }
+    /// Whether they can be unpacked as well.
+    fn unpacks(&self, name: &str) -> bool {
+        self.lists(name)
+    }
     /// Hands over what an archive says is inside it and unpacks nothing. Answers as `read` does. Can be
     /// asked while a document is read.
     fn list(
         &self,
+        _name: &str,
         _file: &File,
         _cancel: &AtomicBool,
         _sink: &mut dyn FnMut(ArchiveItem),
