@@ -9,7 +9,7 @@ ordinary PC, or where a known test is missing. Automated tests are not enough to
 
 Each merge into `main` adds its lines here. What a feature must do is in [FEATURES.md](../FEATURES.md).
 
-Testing with an AI agent? Start with [the hand-over](00-antigravity-handover.md).
+Testing with an AI agent? Start with [the hand-over](00-antigravity-handover.md). Its results go in one file, not in these.
 
 ## Get the app on Windows
 

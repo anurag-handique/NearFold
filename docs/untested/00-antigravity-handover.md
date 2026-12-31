@@ -3,6 +3,8 @@
 Status, 31 December 2026. This file says how to test Nearfold and in which order. The tests themselves are in the
 other files in this folder. Together they are everything known to be untested by hand.
 
+**Your job is testing only.** Claude does all code changes. You find faults, prove them and write them down.
+
 ## Rules. Follow all of them.
 
 1. **Use only made-up files and copies, in `C:\Nearfold-test`.** Never add, scan, organise or extract into a real
@@ -10,13 +12,16 @@ other files in this folder. Together they are everything known to be untested by
    file name or content may be on it.
 2. **Do not use Organise outside `C:\Nearfold-test`.** In `main` it makes a folder inside a folder of the same name,
    again on every run. The fix is not merged yet (see "Not merged yet" below).
-3. **The app may already hold an index of real files.** Before the first start, ask the owner to close Nearfold and
-   rename `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. Do not open, delete or rename it yourself.
+3. **The app may already hold an index of real files.** Before the first start, check whether the folder
+   `%LOCALAPPDATA%\io.github.anurag-handique.nearfold` exists. If it does, ask the owner to close Nearfold and rename
+   it. Do not open, delete or rename it yourself. If it does not exist, go on.
 4. **Download no AI model, tool or program without the owner's yes.** Say its name, size, licence and site first.
    Model files already on this PC are in `C:\Personal Projects\Nearfold-models`.
 5. **Ask before** anything that needs administrator rights, changes a Windows setting, installs or uninstalls, or
    cuts the network. Do not restart, sleep or shut down the PC.
-6. **Test, do not repair.** Report a fault and go on. Change no code unless the owner asks.
+6. **Change no code, ever.** Not in `src-tauri/`, `crates/`, `ui/`, `scripts/`, tests or settings files, not even a
+   one-line fix or to make a build or test pass. If something stops you, record it as a fault and go on. The only file
+   you write in the project is `docs/untested/antigravity-test.md`.
 7. **Do not merge into `main`, rebase it or force-push it.** Ask the owner before any push.
 8. **No AI attribution** in commits or pull requests: no co-author line and no "generated with" line. Commit as the
    owner, with their GitHub no-reply address.
@@ -39,14 +44,29 @@ scanned), photos with text, some in Hindi, music and video, ZIP files (with a pa
 Windows does not allow), copies of the same file, two or three drafts of one document, and names, dates and amounts
 in the text.
 
-## How to record a result
+## How to test properly
 
-- In the test's own file, tick `[x]` only if it passed. Under "What happened" write the date, PC, commit and
-  **passed**, **failed** or **not tried**.
-- For a failure add: the steps, what you expected, what happened, and the name of the screenshot.
-- Keep screenshots and logs in `C:\Nearfold-test-results`, outside the project. The repository is public: put no
-  screenshot, user name or personal path into it.
-- At the end write a short summary: passed, failed, not tried, and the worst faults first.
+- Each line with a box in these files is at least one test case. Split it when it holds several things.
+- Try the normal case, then the awkward ones: empty, very large, damaged, Hindi and other special letters, long names,
+  cancel part way, close and reopen the app, and the keyboard only.
+- Check the real result, not only the screen: open the made file, look in the folder, and compare the files before and
+  after. A button that shows no error has not passed.
+- Do each failed test a second time and say whether it fails every time.
+- Watch for crashes, freezes, slowness and confusing or wrong messages, also outside the test you are on.
+
+## Write the results in `docs/untested/antigravity-test.md`
+
+Create that file and fill it in as you go, so nothing is lost if you stop. Leave the other files as they are.
+
+1. **Summary:** date, PC, Windows version, commit, and the number passed, failed and not run.
+2. **Test cases:** every one, also those you did not run. For each: a number, the test file it comes from, the steps,
+   the expected outcome, the actual outcome, **pass**, **fail** or **not run**, why, and the screenshot names.
+3. **Bugs:** worst first. For each: a number, the test case, how serious it is, the exact steps, expected, actual, how
+   often it happens, the test file used, and any error text. Write enough for Claude to repeat it without asking.
+4. **Still needs a person:** what is left and what they have to do.
+
+Keep screenshots and logs in `C:\Nearfold-test-results`, outside the project. The repository is public: put no
+screenshot, user name or personal path into it.
 
 ## Order
 
