@@ -1,5 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
-
 /** The start of one table. Everything in it is plain text from the document. */
 export type TableView = {
   /** Counted from 1 in the file. */
@@ -28,9 +26,4 @@ export type DocumentsCore = {
   listTables(fileId: number): Promise<TableList>;
   /** Rust opens the system's dialog. Null means cancelled. `guarded` cells would have run as a formula and got a mark. */
   exportTable(fileId: number, number: number): Promise<{ guarded: number } | null>;
-};
-
-export const documentsCore: DocumentsCore = {
-  listTables: (fileId) => invoke("list_tables", { fileId }),
-  exportTable: (fileId, number) => invoke("export_table", { fileId, number }),
 };

@@ -142,8 +142,7 @@ CREATE TABLE passages (
     number      INTEGER,                    -- counted from 1
     label       TEXT,                       -- name of the sheet, or the heading above
     confidence  REAL,                       -- 0 to 100, only for text recognised from a picture
-    text        TEXT    NOT NULL,
-    inside      TEXT                        -- the full name of the document inside the ZIP. NULL for any other file
+    text        TEXT    NOT NULL
 );
 CREATE INDEX passages_file ON passages(file_id);
 
@@ -253,6 +252,9 @@ CREATE TABLE private_folders (
     id    INTEGER PRIMARY KEY,
     path  TEXT    NOT NULL UNIQUE           -- the full path
 );
+
+-- Version 11: text of the documents inside ZIP files.
+ALTER TABLE passages ADD COLUMN inside TEXT;    -- the full name of the document inside the ZIP. NULL for any other file
 
 -- Skip rules hold inside ZIP files too, so another rule means that they are read again after the next scan.
 CREATE TRIGGER exclusions_ai AFTER INSERT ON exclusions BEGIN

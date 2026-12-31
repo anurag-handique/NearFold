@@ -52,7 +52,7 @@ import type {
   TextPage,
   TextSummary,
 } from "./types";
-import { documentsCore, type DocumentsCore } from "./documents";
+import type { DocumentsCore } from "./documents";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
 export type Core = DocumentsCore & {
@@ -258,7 +258,8 @@ export const tauriCore: Core = {
   listPrivateFolders: () => invoke("list_private_folders"),
   addPrivateFolder: () => invoke("add_private_folder"),
   removePrivateFolder: (folderId) => invoke("remove_private_folder", { folderId }),
-  ...documentsCore,
+  listTables: (fileId) => invoke("list_tables", { fileId }),
+  exportTable: (fileId, number) => invoke("export_table", { fileId, number }),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */
