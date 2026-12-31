@@ -103,11 +103,11 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 
 ## Stage 3: Local AI
 
-- [ ] **SRC-07 Semantic search** (should, AI). Can be off; ordinary search is unaffected. Needs SRC-05, AI-01. A separate part that stores and searches vectors is in review. Not connected to the app, and no search model is chosen.
-- [ ] **DOC-09 Structured fields: dates, amounts, organisations** (should, AI). Each value links to its source text. Needs SRC-05, AI-01. A separate part that finds them with fixed rules is in review. Not connected to the app.
+- [ ] **SRC-07 Semantic search** (should, AI). Can be off; ordinary search is unaffected. Needs SRC-05, AI-01. A separate part that stores and searches vectors is built (`crates/vector-search`). Not connected to the app, and no search model is chosen.
+- [ ] **DOC-09 Structured fields: dates, amounts, organisations** (should, AI). Each value links to its source text. Needs SRC-05, AI-01. A separate part that finds them with fixed rules is built (`crates/fields`). Not connected to the app.
 - [x] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
 - [ ] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02. The part that keeps, checks and removes model files is built (`crates/model-store`). Not connected to the app, and it has no screen.
-- [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. The process is in review. Not connected to the app.
+- [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. The process is built (`crates/model-runner`). Not connected to the app.
 - [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. The check of an answer against its passages is built (`crates/answer-check`). Not connected to the app.
 - [ ] **AI-04 Assistant screen with folder scope** (must, UI). A citation opens the source. Needs AI-03.
 - [ ] **AI-05 Summaries and key points** (should, AI). Works on a file and a folder, with sources. Needs AI-03.

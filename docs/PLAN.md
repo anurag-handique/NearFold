@@ -7,9 +7,9 @@ Status, 31 December 2026:
 - **Stage 2** is built. Text inside documents is read, searched and shown, and what is inside a ZIP file can be
   listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
   (DOC-05). Documents inside ZIP files are not read yet.
-- **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). The model store, the
-  test questions and the check of answers are built as separate parts, and nothing in the app uses them: there is
-  no assistant yet.
+- **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). The model store,
+  the locked-down process for the model, the search by meaning, the finder of dates and amounts, the test questions
+  and the check of answers are built as separate parts, and nothing in the app uses them: there is no assistant yet.
 - **Stage 4** is partly built: saved searches, tags, collections, notes, bookmarks, own shortcuts, similar
   documents, empty folders and old files, and the details of music and videos (DOC-10). The organiser is built
   and switched off until the owner has reviewed it.
@@ -101,7 +101,7 @@ filepilot/
     extract-worker/           the separate process that reads documents
     extract-office/ extract-pdf/ media-info/   its readers
     hardware/                 what this PC has
-    model-store/ answer-check/ code-map/       built, not used by the app yet
+    model-store/ model-runner/ vector-search/ answer-check/ fields/ code-map/     built, not used by the app yet
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
   ui/src/                     app shell, features/{overview,files,collections,storage,activity,organise,privacy,settings}
@@ -190,7 +190,7 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Product name | settled 30 December 2026 | Nearfold (was FilePilot; that name belongs to another app) |
 | Minimum Windows | settled 30 December 2026 | Windows 11 supported; Windows 10 best effort until tested (D-03) |
 | Linux targets and testing | settled 30 December 2026 | CI plus one Ubuntu LTS virtual machine; DEB and AppImage first, RPM later (D-04) |
-| Vector search | settled 31 December 2026 | sqlite-vec with exact search, next to FTS5 (D-05). Windows build, speed and memory still to be measured |
+| Vector search | settled 31 December 2026 | sqlite-vec with exact search, next to FTS5 (D-05). Built and measured on a Windows server; an ordinary PC is still to be measured |
 | PDF and OCR | settled 30 December 2026 | pdf_oxide for text, hayro for page images, Tesseract for OCR (D-06, D-07). Speed and memory for scanned pages on Windows are in D-07; PDF text is still to be measured there |
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
 | Background monitoring | on or off by default | Off |
