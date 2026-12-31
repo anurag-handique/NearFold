@@ -78,8 +78,8 @@ for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 PRV-04 is measured on both systems, with the limits listed in [NETWORK.md](NETWORK.md). REL-01: a test build was
 installed, run and removed on the owner's PC, see [RELEASE.md](RELEASE.md). REL-02: on Ubuntu 24.04 in a cloud container the DEB installed, opened without any network
 and was removed again, leaving the index, and the AppImage opened in extract-and-run mode. Not tried: a real
-desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The licence list
-of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
+desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The AppImage was
+built again on 1 January 2027 with the licences of all its libraries, and opened there.
 
 ## Stage 2: Documents and content search
 

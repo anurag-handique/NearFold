@@ -287,6 +287,7 @@ Chosen while building, 1 January 2027.
 
 - **How:** `scripts/appimage.mjs` looks at every program and library in the finished AppImage, asks the system it was built on which package each came from, and puts the licence texts, versions and source packages of all of them inside, as `LINUX-LIBRARIES.txt`. It stops when a file belongs to no known package, so none can be left out unseen.
 - **Source code:** The text says where the makers of the system keep the source of exactly these versions, and that a library may be exchanged, as the LGPL asks. This is our reading of the licences, not advice from a lawyer.
+- **Tried:** Built on Ubuntu 24.04, the AppImage names 114 packages for 181 programs and libraries, and opens after it was packed again. The text is 1.7 MB.
 - **In the app:** Settings, About shows the whole text. Models are listed too, although they are not inside.
 
 ## D-28 Updates and signing (REL-03)
