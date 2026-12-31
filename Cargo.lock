@@ -2416,6 +2416,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-knowledge"
+version = "0.1.0"
+dependencies = [
+ "nearfold-fields",
+]
+
+[[package]]
 name = "nearfold-media-info"
 version = "0.1.0"
 dependencies = [
@@ -2477,6 +2484,10 @@ dependencies = [
  "sqlite-vec",
  "tempfile",
 ]
+
+[[package]]
+name = "nearfold-versions"
+version = "0.1.0"
 
 [[package]]
 name = "new_debug_unreachable"
