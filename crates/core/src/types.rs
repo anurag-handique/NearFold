@@ -1,6 +1,7 @@
 //! The shapes sent to the interface. Kept in step with docs/CONTRACTS.md and ui/src/bridge.
 
 use crate::policy::ExclusionKind;
+use nearfold_storage_insights::Category;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -116,6 +117,34 @@ pub struct ScanJob {
     pub current_folder: Option<String>,
     /// Why it is paused, when the person did not do that.
     pub held: Option<Hold>,
+    /// It started by itself, because it was time.
+    pub automatic: bool,
+}
+
+/// Why a scheduled scan waits although it is time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HeldScan {
+    Paused,
+    Settling,
+    Battery,
+    PersonActive,
+    IdleUnknown,
+    RetryLater,
+}
+
+/// Scans at set times.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutomaticStatus {
+    pub paused: bool,
+    /// `None` while paused means until the person ends it.
+    pub paused_until_ms: Option<i64>,
+    pub scheduled: bool,
+    /// A scan of the schedule runs or waits for another job.
+    pub running: bool,
+    pub next_ms: Option<i64>,
+    pub held: Option<HeldScan>,
 }
 
 /// What makes background work wait by itself.
@@ -791,4 +820,138 @@ pub struct FoundText {
     /// The heading of the document, or else the name of the file.
     pub title: String,
     pub text: String,
+}
+
+/// The storage history. Every number was measured at the end of a scan.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageHistory {
+    /// Oldest first. A month without a scan is not listed.
+    pub months: Vec<StorageMonth>,
+    /// Folders that were measured at least twice.
+    pub folders: Vec<FolderGrowth>,
+}
+
+/// The last measurement of each folder in one calendar month (UTC).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageMonth {
+    pub year: i64,
+    /// From 1.
+    pub month: u32,
+    pub files: i64,
+    pub bytes: i64,
+    /// False when a folder that is known was not scanned in this month, so the total leaves it out.
+    pub complete: bool,
+}
+
+/// How one folder changed over about the last 30 days, or since it was first measured.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderGrowth {
+    pub display_path: String,
+    pub from_ms: i64,
+    pub to_ms: i64,
+    pub files: i64,
+    pub bytes: i64,
+    /// The kind of file that changed the most, and by how much.
+    pub most: Option<(Category, i64)>,
+}
+
+/// One line of what a suggestion is about.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestionEntry {
+    /// A folder's number for an archive candidate, otherwise a file's.
+    pub id: i64,
+    pub name: String,
+    pub display_folder: String,
+    pub files: i64,
+    pub bytes: i64,
+    pub modified_ms: Option<i64>,
+}
+
+/// What the person ticked for "Export my data".
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExportChoices {
+    pub files: bool,
+    pub text: bool,
+    pub activity: bool,
+    pub marks: bool,
+    pub settings: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReportFormat {
+    Word,
+    Markdown,
+}
+
+impl ReportFormat {
+    pub fn extension(self) -> &'static str {
+        nearfold_reports::Format::from(self).extension()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RecentKind {
+    /// From Nearfold.
+    Opened,
+    Added,
+    Changed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RecentPeriod {
+    Today,
+    Yesterday,
+    PastWeek,
+    Earlier,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentFile {
+    pub file: FileRow,
+    pub kind: RecentKind,
+    pub at_ms: i64,
+}
+
+/// More files of one folder than are listed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentMore {
+    pub display_folder: String,
+    pub files: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentGroup {
+    pub period: RecentPeriod,
+    pub files: Vec<RecentFile>,
+    pub more: Vec<RecentMore>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentFiles {
+    pub groups: Vec<RecentGroup>,
+    /// Opened at least twice from Nearfold.
+    pub often: Vec<RecentFile>,
+    pub remembers_opened: bool,
+    /// Only the newest files were looked at, so the numbers can be too low.
+    pub cut: bool,
+}
+
+/// A folder that recent files leaves out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrivateFolder {
+    pub id: i64,
+    pub display_path: String,
 }

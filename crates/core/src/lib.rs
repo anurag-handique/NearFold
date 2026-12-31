@@ -6,11 +6,12 @@
 //! document itself, nor the list of what is in a ZIP file: a [`DocumentReader`] given by the app does, and
 //! this crate stores the text it finds. It never changes what is in a file. `organise` moves files to other
 //! folders, after the person approved each move; nothing else changes where files are. The only files it
-//! writes are its own index, journal and log, in the data folder it is given, and a file with settings where
-//! the person asks for one. When the person asks to
+//! writes are its own index, journal, storage history and log, in the data folder it is given, and a file with
+//! settings, exported data or a report where the person asks for one. When the person asks to
 //! open a file, it checks the file and hands it to the system, which starts the usual app.
 
 mod archive;
+mod automatic;
 mod compare;
 mod content;
 mod copies;
@@ -18,8 +19,10 @@ mod db;
 mod empty;
 mod engine;
 mod error;
+mod export;
 mod groups;
 mod index;
+mod insights;
 mod jobs;
 mod log;
 mod meaning;
@@ -29,6 +32,7 @@ mod organise;
 mod platform;
 mod policy;
 mod rebuild;
+mod recent;
 mod saved;
 mod scanner;
 mod search;
@@ -39,13 +43,20 @@ mod texts;
 mod transfer;
 mod types;
 
+pub use automatic::{Clock, IdleTime};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
 pub use index::Index;
 pub use meaning::{MeaningModel, TOO_LONG};
+pub use nearfold_schedule::Time;
+pub use nearfold_storage_insights::{
+    Category,
+    cleanup::{Kind as SuggestionKind, Suggestion},
+    map::{Level as SpaceLevel, SpaceMap},
+};
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
-pub use platform::surroundings;
+pub use platform::{idle_seconds, surroundings};
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};

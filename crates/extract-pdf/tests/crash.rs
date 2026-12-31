@@ -103,6 +103,7 @@ fn deeper(level: u64) -> u64 {
 }
 
 fn run_tests() {
+    report_names_are_read();
     let folder = tempfile::tempdir().unwrap();
     let reports = Reports::watch(folder.path());
     let worker = install(folder.path());
@@ -237,6 +238,9 @@ impl Reports {
         for file in self.new_files() {
             for program in ["nearfold-extract-pdf", "nearfold-test-ocr"] {
                 assert!(!names(&file, program), "{} was made", file.display());
+                // Also when the report itself cannot be read.
+                let folder = file.to_string_lossy().to_lowercase();
+                assert!(!folder.contains(&program[..SHORTENED]), "{folder} was made");
             }
             for who in ["worker", "tesseract"] {
                 assert!(!holds(&file, &mark(who)), "{} holds text", file.display());
@@ -266,8 +270,44 @@ fn files(folder: &Path, into: &mut Vec<PathBuf>) {
     }
 }
 
+/// Windows shortens a program's name to this many letters in the name of a report's folder.
+const SHORTENED: usize = 16;
+
+/// Whether a file is about this program. A dump has the whole name; a report has it only inside.
 fn names(path: &Path, program: &str) -> bool {
     path.to_string_lossy().to_lowercase().contains(program)
+        || reported_program(path).is_some_and(|name| name.contains(program))
+}
+
+/// The program that a `Report.wer` is about. The file is UTF-16 with a mark at its start.
+fn reported_program(path: &Path) -> Option<String> {
+    if path.extension()? != "wer" {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    let wide: Vec<u16> = bytes
+        .as_chunks()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .collect();
+    String::from_utf16_lossy(&wide)
+        .lines()
+        .find_map(|line| line.strip_prefix("Sig[0].Value="))
+        .map(str::to_lowercase)
+}
+
+/// Runs everywhere, because a mistake here would hide a report on Windows.
+fn report_names_are_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("Report.wer");
+    let report = "\u{feff}Version=1\r\nSig[0].Name=Application Name\r\n\
+        Sig[0].Value=Nearfold-Control-Abort.exe\r\nAppPath=C:\\nearfold-extract-pdf\\a.exe\r\n";
+    let bytes: Vec<u8> = report.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    fs::write(&path, bytes).unwrap();
+    assert!(names(&path, "nearfold-control-abort"));
+    assert!(!names(&path, "nearfold-control-address"));
+    assert!(!names(&path, "nearfold-extract-pdf"));
 }
 
 /// Whether a file holds the mark, as UTF-8 or as Windows' own UTF-16.

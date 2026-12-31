@@ -1,0 +1,18 @@
+[package]
+name = "nearfold-storage-insights"
+description = "Treemap, storage history and cleanup suggestions from the index. It only reads and suggests: it opens, moves and deletes no file. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "nearfold-recent"
+description = "Chooses, groups and sorts recent files from what the index already holds. Opens nothing. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+
+[lints]
+workspace = true

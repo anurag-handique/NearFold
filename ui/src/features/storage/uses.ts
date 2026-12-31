@@ -1,8 +1,19 @@
-import type { StorageSummary } from "../../bridge/types";
+import type { Category, StorageSummary } from "../../bridge/types";
 import { FILE_TYPES, fileTypeId } from "../../shared/file-types";
 import { lastPart, lastTwoParts } from "../../shared/paths";
 
 export type Use = { key: string; label: string; title?: string | undefined; note?: string | undefined; bytes: number; files: number };
+
+/** The kinds that the core tells apart, in its map and its history. */
+export const CATEGORIES: Record<Category, string> = {
+  videos: "Videos",
+  images: "Images",
+  audio: "Audio",
+  documents: "Documents",
+  archives: "Archives",
+  code: "Code and configuration",
+  other: "Other",
+};
 
 const FOLDERS_SHOWN = 8;
 

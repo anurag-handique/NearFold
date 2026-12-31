@@ -48,6 +48,7 @@ struct Saved {
     /// Group, marked file and when it was added.
     links: (Vec<(i64, i64, i64)>, bool),
     notes: (Vec<Note>, bool),
+    private: (Vec<String>, bool),
 }
 
 /// The old index stays in place until the new one is complete.
@@ -137,6 +138,9 @@ fn read(path: &Path) -> Result<Saved> {
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
         }),
+        private: since(10, version, || {
+            rows(&old, "SELECT path FROM private_folders", |row| row.get(0))
+        }),
     })
 }
 
@@ -208,6 +212,16 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
     for (key, value) in &saved.settings.0 {
         settings::restore(&transaction, key, value)?;
     }
+    for path in &saved.private.0 {
+        transaction.execute(
+            "INSERT OR IGNORE INTO private_folders (path) VALUES (?1)",
+            [path],
+        )?;
+    }
+    if !saved.private.1 {
+        // Some may be missing, so nothing more is noted until the person switches it on again.
+        settings::set(&transaction, settings::REMEMBER_OPENED, "off")?;
+    }
     for (name, search, in_folder, root) in &saved.searches.0 {
         // The folder's number is the same as before, if the folder was kept.
         transaction.execute(
@@ -258,7 +272,7 @@ fn write(path: &Path, saved: &Saved) -> Result<RebuildResult> {
         folders: folders as i64,
         folders_kept: saved.folders.1,
         rules_kept,
-        settings_kept: saved.settings.1,
+        settings_kept: saved.settings.1 && saved.private.1,
         library_kept: saved.searches.1
             && saved.groups.1
             && saved.marked.1

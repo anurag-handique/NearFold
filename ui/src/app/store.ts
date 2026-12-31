@@ -48,6 +48,8 @@ const EMPTY: State = {
 };
 
 const POLL_MS = 500;
+/** With a schedule, scans can start without the interface. */
+const POLL_IDLE_MS = 5000;
 /** Counting files is dearer than reading progress, so it happens on every fourth poll. */
 const POLLS_PER_COUNT = 4;
 
@@ -67,7 +69,7 @@ export function openJobs(jobs: readonly ScanJob[]): ScanJob[] {
 
 /**
  * What the interface knows about folders, jobs and settings. While a job runs or waits it asks for
- * progress; the rest of the time it asks for nothing. The queue itself is in the core.
+ * progress. The rest of the time it asks for nothing, or now and then whether the schedule started a scan. The queue itself is in the core.
  */
 export class Store {
   readonly core: Core;
@@ -354,17 +356,21 @@ export class Store {
 
   #watch(): void {
     clearTimeout(this.#timer);
-    if (this.#state.jobs.some(isOpen)) this.#timer = setTimeout(() => void this.#poll(), POLL_MS);
+    const busy = this.#state.jobs.some(isOpen);
+    if (!busy && settingValue(this.#state.settings, "scan.schedule") === "off") return;
+    this.#timer = setTimeout(() => void this.#poll(), busy ? POLL_MS : POLL_IDLE_MS);
   }
 
   async #poll(): Promise<void> {
     const before = this.#state.jobs.filter(isOpen).length;
+    const newest = this.#state.jobs[0]?.id;
     try {
       const page = await this.core.listScanJobs();
       this.#putJobs(page.items);
       this.#polls += 1;
-      const ended = this.#state.jobs.filter(isOpen).length < before;
-      if (ended || this.#polls % POLLS_PER_COUNT === 0) await this.#readRoots();
+      const open = this.#state.jobs.filter(isOpen).length;
+      const news = open < before || this.#state.jobs[0]?.id !== newest;
+      if (news || (open > 0 && this.#polls % POLLS_PER_COUNT === 0)) await this.#readRoots();
     } catch (problem) {
       if (this.explain(problem).code === "INDEX_DAMAGED") return;
       // Busy for a moment: the next poll asks again.
@@ -395,6 +401,7 @@ export class Store {
     this.#set({ settings: { ...settings, [key]: value } });
     try {
       await this.core.setSetting(key, value);
+      if (key === "scan.schedule") this.#watch();
     } catch (problem) {
       this.#set({ settings: { ...this.#state.settings, [key]: before } });
       this.notify("error", `That setting was not saved. ${toAppError(problem).message}`);
@@ -404,11 +411,13 @@ export class Store {
   /** Takes over what a file with settings holds. */
   async applyImport(importId: number, allowWeaker: boolean): Promise<void> {
     this.#set({ settings: await this.core.applyImport(importId, allowWeaker), session: {} });
+    this.#watch();
     this.notify("info", "The settings were imported.");
   }
 
   async resetSettings(): Promise<void> {
     this.#set({ settings: await this.core.resetSettings(), session: {} });
+    this.#watch();
     this.notify("info", "All settings are back to how they were at first.");
   }
 

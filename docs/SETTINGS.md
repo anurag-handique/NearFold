@@ -69,6 +69,9 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 |---|---|---|---|---|
 | Folders | Add, remove, pause each one | None | 1b | stored in `scan_roots` |
 | Check for changes when the app opens | On, off | On | 1b | `scan.onOpen` |
+| Scan by itself | Off, every so many hours, every day or every week at a time | Off | 6 | `scan.schedule`: `off`, `hours:6`, `day:12:30`, `week:0:12:30` (0 is Monday) |
+| Only when I am away for | Any time, 5, 15, 30 or 60 minutes. Windows only | Any time | 6 | `scan.scheduleIdle` |
+| Also on battery | On, off | Off | 6 | `scan.scheduleBattery` |
 | Skip system, program and cache folders | On, off with a warning | On | 1b | `scan.skipSystem` |
 | Skip hidden files | On, off | On | 1b | `scan.skipHidden` |
 | Skipped names and file types | Editable list | Common temporary types | 1b | stored in `exclusions` |
@@ -112,6 +115,8 @@ could not be read and are more than at the last scan of that folder, a job that 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
 | Hide folder names in logs | On, off | On | 1b | `privacy.redactLogs` |
+| Remember files I open | On, off, with a clear button. Off also clears the list | On, decided in D-16 | 4 | `privacy.rememberOpened` |
+| Private folders | Add, remove. Recent files leaves them out; search does not | None | 4 | stored in `private_folders` |
 | Delete the index | Button with confirmation | | 1b | action |
 | Move the index to another drive | Button | | 6 | action |
 | Export settings, import settings | Buttons | | 2 | action |

@@ -2348,12 +2348,18 @@ dependencies = [
  "crossbeam-channel",
  "infer",
  "nearfold-corpus",
+ "nearfold-export",
+ "nearfold-recent",
+ "nearfold-reports",
+ "nearfold-schedule",
+ "nearfold-storage-insights",
  "nearfold-vector-search",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
  "windows-sys 0.101.0",
+ "zip",
 ]
 
 [[package]]
@@ -2361,6 +2367,17 @@ name = "nearfold-corpus"
 version = "0.1.0"
 dependencies = [
  "tempfile",
+]
+
+[[package]]
+name = "nearfold-export"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]
@@ -2476,11 +2493,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "nearfold-recent"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+]
+
+[[package]]
+name = "nearfold-reports"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "nearfold-export",
+ "quick-xml 0.43.0",
+ "rusqlite",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "nearfold-rules"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "nearfold-schedule"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "nearfold-storage-insights"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

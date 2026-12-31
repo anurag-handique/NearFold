@@ -90,6 +90,22 @@ fn main() {
             commands::ask_question,
             commands::get_question,
             commands::drop_question,
+            commands::get_space_map,
+            commands::get_storage_history,
+            commands::delete_storage_history,
+            commands::list_suggestions,
+            commands::list_suggestion_items,
+            commands::export_data,
+            commands::cancel_export,
+            commands::export_report,
+            commands::automatic::get_automatic_status,
+            commands::automatic::pause_automatic,
+            commands::automatic::resume_automatic,
+            commands::automatic::get_recent_files,
+            commands::automatic::forget_opened_files,
+            commands::automatic::list_private_folders,
+            commands::automatic::add_private_folder,
+            commands::automatic::remove_private_folder,
         ])
         .setup(|app| {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
@@ -119,6 +135,8 @@ fn main() {
                     meaning: ai.meaning(),
                     look: Some(Arc::new(nearfold_core::surroundings)),
                     only: trial_folder(MADE_UP_FILES),
+                    idle: Some(Arc::new(nearfold_core::idle_seconds)),
+                    ..Parts::default()
                 },
             )));
             app.manage(ai);
@@ -221,7 +239,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 71);
+        assert_eq!(permissions.len(), 87);
         assert!(capability.get("remote").is_none());
     }
 

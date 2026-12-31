@@ -43,7 +43,43 @@ export type ScanJob = {
   currentFolder: string | null;
   /** Why it is paused, when the person did not do that. Resuming it lets work go on until the cause is over. */
   held: "quietHours" | "fullScreen" | null;
+  /** The schedule started it. */
+  automatic: boolean;
 };
+
+/** Scans at set times. */
+export type AutomaticStatus = {
+  paused: boolean;
+  /** Null while paused means until the person ends it. */
+  pausedUntilMs: number | null;
+  scheduled: boolean;
+  running: boolean;
+  nextMs: number | null;
+  /** Why a scan waits although it is time. */
+  held: "paused" | "settling" | "battery" | "personActive" | "idleUnknown" | "retryLater" | null;
+};
+
+export type RecentFile = {
+  file: FileRow;
+  /** "opened" means from Nearfold. */
+  kind: "opened" | "added" | "changed";
+  atMs: number;
+};
+export type RecentGroup = {
+  period: "today" | "yesterday" | "pastWeek" | "earlier";
+  files: RecentFile[];
+  /** More files of one folder than are listed. */
+  more: { displayFolder: string; files: number }[];
+};
+export type RecentFiles = {
+  groups: RecentGroup[];
+  often: RecentFile[];
+  remembersOpened: boolean;
+  /** Only the newest files were looked at, so the numbers can be too low. */
+  cut: boolean;
+};
+/** A folder that recent files leaves out. */
+export type PrivateFolder = { id: number; displayPath: string };
 
 export type ScanError = { id: number; path: string; reason: string };
 
@@ -327,6 +363,74 @@ export type StorageSummary = {
   byDrive: { name: string; capacity: number | null; connected: boolean; files: number; bytes: number }[];
   byRoot: { rootId: number; bytes: number }[];
 };
+
+export type Category = "videos" | "images" | "audio" | "documents" | "archives" | "code" | "other";
+/** What the space map shows. "folder" has the ID of a folder in the index. */
+export type SpaceLevel =
+  | { kind: "types" }
+  | { kind: "folders" }
+  | { kind: "folder"; value: number }
+  | { kind: "type"; value: Category };
+/** One box, the largest first. */
+export type SpaceItem = {
+  target:
+    | { kind: "folder"; value: number }
+    | { kind: "type"; value: Category }
+    | { kind: "file"; value: number }
+    /** Everything too small for a box of its own. */
+    | { kind: "rest" };
+  label: string;
+  files: number;
+  bytes: number;
+  /** In files not changed for a year. */
+  oldBytes: number;
+  /** On a map of 220 by 100. Null when it takes no space. */
+  rect: { x: number; y: number; width: number; height: number } | null;
+};
+export type SpaceMap = { files: number; bytes: number; items: SpaceItem[] };
+
+/** Measured at the end of each scan. */
+export type StorageHistory = {
+  /** Oldest first, without the months in which nothing was scanned. `month` starts at 1. */
+  months: {
+    year: number;
+    month: number;
+    files: number;
+    bytes: number;
+    /** False when a folder was not scanned in that month, so the total leaves it out. */
+    complete: boolean;
+  }[];
+  /** Folders measured at least twice. `files` and `bytes` are the change between the two times. */
+  folders: {
+    displayPath: string;
+    fromMs: number;
+    toMs: number;
+    files: number;
+    bytes: number;
+    /** What changed the most, and by how much. */
+    most: [Category, number] | null;
+  }[];
+};
+
+export type SuggestionKind =
+  | { kind: "downloads" }
+  | { kind: "extraCopies" }
+  | { kind: "archive" }
+  | { kind: "backup"; folder: number };
+/** Something to look at. Never a claim that a file can go. */
+export type Suggestion = SuggestionKind & { title: string; reason: string; files: number; bytes: number };
+export type SuggestionEntry = {
+  /** A folder's for "archive", otherwise a file's. */
+  id: number;
+  name: string;
+  displayFolder: string;
+  files: number;
+  bytes: number;
+  modifiedMs: number | null;
+};
+
+export type ExportChoices = { files: boolean; text: boolean; activity: boolean; marks: boolean; settings: boolean };
+export type ReportFormat = "word" | "markdown";
 
 export type RebuildResult = {
   folders: number;

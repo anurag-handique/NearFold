@@ -1,4 +1,4 @@
-import { ArrowLeft, Bookmark, FolderOpen, Pencil, Plus, Star, StickyNote, Tag, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bookmark, FileDown, FolderOpen, Pencil, Plus, Star, StickyNote, Tag, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, useFormats } from "../../app/context";
 import type { Core } from "../../bridge/core";
@@ -114,6 +114,9 @@ function Group({ group, onClose }: { group: FileGroup; onClose(): void }) {
         </div>
         {own && (
           <div className="buttons">
+            <Button icon={FileDown} onClick={() => showDialog({ name: "exportReport", group })}>
+              Export report
+            </Button>
             <Button icon={Pencil} onClick={() => setDialog("rename")}>
               Rename
             </Button>

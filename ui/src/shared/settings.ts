@@ -6,6 +6,9 @@ const ON_OFF: Choices = [
   ["off", "Off"],
 ];
 
+/** Monday is 0 in `scan.schedule`. */
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
 /** Choices and defaults from docs/SETTINGS.md. */
 export const SETTINGS = {
   "general.startScreen": {
@@ -133,6 +136,19 @@ export const SETTINGS = {
   "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },
   "scan.skipHidden": { title: "Skip hidden files", fallback: "on", choices: ON_OFF },
+  "scan.schedule": { title: "Scan by itself", fallback: "off", choices: [["off", "Off"]] },
+  "scan.scheduleIdle": {
+    title: "Only when I am away for",
+    fallback: "off",
+    choices: [
+      ["off", "Any time"],
+      ["5", "5 minutes"],
+      ["15", "15 minutes"],
+      ["30", "30 minutes"],
+      ["60", "1 hour"],
+    ],
+  },
+  "scan.scheduleBattery": { title: "Also on battery", fallback: "off", choices: ON_OFF },
   "performance.mode": {
     title: "Performance mode",
     fallback: "balanced",
@@ -159,6 +175,7 @@ export const SETTINGS = {
   "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
+  "privacy.rememberOpened": { title: "Remember files I open", fallback: "on", choices: ON_OFF },
   "shortcuts.keys": { title: "Shortcuts", fallback: "none", choices: [["none", "The usual keys"]] },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },
@@ -175,11 +192,20 @@ export function isSupported(settings: Settings, key: SettingKey): boolean {
   return settings[key] !== undefined;
 }
 
+/** "hours:6", "day:09:00" or "week:0:09:00" in words. */
+function scheduleText(value: string): string {
+  const [kind, first = "", ...rest] = value.split(":");
+  if (kind === "hours") return first === "1" ? "Every hour" : `Every ${first} hours`;
+  if (kind === "day") return `Every day at ${[first, ...rest].join(":")}`;
+  return `Every ${WEEKDAYS[Number(first)] ?? "week"} at ${rest.join(":")}`;
+}
+
 /** The name and the chosen value of a setting, as the Settings screen shows them. */
 export function settingText(key: string, value: string): [title: string, value: string] {
   const setting = Object.entries(SETTINGS).find(([known]) => known === key)?.[1];
   const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
   if (key === "shortcuts.keys" && !label) return ["Shortcuts", value.replaceAll(" ", ", ").replaceAll(":", " ")];
   if (key === "performance.quietHours" && !label) return ["Quiet hours", value.replace("-", " to ")];
+  if (key === "scan.schedule" && !label) return ["Scan by itself", scheduleText(value)];
   return [setting?.title ?? key, label ?? value];
 }

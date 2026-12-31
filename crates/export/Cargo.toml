@@ -1,0 +1,21 @@
+[package]
+name = "nearfold-export"
+description = "Writes the person's own data from the index into a file they choose, and never replaces a file without their yes. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Without a named backend the zip package cannot compress; flate2 brings the same one as the readers use.
+flate2 = "1.2.0"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde_json = "1.0.157"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

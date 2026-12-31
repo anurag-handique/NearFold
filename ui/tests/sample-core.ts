@@ -4,6 +4,8 @@ import type {
   AppError,
   ArchivePage,
   ArchiveRow,
+  AutomaticStatus,
+  Category,
   Comparison,
   ContentHit,
   Change,
@@ -12,13 +14,17 @@ import type {
   DuplicateGroup,
   ErrorCode,
   Exclusion,
+  ExportChoices,
   FileDetails,
   FileGroup,
   Hardware,
   GroupKind,
   ImportPreview,
   MovePlan,
+  PrivateFolder,
   Question,
+  RecentFile,
+  ReportFormat,
   SortBy,
   Root,
   SavedChoices,
@@ -26,6 +32,13 @@ import type {
   ScanError,
   ScanJob,
   SearchQuery,
+  SpaceItem,
+  SpaceLevel,
+  SpaceMap,
+  StorageHistory,
+  Suggestion,
+  SuggestionEntry,
+  SuggestionKind,
   TextPart,
 } from "../src/bridge/types";
 import { highlight } from "../src/shared/highlight";
@@ -82,6 +95,9 @@ export function allSettings(changes: Record<string, string> = {}): Record<string
   const defaults = Object.entries(SETTINGS).map(([key, { fallback }]) => [key, fallback] as const);
   return { ...Object.fromEntries(defaults), ...changes };
 }
+
+const CATEGORIES: Record<string, Category> = { mp4: "videos", jpg: "images", zip: "archives", gradle: "code", exe: "other", "": "other" };
+const category = ({ extension }: FileDetails): Category => CATEGORIES[extension] ?? "documents";
 
 const sum = (files: readonly FileDetails[]) => ({
   files: files.length,
@@ -318,6 +334,7 @@ export class SampleCore implements Core {
       filesSeen: 0,
       filesTotal: this.documents?.size ?? 0,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -339,6 +356,7 @@ export class SampleCore implements Core {
       filesSeen: 0,
       filesTotal: null,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -645,6 +663,7 @@ export class SampleCore implements Core {
       filesSeen: 0,
       filesTotal: this.files.length,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -764,6 +783,7 @@ export class SampleCore implements Core {
       filesSeen: files,
       filesTotal: null,
       held: null,
+      automatic: false,
       bytesSeen: 0,
       errors: 0,
       startedMs: this.#now,
@@ -815,6 +835,7 @@ export class SampleCore implements Core {
     const file = this.#file(id);
     if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Nearfold.");
     this.asked.push(`open ${file.name}`);
+    this.opened.push(id);
   };
   revealFile = async (id: number) => {
     this.asked.push(`reveal ${this.#file(id).name}`);
@@ -911,6 +932,153 @@ export class SampleCore implements Core {
     encrypted: false,
     networkFeatures: [],
   });
+  /** Boxes in columns beside each other, which is enough to see that they are used. */
+  getSpaceMap = async (level: SpaceLevel): Promise<SpaceMap> => {
+    const old = this.#now - 365 * 86_400_000;
+    const root = level.kind === "folder" ? this.#root(level.value).displayPath : "";
+    const files = this.files.filter(
+      (file) => file.displayFolder.startsWith(root) && (level.kind !== "type" || category(file) === level.value),
+    );
+    const item = (target: SpaceItem["target"], label: string, of: FileDetails[]): SpaceItem => ({
+      target,
+      label,
+      ...sum(of),
+      oldBytes: sum(of.filter((file) => (file.modifiedMs ?? old) < old)).bytes,
+      rect: null,
+    });
+    const items =
+      level.kind === "types"
+        ? [...new Set(files.map(category))].map((value) =>
+            item({ kind: "type", value }, value.charAt(0).toUpperCase() + value.slice(1), files.filter((file) => category(file) === value)),
+          )
+        : level.kind === "folders"
+          ? this.roots.map(({ id, displayPath }) =>
+              item({ kind: "folder", value: id }, displayPath, files.filter((file) => file.displayFolder.startsWith(displayPath))),
+            )
+          : files.map((file) => item({ kind: "file", value: file.id }, file.name, [file]));
+    items.sort((a, b) => b.bytes - a.bytes);
+    const rest = items.length > 12 ? items.splice(11) : [];
+    if (rest.length > 0) {
+      const add = (of: (each: SpaceItem) => number) => rest.reduce((total, each) => total + of(each), 0);
+      items.push({
+        target: { kind: "rest" },
+        label: "Everything else",
+        files: add((each) => each.files),
+        bytes: add((each) => each.bytes),
+        oldBytes: add((each) => each.oldBytes),
+        rect: null,
+      });
+    }
+    const { bytes, files: count } = sum(files);
+    // Cuts the space that is left along its longer side.
+    const left = { x: 0, y: 0, width: 220, height: 100 };
+    let still = bytes;
+    for (const each of items) {
+      if (each.bytes === 0) continue;
+      const share = each.bytes / still;
+      still -= each.bytes;
+      if (left.width > left.height) {
+        each.rect = { ...left, width: left.width * share };
+        left.x += each.rect.width;
+        left.width -= each.rect.width;
+      } else {
+        each.rect = { ...left, height: left.height * share };
+        left.y += each.rect.height;
+        left.height -= each.rect.height;
+      }
+    }
+    return { files: count, bytes, items };
+  };
+  history: StorageHistory = { months: [], folders: [] };
+  getStorageHistory = async () => structuredClone(this.history);
+  deleteStorageHistory = async () => {
+    this.history = { months: [], folders: [] };
+  };
+  suggestions: (Suggestion & { entries: SuggestionEntry[] })[] = [];
+  suggest(kind: SuggestionKind, title: string, reason: string, entries: SuggestionEntry[]): void {
+    const total = (of: "files" | "bytes") => entries.reduce((all, entry) => all + entry[of], 0);
+    this.suggestions.push({ ...kind, title, reason, files: total("files"), bytes: total("bytes"), entries });
+  }
+  entry = (file: FileDetails): SuggestionEntry => ({
+    id: file.id,
+    name: file.name,
+    displayFolder: file.displayFolder,
+    files: 1,
+    bytes: file.size,
+    modifiedMs: file.modifiedMs,
+  });
+  listSuggestions = async () => this.suggestions.map((each) => ({ ...each, entries: undefined }));
+  /** Two at a time, so that tests see the next page. */
+  listSuggestionItems = async (kind: SuggestionKind, cursor?: string) => {
+    const entries = this.suggestions.find((each) => each.kind === kind.kind)?.entries ?? [];
+    const at = Number(cursor ?? 0);
+    return { items: entries.slice(at, at + 2), nextCursor: entries.length > at + 2 ? String(at + 2) : null };
+  };
+  /** Every export of data and every report, in order. */
+  exports: unknown[] = [];
+  /** When set, an export runs until it is cancelled. */
+  slowExport = false;
+  #stopExport: (() => void) | null = null;
+  exportData = async (choices: ExportChoices) => {
+    this.exports.push(choices);
+    if (!this.slowExport) return true;
+    return new Promise<boolean>((resolve) => {
+      this.#stopExport = () => resolve(false);
+    });
+  };
+  cancelExport = async () => {
+    this.exports.push("cancelled");
+    this.#stopExport?.();
+  };
+  exportReport = async (groupId: number, files: boolean, notes: boolean, format: ReportFormat) => {
+    this.exports.push({ report: this.groups.find(({ id }) => id === groupId)?.name, files, notes, format });
+    return true;
+  };
+  automatic: AutomaticStatus = { paused: false, pausedUntilMs: null, scheduled: false, running: false, nextMs: null, held: null };
+  getAutomaticStatus = async () => ({ ...this.automatic });
+  pauseAutomatic = async (minutes: number | null) => {
+    this.automatic.paused = true;
+    this.automatic.pausedUntilMs = minutes === null ? null : this.#now + minutes * 60_000;
+  };
+  resumeAutomatic = async () => {
+    this.automatic.paused = false;
+  };
+  /** A scan that the schedule starts by itself. */
+  startBySchedule(root: Root): void {
+    const job = this.#begin(root);
+    for (const each of this.jobs) if (each.id === job.id) each.automatic = true;
+  }
+  opened: number[] = [];
+  privateFolders: PrivateFolder[] = [];
+  getRecentFiles = async () => {
+    const remembersOpened = this.settings["privacy.rememberOpened"] === "on";
+    const isPrivate = (file: FileDetails) =>
+      this.privateFolders.some(({ displayPath }) => file.displayFolder.startsWith(displayPath));
+    const recent = (file: FileDetails, kind: RecentFile["kind"]): RecentFile => ({ file, kind, atMs: this.#now });
+    const shown = this.files.filter((file) => !isPrivate(file));
+    const opened = shown.filter((file) => remembersOpened && this.opened.includes(file.id));
+    const changed = shown.filter((file) => !opened.includes(file));
+    const files = [...opened.map((file) => recent(file, "opened")), ...changed.slice(0, 5).map((file) => recent(file, "changed"))];
+    const more = changed.length > 5 ? [{ displayFolder: changed[5]?.displayFolder ?? "", files: changed.length - 5 }] : [];
+    return {
+      groups: files.length > 0 ? [{ period: "today" as const, files, more }] : [],
+      often: [],
+      remembersOpened,
+      cut: false,
+    };
+  };
+  forgetOpenedFiles = async () => {
+    this.opened = [];
+  };
+  listPrivateFolders = async () => [...this.privateFolders];
+  addPrivateFolder = async () => {
+    const root = this.roots[0];
+    if (root) this.privateFolders.push({ id: 1, displayPath: root.displayPath });
+    return root !== undefined;
+  };
+  removePrivateFolder = async (folderId: number) => {
+    this.privateFolders = this.privateFolders.filter(({ id }) => id !== folderId);
+  };
   hardware: Hardware = {
     memory: 17_019_572_224,
     memoryAvailable: 6_442_450_944,

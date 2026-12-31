@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
-// documents whose text can be searched, ?ai for AI models and a question, or ?library for tags, collections, saved searches and similar files.
+// documents whose text can be searched, ?ai for AI models and a question, ?storage for a storage history and suggestions, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -73,6 +73,27 @@ if (options.has("library")) {
     ["Site-plan-A1.pdf", "Internet-invoice-Jul.pdf", 100],
   ];
   for (const file of core.files.slice(3, 9)) file.modifiedMs = new Date(2021, 3, 9).getTime();
+}
+if (options.has("storage")) {
+  for (const file of core.files.filter((_, index) => index % 3 === 0)) file.modifiedMs = new Date(2024, 3, 9).getTime();
+  const gb = 1024 ** 3;
+  core.history = {
+    months: [9, 10, 11, 12].map((month, index) => ({
+      year: 2026,
+      month,
+      files: 900 + index * 100,
+      bytes: (1.8 + index * 0.4) * gb,
+      complete: month !== 10,
+    })),
+    folders: [
+      { displayPath: "D:\\Documents", fromMs: Date.now() - 30 * 86_400_000, toMs: Date.now(), files: 84, bytes: 0.4 * gb, most: ["videos", 0.3 * gb] },
+      { displayPath: "E:\\Backup", fromMs: Date.now() - 12 * 86_400_000, toMs: Date.now(), files: -6, bytes: -0.1 * gb, most: ["archives", -0.1 * gb] },
+    ],
+  };
+  const some = (from: number, to: number) => core.files.slice(from, to).map(core.entry);
+  core.suggest({ kind: "downloads" }, "Review your Downloads folder", "Files that have not changed for 90 days.", some(400, 405));
+  core.suggest({ kind: "extraCopies" }, "Extra copies", "Groups of files with the same contents: 3. Counted at the last check for copies.", some(0, 3));
+  core.suggest({ kind: "archive" }, "Archive candidates", "Folders in which nothing has changed for two years.", some(8, 9));
 }
 if (options.has("organise")) {
   core.organise = true;

@@ -254,6 +254,11 @@ pub fn create_private_folder(path: &Path) -> io::Result<()> {
         .create(path)
 }
 
+/// Every desktop has its own way to say this, and none is chosen yet.
+pub fn idle_seconds() -> Option<i64> {
+    None
+}
+
 /// What cannot be asked counts as a PC on mains power. Full-screen apps are not noticed on Linux.
 #[allow(unsafe_code)]
 pub fn surroundings() -> Surroundings {

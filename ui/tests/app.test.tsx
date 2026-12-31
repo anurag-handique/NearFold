@@ -1225,3 +1225,193 @@ test("asking needs a model for answers, not one for search", async () => {
   await user.click(button("Open AI settings"));
   screen.getByRole("heading", { name: "Model files" });
 });
+
+const map = () => within(screen.getByRole("group", { name: "Space map, largest first" }));
+const dialog = () => within(screen.getByRole("dialog"));
+
+test("the space map opens types and folders, is used with the keyboard, and has a table", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(screen.getByRole("radio", { name: "Map" }));
+  await screen.findByRole("group", { name: "Space map, largest first" });
+  const boxes = map().getAllByRole("button");
+  await expectAccessible();
+  // One stop for Tab, then the arrows.
+  expect(boxes.filter(({ tabIndex }) => tabIndex === 0)).toEqual([boxes[0]]);
+  boxes[0]?.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(boxes[1]);
+  await user.keyboard("{End}{ArrowDown}");
+  expect(document.activeElement).toBe(boxes.at(-1));
+  await user.keyboard("{Home}{ArrowUp}{Enter}");
+  await screen.findByRole("button", { name: "Back" });
+  const files = await waitFor(() => map().getAllByRole("button", { name: /^Show in folder: / }));
+  expect(document.activeElement).toBe(files[0]);
+  // What is too small for a box is there, but can't be opened.
+  map().getByText("Everything else");
+  await user.keyboard("{Enter}");
+  expect(core.asked).toHaveLength(1);
+  await user.keyboard("{Backspace}");
+  await user.click(await screen.findByRole("radio", { name: "By folder" }));
+  await user.click(screen.getByRole("radio", { name: "Table" }));
+  await user.click(await screen.findByRole("button", { name: DOCUMENTS }));
+  await screen.findByRole("heading", { name: DOCUMENTS });
+  screen.getByText(/in 40 files\./);
+  screen.getByRole("columnheader", { name: "Not changed for a year" });
+  await expectAccessible();
+  expect(screen.queryByRole("button", { name: /delete|clean|remove/i })).toBeNull();
+});
+
+test("the storage history shows what was measured, and can be deleted", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: allSettings({ "scan.onOpen": "off", "general.formats": "fixed" }) });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(screen.getByRole("radio", { name: "History" }));
+  await screen.findByText("Nothing measured yet");
+  await user.click(screen.getByRole("radio", { name: "By type" }));
+  core.history = {
+    months: [
+      { year: 2026, month: 1, files: 10, bytes: 1024 ** 3, complete: false },
+      { year: 2026, month: 2, files: 12, bytes: 2 * 1024 ** 3, complete: true },
+    ],
+    folders: [
+      { displayPath: DOCUMENTS, fromMs: Date.UTC(2026, 0, 10), toMs: Date.UTC(2026, 1, 9), files: -2, bytes: 1024 ** 3, most: ["videos", 1024 ** 3] },
+    ],
+  };
+  await user.click(screen.getByRole("radio", { name: "History" }));
+  await screen.findByText("Feb 2026");
+  screen.getByText(/^Not every folder was scanned in Jan 2026,/);
+  screen.getByText("10 Jan 2026 to 09 Feb 2026. −2 files. Videos changed the most: +1.0 GB");
+  await expectAccessible();
+  await user.click(button("Delete history"));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete history" }));
+  await screen.findByText("Nothing measured yet");
+  expect(core.files).toHaveLength(40);
+});
+
+test("suggestions list files to look at and offer nothing that changes them", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(screen.getByRole("radio", { name: "Suggestions" }));
+  await screen.findByText("Nothing to suggest");
+  await user.click(screen.getByRole("radio", { name: "By type" }));
+  const entries = core.files.slice(0, 3).map(core.entry);
+  core.suggest({ kind: "downloads" }, "Review your Downloads folder", "Files that have not changed for 90 days.", entries);
+  core.suggest({ kind: "extraCopies" }, "Extra copies", "Groups of files with the same contents: 1.", entries.slice(0, 1));
+  const folder = { id: 1, name: "New folder", displayFolder: DOCUMENTS, files: 4, bytes: 10, modifiedMs: 0 };
+  core.suggest({ kind: "archive" }, "Archive candidates", "Folders in which nothing has changed for two years.", [folder]);
+  await user.click(screen.getByRole("radio", { name: "Suggestions" }));
+  await user.click(await screen.findByRole("button", { name: "Review: Review your Downloads folder" }));
+  await user.click(await screen.findByRole("button", { name: "Show more" }));
+  await user.click(await screen.findByRole("button", { name: `Show ${entries[2]?.name}` }));
+  await expectAccessible();
+  await user.click(button("Review: Archive candidates"));
+  await user.click(await screen.findByRole("button", { name: "Show New folder" }));
+  expect(core.asked).toEqual([`reveal ${entries[2]?.name}`, "reveal D:\\Documents\\New folder"]);
+  expect(screen.queryByRole("button", { name: /delete|clean|remove|move/i })).toBeNull();
+  await user.click(button("Review extra copies"));
+  expect(screen.getByRole("radio", { name: "Duplicates" })).toHaveProperty("checked", true);
+});
+
+test("data is exported with what was chosen, says it is not encrypted, and can be cancelled", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.write("notes.md", "Text.");
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Privacy" }));
+  await user.click(button("Export data"));
+  dialog().getByText(/not encrypted/);
+  const all = { files: true, text: false, activity: true, marks: true, settings: true };
+  expect(dialog().getByRole("switch", { name: "Text of documents" })).toHaveProperty("checked", false);
+  await user.click(dialog().getByRole("switch", { name: "Settings" }));
+  await expectAccessible();
+  await user.click(dialog().getByRole("button", { name: "Choose where to save" }));
+  await screen.findByText("The export was saved.");
+  expect(core.exports).toEqual([{ ...all, settings: false }]);
+
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  core.slowExport = true;
+  await user.click(button("Export log"));
+  await user.click(dialog().getByRole("button", { name: "Choose where to save" }));
+  dialog().getByRole("progressbar");
+  await user.click(dialog().getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const none = { files: false, text: false, marks: false, settings: false };
+  expect(core.exports.slice(1)).toEqual([{ ...none, activity: true }, "cancelled"]);
+
+  await user.click(button("Export log"));
+  await user.click(dialog().getByRole("switch", { name: "Activity" }));
+  expect(dialog().getByRole("button", { name: "Choose where to save" })).toHaveProperty("disabled", true);
+});
+
+test("a report is made from a collection, with a choice of parts and format", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  await core.addGroup("collection", "Tax 2025");
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Collections" }));
+  await user.click(await screen.findByRole("button", { name: /^Tax 2025/ }));
+  await user.click(await screen.findByRole("button", { name: "Export report" }));
+  const report = dialog();
+  await user.click(report.getByRole("switch", { name: "Your notes" }));
+  await user.click(report.getByRole("radio", { name: "Markdown" }));
+  await expectAccessible();
+  await user.click(report.getByRole("button", { name: "Choose where to save" }));
+  await screen.findByText("The report was saved.");
+  expect(core.exports).toEqual([{ report: "Tax 2025", files: true, notes: false, format: "markdown" }]);
+});
+
+test("recent files show what was opened and leave private folders out", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], files: 20, scanned: true, settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await screen.findByRole("grid");
+  await user.click(button("Recent"));
+  await screen.findByRole("heading", { name: "Recent files" });
+  const today = within(await screen.findByRole("region", { name: "Today" }));
+  today.getByText("35 more files");
+  const name = core.files[0]!.name;
+  await user.click(today.getAllByRole("button", { name: `Open ${name}` })[0]!);
+  expect(core.opened).toEqual([core.files[0]!.id]);
+  await expectAccessible();
+
+  await user.click(button("Choose what is shown"));
+  await user.click(button("Clear the list of opened files"));
+  await waitFor(() => expect(core.opened).toEqual([]));
+  await user.click(button("Add private folder"));
+  await user.click(await screen.findByRole("button", { name: `Remove ${DOCUMENTS} from private folders` }));
+  await waitFor(() => expect(core.privateFolders).toEqual([]));
+  await user.click(screen.getByRole("switch", { name: "Remember files I open" }));
+  expect(core.settings["privacy.rememberOpened"]).toBe("off");
+  expect(button("Clear the list of opened files")).toHaveProperty("disabled", true);
+  await expectAccessible();
+});
+
+test("a schedule is chosen, paused and resumed, and its scans show up by themselves", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 20, scanned: true, settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("Folders and scans"));
+  expect(screen.queryByText("Next scan")).toBeNull();
+  const kind = screen.getByRole("combobox", { name: "How often to scan" });
+  await user.selectOptions(kind, "Every few hours");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Hours between scans" }), "2 hours");
+  expect(core.settings["scan.schedule"]).toBe("hours:2");
+  await user.selectOptions(kind, "Every week");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Day of the scan" }), "Friday");
+  fireEvent.change(screen.getByLabelText("Time of the scan"), { target: { value: "09:30" } });
+  expect(core.settings["scan.schedule"]).toBe("week:4:09:30");
+  await user.selectOptions(kind, "Every day");
+  fireEvent.change(screen.getByLabelText("Time of the scan"), { target: { value: "08:00" } });
+  expect(core.settings["scan.schedule"]).toBe("day:08:00");
+  await expectAccessible();
+
+  await user.click(button("Pause"));
+  await screen.findByText("Paused until you resume");
+  await user.click(button("Resume"));
+  await screen.findByRole("button", { name: "Pause for a day" });
+
+  core.startBySchedule(core.roots[0]!);
+  await user.click(rail().getByRole("button", { name: "Activity" }));
+  await screen.findByText(/Started by the schedule/, undefined, { timeout: 9000 });
+}, 15_000);

@@ -72,6 +72,22 @@ fn main() {
         "ask_question",
         "get_question",
         "drop_question",
+        "get_space_map",
+        "get_storage_history",
+        "delete_storage_history",
+        "list_suggestions",
+        "list_suggestion_items",
+        "export_data",
+        "cancel_export",
+        "export_report",
+        "get_automatic_status",
+        "pause_automatic",
+        "resume_automatic",
+        "get_recent_files",
+        "forget_opened_files",
+        "list_private_folders",
+        "add_private_folder",
+        "remove_private_folder",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the Tauri build failed");

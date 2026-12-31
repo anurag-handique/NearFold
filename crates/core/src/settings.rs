@@ -5,6 +5,7 @@
 use crate::error::{Error, Result};
 use crate::scanner::{Limits, Mode};
 use crate::types::WindowPlace;
+use nearfold_schedule::{Config, Frequency};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,6 +33,14 @@ const PAUSE_FULL_SCREEN: &str = "performance.pauseFullScreen";
 const MEMORY: &str = "performance.memoryLimit";
 /// "off", or a start and an end such as "09:00-18:00".
 const QUIET_HOURS: &str = "performance.quietHours";
+/// "off", "hours:6", "day:09:00", or "week:0:09:00" with Monday as 0.
+const SCHEDULE: &str = "scan.schedule";
+/// Minutes without anyone at the PC. Linux has no common way to ask, so there it is not a setting.
+#[cfg(windows)]
+const SCHEDULE_IDLE: &str = "scan.scheduleIdle";
+const SCHEDULE_BATTERY: &str = "scan.scheduleBattery";
+/// Whether it is remembered which files were opened from Nearfold.
+pub const REMEMBER_OPENED: &str = "privacy.rememberOpened";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
 pub const NOTIFY_PROBLEMS: &str = "notify.problems";
 pub const NOTIFY_NAMES: &str = "notify.showNames";
@@ -73,7 +82,12 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (PHOTOS, OFF),
     (SKIP_SYSTEM, ON),
     (SKIP_HIDDEN, ON),
+    (SCHEDULE, &["off"]),
+    #[cfg(windows)]
+    (SCHEDULE_IDLE, &["off", "5", "15", "30", "60"]),
+    (SCHEDULE_BATTERY, OFF),
     (REDACT_LOGS, ON),
+    (REMEMBER_OPENED, ON),
     (MODE, &["balanced", "eco", "performance"]),
     (ECO_ON_BATTERY, ON),
     #[cfg(windows)]
@@ -101,7 +115,16 @@ pub fn is_valid(key: &str, value: &str) -> bool {
 pub fn is_weaker(key: &str, value: &str) -> bool {
     let guards = [SKIP_SYSTEM, SKIP_HIDDEN, REDACT_LOGS];
     guards.contains(&key) && value == "off"
-        || [NOTIFY_NAMES, CONTENTS, MEANING, ASSISTANT, PHOTOS].contains(&key) && value == "on"
+        || [
+            NOTIFY_NAMES,
+            CONTENTS,
+            MEANING,
+            ASSISTANT,
+            PHOTOS,
+            REMEMBER_OPENED,
+        ]
+        .contains(&key)
+            && value == "on"
         || key == SCANS && value != "off"
 }
 
@@ -121,21 +144,70 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
     choices.contains(&value)
         || key == SHORTCUTS && are_shortcuts(value)
         || key == QUIET_HOURS && quiet_hours(value).is_some()
+        || key == SCHEDULE && frequency(value).is_some()
+}
+
+/// Minutes since midnight, from a time such as "09:00".
+fn time_of_day(text: &str) -> Option<u16> {
+    let (hour, minute) = text.split_once(':')?;
+    let two = |part: &str, most: u16| -> Option<u16> {
+        let plain = part.len() == 2 && part.bytes().all(|digit| digit.is_ascii_digit());
+        let number = part.parse().ok().filter(|number| *number <= most);
+        number.filter(|_| plain)
+    };
+    Some(two(hour, 23)? * 60 + two(minute, 59)?)
+}
+
+fn frequency(value: &str) -> Option<Frequency> {
+    let (kind, rest) = value.split_once(':').unwrap_or((value, ""));
+    let frequency = match kind {
+        "off" if value == "off" => Frequency::Off,
+        "hours" => {
+            let hours = rest.parse::<u16>().ok()?;
+            if hours.to_string() != rest {
+                return None;
+            }
+            Frequency::Hours { hours }
+        }
+        "day" => Frequency::Day {
+            minute: time_of_day(rest)?,
+        },
+        "week" => {
+            let (day, time) = rest.split_once(':')?;
+            Frequency::Week {
+                weekday: ["0", "1", "2", "3", "4", "5", "6"]
+                    .iter()
+                    .position(|one| *one == day)? as u8,
+                minute: time_of_day(time)?,
+            }
+        }
+        _ => return None,
+    };
+    let config = Config {
+        frequency,
+        ..Config::default()
+    };
+    config.is_valid().then_some(frequency)
+}
+
+/// When scans start by themselves.
+pub fn schedule(connection: &Connection) -> Result<Config> {
+    let frequency = read(connection, SCHEDULE)?.and_then(|value| frequency(&value));
+    #[cfg(windows)]
+    let idle_minutes = read(connection, SCHEDULE_IDLE)?.and_then(|value| value.parse().ok());
+    #[cfg(not(windows))]
+    let idle_minutes = None;
+    Ok(Config {
+        frequency: frequency.unwrap_or_default(),
+        idle_minutes,
+        on_battery: is_on(connection, SCHEDULE_BATTERY)?,
+    })
 }
 
 /// Two different times of the day, in minutes since midnight.
 fn quiet_hours(value: &str) -> Option<(u16, u16)> {
-    let time = |text: &str| -> Option<u16> {
-        let (hour, minute) = text.split_once(':')?;
-        let two = |part: &str, most: u16| -> Option<u16> {
-            let plain = part.len() == 2 && part.bytes().all(|digit| digit.is_ascii_digit());
-            let number = part.parse().ok().filter(|number| *number <= most);
-            number.filter(|_| plain)
-        };
-        Some(two(hour, 23)? * 60 + two(minute, 59)?)
-    };
     let (start, end) = value.split_once('-')?;
-    Some((time(start)?, time(end)?)).filter(|(start, end)| start != end)
+    Some((time_of_day(start)?, time_of_day(end)?)).filter(|(start, end)| start != end)
 }
 
 /// Only the interface knows the actions. Here, no action and no keys may come twice, and Ctrl is needed,
@@ -162,14 +234,14 @@ fn are_shortcuts(value: &str) -> bool {
         })
 }
 
-fn read(connection: &Connection, key: &str) -> Result<Option<String>> {
+pub fn read(connection: &Connection, key: &str) -> Result<Option<String>> {
     Ok(connection
         .prepare_cached("SELECT value FROM app_settings WHERE key = ?1")?
         .query_row([key], |row| row.get(0))
         .optional()?)
 }
 
-fn write(connection: &Connection, key: &str, value: &str) -> Result<()> {
+pub fn write(connection: &Connection, key: &str, value: &str) -> Result<()> {
     connection.execute(
         "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -301,6 +373,30 @@ pub fn set_window_place(connection: &Connection, place: &WindowPlace) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_schedule_is_only_kept_when_it_makes_sense() {
+        for good in ["off", "hours:1", "hours:720", "day:09:00", "week:6:23:59"] {
+            assert!(is_valid(SCHEDULE, good), "{good}");
+        }
+        for bad in [
+            "",
+            "off:",
+            "hours:0",
+            "hours:721",
+            "hours:06",
+            "hours:-1",
+            "day",
+            "day:24:00",
+            "day:9:00",
+            "week:7:09:00",
+            "week:09:00",
+            "month:1",
+        ] {
+            assert!(!is_valid(SCHEDULE, bad), "{bad}");
+        }
+        assert!(is_weaker(REMEMBER_OPENED, "on") && !is_weaker(REMEMBER_OPENED, "off"));
+    }
 
     #[test]
     fn only_well_formed_shortcuts_without_a_clash_are_kept() {
