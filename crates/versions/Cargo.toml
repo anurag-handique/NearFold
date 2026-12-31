@@ -1,0 +1,11 @@
+[package]
+name = "nearfold-versions"
+description = "Groups files that are likely versions of one document, with the reasons. Never picks the right one. No AI model, no file access."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

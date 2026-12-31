@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/answer-check", "crates/answer-eval", "crates/code-map", "crates/media-info", "crates/model-store", "crates/core", "crates/corpus", "crates/extract-office", "crates/extract-pdf", "crates/extract-worker", "crates/fields", "crates/hostile-corpus", "crates/hardware", "crates/model-runner", "crates/protocol", "crates/vector-search", "src-tauri"]
+members = ["crates/answer-check", "crates/answer-eval", "crates/code-map", "crates/media-info", "crates/model-store", "crates/core", "crates/corpus", "crates/extract-office", "crates/extract-pdf", "crates/extract-worker", "crates/fields", "crates/hostile-corpus", "crates/hardware", "crates/knowledge", "crates/model-runner", "crates/protocol", "crates/vector-search", "crates/versions", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
