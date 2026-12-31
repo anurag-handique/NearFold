@@ -35,11 +35,17 @@ const GAP: f32 = 8.0;
 /// Shares of the page's width.
 const COLUMNS: [f32; 4] = [0.36, 0.38, 0.12, 0.14];
 
+struct Plan {
+    font: usize,
+    script: Option<Script>,
+    shape: Rc<ShapePlan>,
+}
+
 struct Fonts {
     faces: [harfrust::Font; 2],
     fonts: [Font; 2],
     /// Working out how a script is shaped takes far longer than shaping a word with it.
-    plans: RefCell<Vec<(usize, Option<Script>, Rc<ShapePlan>)>>,
+    plans: RefCell<Vec<Plan>>,
 }
 
 impl Fonts {
@@ -56,21 +62,25 @@ impl Fonts {
 
     fn plan(&self, font: usize, script: Option<Script>) -> Rc<ShapePlan> {
         let mut plans = self.plans.borrow_mut();
-        if let Some((.., plan)) = plans
+        let known = plans
             .iter()
-            .find(|(kept, its, _)| (*kept, *its) == (font, script))
-        {
-            return Rc::clone(plan);
+            .find(|plan| plan.font == font && plan.script == script);
+        if let Some(plan) = known {
+            return Rc::clone(&plan.shape);
         }
-        let plan = Rc::new(ShapePlan::new(
+        let shape = Rc::new(ShapePlan::new(
             &self.faces[font],
             Direction::LeftToRight,
             script,
             None,
             &[],
         ));
-        plans.push((font, script, Rc::clone(&plan)));
-        plan
+        plans.push(Plan {
+            font,
+            script,
+            shape: Rc::clone(&shape),
+        });
+        shape
     }
 
     fn has(&self, font: usize, sign: char) -> bool {
