@@ -5,6 +5,8 @@
 //! question -> search_query -> the app searches its index -> ask -> model -> answer-check -> Reply
 //! ```
 //!
+//! Questions about Nearfold itself get a fixed text from [`about`](about()), without a model and without passages.
+//!
 //! This crate reads no file, opens no connection and changes nothing. It gets passages that the app has already
 //! read, and hands back text or a [`Proposal`]. The app decides what happens next.
 //!
@@ -17,6 +19,7 @@
 //!
 //! Questions, answers, names and passages stay out of `Debug` output, which shows sizes only.
 
+mod about;
 mod ask;
 mod pick;
 mod preferences;
@@ -29,7 +32,8 @@ use std::sync::atomic::AtomicBool;
 
 use nearfold_model_runner::{Answer as ModelAnswer, Failure, Question, Runner};
 
-pub use ask::{Answer, Reply, Statement, Why, ask};
+pub use about::{Facts, about};
+pub use ask::{Answer, Near, Reply, Statement, Why, ask};
 pub use pick::{MAX_PASSAGES, search_query, search_words};
 pub use preferences::{MAX_PREFERENCE_CHARS, Preferences, Style};
 pub use summary::{MAX_POINTS, Point, Summary, explain, summarise};

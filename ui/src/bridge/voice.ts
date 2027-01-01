@@ -23,7 +23,7 @@ export type VoiceStatus = {
   problems: ModelProblem[];
 };
 /** `words` are those of the text to search for, without such as "show me the". */
-export type Said = { text: string; words: string };
+export type Said = { text: string; words: string; /** The answer, if it was a question about Nearfold itself. */ about: string | null };
 
 /** Recordings and videos whose speech is written down, one after the other. */
 export type Transcribing = {

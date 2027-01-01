@@ -207,8 +207,8 @@ function Questions({ head, first, spoken }: { head: ReactNode; first: string; sp
       {asked && <Result asked={asked} onDrop={drop} />}
       {!asked && !problem && (
         <p className="muted">
-          For example “How much notice do I have to give for the flat?” Answers can be wrong, so each one comes with the
-          sentences it is based on. Questions and answers are forgotten when Nearfold closes.
+          For example “How much notice do I have to give for the flat?” or “What can you do?” Answers can be wrong, so each
+          one from your documents comes with the sentences it is based on. Questions and answers are forgotten when Nearfold closes.
         </p>
       )}
     </div>
@@ -240,7 +240,8 @@ function Result({ asked, onDrop }: { asked: Question; onDrop(): void }) {
             <Progress label="Working on the answer" paused={false} />
           </>
         )}
-        {asked.state === "answered" && <Answered asked={asked} />}
+        {asked.state === "answered" && asked.about && <p className="answer">{asked.statements.map(({ text }) => text).join("\n\n")}</p>}
+        {asked.state === "answered" && !asked.about && <Answered asked={asked} />}
         {asked.state === "notEnough" && <NotEnough asked={asked} />}
         {asked.state === "failed" && (
           <Message icon={TriangleAlert} tone="warning" title="There is no answer" text={asked.problem ?? ""} />
@@ -269,7 +270,7 @@ function Answered({ asked }: { asked: Question }) {
         ))}
       </Panel>
       <p className="small muted">
-        {`Written by ${asked.model ?? "a model"} on this PC and compared with these sentences. It can still be wrong, so read them.`}
+        {`Written by ${asked.model ?? "a model"} on this PC. It can be wrong, so compare it with these sentences.`}
       </p>
     </>
   );
@@ -282,10 +283,12 @@ function NotEnough({ asked }: { asked: Question }) {
       <p className="muted">{REASONS[asked.why ?? ""] ?? HELD_BACK}</p>
       {asked.closest.length > 0 && (
         <>
-          <h3>The closest documents</h3>
+          <h3>The closest lines in your documents</h3>
           <Panel>
-            {asked.closest.map(({ file, place }) => (
-              <Place key={file.id} file={file} place={placeName(place)} />
+            {asked.closest.map(({ file, place, quote }) => (
+              <Place key={file.id} file={file} place={placeName(place)}>
+                {quote && <blockquote>{quote}</blockquote>}
+              </Place>
             ))}
           </Panel>
         </>

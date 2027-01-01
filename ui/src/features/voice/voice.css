@@ -56,6 +56,12 @@
   font-size: var(--size-heading);
 }
 
+.talk .answer {
+  max-height: 50vh;
+  overflow-y: auto;
+  font-size: inherit;
+}
+
 .talk-buttons {
   display: flex;
   grid-column: 2;

@@ -322,3 +322,10 @@ Chosen while building, 1 January 2027. Nothing was bought.
 
 - **What signing does not do:** Windows shows its warning for new files until enough people have installed them, with every one of these. Only the Microsoft Store avoids it.
 - Sources: [Microsoft on signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [SignPath's terms](https://signpath.org/terms), [Certum's shop](https://shop.certum.eu/open-source-code-signing-on-simplysign.html).
+
+## D-30 Questions about Nearfold itself (AI-03)
+
+- **Question:** Who answers "what can you do?" and "who built you?", when answers come only from the person's documents?
+- **Options:** Let the model answer from what it knows; give the model a page about Nearfold; fixed texts in the app.
+- **Chosen:** Fixed texts, on 1 January 2027, after Anurag asked for such answers by typing and by voice. A small model makes things up about itself. A fixed text is true, is there at once, and works without a model. It has to be kept true by hand.
+- **Not done:** General knowledge, such as "what is the capital of France?". A small model is often wrong and there is no source to check it against, which the rule "never present an uncertain result as fact" does not allow.

@@ -18,9 +18,19 @@ pub enum Reply {
     /// The app must say that the files do not hold enough to answer. It may offer the files that came closest.
     NotEnough {
         why: Why,
-        closest: Vec<Place>,
+        closest: Vec<Near>,
     },
 }
+
+/// A file that came close, with what it says about the question.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Near {
+    pub place: Place,
+    /// The sentence that shares the most words with the question. Empty if none shares any. It is the document's
+    /// own text, and not an answer. Plain text.
+    pub quote: String,
+}
+crate::quiet!(Near { place; quote });
 
 /// An answer that passed the check. That is not proof, so the app also shows the sources.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,8 +82,9 @@ impl Why {
 /// Asks the model one question about passages that the app found, the best first.
 ///
 /// Blocks for as long as the model takes, so call it from a background thread. The model is asked again only if its
-/// prompt was too long, then with fewer passages, or if an answer was held back and the person's preferences may be
-/// the cause, then once without them.
+/// prompt was too long, then with fewer passages, or if an answer was held back for its wording, then once without
+/// the person's preferences and with the request to keep to the words of the passages. The same check decides about
+/// the second answer.
 ///
 /// # Errors
 ///
@@ -88,11 +99,13 @@ pub fn ask(
     let question = read_question(question)?;
     let mut passages = pick(&question, found);
     let mut preferences = preferences.clone();
+    let mut again = false;
     loop {
         if passages.is_empty() {
-            return Ok(not_enough(Why::NothingFound, &passages));
+            return Ok(not_enough(Why::NothingFound, &question, &passages));
         }
-        let answer = match model.answer(&prompt(&question, &passages, &preferences), cancel) {
+        let answer = match model.answer(&prompt(&question, &passages, &preferences, again), cancel)
+        {
             Err(Failure::TooLong) if passages.len() > 1 => {
                 passages.truncate(passages.len() / 2);
                 continue;
@@ -102,20 +115,45 @@ pub fn ask(
         let read = if answer.complete {
             read(&question, &answer.text, &passages)
         } else {
-            Err(Why::CutOff)
+            Err(Held::from(Why::CutOff))
         };
         match read {
             Ok(answer) => return Ok(Reply::Answer(answer)),
-            Err(why) if preferences.has_wishes() && may_be_style(why) => {
+            Err(held) if !again && may_be_wording(held.why) => {
                 preferences = preferences.plain();
+                again = true;
             }
-            Err(why) => return Ok(not_enough(why, &passages)),
+            Err(held) => {
+                // What the model pointed at comes first: it is often right, and could only not be checked.
+                passages.sort_by_key(|passage| !held.cited.contains(&passage.id));
+                let about = format!("{question} {}", held.answer);
+                return Ok(not_enough(held.why, &about, &passages));
+            }
         }
     }
 }
 
-/// Whether a wish such as "always in English" or "like a pirate" can have caused this.
-fn may_be_style(why: Why) -> bool {
+/// An answer that is not shown.
+struct Held {
+    why: Why,
+    /// Only to find the closest sentences of the documents. It is never shown.
+    answer: String,
+    /// The passages that it named, by their number in the index.
+    cited: Vec<i64>,
+}
+
+impl From<Why> for Held {
+    fn from(why: Why) -> Self {
+        Self {
+            why,
+            answer: String::new(),
+            cited: Vec::new(),
+        }
+    }
+}
+
+/// Whether other words for the same answer may pass: it was too free, or a wish such as "like a pirate" was followed.
+fn may_be_wording(why: Why) -> bool {
     matches!(
         why,
         Why::CutOff
@@ -123,19 +161,25 @@ fn may_be_style(why: Why) -> bool {
             | Why::Unsupported(
                 Reason::WordsNotInPassage
                     | Reason::NameNotInPassage
+                    | Reason::ValueNotInPassage
+                    | Reason::NotWorkedOut
+                    | Reason::NoCitation
                     | Reason::OtherLanguage
                     | Reason::Link
             )
     )
 }
 
-fn not_enough(why: Why, passages: &[Passage]) -> Reply {
-    let mut closest: Vec<Place> = Vec::new();
+fn not_enough(why: Why, about: &str, passages: &[Passage]) -> Reply {
+    let mut closest: Vec<Near> = Vec::new();
     for passage in passages {
-        if closest.iter().all(|place| place.file != passage.file) {
-            closest.push(Place {
-                id: passage.id,
-                file: passage.file,
+        if closest.iter().all(|near| near.place.file != passage.file) {
+            closest.push(Near {
+                place: Place {
+                    id: passage.id,
+                    file: passage.file,
+                },
+                quote: text::closest(&passage.text, about).unwrap_or_default(),
             });
         }
     }
@@ -159,9 +203,17 @@ pub(crate) fn numbered(passages: &[Passage]) -> String {
     blocks.join("\n\n")
 }
 
+const AGAIN: &str = "Answer with the exact words, names and numbers of the passages. \
+    If the question asks how much something changed, give the change and both values, such as \"by 2, from 5 to 7\".\n";
+
 /// The form with the answer first, measured in `research/local-ai`. Without preferences the words are the same as
 /// there, so those measurements still hold.
-fn prompt(question: &str, passages: &[Passage], preferences: &Preferences) -> Question {
+fn prompt(
+    question: &str,
+    passages: &[Passage],
+    preferences: &Preferences,
+    again: bool,
+) -> Question {
     let (length, most_chars, max_tokens) = preferences.style.limits();
     let system = format!(
         "You answer questions using only the numbered passages from the user's own files. \
@@ -173,10 +225,12 @@ fn prompt(question: &str, passages: &[Passage], preferences: &Preferences) -> Qu
         preferences.rule()
     );
     let user = format!(
-        "{}{}\n\nQuestion: {}\nReply as JSON with answer, sources, found.",
+        "{}{}\n\nQuestion: {}\n{}Reply as JSON with answer, sources, found.",
         preferences.block(),
         numbered(passages),
-        text::guard(question)
+        text::guard(question),
+        // At the end, so that the model need not read the passages again.
+        if again { AGAIN } else { "" }
     );
     Question {
         messages: vec![
@@ -216,13 +270,16 @@ struct Form {
     found: bool,
 }
 
+/// The words that an answer needs, besides common ones, before its passage is looked for among all.
+const LEAST_WORDS: usize = 3;
+
 /// Reads the model's reply and checks it. This is the only way to an [`Answer`].
-fn read(question: &str, reply: &str, passages: &[Passage]) -> Result<Answer, Why> {
+fn read(question: &str, reply: &str, passages: &[Passage]) -> Result<Answer, Held> {
     let form: Form = serde_json::from_str(reply).map_err(|_| Why::Unreadable)?;
     // Some models also write [2] into the text.
     let (answer, marks) = text::take_marks(&text::clean(&form.answer));
     if !form.found || answer.is_empty() {
-        return Err(Why::NotInPassages);
+        return Err(Why::NotInPassages.into());
     }
     let mut cited: Vec<u32> = Vec::new();
     for number in form.sources.into_iter().chain(marks) {
@@ -240,7 +297,27 @@ fn read(question: &str, reply: &str, passages: &[Passage]) -> Result<Answer, Why
         })
     };
     if let Outcome::NotEnough(reason) = supported(question, &answer, &cited) {
-        return Err(Why::Unsupported(reason));
+        // Small models sometimes write the right answer and the number of another passage. A shorter answer
+        // could fit a passage by chance.
+        let told = text::words(&answer).filter(|(_, word)| !is_common(word));
+        let enough = told.count() >= LEAST_WORDS;
+        let holds = |number: &u32| supported(question, &answer, &[*number]) == Outcome::Supported;
+        let Some(number) = given
+            .iter()
+            .map(|passage| passage.number)
+            .filter(|_| enough)
+            .find(holds)
+        else {
+            let named = (1..)
+                .zip(passages)
+                .filter(|(number, _)| cited.contains(number));
+            return Err(Held {
+                why: Why::Unsupported(reason),
+                cited: named.map(|(_, passage)| passage.id).collect(),
+                answer,
+            });
+        };
+        cited = vec![number];
     }
 
     let mut parts: Vec<(String, Vec<u32>)> = Vec::new();

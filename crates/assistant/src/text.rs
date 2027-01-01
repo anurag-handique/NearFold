@@ -201,7 +201,14 @@ pub(crate) fn sentences(text: &str) -> Vec<&str> {
 
 /// The sentence of a passage that shares the most words with what is shown.
 pub(crate) fn quote(passage: &str, shown: &str) -> String {
-    const LONGEST: usize = 400;
+    closest(passage, shown).unwrap_or_else(|| {
+        let first = sentences(passage).first().copied().unwrap_or_default();
+        shortened(first)
+    })
+}
+
+/// The same, or `None` if no sentence shares a word.
+pub(crate) fn closest(passage: &str, shown: &str) -> Option<String> {
     let wanted: Vec<String> = words(shown)
         .map(|(_, word)| word)
         .filter(|word| !crate::pick::is_common(word))
@@ -213,12 +220,17 @@ pub(crate) fn quote(passage: &str, shown: &str) -> String {
             .iter()
             .filter(|word| own.iter().any(|other| alike(word, other)))
             .count();
-        if shared > best.0 || best.1.is_empty() {
+        if shared > best.0 {
             best = (shared, sentence);
         }
     }
-    let short = start(best.1, LONGEST);
-    if short.len() < best.1.len() {
+    (best.0 > 0).then(|| shortened(best.1))
+}
+
+fn shortened(sentence: &str) -> String {
+    const LONGEST: usize = 400;
+    let short = start(sentence, LONGEST);
+    if short.len() < sentence.len() {
         format!("{}…", short.trim_end())
     } else {
         short.to_owned()

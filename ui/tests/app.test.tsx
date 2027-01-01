@@ -1750,17 +1750,31 @@ test("asking is off at first, and an answer is always shown with its sources", a
 test("without enough evidence the app says so and names the closest documents", async () => {
   const { core, file, place } = withQuestions("Gemma 4 E2B");
   core.settings["assistant.on"] = "on";
-  core.reply = { state: "notEnough", why: "words_not_in_passage", closest: [{ passageId: 7, file, place }] };
+  core.reply = { state: "notEnough", why: "words_not_in_passage", closest: [{ passageId: 7, file, place, quote: "The red team played on Sunday." }] };
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Ask" }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Who won?{Enter}");
   await screen.findByText("Your documents do not hold enough to answer this.", undefined, { timeout: 3000 });
   screen.getByText(/so it is not shown/);
+  screen.getByText("The red team played on Sunday.");
   expect(button(`Open ${file.name}`)).toBeTruthy();
   await expectAccessible();
   core.reply = { state: "failed", problem: "The model did not start." };
   await user.click(button("Get answer"));
   await screen.findByText("The model did not start.", undefined, { timeout: 3000 });
+});
+
+test("a question about Nearfold gets its answer alone, without sources", async () => {
+  const { core } = withQuestions("Gemma 4 E2B");
+  core.settings["assistant.on"] = "on";
+  core.reply = { state: "answered", about: true, model: null, statements: [{ text: "Nearfold was built by people.", sources: [] }] };
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "Who built you?{Enter}");
+  await screen.findByText("Nearfold was built by people.", undefined, { timeout: 3000 });
+  expect(screen.queryByText("From your documents")).toBeNull();
+  expect(screen.queryByText(/It can be wrong/)).toBeNull();
+  await expectAccessible();
 });
 
 test("asking needs a model for answers, not one for search", async () => {

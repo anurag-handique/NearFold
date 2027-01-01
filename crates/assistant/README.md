@@ -1,16 +1,28 @@
 # Assistant
 
 The part of Ask My Files between the search and the screen. The app uses it in `src-tauri/src/ai.rs` and
-`ai/work.rs`. Only the answers have run with a real model: the other tests use made-up answers and saved ones.
+`ai/work.rs`. Only the answers have run with a real model (`examples/real_model.rs`): the other tests use made-up answers and saved ones.
 
 | Function | Feature | What it does |
 | --- | --- | --- |
+| `about` | AI-03 | Answers questions about Nearfold itself with fixed texts, without a model |
 | `search_query`, `ask` | AI-03 | Chooses passages, asks the model, reads its sources, and returns an answer only if `answer-check` supports it |
 | `summarise` | AI-05 | Key points of a file or a folder, each with one checked source |
 | `propose` | AI-06 | Turns a request into one action from a fixed list |
 | `Preferences`, `Style` | AI-09 | Tone, format and length |
 
 It reads no files, opens no connections and changes nothing.
+
+## Questions about Nearfold
+
+"What can you do?", "who built you?" and about 15 other subjects get a text from `src/about.rs`. No model writes it, so it
+is there at once and cannot be made up. The app asks `about` first, for typed and spoken questions.
+
+- **Keep the texts true.** Whoever changes what the app does must read them again.
+- A question counts only if every word of it is expected. "Who built the shed?" and all 61 questions of `answer-eval` go
+  to the documents. So an unusual wording is missed, and then the documents are searched.
+- It reads English, Hindi, and Hindi in English letters, and forgives slips in long words. Hindi letters get a Hindi answer
+  for the main subjects and an English one for the others. No Hindi speaker has checked them.
 
 ## Asking
 
@@ -23,11 +35,14 @@ let reply = ask(&mut runner, question, &found, &preferences, &cancel)?;
 - The app's own `search_contents` needs every word in one passage. A question needs only some, so it takes this query.
 - `Passage::title` must be the heading of the document, or else the file's name. Without it, questions such as "in 2025"
   are held back.
-- Show `Reply::NotEnough` as "not enough evidence", with `closest` as the files to look at. `why.code()` is for the log.
+- Show `Reply::NotEnough` as "not enough evidence", with `closest` as the files to look at. Each has the sentence that
+  is closest to the question, in the document's own words. It is not an answer. `why.code()` is for the log.
 - Nothing is shown while the model writes, because it is not checked yet. Show that it is working.
 - Show all text as plain text.
-- An answer can take two runs of the model: if it was held back and the person's preferences may be the cause, it
-  is asked once more without them.
+- If the named passage does not support an answer of three or more words, but another one that was given does, that one
+  becomes the source. Small models mix up the numbers.
+- An answer can take two runs of the model: if it was held back for its wording, it is asked for once more, without the
+  person's preferences and in the words of the passages. The same check decides about the second answer.
 
 ## Summaries
 
@@ -59,22 +74,34 @@ Preferences reach the model as a wish. The check, the list of actions and the ne
 
 ## Measured
 
-On 31 December 2026, on Linux. `tests/measure.rs` holds these numbers, so a change that moves them fails until this page
+On 31 December 2026, on Linux, unless another day is named. `tests/measure.rs` holds these numbers, so a change that moves them fails until this page
 is corrected.
+
+**The whole way with the real Gemma 4 E2B**, on 1 January 2027, with the 61 questions of `answer-eval` and without the
+search by meaning. `examples/real_model.rs` runs it again, in about 7 minutes:
+
+| | Before | With the second try and the repaired source |
+| --- | --- | --- |
+| Right, of the 45 that have an answer | 33 | 35 |
+| Held back or not found although there is an answer | 12 | 10 |
+| Made up, of the 16 that have none | 2 | 2 |
+
+Six questions were asked twice, which takes a few seconds more each. The wording of the second try was changed once with
+the help of this set. Of the 10 that are left, 6 need a document in the other language.
 
 **Saved replies** of the two chosen models to the 52 questions of `research/local-ai`, with the passages they saw:
 
 | | Gemma 4 E2B | Qwen3.5 4B |
 | --- | --- | --- |
-| Right answer shown | 28 | 32 |
-| Right answer held back | 11 | 6 |
+| Right answer shown | 30 | 32 |
+| Right answer held back | 9 | 6 |
 | Wrong answer shown | 0 | 0 |
 | Wrong answer held back | 5 | 2 |
 | Model said "not in these passages" | 8 | 12 |
 
-"Right" includes two answers of Gemma that name other sources than expected; both are held back. The rules of `answer-check` were made with
-these replies, so new questions will do worse: its README has numbers for unseen answers. **More than a quarter of Gemma's
-right answers are held back**, 8 of the 11 because of the language, such as an English question about a Hindi document.
+Two answers of Gemma that name the wrong passage are shown since 1 January 2027, with the right one. The rules of `answer-check` were made with
+these replies, so new questions will do worse: its README has numbers for unseen answers. **Nearly a quarter of Gemma's
+right answers are held back**, 8 of the 9 because of the language, such as an English question about a Hindi document.
 All 6 of Qwen are.
 
 **Search**, with the 45 questions of `answer-eval` that have an answer: the proof reached the model for all 39 in the

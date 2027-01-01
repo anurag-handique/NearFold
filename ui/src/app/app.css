@@ -1709,6 +1709,8 @@ td .note {
 }
 
 .answer {
+  font-size: var(--size-heading);
+  white-space: pre-line;
   user-select: text;
   overflow-wrap: anywhere;
 }

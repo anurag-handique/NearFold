@@ -136,7 +136,7 @@ test("a version without voice says nothing about it", async () => {
 test("with a model for answers, a spoken question is answered and read aloud", async () => {
   const core = sample({ "voice.read": "on", "assistant.on": "on" });
   core.giveAi("Gemma 4 E2B");
-  core.heard = { text: "How much is the rent?", words: "rent" };
+  core.heard = { text: "How much is the rent?", words: "rent", about: null };
   core.outcome = () => ({ kind: "ask", question: "How much is the rent?" });
   core.reply = { state: "answered", statements: [{ text: "The rent is 18,500 a month.", sources: [] }] };
   const user = await open(core);
@@ -153,11 +153,24 @@ test("with a model for answers, a spoken question is answered and read aloud", a
   await waitFor(() => expect(core.tasks.length).toBeGreaterThan(before));
 }, 15_000);
 
+test("a spoken question about Nearfold is answered in place, with and without a model", async () => {
+  const core = sample({ "voice.read": "on" });
+  core.heard = { text: "What can you do?", words: "What can you do?", about: "I can:\n• find files\n• answer questions" };
+  const user = await open(core);
+  await user.click(button("Talk"));
+  await user.click(await screen.findByRole("button", { name: "Stop" }));
+  await screen.findByText(/• find files/);
+  expect(core.readTexts).toEqual(["I can:\nfind files\nanswer questions"]);
+  expect(screen.queryByLabelText<HTMLInputElement>("Search files by name or folder")?.value ?? "").toBe("");
+  expect(core.tasks).toEqual([]);
+  await expectAccessible();
+});
+
 test("a spoken change only leads to a plan", async () => {
   const core = sample({ "assistant.on": "on", "assistant.suggestChanges": "ask" });
   core.organise = true;
   core.giveAi("Gemma 4 E2B");
-  core.heard = { text: "Rename the lease.", words: "lease" };
+  core.heard = { text: "Rename the lease.", words: "lease", about: null };
   core.outcome = () => ({
     kind: "changes",
     plan: core.makePlan("D:\\Documents", [

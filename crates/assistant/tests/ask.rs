@@ -117,7 +117,10 @@ fn an_answer_that_is_not_supported_is_never_shown() {
 fn a_cut_off_answer_is_not_shown_even_if_it_can_be_read() {
     let mut cut = complete(GOOD).unwrap();
     cut.complete = false;
-    assert_eq!(why(&run(&mut Script::new([Ok(cut)]))), Why::CutOff);
+    assert_eq!(
+        why(&run(&mut Script::new([Ok(cut.clone()), Ok(cut)]))),
+        Why::CutOff
+    );
 }
 
 #[test]
@@ -125,8 +128,14 @@ fn the_closest_files_are_named_once() {
     let Reply::NotEnough { closest, .. } = run(&mut Script::says("nonsense")) else {
         panic!()
     };
-    let files: Vec<i64> = closest.iter().map(|place| place.file).collect();
+    let files: Vec<i64> = closest.iter().map(|near| near.place.file).collect();
     assert_eq!(files, [1, 2]);
+    // With the document's own words about the question, and nothing of the model.
+    assert_eq!(
+        closest[0].quote,
+        "The lease shall renew on 1 April 2026 for a further term of twelve months."
+    );
+    assert!(!closest[1].quote.contains("nonsense"));
 }
 
 #[test]
@@ -235,6 +244,48 @@ fn an_answer_lost_to_a_style_is_asked_again_without_it() {
     let mut model = Script::new([complete(pirate), complete(pirate)]);
     let reply = ask(&mut model, QUESTION, &lease(), &preferences, &GO).unwrap();
     assert!(matches!(why(&reply), Why::Unsupported(_)));
+}
+
+#[test]
+fn a_right_answer_with_the_wrong_number_gets_its_own_source() {
+    let question = "When does the office lease renew?";
+    let run = |text: &str| {
+        let mut model = Script::says(text);
+        ask(&mut model, question, &lease(), &Preferences::default(), &GO).unwrap()
+    };
+    let right = r#"{"answer":"The lease renews on 1 April 2026 for twelve months.","sources":[3],"found":true}"#;
+    let shown = answer(run(right));
+    assert_eq!((shown.sources.len(), shown.sources[0].id), (1, 11));
+    // No passage says this one, and it is too short to tell which passage it is from.
+    for other in [
+        r#"{"answer":"The lease renews on 1 May 2026 for twelve months.","sources":[3],"found":true}"#,
+        r#"{"answer":"On 1 April","sources":[7],"found":true}"#,
+    ] {
+        assert!(matches!(why(&run(other)), Why::Unsupported(_)), "{other}");
+    }
+}
+
+#[test]
+fn an_answer_that_is_held_back_is_asked_once_more() {
+    let free = r#"{"answer":"The lease renews on 1 May 2026.","sources":[1],"found":true}"#;
+    let mut model = Script::new([complete(free), complete(GOOD)]);
+    assert_eq!(answer(run(&mut model)).sources.len(), 2);
+    assert!(model.user(1).contains("exact words") && !model.user(0).contains("exact words"));
+    // The model says that it is not there: asking again would only invite a guess.
+    let none = r#"{"answer":"","sources":[],"found":false}"#;
+    let mut model = Script::new([complete(none)]);
+    assert_eq!(why(&run(&mut model)), Why::NotInPassages);
+}
+
+#[test]
+fn the_passage_that_the_model_named_is_the_first_of_the_closest() {
+    let wrong =
+        r#"{"answer":"The vendor delivers paper every Friday.","sources":[3],"found":true}"#;
+    let Reply::NotEnough { closest, .. } = run(&mut Script::says(wrong)) else {
+        panic!()
+    };
+    assert_eq!(closest[0].place.id, 21);
+    assert!(closest[0].quote.contains("Monday") && !closest[0].quote.contains("Friday"));
 }
 
 #[test]

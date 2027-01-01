@@ -47,6 +47,12 @@ export function Talk({ blocked }: { blocked: boolean }) {
               <p className="small muted">You said: “{talk.said.text}”</p>
             </>
           )}
+          {talk.step === "about" && (
+            <>
+              <h2>{talk.said.text}</h2>
+              <p className="answer">{talk.text}</p>
+            </>
+          )}
           {talk.step === "problem" && (
             <>
               <h2>That did not work</h2>
