@@ -41,7 +41,7 @@ can change what the check does.
 
 Measured on 31 December 2026. "Caught" counts wrong answers that were held back, and "blocked" counts right
 answers that were held back by mistake. Run it again with
-`cargo run -p nearfold-answer-check --example measure`, and add `-- list` for every single answer.
+`cargo run -p nearfold-answer-check --example measure_answers`, and add `-- list` for every single answer.
 
 | Answers | | Wrong ones caught | Right ones blocked |
 | --- | --- | --- | --- |
