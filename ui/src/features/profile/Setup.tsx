@@ -112,7 +112,16 @@ function YourProfile({ onBack, onNext }: { onBack: (() => void) | undefined; onN
             <div className="secret-form">
               <label className="secret-field">
                 Your name
-                <input type="text" autoComplete="off" spellCheck={false} maxLength={LONGEST_NAME} value={name} onChange={(event) => setName(event.target.value)} />
+                <input
+                  type="text"
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus -- the first thing to do on this page
+                  autoFocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={LONGEST_NAME}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </label>
               <div className="secret-field">
                 <label htmlFor="birth-date">Date of birth (optional)</label>

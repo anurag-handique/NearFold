@@ -15,6 +15,7 @@ import {
   Rocket,
   Squirrel,
   Turtle,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -51,7 +52,7 @@ export function Avatar({ who: { name, picture }, size = "small" }: AvatarProps) 
   const Icon = ICONS[at]?.[2];
   return (
     <span className={`avatar avatar-${size}`} data-tone={TONES[Math.max(at, 0) % TONES.length]} aria-hidden>
-      {picture?.kind === "photo" ? <Photo jpeg={picture.jpeg} /> : Icon ? <Icon /> : firstLetter(name)}
+      {picture?.kind === "photo" ? <Photo jpeg={picture.jpeg} /> : Icon ? <Icon /> : name.trim() ? firstLetter(name) : <UserRound />}
     </span>
   );
 }
@@ -59,7 +60,7 @@ export function Avatar({ who: { name, picture }, size = "small" }: AvatarProps) 
 /** A whole sign, also in Hindi, where a letter and its vowel belong together. */
 function firstLetter(name: string): string {
   const [first] = new Intl.Segmenter().segment(name.trim());
-  return (first?.segment ?? "?").toLocaleUpperCase();
+  return (first?.segment ?? "").toLocaleUpperCase();
 }
 
 /** Drawn rather than linked, because the page may load pictures only from the app itself. */

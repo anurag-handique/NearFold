@@ -40,6 +40,7 @@ test("a new person gives a name, a date and a password after Welcome, and then c
   await user.click(button("Get started"));
   screen.getByRole("heading", { name: "Set up your profile" });
   expect(button("Continue")).toHaveProperty("disabled", true);
+  expect(document.activeElement).toBe(screen.getByLabelText("Your name"));
   await user.type(screen.getByLabelText("Your name"), "Anurag");
   await user.type(screen.getByLabelText(/^Date of birth/), "2000-02-29");
   await user.click(screen.getByRole("radio", { name: "Rocket" }));
@@ -54,6 +55,7 @@ test("a new person gives a name, a date and a password after Welcome, and then c
   expect(screen.getByLabelText("Your name")).toHaveProperty("value", "Anurag");
   await user.click(button("Continue"));
   await screen.findByRole("heading", { name: "Protect it with a password" });
+  expect(document.activeElement).toBe(screen.getByLabelText(/^New password/));
   await setPassword(user, "eight 88");
   await screen.findByRole("heading", { name: "Write down your recovery key" });
   await user.click(await screen.findByRole("switch", { name: "Open with Windows Hello" }));
