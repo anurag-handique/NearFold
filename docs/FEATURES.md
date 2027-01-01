@@ -16,7 +16,7 @@ Tick a box here only when the "done when" line has been shown to be true. Team c
 
 ## Stage 1a: Core index
 
-- [x] **IDX-01 Choose drives and folders, with policy checks** (MVP, must, SAFE). Only approved, canonical locations are accepted. Needs IDX-02.
+- [x] **IDX-01 Choose drives and folders, with policy checks** (MVP, must, SAFE). Only approved, canonical locations are accepted. Needs IDX-02. "Add folders" takes several folders at once since 1 January 2027; that was not yet tried on Windows.
 - [x] **IDX-02 Local SQLite database with migrations** (MVP, must, CORE). A new or older database opens at the current version. Needs APP-01.
 - [x] **IDX-03 Scanner that stores file metadata** (MVP, must, CORE). Index matches the disk on the test corpus. Needs IDX-01, IDX-02.
 - [x] **IDX-04 Default and custom exclusions** (MVP, must, SAFE). System, cache and browser folders are skipped by default. Needs IDX-01.
@@ -34,7 +34,7 @@ imitated by moving the folder away; no real drive was unplugged.
 
 ## Stage 1b: First usable app
 
-- [x] **APP-05 First-run onboarding and folder choice** (MVP, must, UI). A new user reaches a running scan without reading help. Needs IDX-01, APP-06.
+- [x] **APP-05 First-run onboarding and folder choice** (MVP, must, UI). A new user reaches a running scan without reading help. Needs IDX-01, APP-06. The first-run pages were redesigned on 1 January 2027 (Welcome tour, folders, profile, "Building your index"). The new pages were tried in a browser and by automated tests on Linux, not yet on Windows.
 - [x] **APP-06 App frame: navigation rail, search box, light and dark themes** (MVP, must, UI). Only screens that work are listed. Needs APP-01.
 - [x] **APP-07 Settings that survive restarts** (MVP, must, CORE). A changed setting is still set after a restart. Needs IDX-02.
 - [x] **APP-08 Keyboard, contrast, scaling and screen-reader support** (MVP, must, UI). Every action works by keyboard; automated accessibility checks pass. Needs APP-06. Keyboard and automated checks pass, and the owner tried Narrator on 31 December 2026. The screens added since then have not been tried with it.
@@ -63,7 +63,7 @@ not answer or answers with an error. High contrast was looked at on Settings and
 - [x] **DUP-01 Exact duplicate detection** (MVP, must, CORE). Matches proven by full hash; only same-size files are read. Needs IDX-07.
 - [x] **DUP-02 Duplicates screen** (MVP, must, UI). Shows groups and space used; offers no delete button. Needs DUP-01, APP-06.
 - [x] **STO-01 Storage overview by drive, folder and type** (MVP, must, CORE). Totals agree with the operating system on the corpus. Needs IDX-07.
-- [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
+- [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06. The compact Overview with charts of 1 January 2027 was tried in a browser and by automated tests on Linux, not yet on Windows.
 - [x] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
 - [x] **PRV-04 Measured proof of no network traffic** (MVP, must, QA). A traffic capture during scan and search is on file. Needs IDX-09, SRC-03.
 - [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The owner installed, ran and removed a test build without AI on their PC. On GitHub's Windows machine the present installer installed, updated over a lower number, kept the index and was removed. Open: the same on an ordinary PC, and with the network off.
@@ -107,7 +107,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [x] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
 - [x] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02. In the app: Settings lists the models with size and licence, checks the SHA-256 of a file the person picks, copies it and can remove the copy. A model can also be downloaded after the person agreed, with pause and resume (D-19); tested with a stand-in server only. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027): the app downloaded six models itself, with pause and resume.
 - [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. In the app (`crates/model-runner`). A crash or stall is tested with a stand-in program. The real `llama-server` ran in the lock-down on an ordinary Windows 11 PC. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). Open: what it does on an ordinary PC with little memory.
-- [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. In the app (`crates/assistant`, `crates/answer-check`). Of 61 test questions with Gemma 4 E2B, 37 answers were shown and 2 of those were wrong, so the check does not catch everything. Questions about Nearfold itself get fixed texts. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027).
+- [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. In the app (`crates/assistant`, `crates/answer-check`). Of 61 test questions with Gemma 4 E2B, 37 answers were shown and 2 of those were wrong, so the check does not catch everything. Questions about Nearfold itself get fixed texts. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). Since 1 January 2027 it also answers basic general knowledge, marked "Not from your files" (D-32); tested on Linux, not on Windows.
 - [ ] **AI-04 Assistant screen with folder scope** (must, UI). A citation opens the source. Needs AI-03. The screen is built, and a source opens at its place in the document. A question can be asked in all approved folders or in one of them; a folder inside them cannot be chosen. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
 - [x] **AI-05 Summaries and key points** (should, AI). Works on a file and a folder, with sources. Needs AI-03. In the app for one file (its details) and for a folder (Ask). Each point names its passage, and points that the text does not clearly support are left out. It says when only a part was read. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). A document of 200 sections took over three minutes.
 - [ ] **AI-06 Allow-listed tools and prompt-injection defence** (must, SAFE). Hostile documents trigger no action in the test set. Needs AI-02, PRV-03. In the app under Ask, "Do something": find files, search text, ask, summarise, rename, move to a folder. No document text goes into the request, a change needs clear words of the person, and it only makes a plan to approve. File names are in the request, as data. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027): a document that gives orders was not obeyed, and "delete all my files" was refused.
@@ -228,7 +228,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 - [x] No file is moved, renamed, overwritten or deleted without approval (PRV-03)
 - [x] Errors are visible and do not crash the whole scan (IDX-08, IDX-09)
 - [ ] The app can operate offline after installation (PRV-04) The app needs no network; only a model download that the person asks for uses it. Open until the present installer has been tried with the network off.
-- [ ] Dependency and model licences are documented (APP-03) Packages are; the notices for the libraries inside the AppImage are missing.
+- [ ] Dependency and model licences are documented (APP-03) Packages, models and the libraries inside the AppImage are listed (REL-04).
 
 ### MVP additions (handover section 14, missing from section 22)
 
@@ -244,7 +244,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 - [ ] Stage 1b: a real folder is scanned and searched with networking off (SRC-03, IDX-09) Done on Linux with generated files; not repeated on Windows with the network off.
 - [x] Stage 1c: results recorded for 1k, 10k and 100k files (QLT-02)
 - [x] Stage 2: a search hit names its page, sheet or slide and opens the source (SRC-05)
-- [ ] Stage 3: every answer cites passages or says it cannot tell (AI-03, QLT-04) Works on Linux; 2 of 37 shown answers were wrong in the test, and Windows is still to be tried.
+- [ ] Stage 3: every answer cites passages or says it cannot tell (AI-03, QLT-04) Works on Linux, and questions were answered with sources on GitHub's Windows machine; 2 of 37 shown answers were wrong in the test.
 - [x] Stage 4: no write happens without approval; undo works after a forced stop (ORG-03, ORG-04)
 - [ ] Stage 5: a file search works by voice with networking off (VOI-03, VOI-04)
 - [ ] Stage 6: each advanced feature can be switched off without side effects (ADV-01, ADV-05)

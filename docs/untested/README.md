@@ -4,8 +4,8 @@ Status, 1 January 2027. Most parts below were used in the running app that day, 
 installed app, on GitHub's Windows machine, with made-up files and
 the real models. The notes in each file say which of the two. A ticked line worked there, and "What
 happened" in each file says what was tried. The open lines need an ordinary PC, real documents, or a person who looks or
-listens. What was wrong and is fixed is in [FIXES.md](../FIXES.md). The new Overview and first-run pages reached `main`
-after this round, so they have not been used this way yet.
+listens. What was wrong and is fixed is in [FIXES.md](../FIXES.md). The new Overview and first-run pages and the general
+knowledge in Ask reached `main` after this round, so they have not been used this way yet.
 
 1. Open the files in order, and start with the first one.
 2. Tick what works by changing `[ ]` to `[x]`, and write the date and the PC under "What happened".

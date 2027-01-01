@@ -3,6 +3,12 @@
 Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURES.md) says what is proven, and
 [PLAN.md](PLAN.md) section 8 lists the open decisions.
 
+## Added late on 1 January 2027
+
+- Every part then in the app was used in the running app with made-up files; the fixes are in [FIXES.md](FIXES.md).
+- After that: a compact Overview with charts, new first-run pages with the profile, several folders at once, and basic
+  general knowledge in Ask (D-32). Checks passed on Linux. Nothing of these four was run on Windows.
+
 ## What is in `main`
 
 - The app: scanning, search by name and inside documents, scanned PDF pages and photos, details of music and
@@ -23,8 +29,8 @@ Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURE
 - Watched folders, "Where did my file go?" and file rules, from `watch` and `rules`, joined in `crates/core/src/automatic.rs`,
   `recent.rs` and `file_rules.rs`. Checked on Linux with made-up files only.
 - Suggested names, tags and folders, summaries, requests and rules in the person's own words, from `suggest`, `assistant` and
-  `rules`, joined in `src-tauri/src/ai/work.rs` and `crates/core/src/assist.rs`. Checked on Linux with made-up model answers
-  only. **No real model has done any of these yet.**
+  `rules`, joined in `src-tauri/src/ai/work.rs` and `crates/core/src/assist.rs`. Used with the real models on Linux and on
+  GitHub's Windows machine on 1 January 2027; see [untested/](untested/README.md).
 - The graph of connections, from `knowledge`, in `crates/core/src/knowledge.rs` and `ui/src/features/knowledge/Graph.tsx`.
 - Code: projects, settings files, definitions and comments, from `code-map`, joined in `crates/core/src/code.rs`. Outlines are
   made at the end of the job that reads text. Checked on Linux with made-up projects only.
