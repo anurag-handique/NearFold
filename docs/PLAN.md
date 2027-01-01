@@ -22,8 +22,8 @@ Status, 1 January 2027:
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Scheduled scans, storage history, names and links, a timeline, reminders and checks are in the app, but nobody has tried them
   by hand on Windows. Rules, watched folders, the graph, code search, the encrypted vault with a lock
-  screen, voice, transcripts, licences and an update check are in the app too, and wait for the same. The vault needs an
-  outside review before a release (D-17). Signing waits for a certificate (D-28).
+  screen, voice, transcripts, licences and an update check are in the app too, and wait for the same. The vault has had no
+  outside review, and a release does not wait for one (D-17). Builds stay unsigned for now (D-28).
 
 [FEATURES.md](FEATURES.md) shows what has been proven, and [untested/](untested/README.md) what nobody has tried by hand yet.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:

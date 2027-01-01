@@ -28,7 +28,7 @@ checks that the index stays, and uninstalls. It publishes nothing.
 
 **Signing on Windows (REL-03).** Set `NEARFOLD_SIGN_COMMAND` to the command of the certificate's maker, with `%1` in
 the place of the file, for example `signtool sign /fd sha256 /tr <time server> /td sha256 /n "<name>" %1`. The build stops when
-a signature is not valid. This was never run, because there is no certificate. Which one, and its cost: D-28.
+a signature is not valid. This was never run. The owner wants no certificate for now, so builds are unsigned. The choices and their costs: D-28.
 
 **A new version.** Change `version` in `Cargo.toml` and `package.json`, build, put the packages and the
 `SHA256SUMS` files on a GitHub release with the tag `v` and three numbers, such as `v0.2.0`, and mark it as the
