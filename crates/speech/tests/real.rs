@@ -2,10 +2,13 @@
 //! need them are skipped:
 //! - `NEARFOLD_SPEECH`: the folder that `scripts/speech.mjs` fills with the libraries and the speech finder.
 //! - `NEARFOLD_SPEECH_MODELS`: a folder with one folder for each model of the list.
+//! - `NEARFOLD_VOICES`: the same for the list of voices.
 //! - `NEARFOLD_SPEECH_SOUNDS`: a folder with `en.wav` and `hi.wav`, 16 bits and one channel, and what is said
 //!   in them in `en.txt` and `hi.txt`.
 
-use nearfold_speech::{Failure, LONGEST_SECONDS, Limits, Listener, MODELS, Programs};
+use nearfold_speech::{
+    Failure, LONGEST_SECONDS, Limits, Listener, MODELS, Programs, Talker, VOICES,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -241,4 +244,97 @@ fn a_recording_becomes_text_with_times() {
         &mut |_, _| {},
     );
     assert_eq!(stopped, Err(Failure::Cancelled));
+}
+
+/// Both voices, heard by our own models. The numbers and names are those that the voices cannot say by
+/// themselves.
+#[test]
+fn what_is_read_aloud_is_understood() {
+    let (Some(libraries), Some(models), Some(voices)) = (
+        folder("NEARFOLD_SPEECH"),
+        folder("NEARFOLD_SPEECH_MODELS"),
+        folder("NEARFOLD_VOICES"),
+    ) else {
+        return;
+    };
+    let texts = [
+        (
+            "en",
+            "I found 3 files. The newest is invoice_2025.pdf, from Anurag, in the Downloads folder. It has 48 pages.",
+            &[
+                "found",
+                "files",
+                "invoice",
+                "2025",
+                "pdf",
+                "downloads",
+                "folder",
+                "48",
+                "pages",
+            ][..],
+        ),
+        (
+            "hi",
+            "मुझे 3 फ़ाइलें मिलीं। 2025 की रिपोर्ट में 48 पन्ने हैं। कुल राशि ₹1,250 है।",
+            &[
+                "मुझे",
+                "तीन",
+                "हज़ार",
+                "पच्चीस",
+                "रिपोर्ट",
+                "अड़तालीस",
+                "राशि",
+                "पचास",
+                "रुपये",
+            ][..],
+        ),
+    ];
+    for (language, text, words) in texts {
+        let voice = VOICES.iter().find(|m| m.language == language).unwrap();
+        let programs = Programs {
+            host: host(),
+            libraries: libraries.clone(),
+        };
+        let mut talker = Talker::new(programs, voice, voices.join(voice.id), Limits::default());
+        for turn in 0..2 {
+            let begun = Instant::now();
+            let (mut samples, mut first) = (Vec::new(), None);
+            talker
+                .say(text, 16_000, &GO, &mut |part| {
+                    first.get_or_insert_with(|| begun.elapsed());
+                    samples.extend(part);
+                })
+                .unwrap();
+            let length = Duration::from_secs_f64(samples.len() as f64 / 16_000.0);
+            println!(
+                "{} {turn}: {length:.1?} of sound in {:.1?}, the first after {:.1?}",
+                voice.name,
+                begun.elapsed(),
+                first.unwrap()
+            );
+            let heard = listener(language, libraries.clone(), &models)
+                .hear(16_000, &samples, &GO)
+                .unwrap();
+            let heard: Vec<String> = heard.into_iter().map(|part| part.text).collect();
+            let heard = heard.join(" ").to_lowercase();
+            println!("{heard}");
+            let simple = |text: &str| text.replace('\u{93c}', "");
+            let missed: Vec<_> = words
+                .iter()
+                .filter(|word| !simple(&heard).contains(&simple(word)))
+                .collect();
+            assert!(missed.len() <= 2, "{missed:?}");
+        }
+        // Nothing to say is not a mistake.
+        talker
+            .say(" . ", 48_000, &GO, &mut |_| panic!("no sound"))
+            .unwrap();
+        // Cancelled at the first sound, and used again.
+        let stop = AtomicBool::new(false);
+        let stopped = talker.say(text, 48_000, &stop, &mut |_| {
+            stop.store(true, std::sync::atomic::Ordering::Relaxed)
+        });
+        assert_eq!(stopped, Err(Failure::Cancelled));
+        talker.say("2", 48_000, &GO, &mut |_| {}).unwrap();
+    }
 }

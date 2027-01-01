@@ -13,6 +13,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub enum Kind {
     Whisper,
     Conformer,
+    /// Speaks English.
+    Kokoro,
+    /// Speaks many languages. Used for Hindi.
+    Supertonic,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -91,6 +95,85 @@ pub const MODELS: &[Model] = &[
     },
 ];
 
+/// What can read aloud, kept apart from [`MODELS`], which listen. Tried with our speech models: see research/voice.
+pub const VOICES: &[Model] = &[
+    Model {
+        id: "kokoro-en",
+        name: "Kokoro",
+        language: "en",
+        maker: "hexgrad, packed by the sherpa-onnx project",
+        licence: "Apache-2.0",
+        kind: Kind::Kokoro,
+        files: &[
+            ModelFile {
+                name: "model.onnx",
+                size: 325_560_556,
+                sha256: "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11",
+            },
+            ModelFile {
+                name: "voices.bin",
+                size: 28_200_960,
+                sha256: "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29",
+            },
+            ModelFile {
+                name: "words.txt",
+                size: 5_956_885,
+                sha256: "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+            },
+            ModelFile {
+                name: "tokens.txt",
+                size: 687,
+                sha256: "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425",
+            },
+        ],
+    },
+    Model {
+        id: "supertonic-hi",
+        name: "Supertonic 3",
+        language: "hi",
+        maker: "Supertone, packed by the sherpa-onnx project",
+        licence: "OpenRAIL-M",
+        kind: Kind::Supertonic,
+        files: &[
+            ModelFile {
+                name: "duration.onnx",
+                size: 3_700_147,
+                sha256: "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
+            },
+            ModelFile {
+                name: "text.onnx",
+                size: 36_416_150,
+                sha256: "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
+            },
+            ModelFile {
+                name: "vector.onnx",
+                size: 78_400_833,
+                sha256: "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd",
+            },
+            ModelFile {
+                name: "vocoder.onnx",
+                size: 25_991_073,
+                sha256: "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152",
+            },
+            ModelFile {
+                name: "tts.json",
+                size: 8_253,
+                sha256: "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09",
+            },
+            ModelFile {
+                name: "letters.bin",
+                size: 262_144,
+                sha256: "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30",
+            },
+            ModelFile {
+                name: "voices.bin",
+                size: 517_168,
+                sha256: "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8",
+            },
+        ],
+    },
+];
+
 /// Reads a whole file and compares it with the list. The file stays open, so that Windows keeps others from
 /// changing it. It is never followed through a link, and never fetched from a cloud.
 pub fn checked(path: &Path, known: &ModelFile, cancel: &AtomicBool) -> Result<File, Failure> {
@@ -132,6 +215,18 @@ mod tests {
         // The example from the SHA-256 standard.
         sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     };
+
+    #[test]
+    fn the_voices_are_well_formed() {
+        for voice in VOICES {
+            assert!(["en", "hi"].contains(&voice.language));
+            // Two models never share a folder.
+            assert!(MODELS.iter().all(|model| model.id != voice.id));
+            for file in voice.files {
+                assert_eq!(file.sha256.len(), 64);
+            }
+        }
+    }
 
     #[test]
     fn the_shipped_list_is_well_formed() {

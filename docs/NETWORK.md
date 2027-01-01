@@ -2,7 +2,7 @@
 
 **Changed after the measurements below:** the version with AI can now download a model, only after the person
 pressed **Download** and agreed (D-19). It asks Hugging Face for that one file. The measurements were made before
-this existed and did not include it. The same holds for the two speech models. It can also ask GitHub for the number of the newest version, when the
+this existed and did not include it. The same holds for the two speech models and the two voices. It can also ask GitHub for the number of the newest version, when the
 person presses **Check now** in Settings, About, or at each start if they switch that on (D-28). Without these, nothing in the app's code asks the network for anything.
 
 Measured on 30 and 31 December 2026, for PRV-04.

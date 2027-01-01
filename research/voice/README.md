@@ -1,5 +1,7 @@
 # Speech engines and models for voice (VOI-01 to VOI-06, DOC-11)
 
+**The part about speaking is out of date:** see "Voices, measured on 1 January 2027" at the end and D-29.
+
 Written 31 December 2026 from public sources, for English and Hindi on an ordinary PC without internet. **Nothing
 was downloaded, run or measured here.** Sizes and accuracy are what the sources report. "Not confirmed" means no
 reliable source was found or read. Licence notes are not legal advice. The claims were checked again later that day
@@ -122,3 +124,21 @@ share of words that are wrong, CER of letters. This is clear reading, so ordinar
   1.2 s and 10.6 s of Hindi in 0.7 s.
 - A Whisper model for mixed Hindi and English wrote Hindi in Roman letters, so it is not used.
 - Not measured: noise, accents, mixed languages, a real microphone, Windows.
+
+## Voices, measured on 1 January 2027
+
+With sherpa-onnx 2.0.4 and two processor threads, on a cloud machine with Linux. To see whether the voices can be understood, our own
+speech models listened to them. That says nothing about how pleasant they sound: no person has judged that yet.
+
+| Voice | Download | Time for 1 s of sound | First sound, voice already open | Memory |
+|---|---|---|---|---|
+| Kokoro v1.0, English, full size | 360 MB | about 0.4 s | 0.7 s | 646 MB |
+| Supertonic 3, Hindi, 8 bit, 5 steps | 145 MB | about 0.2 s | 0.4 s | 292 MB |
+
+- Opening a voice, with its checksums, adds 1 to 2 seconds before the first answer.
+- Kokoro with 8-bit numbers (114 MB) took about 1.0 s for 1 s of sound. With 16-bit numbers (163 MB) the sound was broken for
+  1 of 13 sentences. Neither is used.
+- Supertonic's ten voices read four Hindi sentences; between 0 and 6 % of the words were heard wrong. The first voice had none.
+- Digits in Hindi text were read in English or garbled, so Nearfold writes them as Hindi words first.
+- Kokoro in sherpa-onnx leaves out words that are not in its list, without a sign. Nearfold sounds them out itself.
+- Not measured: Windows, a slow PC, a real speaker.

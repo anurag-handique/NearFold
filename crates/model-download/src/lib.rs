@@ -100,6 +100,61 @@ pub fn source(sha256: &str) -> Option<Source> {
             "dc0fe4b4f11c4970a76b2935a4191d7da3d128cc",
             "tokens.txt"
         ),
+        "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11" => hugging_face!(
+            "csukuangfj/kokoro-multi-lang-v1_0",
+            "8da34122463e59320677a45b8b86ff182ba07c82",
+            "model.onnx"
+        ),
+        "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29" => hugging_face!(
+            "csukuangfj/kokoro-multi-lang-v1_0",
+            "8da34122463e59320677a45b8b86ff182ba07c82",
+            "voices.bin"
+        ),
+        "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14" => hugging_face!(
+            "csukuangfj/kokoro-multi-lang-v1_0",
+            "8da34122463e59320677a45b8b86ff182ba07c82",
+            "lexicon-us-en.txt"
+        ),
+        "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425" => hugging_face!(
+            "csukuangfj/kokoro-multi-lang-v1_0",
+            "8da34122463e59320677a45b8b86ff182ba07c82",
+            "tokens.txt"
+        ),
+        "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "duration_predictor.int8.onnx"
+        ),
+        "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "text_encoder.int8.onnx"
+        ),
+        "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "vector_estimator.int8.onnx"
+        ),
+        "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "vocoder.int8.onnx"
+        ),
+        "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "tts.json"
+        ),
+        "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "unicode_indexer.bin"
+        ),
+        "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8" => hugging_face!(
+            "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+            "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+            "voice.bin"
+        ),
         _ => None,
     }
 }

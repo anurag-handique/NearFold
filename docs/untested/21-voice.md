@@ -11,7 +11,11 @@ real microphone or a Windows voice yet: the automated tests use recorded speech,
 - [ ] Download the Hindi model, choose Hindi, and say a request in Hindi.
 - [ ] No microphone, or Windows not allowing it: the message says what to do.
 - [ ] With an answer model: say "rename the files in Downloads by date". A plan appears, and nothing changes without your click.
-- [ ] Switch on "Read answers aloud". The answer to a spoken request is read with a Windows voice, and Esc stops it.
+- [ ] Switch on "Read answers aloud". Without a downloaded voice, the answer to a spoken request is read with a Windows voice, and Esc stops it.
+- [ ] Settings, Voice, Voices for reading aloud: download Kokoro (360 MB). An English answer is read by it, without gaps between the sentences. Esc stops it at once.
+- [ ] Download Supertonic 3 (145 MB). The dialog shows the rules of its licence. A Hindi answer is read by it, with its numbers in Hindi.
+- [ ] Listen for names and file names. Write down which ones sound wrong.
+- [ ] Ask again while an answer is read: the old one stops.
 - [ ] Take the PC off the internet. Everything above still works, except downloading.
 - [ ] Watch the memory in the Task Manager: a few minutes after talking, `nearfold-speech-host` is gone.
 

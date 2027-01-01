@@ -164,7 +164,7 @@ folder except its own folder of made-up files.
 - [ ] **VOI-01 Microphone capture with push-to-talk** (should, AI). Listening is always visible; nothing is recorded otherwise. Needs AI-06. Built: the Talk button and Ctrl+Space. Not tried with a real microphone.
 - [ ] **VOI-02 Local speech-to-text** (should, AI). Works with networking off. Needs VOI-01, AI-01. Built, for English and Hindi, measured on Linux with recorded speech. Not tried on Windows.
 - [ ] **VOI-03 Voice requests through allowed tools** (should, SAFE). Sensitive actions need confirmation. Needs VOI-02, AI-06. Built: spoken words are a request to Ask, or a file search without a model. Not tried with a real answer model.
-- [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03. Built with the voices of the PC. Not heard by anyone yet.
+- [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03. Built with downloaded voices, Kokoro for English and Supertonic 3 for Hindi, or else the voices of the PC. Understood by our speech models; not heard by anyone yet.
 - [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01. Built, without a choice of microphone. Not tried by hand.
 
 ## Stage 6: Advanced

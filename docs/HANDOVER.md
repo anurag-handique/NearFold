@@ -31,7 +31,7 @@ Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURE
 - The encrypted vault and the lock screen, from `vault`, joined in `src-tauri/src/vault.rs` and `crates/core/src/leaving.rs`.
   The format is in `crates/vault/README.md`. **An outside review has to come before a release** (D-17).
 - Voice, from `crates/speech` and `src-tauri/src/voice/`: hold Ctrl+Space or press Talk. The speech library runs in
-  `nearfold-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need three variables, see
+  `nearfold-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need four variables, see
   `crates/speech/tests/real.rs`, and are skipped without them. Recordings and videos are transcribed there too, from
   `voice/transcribe.rs` and `crates/core/src/transcript.rs` (D-26). **No real microphone or Windows voice was tried** (D-21).
 - RAR files are listed by a reader of our own, `crates/extract-office/src/rar.rs`, and never unpacked (D-22).

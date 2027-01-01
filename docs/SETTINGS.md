@@ -149,7 +149,7 @@ or text editing uses are refused with the reason. The value names only what was 
 |---|---|---|---|
 | Talk to Nearfold | On, off; needs a speech model | Off | `voice.on` |
 | Language you speak | English, Hindi; one at a time | English | `voice.language` |
-| Read answers aloud | On, off; uses a voice of this PC | Off | `voice.read` |
+| Read answers aloud | On, off; uses a downloaded voice, or else one of this PC | Off | `voice.read` |
 
 The microphone and speaker are the ones the system uses by default. Talking starts with the Talk button or Ctrl+Space,
 only while Nearfold is in front, and that shortcut cannot be changed. Downloading a speech model is not a setting: each

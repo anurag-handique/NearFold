@@ -43,6 +43,12 @@ pub enum Request {
     Cancel {
         id: u64,
     },
+    /// Only for a voice. `rate` is that of the speaker.
+    Speak {
+        id: u64,
+        rate: u32,
+        text: String,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -58,6 +64,11 @@ pub enum Reply {
     },
     Done {
         id: u64,
+    },
+    /// The next part of what is read aloud. One channel.
+    Sound {
+        id: u64,
+        samples: Vec<i16>,
     },
     /// Bytes of the recording that is being read, at most [`MOST_BYTES`].
     Want {

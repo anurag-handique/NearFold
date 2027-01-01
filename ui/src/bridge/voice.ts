@@ -13,7 +13,10 @@ export type VoiceModel = {
   partial: number;
 };
 export type VoiceStatus = {
+  /** What turns speech into text. */
   models: VoiceModel[];
+  /** What reads aloud. Without one, a voice of the system does. */
+  voices: VoiceModel[];
   /** What is being downloaded now, the oldest first. `file` is the one of its files that is fetched now. */
   adding: { id: string; name: string; file: string; done: number; total: number }[];
   /** Why downloads did not work. At most one for each model, until it is tried again. */
@@ -40,7 +43,7 @@ export type VoiceCore = {
   finishListening(): Promise<Said>;
   /** Closes the microphone, forgets what was said, and stops reading aloud. */
   stopVoice(): Promise<void>;
-  /** With the voices that are on this PC already. */
+  /** With the downloaded voice for its language, or else with one of the system. */
   readAloud(text: string): Promise<void>;
   downloadVoiceModel(modelId: string): Promise<void>;
   /** What has arrived is kept, to go on later. */

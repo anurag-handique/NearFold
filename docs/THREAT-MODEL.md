@@ -99,7 +99,7 @@ last, so the check has to be repeated for each release and after larger WebView2
 |---|---|
 | Listening without the person knowing | Off by default. The microphone opens only on the Talk button or Ctrl+Space in Nearfold's own window. A panel shows it the whole time. It closes on Esc, after 60 seconds, when another window comes to the front and when the app is locked. No wake word |
 | Sound that is kept or sent | It stays in memory, goes to our own process over a pipe and is dropped after it became text. It is never written to a file or a log |
-| Sound that attacks the speech library | The library runs in its own process, without network, without the person's files and with a memory limit. Of the disk it can read only its own programs and the model folder. On Linux this was tried; on Windows it uses the same limits as the reading process |
+| Sound or text that attacks the speech library | The library runs in its own process, without network, without the person's files and with a memory limit. Of the disk it can read only its own programs and the model folder. On Linux this was tried; on Windows it uses the same limits as the reading process |
 | A recording made to attack the reader of its sound | It is read in that same process, which gets only the bytes it asks for and never the file. Damaged files were tried (320 of them), and a crash ends only that file |
 | A video or another person gives orders | Spoken words are treated like typed ones and never more: they can search and answer, and a change ends in a plan that needs a click. Nothing is approved by voice |
 | A changed model or library | The SHA-256 of the model is compared each time before it is opened. The libraries come with the installer, checked when it is built |

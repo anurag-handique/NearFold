@@ -157,10 +157,109 @@ struct Resampled {
     count: i32,
 }
 
+#[repr(C)]
+struct Vits {
+    texts: Unused<4>,
+    scales: [f32; 3],
+    dict_dir: Text,
+}
+
+#[repr(C)]
+struct Matcha {
+    texts: Unused<5>,
+    scales: [f32; 2],
+    dict_dir: Text,
+}
+
+#[repr(C)]
+struct Kokoro {
+    model: Text,
+    voices: Text,
+    tokens: Text,
+    data_dir: Text,
+    length_scale: f32,
+    dict_dir: Text,
+    lexicon: Text,
+    lang: Text,
+}
+
+#[repr(C)]
+struct Kitten {
+    texts: Unused<4>,
+    length_scale: f32,
+    lexicon: Text,
+}
+
+#[repr(C)]
+struct Zipvoice {
+    texts: Unused<6>,
+    numbers: [f32; 4],
+}
+
+#[repr(C)]
+struct Pocket {
+    texts: Unused<7>,
+    capacity: i32,
+}
+
+#[repr(C)]
+struct VoiceModel {
+    vits: Vits,
+    num_threads: i32,
+    debug: i32,
+    provider: Text,
+    matcha: Matcha,
+    kokoro: Kokoro,
+    kitten: Kitten,
+    zipvoice: Zipvoice,
+    pocket: Pocket,
+    /// Duration, text, vector and vocoder models, settings, letters and voices.
+    supertonic: Unused<7>,
+}
+
+#[repr(C)]
+struct VoiceConfig {
+    model: VoiceModel,
+    rule_fsts: Text,
+    max_sentences: i32,
+    rule_fars: Text,
+    silence_scale: f32,
+}
+
+#[repr(C)]
+struct SpeakConfig {
+    silence_scale: f32,
+    speed: f32,
+    speaker: i32,
+    reference: *const f32,
+    reference_numbers: [i32; 2],
+    reference_text: Text,
+    steps: i32,
+    extra: Text,
+    sounds: *const i32,
+    sounds_lengths: *const i32,
+    sounds_count: i32,
+    tokens: *const Text,
+    tokens_lengths: *const i32,
+    tokens_count: i32,
+}
+
+#[repr(C)]
+struct Spoken {
+    samples: *const f32,
+    count: i32,
+    rate: i32,
+}
+
 // As a C compiler says of the header, on 64-bit Windows and Linux.
 const _: () = assert!(size_of::<RecognizerConfig>() == 640);
 const _: () = assert!(size_of::<ModelConfig>() == 520);
 const _: () = assert!(size_of::<FinderConfig>() == 88);
+const _: () = assert!(size_of::<VoiceModel>() == 424);
+const _: () = assert!(std::mem::offset_of!(VoiceModel, kokoro) == 128);
+const _: () = assert!(std::mem::offset_of!(VoiceModel, supertonic) == 368);
+const _: () = assert!(size_of::<VoiceConfig>() == 456);
+const _: () = assert!(size_of::<SpeakConfig>() == 104);
 
 /// Declares the functions and finds all of them when the library is opened.
 macro_rules! functions {
@@ -202,6 +301,10 @@ functions! {
     end_resampler = b"SherpaOnnxDestroyLinearResampler": fn(Handle);
     resample = b"SherpaOnnxLinearResamplerResample": fn(Handle, *const f32, i32, i32) -> *const Resampled;
     end_resampled = b"SherpaOnnxLinearResamplerResampleFree": fn(*const Resampled);
+    new_voice = b"SherpaOnnxCreateOfflineTts": fn(*const VoiceConfig) -> Handle;
+    end_voice = b"SherpaOnnxDestroyOfflineTts": fn(Handle);
+    speak = b"SherpaOnnxOfflineTtsGenerateWithConfig": fn(Handle, Text, *const SpeakConfig, Handle, Handle) -> *const Spoken;
+    end_spoken = b"SherpaOnnxDestroyOfflineTtsGeneratedAudio": fn(*const Spoken);
 }
 
 /// sherpa-onnx, open.
@@ -382,6 +485,130 @@ impl Drop for Recognizer {
     fn drop(&mut self) {
         // SAFETY: made by the matching call and not used after this.
         unsafe { (self.library.functions.end_recognizer)(self.handle) }
+    }
+}
+
+/// A voice that is open.
+pub struct Voice {
+    library: Arc<Library>,
+    handle: Handle,
+}
+
+/// What a voice is given to say.
+pub enum Line<'a> {
+    /// Signs for sounds, for Kokoro.
+    Sounds(&'a str),
+    /// Letters, for Supertonic. `hindi` is how it reads Latin letters and the melody.
+    Letters { text: &'a str, hindi: bool },
+}
+
+impl Voice {
+    /// `files` are names in the current folder, in the order of the list of voices.
+    pub fn new(library: &Arc<Library>, kind: Kind, files: &[&str], threads: i32) -> Option<Self> {
+        let files: Vec<CString> = files
+            .iter()
+            .map(|name| CString::new(*name).ok())
+            .collect::<Option<_>>()?;
+        // SAFETY: numbers and pointers, for which zero means unset.
+        let mut config: VoiceConfig = unsafe { zeroed() };
+        config.model.num_threads = threads;
+        config.model.provider = c"cpu".as_ptr();
+        config.max_sentences = 1;
+        match (kind, files.as_slice()) {
+            // The list of words is ours to read: the library would leave out words that it does not have.
+            (Kind::Kokoro, [model, voice, _words, tokens]) => {
+                config.model.kokoro.model = model.as_ptr();
+                config.model.kokoro.voices = voice.as_ptr();
+                config.model.kokoro.tokens = tokens.as_ptr();
+                config.model.kokoro.length_scale = 1.0;
+            }
+            (Kind::Supertonic, files) if files.len() == 7 => {
+                for (to, file) in config.model.supertonic.iter_mut().zip(files) {
+                    *to = file.as_ptr();
+                }
+            }
+            _ => return None,
+        }
+        // SAFETY: the texts outlive the call, and the library copies them.
+        let handle = unsafe { (library.functions.new_voice)(&raw const config) };
+        (!handle.is_null()).then(|| Self {
+            library: Arc::clone(library),
+            handle,
+        })
+    }
+
+    pub fn library(&self) -> &Library {
+        &self.library
+    }
+
+    /// The sound of one sentence and its samples a second. Empty if it cannot be said.
+    pub fn say(&self, line: &Line<'_>) -> (u32, Vec<f32>) {
+        let call = &self.library.functions;
+        // SAFETY: numbers and pointers, for which zero means unset.
+        let mut config: SpeakConfig = unsafe { zeroed() };
+        config.speed = 1.0;
+        config.silence_scale = 0.2;
+        let mut sounds: Vec<i32> = Vec::new();
+        let mut text = CString::default();
+        match line {
+            Line::Sounds(signs) => {
+                sounds.extend(signs.chars().map(|sign| sign as i32));
+                // "Heart", the best of its voices according to its makers.
+                config.speaker = 3;
+            }
+            Line::Letters {
+                text: letters,
+                hindi,
+            } => {
+                let Ok(letters) = CString::new(*letters) else {
+                    return (0, Vec::new());
+                };
+                text = letters;
+                // The first voice, a woman's. Five steps are what its makers use.
+                config.steps = 5;
+                config.extra = if *hindi {
+                    c"{\"lang\":\"hi\"}"
+                } else {
+                    c"{\"lang\":\"en\"}"
+                }
+                .as_ptr();
+            }
+        }
+        let Ok(length) = i32::try_from(sounds.len()) else {
+            return (0, Vec::new());
+        };
+        if length > 0 {
+            config.sounds = sounds.as_ptr();
+            config.sounds_lengths = &raw const length;
+            config.sounds_count = 1;
+        } else if text.is_empty() {
+            return (0, Vec::new());
+        }
+        // SAFETY: everything that is pointed to outlives the call. No function is given to call back. The
+        // result is checked, copied and freed once.
+        unsafe {
+            let spoken = (call.speak)(
+                self.handle,
+                text.as_ptr(),
+                &raw const config,
+                std::ptr::null(),
+                std::ptr::null(),
+            );
+            if spoken.is_null() {
+                return (0, Vec::new());
+            }
+            let samples = copied((*spoken).samples, (*spoken).count);
+            let rate = u32::try_from((*spoken).rate).unwrap_or(0);
+            (call.end_spoken)(spoken);
+            (rate, samples)
+        }
+    }
+}
+
+impl Drop for Voice {
+    fn drop(&mut self) {
+        // SAFETY: made by the matching call and not used after this.
+        unsafe { (self.library.functions.end_voice)(self.handle) }
     }
 }
 
