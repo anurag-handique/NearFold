@@ -157,8 +157,10 @@ strong {
   transition: background-color var(--quick);
 }
 
-.button:hover {
-  background: var(--surface-hover);
+/* A disabled button does not answer to the pointer. :where() adds no weight, so the looks below still win.
+   The colour is darker than the page, or a button on the page would seem to fade away. */
+.button:where(:not(:disabled)):hover {
+  background: color-mix(in srgb, var(--text) 9%, var(--surface));
 }
 
 .button:disabled {
@@ -185,7 +187,7 @@ strong {
   color: var(--danger);
 }
 
-.button-danger:hover {
+.button-danger:where(:not(:disabled)):hover {
   background: var(--danger-soft);
 }
 
@@ -218,7 +220,7 @@ strong {
   color: var(--accent);
 }
 
-.button-link:hover {
+.button-link:where(:not(:disabled)):hover {
   background: none;
   text-decoration: underline;
 }
@@ -314,6 +316,17 @@ kbd {
   font: var(--size-caption) / 1.125rem var(--font);
 }
 
+/* In the search box it is a quiet hint, gone once the box is in use. */
+.search-box kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.search-box:focus-within kbd {
+  display: none;
+}
+
 .keys {
   display: flex;
   gap: var(--space-1);
@@ -340,6 +353,18 @@ kbd {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+  /* As long as the time between two reports of a job, so that it never stands and then jumps. */
+  transition: transform 500ms linear;
+}
+
+:root[data-reduce-motion="on"] .progress-share {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-share {
+    transition: none;
+  }
 }
 
 .progress[data-paused] .progress-share,
@@ -423,10 +448,17 @@ kbd {
 }
 
 .segments span {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   padding: 0 var(--space-3);
   font-size: var(--size-caption);
   line-height: 1.625rem;
+}
+
+.segments .icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .segments span:hover {

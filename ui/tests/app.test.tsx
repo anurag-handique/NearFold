@@ -1,4 +1,4 @@
-import { fireEvent, act, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
@@ -8,8 +8,8 @@ import page from "../index.html?raw";
 import { App } from "../src/app/App";
 import { keyNames, readKeys, writeKeys } from "../src/app/shortcuts";
 import { Store } from "../src/app/store";
+import { onlyLetters } from "../src/shared/tags";
 import { PRODUCT_NAME } from "../src/shared/product";
-import { sizeTicks, ticks } from "../src/features/overview/charts";
 import { SampleCore, allSettings, fail } from "./sample-core";
 
 const DOCUMENTS = "D:\\Documents";
@@ -44,57 +44,136 @@ test("the name is the same in the interface, the page title and the app config",
   expect(page).toContain(`<title>${PRODUCT_NAME}</title>`);
 });
 
+/** From Welcome, through the three steps, to the choice of folders. Nothing moves here, so nothing has to be waited for. */
+async function toFolders(user: Awaited<ReturnType<typeof open>>) {
+  await user.click(button("Get started"));
+  await user.click(button("Continue"));
+  await user.click(button("Continue"));
+  await user.click(button("Choose folders"));
+}
+
+test("Welcome shows only features that this build has", async () => {
+  await open(new SampleCore());
+  expect(screen.queryByText("Private AI on your PC")).toBeNull();
+  cleanup();
+  const core = new SampleCore();
+  core.documents = new Map();
+  core.giveAi();
+  await open(core);
+  // Ask and Summarise. Organise needs the organiser as well.
+  expect(screen.getAllByText("Private AI on your PC")).toHaveLength(2);
+});
+
 test("a new person gets from Welcome to a finished scan of every folder", async () => {
   const core = new SampleCore();
   const user = await open(core);
   screen.getByRole("heading", { name: "Welcome to Nearfold" });
   await expectAccessible();
   await user.click(button("Get started"));
+  screen.getByRole("heading", { name: "Ready in three steps" });
   await expectAccessible();
   await user.click(button("Continue"));
-  expect(button("Start scan")).toHaveProperty("disabled", true);
-  await user.click(button("Add folder"));
-  await user.click(button("Add folder"));
+  await user.click(button("Continue"));
+  await user.click(button("Choose folders"));
+  // Going back shows the last step, and forward again is one click.
+  await user.click(button("Back"));
+  await user.click(button("Choose folders"));
+  expect(button("Start")).toHaveProperty("disabled", true);
+  await user.click(button("Add folders"));
+  await user.click(button("Add folders"));
   await screen.findByText(DOWNLOADS);
   await expectAccessible();
-  await user.click(button("Start scan"));
-  screen.getByRole("heading", { name: "Scanning your folders" });
+  await user.click(button("Start"));
+  screen.getByRole("heading", { name: "Building your index" });
+  button("Pause");
+  await expectAccessible();
   expect(core.settings["general.welcomeDone"]).toBe("on");
-  await screen.findByRole("heading", { name: "Scan finished" }, { timeout: 4000 });
+  await screen.findByRole("heading", { name: "Your index is ready" }, { timeout: 4000 });
   expect(core.jobs.map((job) => job.state)).toEqual(["completed", "completed"]);
   await user.click(button("Go to Overview"));
-  await waitFor(() => expect(screen.getAllByText("Up to date")).toHaveLength(2));
+  await screen.findByText(/^Everything is up to date\./);
   // Finishing the welcome does not scan the same folders again.
   expect(core.jobs).toHaveLength(2);
+});
+
+test("the first page tells the version, and what privacy and the licence mean", async () => {
+  const user = await open(new SampleCore());
+  await screen.findByText("Version 0.1.0");
+  await user.click(button("Privacy"));
+  const notice = within(await screen.findByRole("dialog", { name: "Privacy in Nearfold" }));
+  notice.getByText(/never sent from this PC/);
+  notice.getByText(/It is not encrypted/);
+  await expectAccessible();
+  await user.click(notice.getByRole("button", { name: "Close" }));
+  await user.click(button("Licence"));
+  within(await screen.findByRole("dialog", { name: "Licence" })).getByText(/MIT licence or the Apache License 2\.0/);
+  await expectAccessible();
+  await user.click(button("Show the licences of parts by others"));
+  await screen.findByRole("textbox", { name: "Licences" });
+  await user.click(button("Close"));
+  screen.getByRole("heading", { name: "Welcome to Nearfold" });
 });
 
 test("reading the text of scanned files does not count them twice", async () => {
   const core = new SampleCore({ files: 40 });
   core.documents = new Map([[1, ["Text."]]]);
   const user = await open(core);
-  await user.click(button("Get started"));
-  await user.click(button("Continue"));
-  await user.click(button("Add folder"));
+  await toFolders(user);
+  await user.click(button("Add folders"));
   await screen.findByText(DOCUMENTS);
-  await user.click(button("Start scan"));
+  await user.click(button("Start"));
   await core.readDocuments();
-  await screen.findByRole("heading", { name: "Scan finished" }, { timeout: 4000 });
+  await screen.findByRole("heading", { name: "Your index is ready" }, { timeout: 4000 });
   expect(core.jobs[0]).toMatchObject({ kind: "texts", state: "completed", filesSeen: 1 });
   screen.getByText("40 files checked");
+});
+
+test("a hundred folders are a list with the button to add more above it", async () => {
+  const core = new SampleCore();
+  core.picks = [Array.from({ length: 100 }, (_, n) => `D:\\Projects\\Client ${n + 1}`), DOCUMENTS];
+  const user = await open(core);
+  await toFolders(user);
+  await user.click(button("Add folders"));
+  await screen.findByText("100 folders");
+  expect(screen.getAllByRole("button", { name: /^Remove D:/ })).toHaveLength(100);
+  await expectAccessible();
+  await user.click(button("Add folders"));
+  await screen.findByText("101 folders");
 });
 
 test("a refused folder is explained where it was chosen", async () => {
   const core = new SampleCore();
   core.picks = [DOCUMENTS, DOCUMENTS, null];
   const user = await open(core);
-  await user.click(button("Get started"));
-  await user.click(button("Continue"));
-  await user.click(button("Add folder"));
-  await user.click(button("Add folder"));
+  await toFolders(user);
+  await user.click(button("Add folders"));
+  await user.click(button("Add folders"));
   expect((await screen.findByRole("alert")).textContent).toContain("already covered");
-  await user.click(button("Add folder"));
+  await user.click(button("Add folders"));
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(core.roots).toHaveLength(1);
+});
+
+test("several folders are added in one go, and a refused one does not stop the others", async () => {
+  const core = new SampleCore();
+  core.picks = [[DOCUMENTS, DOWNLOADS], ["D:\\Photos", DOCUMENTS]];
+  const user = await open(core);
+  await toFolders(user);
+  await user.click(button("Add folders"));
+  await screen.findByText(DOWNLOADS);
+  await user.click(button("Add folders"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Documents was not added. That folder is already covered");
+  expect(core.roots.map((root) => root.displayPath)).toEqual([DOCUMENTS, DOWNLOADS, "D:\\Photos"]);
+});
+
+test("folders added later from the Overview are all scanned", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.picks = [[DOWNLOADS, "D:\\Photos"]];
+  const user = await open(core);
+  await user.click(button("Add folders"));
+  await waitFor(() => expect(core.roots).toHaveLength(3));
+  const added = core.roots.slice(1).map((root) => root.id);
+  await waitFor(() => expect(added.every((id) => core.jobs.some((job) => job.kind === "scan" && job.rootId === id))).toBe(true));
 });
 
 test("Welcome is not shown again, and only screens that work are listed", async () => {
@@ -247,15 +326,16 @@ test("a scan can be paused, resumed and cancelled, and cancelling stops the ones
   await user.click(button("Scan now"));
   await user.click(await screen.findByRole("button", { name: "Pause" }));
   expect(core.jobs.at(-1)?.state).toBe("paused");
-  await screen.findByText("Paused");
+  await screen.findByText(/^Paused while scanning/);
   await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
   await waitFor(() => expect(core.jobs.at(-1)?.state).toBe("running"));
   screen.getByText(/1 more job waiting/);
   await user.click(button("Cancel all"));
-  await screen.findByRole("heading", { name: /have not been scanned/ });
+  await screen.findByText(/have not been scanned/);
   await new Promise((done) => setTimeout(done, 700));
   expect(core.jobs.map((job) => job.state)).toEqual(["cancelled", "cancelled"]);
-  expect(screen.getAllByText("Scan not finished")).toHaveLength(2);
+  await user.click(button("2 folders"));
+  expect(await screen.findAllByText("Scan not finished")).toHaveLength(2);
 });
 
 test("Activity shows what runs and waits, and each job can be cancelled", async () => {
@@ -286,10 +366,10 @@ test("work that waits for quiet hours says so, and can be let through", async ()
   const user = await open(core);
   await user.click(button("Scan now"));
   Object.assign(core.jobs[0]!, { state: "paused", held: "quietHours" });
-  await screen.findByRole("heading", { name: "Waiting until the quiet hours are over" }, { timeout: 3000 });
+  await screen.findByText(/^Waiting until the quiet hours are over/, { selector: ".working" }, { timeout: 3000 });
   await expectAccessible();
   await user.click(button("Resume"));
-  await screen.findByRole("heading", { name: "Scanning Documents" });
+  await screen.findByText(/^Scanning Documents/, { selector: ".working" });
 });
 
 test("what this PC has is shown, and what the system did not say is not guessed", async () => {
@@ -418,7 +498,8 @@ test("a disconnected drive keeps its entries but its files cannot be opened", as
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   core.disconnect(DOCUMENTS);
   const user = await open(core);
-  screen.getByText("Unavailable");
+  await user.click(await screen.findByRole("button", { name: "See folders" }));
+  await screen.findByText("Unavailable");
   await user.click(rail().getByRole("button", { name: "Files" }));
   expect(await screen.findByRole("button", { name: "Open" })).toHaveProperty("disabled", true);
 });
@@ -516,40 +597,27 @@ test("storage adds up by type, folder and drive, and lists the largest files", a
   await expectAccessible();
 });
 
-const numbers = (found: HTMLElement[]) => found.map((each) => Number(/(\d+)$/.exec(each.textContent ?? "")?.[1] ?? 0));
-const total = (all: number[]) => all.reduce((sum, each) => sum + each, 0);
-
-test("the overview adds up, draws its graphs, and each number leads to its screen", async () => {
+test("the overview sums up, and each number leads to its screen", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
-  const month = { year: 2026, files: 60, complete: true };
-  core.history = {
-    months: [{ ...month, month: 10, bytes: 2 * 1024 ** 3, complete: false }, { ...month, month: 12, bytes: 3 * 1024 ** 3 }],
-    folders: [{ displayPath: DOCUMENTS, fromMs: Date.now() - 30 * 86_400_000, toMs: Date.now(), files: 4, bytes: 1024 ** 3, most: null }],
-  };
   core.suggest({ kind: "extraCopies" }, "Extra copies", "Same contents.", core.files.slice(0, 2).map(core.entry));
   const user = await open(core);
-  const files = await screen.findByRole("button", { name: /^Files\s*80\s*\+4 in the past 30 days/ });
+  await screen.findByText(/in 80 files across/);
   screen.getByText("Everything is up to date.", { exact: false });
-  screen.getByRole("button", { name: /Extra copies\s*Not checked/ });
-  expect(screen.queryByRole("button", { name: /Searchable documents/ })).toBeNull();
   await expectAccessible();
-  // The graph as a table, and with the arrow keys.
-  const space = within(await screen.findByRole("region", { name: "Space used over time" }));
-  expect(space.getAllByRole("row").map((row) => row.textContent)).toEqual(["MonthSpace used", "Oct 20262.0 GB", "Dec 20263.0 GB"]);
-  space.getByText(/Not every folder was scanned in Oct 2026/);
-  space.getByRole("group").focus();
-  await user.keyboard("{ArrowLeft}");
-  expect(space.getAllByText("2.0 GB")).toHaveLength(2);
-  // Every file has an age, and those of the past 30 days are in the other graph too.
-  const ages = numbers(within(screen.getByRole("region", { name: "Age of your files" })).getAllByRole("listitem"));
-  expect(total(ages)).toBe(80);
-  const days = within(screen.getByRole("region", { name: "Files changed by day" })).getAllByRole("cell");
-  expect(days).toHaveLength(30);
-  expect(total(numbers(days))).toBe(ages[0]);
+  // The bar names each part under it, and the parts are all the files.
+  const types = within(await screen.findByRole("region", { name: "What uses space" }));
+  const counts = types.getAllByRole("listitem").map((part) => Number(/(\d+) files?$/.exec(part.textContent ?? "")?.[1]));
+  expect(counts.reduce((all, each) => all + each, 0)).toBe(80);
   const back = () => user.click(rail().getByRole("button", { name: "Overview" }));
-  await user.click(files);
-  await screen.findByRole("grid");
+  await user.click(button("2 folders"));
+  await screen.findByRole("button", { name: `Manage ${DOCUMENTS}` });
   await back();
+  await user.click(await screen.findByRole("button", { name: "Open Storage" }));
+  await screen.findByText(/in 80 files\. These are file sizes added up/);
+  await back();
+  const [recent] = await screen.findAllByRole("button", { name: /^Open .+, in / });
+  await user.click(recent as HTMLElement);
+  expect(core.asked).toHaveLength(1);
   await user.click(await screen.findByRole("button", { name: "See all recent files" }));
   screen.getByRole("heading", { level: 1, name: "Recent files" });
   // Files is the whole list again the next time.
@@ -558,34 +626,68 @@ test("the overview adds up, draws its graphs, and each number leads to its scree
   await user.click(rail().getByRole("button", { name: "Files" }));
   await screen.findByRole("grid");
   await back();
-  await user.click(await screen.findByRole("button", { name: "Review: Extra copies" }));
+  await user.click(await screen.findByRole("button", { name: /^Review: Extra copies, 2 files/ }));
   await screen.findByRole("button", { name: "Find copies" });
 });
+
+test("the overview leads to the assistant, and its note about AI can be closed for good", async () => {
+  const without = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const first = await open(without);
+  expect(screen.queryByRole("button", { name: "Set up AI" })).toBeNull();
+  cleanup();
+
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  await open(core);
+  await expectAccessible();
+  await first.click(await screen.findByRole("button", { name: "Set up AI" }));
+  await screen.findByText("Ask about your files");
+  await first.click(rail().getByRole("button", { name: "Overview" }));
+  await first.click(await screen.findByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Set up AI" })).toBeNull());
+  expect(core.settings["general.askHintDone"]).toBe("on");
+  cleanup();
+
+  const ready = new SampleCore({ folders: [DOCUMENTS], settings: { ...quiet, "assistant.on": "on" } });
+  ready.giveAi("Gemma 4 E2B");
+  await open(ready);
+  await expectAccessible();
+  await first.type(await screen.findByRole("textbox", { name: /^Ask about your documents/ }), "When is it due?{Enter}");
+  await screen.findByRole("heading", { level: 1, name: "Ask" });
+  await screen.findByDisplayValue("When is it due?");
+});
+
+test("one bar goes on over all folders of a scan", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet, speed: 10 });
+  const user = await open(core);
+  await user.click(button("Scan now"));
+  const shares: number[] = [];
+  await waitFor(
+    () => {
+      const now = screen.queryByRole("progressbar")?.getAttribute("aria-valuenow");
+      if (now) shares.push(Number(now));
+      expect(core.jobs.every((job) => job.state === "completed")).toBe(true);
+    },
+    { timeout: 8000, interval: 50 },
+  );
+  expect(Math.max(...shares)).toBeGreaterThan(50);
+  expect(shares).toEqual(shares.toSorted((a, b) => a - b));
+}, 12_000);
 
 test("the overview says what is missing, and one part that fails leaves the others", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
   core.disconnect(DOWNLOADS);
-  const dates = core.getFileDates;
-  core.getFileDates = () => Promise.reject(fail("UNAVAILABLE", "The index is busy."));
+  const summary = core.getStorageSummary;
+  core.getStorageSummary = () => Promise.reject(fail("UNAVAILABLE", "The index is busy."));
   const user = await open(core);
   await screen.findByText(/^1 folder is not up to date\./);
-  await screen.findByText(/^Nothing measured yet\./);
   await screen.findByText("Nothing to suggest now.");
-  await screen.findByText(/, not connected$/);
-  expect(screen.getAllByText("The index is busy.")).toHaveLength(2);
+  await screen.findByText("The index is busy.");
   await expectAccessible();
-  core.getFileDates = dates;
-  await user.click(button("Try again: Age of your files"));
-  await screen.findByText("1 to 12 months");
+  core.getStorageSummary = summary;
+  await user.click(button("Try again: What uses space"));
+  await screen.findByText(/in 80 files across/);
   expect(screen.queryByText("The index is busy.")).toBeNull();
-});
-
-test("the axes of the graphs end at round numbers", () => {
-  expect(ticks(312)).toEqual([0, 200, 400]);
-  expect(ticks(6)).toEqual([0, 2, 4, 6]);
-  expect(sizeTicks(206.4 * 1024 ** 3).map(({ label }) => label)).toEqual(["0", "100 GB", "200 GB", "300 GB"]);
-  expect(sizeTicks(1.4 * 1024 ** 4).map(({ label }) => label)).toEqual(["0", "0.5 TB", "1 TB", "1.5 TB"]);
-  expect(sizeTicks(0)).toHaveLength(1);
 });
 
 test("copies are found, paused, listed and shown in their folder, and nothing offers to delete", async () => {
@@ -899,7 +1001,8 @@ test("settings the core does not support are not shown", async () => {
 test("folders can be managed and removed, and skip rules edited", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
   const user = await open(core);
-  await user.click(button(`Manage ${DOCUMENTS}`));
+  await user.click(await screen.findByRole("button", { name: "1 folder" }));
+  await user.click(await screen.findByRole("button", { name: `Manage ${DOCUMENTS}` }));
   await expectAccessible();
   await user.type(await screen.findByRole("textbox", { name: "Folder name" }), "Old/bad");
   await user.click(button("Add"));
@@ -912,7 +1015,25 @@ test("folders can be managed and removed, and skip rules edited", async () => {
   await user.click(button("Remove folder"));
   screen.getByRole("heading", { name: `Remove ${DOCUMENTS}?` });
   await user.click(button("Remove folder"));
-  await screen.findByRole("heading", { name: "No folders added" });
+  await screen.findByRole("heading", { name: "Choose the folders to search" });
+});
+
+test("folders are removed from the overview, and after the last one it starts again without Welcome", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  const user = await open(core);
+  for (const folder of [DOCUMENTS, DOWNLOADS]) {
+    await user.click(await screen.findByRole("button", { name: "Remove folder" }));
+    await user.click(await screen.findByRole("menuitem", { name: folder }));
+    const dialog = within(await screen.findByRole("dialog", { name: `Remove ${folder}?` }));
+    dialog.getByText(/No file on your drive is changed\./);
+    await user.click(dialog.getByRole("button", { name: "Remove folder" }));
+    await waitFor(() => expect(core.roots.some(({ displayPath }) => displayPath === folder)).toBe(false));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+  await screen.findByRole("heading", { name: "Choose the folders to search" });
+  expect(screen.queryByText(/Welcome/)).toBeNull();
+  rail().getByRole("button", { name: "Settings" });
+  await expectAccessible();
 });
 
 test("quick actions run what is typed", async () => {
@@ -948,6 +1069,7 @@ test("a folder is not removed while it is being scanned", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS], scanned: false, settings: quiet, speed: 1 });
   const user = await open(core);
   await user.click(button("Scan now"));
+  await user.click(await screen.findByRole("button", { name: "1 folder" }));
   await user.click(await screen.findByRole("button", { name: /Manage/ }));
   await user.click(button("Remove folder"));
   await user.click(button("Remove folder"));
@@ -1001,10 +1123,22 @@ test("a file is put in collections and given tags, found there, and taken out ag
   const dialog = within(await screen.findByRole("dialog", { name: "Tags, collections and note" }));
   await user.click(await dialog.findByRole("checkbox", { name: "Tax 2025" }));
   await user.click(dialog.getByRole("checkbox", { name: "Office move" }));
-  await user.type(dialog.getByRole("combobox", { name: "New tag" }), "urgent{Enter}");
+  await user.type(dialog.getByRole("combobox", { name: "Tags" }), "urgent{Enter}");
   dialog.getByRole("button", { name: "Take off urgent" });
+  // The same tag again is said, not silently dropped.
+  await user.type(dialog.getByRole("combobox", { name: "Tags" }), "Urgent{Enter}");
+  dialog.getByText("This file already has the tag “urgent”.");
+  dialog.getByText("6 / 50");
+  await user.clear(dialog.getByRole("combobox", { name: "Tags" }));
+  expect(dialog.queryByText(/already has the tag/)).toBeNull();
+  // Only letters and spaces go in, of any language.
+  await user.type(dialog.getByRole("combobox", { name: "Tags" }), "tax-2025!");
+  dialog.getByText("Tags can only have letters and spaces.");
+  expect(dialog.getByRole("combobox", { name: "Tags" })).toHaveProperty("value", "tax");
+  await user.clear(dialog.getByRole("combobox", { name: "Tags" }));
+  expect(onlyLetters("हिन्दी बिल #1, café")).toBe("हिन्दी बिल  café");
   // A tag that is typed but not added yet is saved too.
-  await user.type(dialog.getByRole("combobox", { name: "New tag" }), "receipts");
+  await user.type(dialog.getByRole("combobox", { name: "Tags" }), "receipts");
   await expectAccessible();
   await user.click(dialog.getByRole("button", { name: "Save" }));
   const details = within(screen.getByRole("complementary", { name: "Details" }));
@@ -1041,6 +1175,15 @@ test("a file is bookmarked, given a note, and both are listed", async () => {
   const field = await screen.findByRole("textbox", { name: "Note" });
   await waitFor(() => expect(field).toHaveProperty("disabled", false));
   await user.type(field, "Warranty runs until November.{Enter}Ask first.");
+  screen.getByText("40 / 2,000");
+  // Too much is never cut off unseen. It can't be saved until it is shorter.
+  const written = (field as HTMLTextAreaElement).value;
+  fireEvent.change(field, { target: { value: "a".repeat(2000) } });
+  expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
+  fireEvent.change(field, { target: { value: "a".repeat(2003) } });
+  screen.getByText("This note is too long. Remove 3 characters to save.");
+  expect(within(screen.getByRole("dialog")).getByText("Save").closest("button")).toHaveProperty("disabled", true);
+  fireEvent.change(field, { target: { value: written } });
   await expectAccessible();
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
   const details = within(screen.getByRole("complementary", { name: "Details" }));
@@ -1288,16 +1431,42 @@ test("where a file was is looked up by name, with how sure the answer is", async
   await user.click(await screen.findByRole("button", { name: "Where did my file go?" }));
   await screen.findByRole("heading", { name: "Where did my file go?" });
   await screen.findByText(/It can also be a copy that was always there/);
-  screen.getByText(/It may be deleted, skipped, or outside your folders/);
   screen.getByText(/It cannot recover deleted files/);
   await expectAccessible();
   await user.click(button(`Show ${file.name} in its folder`));
   expect(core.asked).toEqual([`reveal ${file.name}`]);
+  await user.click(button(/^budget-draft\.xlsx/));
+  screen.getByText(/It may be deleted, skipped, or outside your folders/);
   const name = screen.getByRole("textbox", { name: "Name, or part of a name" });
   await user.clear(name);
   await user.type(name, "holiday");
   await user.click(button("Look"));
-  await screen.findByText("Nothing noticed about that name");
+  await screen.findByRole("heading", { name: "Nothing noticed about “holiday”" });
+  // The same question has the same answer.
+  expect(button("Look")).toHaveProperty("disabled", true);
+});
+
+test("a search for a lost file goes on when the person leaves, and its answer waits", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], files: 5, settings: quiet });
+  const answers: (() => void)[] = [];
+  core.findFormerPlaces = (name) =>
+    new Promise((resolve) => {
+      answers.push(() => resolve([{ name: `${name}.xlsx`, displayFolder: DOCUMENTS, noticedMs: Date.now(), now: "notListed", files: [] }]));
+    });
+  const user = await open(core);
+  await user.type(screen.getByRole("textbox", { name: "Search files by name or folder" }), "budget");
+  await user.click(await screen.findByRole("button", { name: "Where did my file go?" }));
+  expect(await screen.findByRole("button", { name: "Looking…" })).toHaveProperty("disabled", true);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  button("Looking for “budget”…");
+  answers[0]?.();
+  await user.click(await screen.findByRole("button", { name: "1 old place noticed for “budget”" }));
+  await screen.findByRole("heading", { name: "budget.xlsx" });
+  expect(screen.getByRole("textbox", { name: "Name, or part of a name" })).toHaveProperty("value", "budget");
+  await waitFor(() => expect(screen.queryByRole("button", { name: /old place noticed/ })).toBeNull());
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await screen.findByRole("heading", { name: "budget.xlsx" });
 });
 
 test("a folder is watched after the person switched it on, and that can be paused", async () => {

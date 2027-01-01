@@ -427,3 +427,29 @@ fn only_real_times_are_quiet_hours() {
         assert!(!set(bad), "{bad}");
     }
 }
+
+#[test]
+fn several_folders_are_added_together_and_a_refused_one_stops_nothing() {
+    let setup = Setup::new();
+    let mut picked = Vec::new();
+    for name in ["one", "two"] {
+        let folder = setup.temp.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        picked.push(folder);
+    }
+    // Inside a folder that is added just before it.
+    let inside = picked[0].join("inside");
+    fs::create_dir(&inside).unwrap();
+    picked.insert(1, inside);
+    picked.push(setup.temp.path().join("gone"));
+
+    let result = setup.engine.with(|index| index.add_roots(&picked)).unwrap();
+    assert_eq!(result.added.len(), 2);
+    let names: Vec<_> = result.refused.iter().map(|each| &each.name).collect();
+    assert_eq!(names, ["inside", "gone"]);
+    assert!(result.refused[0].message.contains("already covered"));
+    assert_eq!(
+        setup.engine.with(|index| index.list_roots()).unwrap().len(),
+        2
+    );
+}

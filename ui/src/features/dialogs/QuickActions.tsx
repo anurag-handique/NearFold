@@ -81,7 +81,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
         }),
     },
     { label: "Export my data", icon: FileDown, run: () => showDialog({ name: "exportData" }) },
-    { label: "Add a folder", icon: FolderPlus, run: addFolder },
+    { label: "Add folders", icon: FolderPlus, run: addFolder },
     { label: "Go to Overview", icon: LayoutDashboard, keys: show("overview"), run: () => go("overview") },
     { label: "Go to Files", icon: Files, keys: show("files"), run: () => go("files") },
     ai !== null && { label: "Ask a question", icon: MessageCircleQuestionMark, run: () => go("ask") },

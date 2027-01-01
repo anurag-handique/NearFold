@@ -6,6 +6,7 @@ import type { FileGroup, GroupFile, Page } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
 import { FileIcon } from "../../shared/file-types";
 import { formatCount, formatDate } from "../../shared/format";
+import { MAX_TAG, TAG_RULE, onlyLetters } from "../../shared/tags";
 import { Confirm } from "../dialogs/Confirm";
 import { NameDialog } from "../dialogs/NameDialog";
 import { useFileActions } from "../files/use-file-actions";
@@ -216,6 +217,7 @@ function Group({ group, onClose }: { group: FileGroup; onClose(): void }) {
           title={`Rename ${what}`}
           action="Rename"
           name={group.name}
+          {...(group.kind === "tag" && { only: { keep: onlyLetters, rule: TAG_RULE, max: MAX_TAG } })}
           save={(name) => store.core.renameGroup(group.id, name)}
           onDone={store.libraryChanged}
           onClose={() => setDialog(null)}

@@ -1,5 +1,6 @@
 import type { Core } from "../src/bridge/core";
 import type {
+  AddedRoots,
   AiOutcome,
   AiModel,
   AiStatus,
@@ -134,7 +135,8 @@ export class SampleCore extends SampleVoice implements Core {
     { id: 3, rootId: null, kind: "extension", pattern: "tmp" },
   ];
   /** What the next folder picker returns. Null is a cancelled picker. */
-  picks: (string | null)[] = ["D:\\Documents", "C:\\Users\\Asha\\Downloads", "E:\\Backup"];
+  /** What is picked each time. A list is several folders in one go. */
+  picks: (string | readonly string[] | null)[] = ["D:\\Documents", "C:\\Users\\Asha\\Downloads", "E:\\Backup"];
   /** Every open and reveal, in order. */
   asked: string[] = [];
   readonly #filesPerRoot: number;
@@ -532,13 +534,16 @@ export class SampleCore extends SampleVoice implements Core {
     for (const file of this.files) if (file.displayFolder.startsWith(path)) file.missing = true;
   }
 
-  addRoot = async () => {
-    const path = this.picks.shift();
-    if (!path) return null;
-    if (this.roots.some((root) => root.displayPath === path)) {
-      throw fail("NOT_ALLOWED", `That folder is already covered by ${path}.`);
+  addRoots = async () => {
+    const picked = this.picks.shift();
+    if (!picked) return null;
+    const result: AddedRoots = { added: [], refused: [] };
+    for (const path of [picked].flat()) {
+      if (this.roots.some((root) => root.displayPath === path)) {
+        result.refused.push({ name: path.split("\\").at(-1) ?? path, message: `That folder is already covered by ${path}.` });
+      } else result.added.push({ ...this.#add(path) });
     }
-    return { ...this.#add(path) };
+    return result;
   };
   listRoots = async () => this.roots.map((root) => ({ ...root }));
   removeRoot = async (rootId: number) => {

@@ -14,7 +14,7 @@ export type StorageView = "types" | "largest" | "duplicates" | "similar" | "vers
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
   | { name: "actions" }
-  | { name: "licences" }
+  | { name: "licences" | "privacyNotice" | "licenceNotice" }
   | { name: "manage"; rootId: number }
   | { name: "remove"; rootId: number }
   | { name: "skipRules" }
@@ -51,10 +51,14 @@ export type AppContext = {
   openStorage(view: StorageView): void;
   openActivity(view: ActivityView): void;
   openRecent(): void;
+  /** Shows where files went. With a name, it starts to look for it. */
+  openFormer(name?: string): void;
+  /** Shows the coming dates in Knowledge. */
+  openReminders(): void;
   /** Shows Files with this search. */
   openSearch(search: { text: string; inside: boolean }): void;
-  /** Shows Ask and starts on what was said there. Changes still need the person's approval. */
-  openAsk(request: string): void;
+  /** Shows Ask and starts on the request. Changes still need the person's approval. Only what was said aloud is answered aloud. */
+  openAsk(request: string, aloud: boolean): void;
   /** Shows what is connected to something. */
   openGraph(middle: GraphPoint): void;
   showDialog(dialog: DialogName | null): void;

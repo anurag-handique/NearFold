@@ -1,4 +1,4 @@
-import { Plus, TriangleAlert } from "lucide-react";
+import { Folder, TriangleAlert } from "lucide-react";
 import { useApp, useSetting } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import { Button, Line, Message, Panel, Switch } from "../../shared/controls";
@@ -20,7 +20,7 @@ export function RecentPrivacy() {
     <section className="group">
       <div className="spread">
         <h2>Recent files</h2>
-        <Button small icon={Plus} onClick={() => change(() => store.core.addPrivateFolder())}>
+        <Button small icon={Folder} onClick={() => change(() => store.core.addPrivateFolder())}>
           Add private folder
         </Button>
       </div>

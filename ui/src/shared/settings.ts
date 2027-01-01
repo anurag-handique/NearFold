@@ -200,6 +200,8 @@ export const SETTINGS = {
   "shortcuts.keys": { title: "Shortcuts", fallback: "none", choices: [["none", "The usual keys"]] },
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },
+  "general.askHintDone": { title: "The note about AI on the Overview is closed", fallback: "off", choices: ON_OFF },
+  "general.fileDetails": { title: "The details of a file are unfolded", fallback: "on", choices: ON_OFF },
   "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
 } as const satisfies Record<string, { title: string; fallback: string; choices: Choices }>;
 

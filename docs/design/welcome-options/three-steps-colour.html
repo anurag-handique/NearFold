@@ -1,0 +1,208 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Three steps in colour</title><style>/* Nearfold design tokens. The one place where colours, sizes and type are defined.
+   Copy to ui/src/shared/tokens.css when the interface is started. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces, text, accent and status colours. The accent marks the main action, the selected
+     item, links and focus only. Status colours always come with an icon or words. */
+  --window: #f3f4f5;
+  --rail: #e9ebed;
+  --surface: #ffffff;
+  --panel: #f6f7f8;
+  --surface-hover: #f0f3f6;
+  --border: #d8dce0;
+  --control-border: #7f8892;
+  --text: #1b1f24;
+  --text-muted: #545d67;
+  --accent: #2b5f8f;
+  --accent-hover: #234f78;
+  --accent-pressed: #1b3f61;
+  --accent-soft: #e1ebf5;
+  --on-accent: #ffffff;
+  --success: #2c6a3d;
+  --warning: #825200;
+  --danger: #a8302a;
+  --success-soft: #e4f1e7;
+  --warning-soft: #faefd9;
+  --danger-soft: #fae6e4;
+
+  /* Chart colours: for the parts of a chart and its bars only, never for text, icons or controls.
+     A file type keeps its colour (see type-colors.ts), and a chart always names it in words too. */
+  --chart-1: #2a78d6;
+  --chart-2: #1baf7a;
+  --chart-3: #eda100;
+  --chart-4: #4a3aa7;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #e34948;
+  --chart-rest: #b9c0c8;
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --size-caption: 0.75rem;   /* 12 */
+  --size-body: 0.875rem;     /* 14 */
+  --size-heading: 1rem;      /* 16 */
+  --size-title: 1.375rem;    /* 22 */
+
+  /* Space: multiples of 4 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Shape */
+  --radius: 4px;
+  --radius-panel: 8px;
+  --row: 2rem;               /* 32. Compact density sets 1.75rem, 28 */
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
+
+  /* Motion: only to show a change of state */
+  --quick: 120ms ease-out;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --window: #1b1d20;
+  --rail: #151719;
+  --surface: #232629;
+  --panel: #2a2e32;
+  --surface-hover: #2b2f33;
+  --border: #383d42;
+  --control-border: #7e8790;
+  --text: #eceef0;
+  --text-muted: #a9b1b9;
+  --accent: #8cbbe6;
+  --accent-hover: #a5caec;
+  --accent-pressed: #bdd8f1;
+  --accent-soft: #263b50;
+  --on-accent: #10243a;
+  --success: #86c795;
+  --warning: #e0b060;
+  --danger: #f09a92;
+  --success-soft: #21352a;
+  --warning-soft: #3b3020;
+  --danger-soft: #432826;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.5);
+  --chart-1: #3987e5;
+  --chart-2: #199e70;
+  --chart-3: #c98500;
+  --chart-4: #9085e9;
+  --chart-5: #d55181;
+  --chart-6: #008300;
+  --chart-7: #e66767;
+  --chart-rest: #5d656d;
+}
+
+[data-density="compact"] { --row: 1.75rem; }
+
+/* Accent choices. One is active at a time; fold blue is the default. */
+[data-accent="pine"] {
+  --accent: #2a6658;
+  --accent-hover: #235549;
+  --accent-pressed: #1c433a;
+  --accent-soft: #e3ebe9;
+}
+[data-accent="pine"][data-theme="dark"] {
+  --accent: #86c9b5;
+  --accent-hover: #a1d5c5;
+  --accent-pressed: #b9e0d4;
+  --accent-soft: #323e3e;
+  --on-accent: #182421;
+}
+[data-accent="clay"] {
+  --accent: #8f4a2b;
+  --accent-hover: #773d24;
+  --accent-pressed: #5e311c;
+  --accent-soft: #f0e7e3;
+}
+[data-accent="clay"][data-theme="dark"] {
+  --accent: #e5a888;
+  --accent-hover: #ebbba2;
+  --accent-pressed: #f0cdba;
+  --accent-soft: #403a37;
+  --on-accent: #291e18;
+}
+[data-accent="graphite"] {
+  --accent: #3d4650;
+  --accent-hover: #333a42;
+  --accent-pressed: #282e35;
+  --accent-soft: #e6e7e8;
+}
+[data-accent="graphite"][data-theme="dark"] {
+  --accent: #c3cad2;
+  --accent-hover: #d0d6dc;
+  --accent-pressed: #dce0e5;
+  --accent-soft: #3b3f42;
+  --on-accent: #232426;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; }
+}
+
+*{box-sizing:border-box;margin:0;padding:0}body{height:100vh;overflow:hidden;font:14px/20px var(--font);background:var(--window);color:var(--text)}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px;flex:none}
+.w{height:100%;display:grid;grid-template-columns:1fr 540px;gap:64px;align-items:center;padding:0 72px 40px;max-width:1280px;margin:auto}
+h1{font:600 32px/40px var(--font-display)}.lead{font-size:15px;color:var(--text-muted);margin:6px 0 24px}
+ol{list-style:none}li{position:relative;padding:12px 0 14px 56px;color:var(--text-muted);cursor:pointer}li .n{position:absolute;left:0;top:5px;width:36px;height:36px;display:grid;place-items:center;font-weight:600}
+li .n::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--rail);transition:background .25s}li .n span,li .n>svg.ok{position:relative;grid-area:1/1}li .n .ok{width:16px;height:16px;stroke-width:2.6;opacity:0}
+li.on .n::before,li.done .n::before{background:var(--accent)}li.on .n,li.done .n{color:#fff}li.done .n span{opacity:0}li.done .ok{opacity:1!important}
+.ring{position:absolute;inset:0;width:36px;height:36px;transform:rotate(-90deg);stroke:var(--accent);stroke-width:2;opacity:0}li.on .ring{opacity:1}.ring circle{stroke-dasharray:100;stroke-dashoffset:100}
+li b.t{display:block;font-size:16px;line-height:22px}li>div.d{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.1,.9,.2,1)}li .d p{overflow:hidden;max-width:27rem}li.on{color:var(--text)}li.on .d{grid-template-rows:1fr}li.on .d p{padding-top:4px;color:var(--text-muted)}
+.stage{position:relative;height:380px}.sc{position:absolute;inset:0;visibility:hidden}.sc.on,.sc.out{visibility:visible}
+.tile{display:grid;place-items:center;width:40px;height:48px;border-radius:5px;background:var(--c);color:#fff;flex:none}.tile svg{width:24px;height:24px}
+.folds{position:absolute;inset:110px 36px auto;display:flex;justify-content:space-between}.fold{text-align:center;width:132px}.fold>span{display:block;margin-top:14px;font-size:15px}.fbox{position:relative;height:100px;perspective:500px}
+.back,.front{position:absolute;left:6px;right:6px;border-radius:6px}.back{top:8px;bottom:0;background:color-mix(in srgb,var(--c) 78%,#000)}.back::before{content:"";position:absolute;left:0;top:-8px;width:46px;height:16px;border-radius:6px 6px 0 0;background:inherit}.front{top:26px;bottom:0;background:var(--c);transform-origin:bottom}
+.fbox .tile{position:absolute;top:30px;border:2px solid #fff;width:44px;height:54px}.pa{left:20px}.pb{right:20px}.fbox em{position:absolute;right:-4px;bottom:-8px;width:30px;height:30px;border-radius:50%;background:var(--accent);border:3px solid var(--window);color:#fff;display:grid;place-items:center}.fbox em svg{width:14px;height:14px;stroke-width:3}
+.cur{position:absolute;left:0;top:0;width:24px;height:24px;fill:#fff;stroke:#1b1f24;stroke-width:1.5}
+.hub{position:absolute;left:50%;top:132px;width:92px;height:92px;margin:-46px;display:grid;place-items:center;z-index:2}.hub svg{width:84px;height:84px;stroke:none}.fly{position:absolute;left:50%;top:132px;margin:-24px -20px}
+.meter{position:absolute;left:48px;right:48px;top:252px}.meter p{display:flex;justify-content:space-between;margin-bottom:8px;font-size:15px}.meter p b{font-variant-numeric:tabular-nums}.segs{height:4px;border-radius:2px;overflow:hidden;background:var(--border)}.segs i{display:block;height:100%;border-radius:2px;background:var(--accent);transform-origin:left}.safe div{text-align:left}.safe b{display:block;font-weight:600;color:var(--text)}.safe div span{font-size:13px}.safe>svg{flex:none;align-self:flex-start;margin-top:1px}.safe{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:22px;color:var(--text-muted)}.safe svg{width:18px;height:18px}
+.sb{position:absolute;background:var(--surface);left:28px;right:28px;top:28px;height:44px;border:1px solid var(--accent);box-shadow:0 0 0 3px var(--accent-soft);border-radius:4px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:15px}.sb svg{color:var(--text-muted)}.ty{white-space:nowrap}.caret{width:1.5px;height:20px;background:var(--text);margin-left:-8px}
+.list{position:absolute;left:28px;top:88px;width:484px}.res{display:flex;gap:14px;align-items:center;padding:11px 10px;border-radius:4px}.res .tile{width:34px;height:40px}.res .tile svg{width:20px;height:20px}.res b{display:block;font-weight:600}.res span{font-size:12px;color:var(--text-muted)}.pick{position:absolute;left:0;top:0;width:234px;height:62px;border-radius:6px;background:var(--accent-soft)}.res{position:relative}
+.page{position:absolute;right:28px;top:96px;width:224px;height:276px;background:#fff;border:1px solid var(--border);border-radius:4px;box-shadow:0 12px 28px rgb(0 0 0/.14);padding:20px}.page u{display:block;height:7px;border-radius:2px;background:var(--rail);margin-bottom:11px}.page p{position:relative;font-size:13px;font-weight:600;margin:4px 0 13px;color:#1b1f24}.page p s{position:absolute;inset:-2px -4px;background:var(--chart-3);opacity:.38;border-radius:2px;transform-origin:left}.page small{color:var(--text-muted);display:block;margin-bottom:14px}
+.acts{position:absolute;right:max(72px,calc(50vw - 568px));bottom:28px;display:flex;gap:8px}button{font:14px var(--font);height:36px;padding:0 20px;border-radius:4px;border:1px solid var(--control-border);background:var(--surface);color:var(--text)}button.m{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+</style>
+<div class="w"><section><h1>Ready in three steps</h1><p class="lead">You can change every choice later in Settings.</p><ol><li><div class="n"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg><span>1</span><svg class="ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><b class="t">Choose your folders</b><div class="d"><p>Add the places your everyday life is in: documents, bills, work and photos. Nearfold opens nothing outside them.</p></div></li><li><div class="n"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg><span>2</span><svg class="ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><b class="t">Build your private index</b><div class="d"><p>Nearfold reads your files and keeps the index on this PC. Carry on working, and pause whenever you like.</p></div></li><li><div class="n"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg><span>3</span><svg class="ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><b class="t">Find what you need</b><div class="d"><p>Press Ctrl+K and type what you remember, such as “electricity bill”. Nearfold shows the file and the page it is on.</p></div></li></ol></section>
+<div class="stage"><div class="sc" aria-hidden="true"><div class="folds"><div class="fold" style="--c:var(--chart-1)"><div class="fbox"><b class="back"></b><i class="tile pa" style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i><i class="tile pb" style="--c:var(--chart-6)"><svg viewBox="0 0 24 24"><path d="M5 6h14v12H5zM5 11h14M11 6v12"/></svg></i><b class="front"></b><em><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></em></div><span>Documents</span></div><div class="fold" style="--c:var(--chart-2)"><div class="fbox"><b class="back"></b><i class="tile pa" style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h6"/></svg></i><i class="tile pb" style="--c:var(--chart-7)"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H4zM12 16v4"/></svg></i><b class="front"></b><em><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></em></div><span>Work</span></div><div class="fold" style="--c:var(--chart-3)"><div class="fbox"><b class="back"></b><i class="tile pa" style="--c:var(--chart-2)"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 4 3-3 4 5M15 7h.01"/></svg></i><i class="tile pb" style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M8 6l10 6-10 6z"/></svg></i><b class="front"></b><em><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></em></div><span>Photos</span></div></div><svg class="cur" viewBox="0 0 24 24"><path d="M5 3l14 9-6.500 1.500L9 20z"/></svg></div>
+<div class="sc" aria-hidden="true"><i class="tile fly" style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h6"/></svg></i><i class="tile fly" style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i><i class="tile fly" style="--c:var(--chart-6)"><svg viewBox="0 0 24 24"><path d="M5 6h14v12H5zM5 11h14M11 6v12"/></svg></i><i class="tile fly" style="--c:var(--chart-2)"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 4 3-3 4 5M15 7h.01"/></svg></i><i class="tile fly" style="--c:var(--chart-7)"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H4zM12 16v4"/></svg></i><i class="tile fly" style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M8 6l10 6-10 6z"/></svg></i><i class="tile fly" style="--c:var(--chart-5)"><svg viewBox="0 0 24 24"><path d="M9 17V6l9-2v11M9 17a2 2 0 11-4 0 2 2 0 014 0zM18 15a2 2 0 11-4 0 2 2 0 014 0z"/></svg></i><i class="tile fly" style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h6"/></svg></i><i class="tile fly" style="--c:var(--chart-2)"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 4 3-3 4 5M15 7h.01"/></svg></i><i class="tile fly" style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i><i class="tile fly" style="--c:var(--chart-6)"><svg viewBox="0 0 24 24"><path d="M5 6h14v12H5zM5 11h14M11 6v12"/></svg></i><i class="tile fly" style="--c:var(--chart-7)"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H4zM12 16v4"/></svg></i><div class="hub"><svg viewBox="0 0 32 32"><path fill="var(--accent)" d="M4 4h8v24H4zM20 4h8v24h-8z"/><path fill="var(--accent-hover)" d="M4 4h8l16 24h-8z"/></svg></div><div class="meter"><p><span id="doing">Building your private index</span><b id="pc">0%</b></p><div class="segs"><i></i></div><div class="safe"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3"/></svg><div><b>Private by design</b><span>Your files and index stay on this PC. Nothing is uploaded.</span></div></div></div></div>
+<div class="sc" aria-hidden="true"><div class="list"><div class="pick"></div><div class="res"><i class="tile " style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i><div><b>Energy-January.pdf</b><span>Page 1</span></div></div><div class="res"><i class="tile " style="--c:var(--chart-6)"><svg viewBox="0 0 24 24"><path d="M5 6h14v12H5zM5 11h14M11 6v12"/></svg></i><div><b>Home-budget.xlsx</b><span>Sheet: Bills</span></div></div><div class="res"><i class="tile " style="--c:var(--chart-7)"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H4zM12 16v4"/></svg></i><div><b>Saving-energy.pptx</b><span>Slide 8</span></div></div><div class="res"><i class="tile " style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h6"/></svg></i><div><b>Moving-house.docx</b><span>Section 2</span></div></div></div><div class="page"><small>Page 1</small><u style="width:88%"></u><u style="width:70%"></u><p><s></s>Electricity bill</p><u></u><u style="width:92%"></u><u style="width:78%"></u><u style="width:95%"></u><u style="width:60%"></u></div><div class="sb"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4"/></svg><span class="ty">electricity bill</span><i class="caret"></i></div></div></div></div>
+<div class="acts"><button id="back">Back</button><button class="m" id="next">Continue</button></div>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+// The curves Windows uses: things arrive fast and settle softly, and leave by speeding up.
+const IN="cubic-bezier(.1,.9,.2,1)",MOVE="cubic-bezier(.55,.55,0,1)",OUT="cubic-bezier(.9,.1,1,.2)",POP="cubic-bezier(.3,1.5,.5,1)";
+const SC=$$(".sc"),LI=$$("li"),LONG=[5600,6000,6400],still=matchMedia("(prefers-reduced-motion:reduce)").matches;let now=-1,live=[],held=false,tick;
+const a=(el,frames,delay,duration,easing=IN)=>{const x=el.animate(frames,{delay,duration,easing,fill:"both"});live.push(x);return x};
+const play=[
+ s=>{$$(".fold",s).forEach((f,k)=>{const at=900+k*1150;a(f,[{opacity:0,transform:"translateY(36px) scale(.9)"},{opacity:1,transform:"none"}],120+k*90,600);
+   a($(".fbox",f),[{transform:"none"},{transform:"scale(.94)"},{transform:"none"}],at,260,"ease-out");
+   a($(".front",f),[{transform:"none"},{transform:"rotateX(-32deg)"}],at+120,500);
+   a($(".pa",f),[{transform:"none"},{transform:"translate(-4px,-44px) rotate(-9deg)"}],at+160,620,POP);a($(".pb",f),[{transform:"none"},{transform:"translate(4px,-38px) rotate(8deg)"}],at+230,620,POP);
+   a($("em",f),[{transform:"scale(0)"},{transform:"scale(1)"}],at+380,380,POP)});
+   const pt=k=>"translate("+(118+k*168)+"px,176px)";const c=$(".cur",s);a(c,[{transform:"translate(470px,340px)",opacity:0},{transform:pt(0),opacity:1}],200,700,MOVE);
+   for(const k of[1,2]){const m=c.animate([{transform:pt(k-1)},{transform:pt(k)}],{delay:900+(k-1)*1150+480,duration:620,easing:MOVE,fill:"forwards"});live.push(m)}
+   const e=c.animate([{transform:pt(2),opacity:1},{transform:"translate(500px,330px)",opacity:0}],{delay:4300,duration:600,easing:OUT,fill:"forwards"});live.push(e)},
+ s=>{a($(".hub",s),[{opacity:0,transform:"scale(.6)"},{opacity:1,transform:"none"}],60,520,POP);a($(".meter",s),[{opacity:0,transform:"translateY(20px)"},{opacity:1,transform:"none"}],180,500);
+   const T=$$(".fly",s);T.forEach((t,k)=>{const side=k%2?1:-1,y=[-70,40,-10,70,-90,0][k%6],x=side*(300),at=500+k*270;
+    a(t,[{transform:"translate("+x+"px,"+y+"px) rotate("+side*14+"deg)",opacity:0},{transform:"translate("+side*170+"px,"+(y*.9)+"px) rotate("+side*6+"deg)",opacity:1,offset:.45,easing:"cubic-bezier(.6,0,.8,.3)"},{transform:"translate(0,0) scale(.35)",opacity:1,offset:.97},{transform:"translate(0,0) scale(.3)",opacity:0}],at,1100,"ease-out")});
+   T.forEach((t,k)=>{const m=$(".hub",s).animate([{scale:1},{scale:1.05},{scale:1}],{delay:500+k*270+1020,duration:220,easing:"ease-out"});live.push(m)});
+   a($(".segs i",s),[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],1500,3400,"linear");
+   a($(".safe",s),[{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],5000,420)},
+ s=>{a($(".sb",s),[{opacity:0,transform:"translateY(-16px)"},{opacity:1,transform:"none"}],60,480);const ty=$(".ty",s);
+   a(ty,[{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0 0 0)"}],600,1100,"steps(16)");a($(".caret",s),[{transform:"translateX(-"+ty.offsetWidth+"px)"},{transform:"none"}],600,1100,"steps(16)");
+   $$(".res",s).forEach((r,k)=>a(r,[{opacity:0,transform:"translateY(26px)"},{opacity:1,transform:"none"}],1750+k*80,560));
+   a($(".pick",s),[{opacity:0,transform:"scaleX(.9)"},{opacity:1,transform:"none"}],2900,260);
+   a($(".page",s),[{opacity:0,transform:"translate(60px,24px) scale(.94)"},{opacity:1,transform:"none"}],3050,640);
+   a($(".page s",s),[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],3650,520,MOVE)}];
+function count(){const r=live[0];if(now===1&&r){const p=Math.max(0,Math.min(1,(r.currentTime-1500)/3400));$("#pc").textContent=Math.round(p*100)+"%"}tick=requestAnimationFrame(count)}
+function go(k){const old=now;cancelAnimationFrame(tick);if(old>=0&&old!==k&&!still){const o=SC[old];o.classList.add("out");o.animate([{opacity:1,transform:"none"},{opacity:0,transform:"scale(.96)"}],{duration:160,easing:"ease-in"}).onfinish=()=>o.classList.remove("out")}
+ const gone=live;live=[];if(old>=0&&old!==k&&!still)setTimeout(()=>gone.forEach(x=>x.cancel()),170);else gone.forEach(x=>x.cancel());now=k;$("#next").textContent=k===2?"Choose folders":"Continue";
+ SC.forEach((c,i)=>c.classList.toggle("on",i===k));LI.forEach((l,i)=>l.className=i===k?"on":i<k?"done":"");
+ const ring=a($(".ring circle",LI[k]),[{strokeDashoffset:100},{strokeDashoffset:0}],0,LONG[k],"linear");play[k](SC[k]);
+ if(still)live.forEach(x=>x.finish());else{ring.onfinish=()=>held||k===2||go(k+1);}count()}
+LI.forEach((l,i)=>l.onclick=()=>{held=true;go(i)});$("#next").onclick=()=>{held=true;if(now<2)go(now+1)};$("#back").onclick=()=>{held=true;if(now)go(now-1);else parent.postMessage("welcome","*")};
+window.seek=(k,ms)=>{go(k);live.forEach(x=>{x.pause();x.currentTime=ms})};go(0)</script></html>
