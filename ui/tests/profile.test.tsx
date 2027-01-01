@@ -80,11 +80,26 @@ test("somebody with an index from before is asked once, and may go without a pas
   const user = await open(core);
   screen.getByRole("heading", { name: "Set up your profile" });
   expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  expect(screen.queryByText("Building your index")).toBeNull();
   await user.type(screen.getByLabelText("Your name"), "Asha{Enter}");
   await user.click(await screen.findByRole("button", { name: "Not now" }));
   await screen.findByRole("navigation", { name: "Screens" });
   expect(core.vault.appLock).toBe(false);
   expect(core.profile).toMatchObject({ name: "Asha", birthDate: null, finished: true });
+});
+
+test("the profile can be skipped, and the password too", async () => {
+  const core = sample();
+  core.profile = null;
+  const user = await open(core);
+  await user.type(screen.getByLabelText("Your name"), "not kept");
+  await user.click(button("Not now"));
+  await user.click(await screen.findByRole("button", { name: "Not now" }));
+  await screen.findByRole("navigation", { name: "Screens" });
+  expect(core.profile).toEqual({ name: "", birthDate: null, picture: null, finished: true });
+  await user.click(button("Profile"));
+  screen.getByText("No name yet");
+  await expectAccessible();
 });
 
 test("somebody who has a lock already is not asked for another password", async () => {

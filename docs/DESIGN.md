@@ -102,7 +102,10 @@ Shown once, before the folder choice. Redesigned on 1 January 2027; the preview 
 - The messages over the bar are a greeting. Nothing is prepared while it fills.
 - Get started shows the three steps on the window colour, with no card. They play once, and wait as soon as the person
   presses Continue, Back or a step. The pictures use the chart colours for file types.
-- After the steps come two centred pages with no panels: large folders with one dashed tile to add more, then the mark, a bar and
+- After the folders, and while the index is built, come the profile, password and recovery key pages (D-31). They are split like
+  Welcome: on the left the words, the three numbered steps, the buttons and the index progress; on the right the fields on
+  the soft accent colour, with no cards. The preview is `design/profile-options/profile-options.html`, option 3.
+- The folder choice and the first scan are two centred pages with no panels: large folders with one dashed tile to add more, then the mark, a bar and
   the number of files checked. With more than seven folders they become one compact list that scrolls. The bar has no percentage, because the total is not known. Chosen from `design/folder-options/`.
 - These pages may use movement, shadows and the chart colours in pictures. The rest of the app may not.
 - With reduced motion, in Settings or in the system, nothing moves, Get started is there at once, and the scenes only change.

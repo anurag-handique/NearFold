@@ -94,7 +94,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `set_hello` | `on` | none | Windows checks the person before it is switched on |
 | `get_profile` | none | `Profile \| null` | `{ name, birthDate, picture, finished }`. Null before the first steps |
 | `save_profile` | `name`, `birthDate`, `picture` | `Profile` | `picture` is `{ kind: "icon", name }`, `{ kind: "photo", jpeg }` (base64, at most 300,000 letters) or null |
-| `finish_setup` | none | `Profile` | The first steps are not shown again |
+| `finish_setup` | none | `Profile` | The first steps are not shown again. A skipped profile is saved with an empty name |
 | `choose_picture` | none | bytes | Rust opens the file picker and returns a JPG, PNG or WebP of at most 25 MB, or nothing when cancelled. The window makes it small |
 | `still_here` | none | none | Someone uses the window. At most every 20 seconds |
 | `get_vault` | none | `VaultView` | State, files while it is open, and progress |

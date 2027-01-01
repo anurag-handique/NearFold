@@ -105,7 +105,7 @@ export function ProfileButton() {
   const { profile } = useAppState();
   if (!profile) return null;
   return (
-    <button type="button" className="avatar-button" title={profile.name} aria-label={`Profile of ${profile.name}`} onClick={() => openSettings("profile")}>
+    <button type="button" className="avatar-button" title={profile.name || "Profile"} aria-label={profile.name ? `Profile of ${profile.name}` : "Profile"} onClick={() => openSettings("profile")}>
       <Avatar who={profile} />
     </button>
   );
