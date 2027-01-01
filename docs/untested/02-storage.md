@@ -8,4 +8,6 @@
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. Every
+view of Storage opened without an error, the total was the same as on the disk, each suggestion had a reason, and
+deleting the history emptied it. The map was not used with the mouse or with the keyboard only, so nothing is ticked.

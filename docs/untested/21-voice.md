@@ -1,9 +1,9 @@
-# Voice: not tested yet
+# Voice: tested in part
 
 Feature: VOI-01 to VOI-05. Settings, Voice. Needs the installer from `npm run bundle` and a microphone. Nobody has tried a
 real microphone or a Windows voice yet: the automated tests use recorded speech, on Linux.
 
-- [ ] Settings, Voice: switch it on and download the English model. Nothing is downloaded before you agree.
+- [x] Settings, Voice: switch it on and download the English model. Nothing is downloaded before you agree.
 - [ ] Hold Ctrl+Space, say "find my electricity bill" and let go. The words appear and Nearfold searches for them.
 - [ ] The same with the Talk button. Pressing it again ends the recording.
 - [ ] Windows shows its microphone sign only while the panel says that Nearfold listens.
@@ -23,4 +23,9 @@ real microphone or a Windows voice yet: the automated tests use recorded speech,
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud, with a made microphone that plays recorded speech. Nobody has used a real
+microphone or listened to the voices yet. The app downloaded all four models itself, on Windows too. The Talk button
+opened the microphone, a spoken search and a spoken question worked, the answer was read aloud, and the microphone was
+closed afterwards and after Esc. What Kokoro and Supertonic 3 said was written down again correctly by the speech
+models, in English and in Hindi. One short request, "find the lease", was heard as "Finally lease". GitHub's Windows
+machines have no sound, so there only the download was tried.

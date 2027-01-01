@@ -14,4 +14,6 @@ Features: ADV-01, ADV-02. Use a folder with copies or made-up files.
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. With
+"Watch for changes" on, a new file was found and a deleted one left the list by itself within a minute. A renamed file
+was found again under "Where did my file go?". USB sticks, network drives and very many files were not tried.

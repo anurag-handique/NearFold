@@ -1,9 +1,9 @@
-# Vault: not tested yet
+# Vault: tested in part
 
 Feature: ADV-05. Privacy, Vault. **Use copies or made-up files only**: nobody outside the project has reviewed the
 encryption yet, and deleting an original is for good.
 
-- [ ] Make a vault. The recovery key is shown once, and no file goes in before two parts of it are typed back.
+- [x] Make a vault. The recovery key is shown once, and no file goes in before two parts of it are typed back.
 - [ ] Put a text file, a PDF and a large video in, with "Put in the vault…" in Files. The large one shows progress and can be stopped.
 - [ ] Delete an original. It is gone from its folder and from Search, tags and Recent.
 - [ ] Try that while the file is open in Word, and with a write-protected file. The original stays and the message is clear.
@@ -17,4 +17,8 @@ encryption yet, and deleting an original is for good.
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. Made
+a vault; a wrong part of the recovery key was refused. A text file was put in, its original deleted and gone from
+search, and nothing readable was left in the folder of the vault. Its text was shown, a copy saved twice, the vault
+locked, a wrong password refused and the right one taken. Large files, memory sticks, sleep and ending Nearfold half
+way were not tried. Nobody outside the project has reviewed the encryption yet.

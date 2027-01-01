@@ -1,10 +1,10 @@
-# Profile, password and Windows Hello: not tested yet
+# Profile, password and Windows Hello: tested in part
 
 Features: APP-05, ADV-05 (D-31). Settings, Profile and lock. Windows Hello could not be tried on the build machines, which
 have none.
 
 - [ ] Start with an index from before. The profile and the password are asked for once, and not at the next start.
-- [ ] Start without an index. They come after Welcome, and then the folders.
+- [x] Start without an index. They come after Welcome, and then the folders.
 - [ ] Choose a photo from a phone, held upright. It is upright here too, and is still there after a restart.
 - [ ] Set a password and restart. Nothing but your name and picture is shown before the password. No notification with a name appears while it is locked.
 - [ ] Forget the password: the recovery key opens it, and "Change password…" accepts the key as the old one.
@@ -16,4 +16,8 @@ have none.
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. The
+profile and the password were asked for after Welcome and before the folders. With a password set, only the name was
+shown while locked, and the core refused to search. A wrong password was refused; the right one and the recovery key
+opened it. Changing the password gave a new key, and turning it off worked. The cloud machines have no Windows Hello,
+and say so.

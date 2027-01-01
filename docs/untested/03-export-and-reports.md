@@ -8,4 +8,6 @@
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. The
+ZIP was written at the chosen place, and so were a Word, a PDF and a Markdown report. The Markdown and Word reports
+held the file. Nobody has opened them in Microsoft Word, Edge or Adobe Reader, so nothing is ticked.

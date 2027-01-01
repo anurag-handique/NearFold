@@ -1,8 +1,10 @@
-# What is not tested yet
+# What is tested and what is not
 
-Status, 1 January 2027. All automated checks passed on GitHub's Windows machine that day, for the version with everything
-listed here (6d088f0). Each file here is one part of the app that is in `main`, but that nobody has tried by hand on an
-ordinary PC, or where a known test is missing. Automated tests are not enough to tick a line.
+Status, 1 January 2027. Most parts below were used in the running app that day, in the cloud: on Ubuntu 24.04 and, as the
+installed app, on GitHub's Windows machine, with made-up files and
+the real models. The notes in each file say which of the two. A ticked line worked there, and "What
+happened" in each file says what was tried. The open lines need an ordinary PC, real documents, or a person who looks or
+listens. What was wrong and is fixed is in [FIXES.md](../FIXES.md).
 
 1. Open the files in order, and start with the first one.
 2. Tick what works by changing `[ ]` to `[x]`, and write the date and the PC under "What happened".
@@ -19,33 +21,33 @@ Each merge into `main` adds its lines here. What a feature must do is in [FEATUR
 
 The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 
-| Part | Things to try at first |
-|---|---|
-| [First start](01-first-start.md) | 5 |
-| [Storage](02-storage.md) | 4 |
-| [Export and reports](03-export-and-reports.md) | 2 |
-| [Recent files and private folders](04-recent-files.md) | 2 |
-| [Scheduled scans](05-scheduled-scans.md) | 3 |
-| [Tables](06-tables.md) | 6 |
-| [ZIP files](07-zip-files.md) | 6 |
-| [Versions](08-versions.md) | 2 |
-| [Names, dates and links](09-names-dates-links.md) | 7 |
-| [AI on Windows](10-ai.md) | 4 |
-| [Installer](11-installer.md) | 8 |
-| [Organiser](12-organiser.md) | 1 |
-| [Linux](13-linux.md) | 2 |
-| [Details pane](14-details-pane.md) | 1 |
-| [Watched folders and former places](15-watched-folders.md) | 6 |
-| [File rules](16-file-rules.md) | 6 |
-| [Suggestions, summaries and requests](17-suggestions-and-summaries.md) | 10 |
-| [Code](18-code.md) | 6 |
-| [Knowledge graph](19-graph.md) | 6 |
-| [Vault](20-vault.md) | 11 |
-| [Voice](21-voice.md) | 11 |
-| [RAR files](22-rar.md) | 6 |
-| [Transcripts](23-transcripts.md) | 7 |
-| [Profile, password and Windows Hello](25-profile-and-lock.md) | 10 |
-| [Browser habits switched off](24-browser-habits.md) | 6 |
+| Part | Still open | Ticked |
+|---|---|---|
+| [First start](01-first-start.md) | 4 | 1 |
+| [Storage](02-storage.md) | 4 | 0 |
+| [Export and reports](03-export-and-reports.md) | 3 | 0 |
+| [Recent files and private folders](04-recent-files.md) | 1 | 1 |
+| [Scheduled scans](05-scheduled-scans.md) | 2 | 1 |
+| [Tables](06-tables.md) | 6 | 0 |
+| [ZIP files](07-zip-files.md) | 4 | 3 |
+| [Versions](08-versions.md) | 1 | 1 |
+| [Names, dates and links](09-names-dates-links.md) | 7 | 1 |
+| [AI on Windows](10-ai.md) | 4 | 2 |
+| [Installer](11-installer.md) | 7 | 1 |
+| [Organiser](12-organiser.md) | 1 | 0 |
+| [Linux](13-linux.md) | 3 | 0 |
+| [Details pane](14-details-pane.md) | 1 | 0 |
+| [Watched folders and former places](15-watched-folders.md) | 6 | 0 |
+| [File rules](16-file-rules.md) | 2 | 4 |
+| [Suggestions, summaries and requests](17-suggestions-and-summaries.md) | 6 | 4 |
+| [Code](18-code.md) | 5 | 1 |
+| [Knowledge graph](19-graph.md) | 6 | 0 |
+| [Vault](20-vault.md) | 10 | 1 |
+| [Voice](21-voice.md) | 15 | 1 |
+| [RAR files](22-rar.md) | 5 | 1 |
+| [Transcripts](23-transcripts.md) | 6 | 1 |
+| [Profile, password and Windows Hello](25-profile-and-lock.md) | 9 | 1 |
+| [Browser habits switched off](24-browser-habits.md) | 6 | 0 |
 
 ## Merged on 31 December 2026 without a trial build
 

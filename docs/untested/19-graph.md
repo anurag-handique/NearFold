@@ -11,4 +11,5 @@ Feature: KNW-05. Knowledge, Graph. Use documents that name a few organisations a
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. The
+graph opened from a name and showed its documents. Only the start was tried, so nothing is ticked.

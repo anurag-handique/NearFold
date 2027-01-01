@@ -15,4 +15,6 @@ How to try: pick a Word, Excel, CSV or PDF file, choose **Show tables**, then **
 
 ## What happened
 
-Nothing written yet. For each try: the date, the PC, and what went wrong if it failed.
+1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. Made-
+up Word, Excel, CSV and PDF files showed the right cells, and the CSV kept its Hindi. No real document was used and
+nothing was opened in Excel, so nothing is ticked.
