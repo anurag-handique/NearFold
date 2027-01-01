@@ -39,7 +39,8 @@ Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURE
   `packages` builds the installers on GitHub by hand, and on Windows tests an update.
 
 Everything that nobody tried by hand is in [untested/](untested/README.md). The checks can be run on GitHub's Windows
-machine with the workflow `checks`, started by hand for any branch.
+machine with the workflow `checks`, started by hand for any branch. They passed there on 1 January 2027 (6d088f0). The
+tests with real speech were skipped there, and no AI model was used.
 
 ## Next: try it all on Windows, then release
 

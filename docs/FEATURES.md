@@ -66,7 +66,7 @@ not answer or answers with an error. High contrast was looked at on Settings and
 - [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
 - [x] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
 - [x] **PRV-04 Measured proof of no network traffic** (MVP, must, QA). A traffic capture during scan and search is on file. Needs IDX-09, SRC-03.
-- [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The owner installed, ran and removed a test build without AI on their PC. Open: the present version, an update over an older one, and whether the index stays.
+- [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The owner installed, ran and removed a test build without AI on their PC. On GitHub's Windows machine the present installer installed, updated over a lower number, kept the index and was removed. Open: the same on an ordinary PC, and with the network off.
 - [ ] **REL-02 Linux DEB and AppImage** (MVP, must, QA). Installs and runs on the chosen distributions. Needs APP-04, APP-05. Tried in a cloud container only.
 - [x] **QLT-02 Repeatable benchmarks** (MVP, must, QA). Results recorded with the hardware used. Needs QLT-01, IDX-07, SRC-02.
 - [x] **QLT-03 Forced-shutdown and corruption recovery tests** (MVP, must, QA). No lost index and no changed originals. Needs IDX-12.
@@ -78,8 +78,8 @@ for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 PRV-04 is measured on both systems, with the limits listed in [NETWORK.md](NETWORK.md). REL-01: a test build was
 installed, run and removed on the owner's PC, see [RELEASE.md](RELEASE.md). REL-02: on Ubuntu 24.04 in a cloud container the DEB installed, opened without any network
 and was removed again, leaving the index, and the AppImage opened in extract-and-run mode. Not tried: a real
-desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The licence list
-of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
+desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The AppImage was
+built again on 1 January 2027 with the licences of all its libraries, and opened there.
 
 ## Stage 2: Documents and content search
 
@@ -190,7 +190,7 @@ folder except its own folder of made-up files.
 
 ## Stage 7: Public release
 
-- [ ] **REL-03 Signed builds and update process** (should, QA). Upgrade keeps the index; update checks are off by default. Needs REL-01, REL-02. The check is built, off by default and tested; the build signs when it is given a certificate. Open: there is no certificate, so nothing was signed (D-28).
+- [ ] **REL-03 Signed builds and update process** (should, QA). Upgrade keeps the index; update checks are off by default. Needs REL-01, REL-02. The check is built, off by default and tested; the build signs when it is given a certificate. On GitHub's Windows machine an update kept the index. Open: there is no certificate, so nothing was signed (D-28).
 - [ ] **REL-04 Licence notices, release notes and security reporting** (must, QA). Every shipped component and model is listed. Needs APP-03. Built: our packages, the programs beside the app, the fonts, the models and the libraries inside the AppImage are listed, and shown in Settings, About. Open: release notes for a first release.
 - [ ] **REL-05 Contribution guide and public issue tracker** (should, QA). A new contributor can build from the guide. Needs REL-04.
 

@@ -74,8 +74,6 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - The Windows installer is not signed. It has been installed, opened and removed on GitHub's test machine
   and on one PC.
 - Linux has been tried only in a cloud container, on Ubuntu 24.04.
-- The licence notices for the system libraries inside the AppImage are not complete, so it must not be given
-  to others yet.
 - The Windows installer brings three Microsoft C++ runtime files for the AI program. They may be passed on, but
   are not open source.
 - The index is not encrypted, and the programs that read documents have no sandbox.

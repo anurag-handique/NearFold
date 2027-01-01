@@ -1,7 +1,9 @@
 # Installers and packages
 
-Status, 31 December 2026: the owner installed a test build without AI on their PC, ran it and uninstalled it.
-The index and an update over an older version were not checked, so REL-01 is open. The settings for the Linux packages are in place;
+Status, 1 January 2027: on GitHub's Windows machine the installer with AI and voice installed without questions, updated over
+a lower number while the app was open, kept the index with what was in it, and was removed, leaving the index. Both numbers
+were the same program, so no change of the index was part of it. On 31 December 2026 the owner installed a test build without AI on their PC, ran it and uninstalled it.
+That is still to be tried with the present installer, so REL-01 is open. The settings for the Linux packages are in place;
 what was tested there is in [FEATURES.md](FEATURES.md).
 
 ## Build

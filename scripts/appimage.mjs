@@ -7,7 +7,7 @@ import { basename, join, resolve } from "node:path";
 
 const bundles = resolve("target/release/bundle/appimage");
 const only = (list, what) => {
-  if (list.length !== 1) throw new Error(`One ${what} was expected in ${bundles}, not ${list.length}. Remove old ones first.`);
+  if (list.length !== 1) throw new Error(`One ${what} was expected for ${bundles}, not ${list.length}. Remove old ones first.`);
   return list[0];
 };
 const appDir = join(bundles, only(readdirSync(bundles).filter((name) => name.endsWith(".AppDir")), "AppDir"));
@@ -65,7 +65,7 @@ const common = [...new Set([...texts.keys()].flatMap((text) => [...text.matchAll
 const system = /PRETTY_NAME="(.+)"/.exec(readFileSync("/etc/os-release", "utf8"))?.[1] ?? "a Debian system";
 const line = "=".repeat(78);
 const report = [
-  `This AppImage carries the libraries listed here, unchanged, from ${system}. They are not part of Nearfold and have their own licences. The DEB package does not carry them.`,
+  `This AppImage carries the libraries listed here from ${system}. Packing only removed their debug symbols and changed where they look for each other. They are not part of Nearfold and have their own licences. The DEB package does not carry them.`,
   "Several are under the GNU Lesser General Public License. You may replace them: unpack the AppImage with --appimage-extract, exchange the file in usr/lib, and start AppRun.",
   "Their source code is offered by the makers of that system, for the versions named here: https://launchpad.net/ubuntu/+source for Ubuntu, https://snapshot.debian.org for Debian. If a version is no longer there, ask at https://github.com/anurag-handique/NearFold/issues",
   `The libraries:\n${lines.join("\n")}`,
@@ -79,8 +79,7 @@ const licences = only(
 writeFileSync(join(licences, "LINUX-LIBRARIES.txt"), `${report}\n`);
 
 // Packed again by the same tool that Tauri used.
-const tools = resolve("target/.tauri");
-const packer = join(tools, only(readdirSync(tools).filter((name) => /^linuxdeploy-plugin-appimage.*\.AppImage$/.test(name)), "packing tool"));
+const packer = join(bundles, "tools", "linuxdeploy-plugin-appimage.AppImage");
 const again = join(bundles, "again");
 rmSync(again, { recursive: true, force: true });
 mkdirSync(again);
