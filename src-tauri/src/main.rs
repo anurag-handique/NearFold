@@ -344,7 +344,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 163);
+        assert_eq!(permissions.len(), 164);
         assert!(capability.get("remote").is_none());
     }
 
