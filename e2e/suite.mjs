@@ -26,6 +26,7 @@ async function test(name, run) {
     const file = name.replace(/[^\w-]+/g, "_").slice(0, 50);
     await ui.shot(join(out, `${file}.png`)).catch(() => {});
     writeFileSync(join(out, `${file}.txt`), await ui.text().catch(String));
+    if (name.startsWith("first start")) { console.log("Nothing else can be tried."); process.exit(1); }
     for (let i = 0; i < 3; i += 1) await ui.keys("escape").catch(() => {});
   }
 }

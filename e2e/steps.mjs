@@ -151,6 +151,21 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
     await ui.js("window.stillHere=1"); for (const k of ["f5", "ctrl+r", "ctrl+shift+r", "ctrl+p", "ctrl+f", "alt+left"]) await ui.keys(k); await sleep(700); must((await ui.js("return window.stillHere")) === 1, "the page was not loaded again");
     await ui.keys("ctrl+shift+k"); await ui.see("Find an action", 5).catch(async () => must(await ui.find("Find an action"), "quick actions")); await ui.keys("escape");
   });
+  await test("a report as Word, PDF and Markdown", async () => {
+    for (const [format, file] of [["Word", "report.docx"], ["PDF", "report.pdf"], ["Markdown", "report.md"]]) {
+      await ui.go("Collections"); await ui.click("printing", { exact: false }); await ui.click("Export", { exact: false }); await segment(format); const path = join(out, file); rmSync(path, { force: true }); await ui.click("Choose where to save"); await pick(path); await ui.see("The report was saved", 30); must(statSync(path).size > 300, `${file} has contents`);
+      if (format === "Markdown") must(readFileSync(path, "utf8").includes("Invoice-0412-Harbour-Print.pdf"), "the file is listed"); if (format === "PDF") must(readFileSync(path).subarray(0, 5).toString() === "%PDF-", "a PDF"); await ui.keys("escape"); await sleep(300);
+    }
+  });
+  await test("private folder: stays out of Recent, search still finds it", async () => {
+    await ui.go("Privacy"); await ui.click("Add private folder"); await pick(at("Scans")); await ui.until("the folder in the list", async () => (await ui.text("main")).includes("Scans"), 15);
+    const f = await fileOf("scanned agreement.pdf"); await ui.invoke("open_file", { fileId: f.id }).catch(() => {}); await sleep(1500); await ui.go("Recent"); await sleep(800); must(!(await ui.text("main")).includes("scanned agreement"), "not in Recent"); must((await names("scanned agreement")).length > 0, "search still finds it");
+  });
+  await test("a scan starts by itself at the set time", async () => {
+    const soon = new Date(Date.now() + 60_000); const two = (n) => String(n).padStart(2, "0"); const before = Date.now(); writeFileSync(at("Old", "came by itself.txt"), "found by a scheduled scan");
+    await ui.invoke("set_setting", { key: "scan.schedule", value: `day:${two(soon.getHours())}:${two(soon.getMinutes())}` }); let found = false; while (!found && Date.now() - before < 290_000) { await sleep(4000); found = (await names("came by itself")).length > 0; }
+    const status = await ui.invoke("get_automatic_status"); await ui.invoke("set_setting", { key: "scan.schedule", value: "off" }); must(found, JSON.stringify(status));
+  });
   await test("profile and password: set, lock, wrong, recovery key, change, turn off", async () => {
     if (!(await ui.invoke("get_profile").catch(() => null))) return "skipped: an installer without profiles"; const one = "harbour lights at noon", two = "quiet river stones 7"; const keyOf = async () => (await ui.js("return [...document.querySelectorAll('.recovery-key li')].map(l=>l.lastChild.textContent)")).join("-");
     const unlock = async (secret) => { await ui.type("assword", secret); await ui.click("Unlock"); };

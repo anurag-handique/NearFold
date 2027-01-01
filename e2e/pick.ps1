@@ -13,6 +13,8 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l);
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int SendMessageW(IntPtr h, uint m, int w, StringBuilder l);
+  public static string Text(IntPtr h) { var s = new StringBuilder(300); SendMessageW(h, 0x000D, 300, s); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(200); GetClassNameW(h, s, 200); return s.ToString(); }
   public static List<IntPtr> Dialogs(uint id) { var all = new List<IntPtr>(); EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == id && Class(h) == "#32770" && IsWindowVisible(h)) all.Add(h); return true; }, IntPtr.Zero); return all; }
   public static List<IntPtr> Children(IntPtr of) { var all = new List<IntPtr>(); EnumChildWindows(of, (h, l) => { all.Add(h); return true; }, IntPtr.Zero); return all; }
@@ -37,6 +39,10 @@ for ($i = 0; $i -lt 40 -and -not $edit; $i++) {
 if (-not $edit) { foreach ($h in [W]::Children($dialog)) { Write-Output ([W]::Class($h) + " " + [W]::GetDlgCtrlID($h)) }; exit 2 }
 [void][W]::SendMessageW($edit, 0x000C, [IntPtr]::Zero, $path)
 Start-Sleep -Milliseconds 400
-[void][W]::PostMessageW($dialog, 0x0111, [IntPtr]1, [IntPtr]::Zero)
-for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 250; if (-not [W]::IsWindowVisible($dialog)) { Write-Output "ok"; exit 0 } }
+for ($try = 0; $try -lt 4; $try++) {
+  # A folder dialog first goes to the folder, and takes it at the second press.
+  foreach ($h in [W]::Children($dialog)) { if ([W]::Class($h) -eq 'Button' -and [W]::GetDlgCtrlID($h) -eq 1) { [void][W]::PostMessageW($h, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) } }
+  for ($i = 0; $i -lt 8; $i++) { Start-Sleep -Milliseconds 250; if (-not [W]::IsWindowVisible($dialog)) { Write-Output "ok"; exit 0 } }
+}
+foreach ($id in (Get-Process nearfold).Id) { foreach ($d in [W]::Dialogs($id)) { Write-Output "dialog"; foreach ($h in [W]::Children($d)) { Write-Output ([W]::Class($h) + " " + [W]::GetDlgCtrlID($h) + " " + [W]::Text($h)) } } }
 Write-Output "still open"; exit 3
