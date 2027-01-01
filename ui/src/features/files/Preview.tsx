@@ -1,6 +1,6 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role */
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../app/context";
 import type { TextPage } from "../../bridge/types";
 import { Button } from "../../shared/controls";
@@ -16,21 +16,30 @@ type PreviewProps = {
   partial: boolean;
 };
 
+/** How much of the box one press moves, so that the last lines stay in sight. */
+const STEP = 0.85;
+
 /** The text of a document as it was last read. The file itself is not opened. */
 export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
   const { store } = useApp();
-  const [page, setPage] = useState<TextPage | null>(null);
+  const [page, setPage] = useState<(TextPage & { backwards: boolean }) | null>(null);
   const [start, setStart] = useState<{ at: number | undefined; backwards: boolean }>({ at: passageId, backwards: false });
   const box = useRef<HTMLDivElement>(null);
+  /** Whether the part that is shown has more above or below what fits the box. */
+  const [hidden, setHidden] = useState({ above: false, below: false });
+  const measure = useCallback(() => {
+    if (!box.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = box.current;
+    const above = scrollTop > 1;
+    const below = scrollHeight - clientHeight - scrollTop > 1;
+    setHidden((old) => (old.above === above && old.below === below ? old : { above, below }));
+  }, []);
 
   useEffect(() => {
     let current = true;
     store.core.readText(fileId, text, start.at, start.backwards).then(
       (answer) => {
-        if (!current) return;
-        setPage(answer);
-        // Going back, the person reads on from the end.
-        if (box.current) box.current.scrollTop = 0;
+        if (current) setPage({ ...answer, backwards: start.backwards });
       },
       () => current && setPage(null),
     );
@@ -38,6 +47,30 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
       current = false;
     };
   }, [store, fileId, text, start]);
+
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || !page) return;
+    // Going back, the person reads on from the end.
+    element.scrollTop = page.backwards ? element.scrollHeight : 0;
+    measure();
+    const size = new ResizeObserver(measure);
+    size.observe(element);
+    return () => size.disconnect();
+  }, [page, measure]);
+
+  /** False when this part has no more that way. Asks the box itself: what was measured last can be a moment old. */
+  const scroll = (direction: 1 | -1): boolean => {
+    const element = box.current;
+    if (!element) return false;
+    const before = element.scrollTop;
+    const end = Math.max(0, element.scrollHeight - element.clientHeight);
+    const next = Math.min(end, Math.max(0, before + direction * element.clientHeight * STEP));
+    if (Math.abs(next - before) <= 1) return false;
+    element.scrollTop = next;
+    measure();
+    return true;
+  };
 
   const first = page?.items[0];
   const last = page?.items.at(-1);
@@ -51,28 +84,37 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
       </section>
     );
   }
+  const earlier = hidden.above || page.hasEarlier;
+  const later = hidden.below || page.hasLater;
   return (
     <section className="preview" aria-labelledby="preview">
       <header>
         <h3 id="preview">Text</h3>
+        {/* They move through this part first, then on to the next. */}
         <Button
           look="icon"
           icon={ChevronUp}
           aria-label="Earlier text"
-          disabled={!page.hasEarlier}
-          onClick={() => setStart({ at: first.id, backwards: true })}
+          title={earlier ? "Earlier text" : later ? "This is the start of the text" : "All of the text is shown"}
+          disabled={!earlier}
+          onClick={() => {
+            if (!scroll(-1) && page.hasEarlier) setStart({ at: first.id, backwards: true });
+          }}
         />
         <Button
           look="icon"
           icon={ChevronDown}
           aria-label="Later text"
-          disabled={!page.hasLater}
-          onClick={() => setStart({ at: last.id + 1, backwards: false })}
+          title={later ? "Later text" : earlier ? "This is the end of the text" : "All of the text is shown"}
+          disabled={!later}
+          onClick={() => {
+            if (!scroll(1) && page.hasLater) setStart({ at: last.id + 1, backwards: false });
+          }}
         />
       </header>
       {/* It scrolls, so the keyboard has to reach it. */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div ref={box} className="preview-text" role="group" aria-label="Text of the document" tabIndex={0}>
+      <div ref={box} className="reading preview-text" role="group" aria-label="Text of the document" tabIndex={0} onScroll={measure}>
         {page.items.map((passage, index) => {
           const name = placeName(passage.place);
           const before = page.items[index - 1];

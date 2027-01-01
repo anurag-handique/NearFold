@@ -32,13 +32,20 @@ async function setPassword(user: ReturnType<typeof userEvent.setup>, password: s
   await user.type(screen.getByLabelText("The same password again"), `${password}{Enter}`);
 }
 
-test("a new person gives a name, a date and a password after Welcome, and then chooses folders", async () => {
+test("a new person chooses folders, and gives a name, a date and a password while the index is built", async () => {
   const core = new SampleCore();
   core.profile = null;
   core.hello = "ready";
   const user = await open(core);
   await user.click(button("Get started"));
+  // The three steps come first, then the folders.
+  await user.click(button("Continue"));
+  await user.click(button("Continue"));
+  await user.click(button("Choose folders"));
+  await user.click(button("Add folders"));
+  await user.click(button("Start"));
   screen.getByRole("heading", { name: "Set up your profile" });
+  expect(core.jobs.length).toBeGreaterThan(0);
   expect(button("Continue")).toHaveProperty("disabled", true);
   expect(document.activeElement).toBe(screen.getByLabelText("Your name"));
   await user.type(screen.getByLabelText("Your name"), "Anurag");
@@ -62,7 +69,7 @@ test("a new person gives a name, a date and a password after Welcome, and then c
   await waitFor(() => expect(core.vault.appHello).toBe(true));
   await expectAccessible();
   await user.click(button("I have written it down"));
-  await screen.findByRole("heading", { name: "Get started" });
+  await screen.findByRole("button", { name: "Go to Overview" });
   expect(core.profile).toMatchObject({ finished: true });
   expect(core.vault.appLock).toBe(true);
 });
@@ -73,11 +80,26 @@ test("somebody with an index from before is asked once, and may go without a pas
   const user = await open(core);
   screen.getByRole("heading", { name: "Set up your profile" });
   expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  expect(screen.queryByText("Building your index")).toBeNull();
   await user.type(screen.getByLabelText("Your name"), "Asha{Enter}");
   await user.click(await screen.findByRole("button", { name: "Not now" }));
   await screen.findByRole("navigation", { name: "Screens" });
   expect(core.vault.appLock).toBe(false);
   expect(core.profile).toMatchObject({ name: "Asha", birthDate: null, finished: true });
+});
+
+test("the profile can be skipped, and the password too", async () => {
+  const core = sample();
+  core.profile = null;
+  const user = await open(core);
+  await user.type(screen.getByLabelText("Your name"), "not kept");
+  await user.click(button("Not now"));
+  await user.click(await screen.findByRole("button", { name: "Not now" }));
+  await screen.findByRole("navigation", { name: "Screens" });
+  expect(core.profile).toEqual({ name: "", birthDate: null, picture: null, finished: true });
+  await user.click(button("Profile"));
+  screen.getByText("No name yet");
+  await expectAccessible();
 });
 
 test("somebody who has a lock already is not asked for another password", async () => {

@@ -14,9 +14,7 @@ export class SampleProfile extends SampleDocuments implements ProfileCore {
     return this.profile;
   };
   finishSetup = async () => {
-    // oxlint-disable-next-line no-throw-literal -- commands fail with a plain object
-    if (!this.profile) throw { code: "INVALID_INPUT", message: "Type a name first." };
-    this.profile = { ...this.profile, finished: true };
+    this.profile = { name: "", birthDate: null, picture: null, ...this.profile, finished: true };
     return this.profile;
   };
   choosePicture = async () => this.photo;

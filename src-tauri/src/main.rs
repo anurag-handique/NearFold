@@ -23,7 +23,7 @@ fn main() {
         // Used from Rust only: the window has no permission to call it.
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(unless_locked(Box::new(tauri::generate_handler![
-            commands::add_root,
+            commands::add_roots,
             commands::list_roots,
             commands::remove_root,
             commands::start_scan,

@@ -21,12 +21,14 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number][0];
 
+type KnowledgeProps = { /** Starts with the coming dates. */ reminders: boolean; middle: GraphPoint | null; onMiddle(middle: GraphPoint | null): void };
+
 /** What the documents say, always with the line it comes from. */
-export function Knowledge({ middle, onMiddle }: { middle: GraphPoint | null; onMiddle(middle: GraphPoint | null): void }) {
+export function Knowledge({ reminders, middle, onMiddle }: KnowledgeProps) {
   const { store } = useApp();
   const { texts } = useAppState();
   const on = useSetting("search.contents").value === "on";
-  const [view, setView] = useState<View>(middle ? "graph" : "names");
+  const [view, setView] = useState<View>(reminders ? "reminders" : middle ? "graph" : "names");
   return (
     <div className="page knowledge">
       <div className="spread storage-head">

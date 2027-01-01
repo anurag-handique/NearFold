@@ -40,7 +40,7 @@ export function Locked() {
     <main className="alone">
       <div className="locked">
         {lock?.who ? <Avatar who={lock.who} size="large" /> : <Lock className="icon" aria-hidden />}
-        {lock?.who && <p className="locked-name">{lock.who.name}</p>}
+        {lock?.who?.name && <p className="locked-name">{lock.who.name}</p>}
         <h1>{`${PRODUCT_NAME} is locked`}</h1>
         {lock?.sharesPassword && <p className="muted">It opens with the password of your vault.</p>}
         {lock?.hello && (

@@ -3,6 +3,7 @@ import { useApp } from "../../app/context";
 import type { AiOutcome, FileRow, MovePlan } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
+import { onlyLetters } from "../../shared/tags";
 import { moveReason } from "../organise/words";
 import { useWork } from "./use-work";
 import { Working } from "./Working";
@@ -38,7 +39,9 @@ export function Suggest({ file, onClose }: { file: FileRow; onClose(): void }) {
 function Found({ found, onClose }: { found: Suggestion; onClose(): void }) {
   const { store } = useApp();
   const sure = found.confidence !== "low";
-  const [tags, setTags] = useState<ReadonlySet<string>>(() => new Set(sure ? found.tags : []));
+  // Only what the person could type as well.
+  const offered = found.tags.filter((tag) => onlyLetters(tag) === tag);
+  const [tags, setTags] = useState<ReadonlySet<string>>(() => new Set(sure ? offered : []));
   const [name, setName] = useState(found.name ?? "");
   const [rename, setRename] = useState(sure && found.name !== null);
   const [plan, setPlan] = useState<MovePlan | null>(null);
@@ -126,7 +129,7 @@ function Found({ found, onClose }: { found: Suggestion; onClose(): void }) {
             <input aria-label="New name" maxLength={200} disabled={!rename} value={name} onChange={(event) => setName(event.target.value)} />
           </>
         )}
-        {found.tags.map((tag) => (
+        {offered.map((tag) => (
           <label key={tag} className="rule-check">
             <input
               type="checkbox"
@@ -141,7 +144,7 @@ function Found({ found, onClose }: { found: Suggestion; onClose(): void }) {
           </label>
         ))}
       </div>
-      {found.name === null && found.tags.length === 0 && <p>There is no good suggestion for this file.</p>}
+      {found.name === null && offered.length === 0 && <p>There is no good suggestion for this file.</p>}
       <p>{found.reason}</p>
       <p className="small muted">{`${SURE[found.confidence]} Suggested by a model on this PC. It can be wrong.`}</p>
       <p className="problem" role="alert">

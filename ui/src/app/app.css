@@ -76,68 +76,15 @@ dd {
   }
 }
 
-.step-content {
-  display: grid;
-  width: min(37.5rem, 100vw - 3rem);
-  gap: var(--space-4);
-  padding: var(--space-6) 0;
-}
-
-.step h1:focus {
-  outline: 0;
-}
-
-.step-intro {
-  margin-top: -0.75rem;
-}
-
-.step-welcome .mark {
-  width: 4rem;
-  height: 4rem;
-  margin-bottom: var(--space-2);
-}
-
-.step-welcome h1 {
-  font-size: 2rem;
-  line-height: 2.5rem;
-}
-
-.step-welcome .step-intro {
-  margin: -0.5rem 0 var(--space-2);
-  font-size: var(--size-heading);
-  line-height: 1.5rem;
-}
-
-.steps .line {
-  min-height: 4rem;
-}
-
-.step-number {
-  display: grid;
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-  place-items: center;
-}
-
-.step-count {
-  margin-top: -0.625rem;
-}
-
-.step-footer {
+.legal {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  gap: 0 var(--space-4);
 }
 
-.step-footer p {
-  margin-inline-end: auto;
+.legal .button {
+  font-size: inherit;
 }
 
 /* The app frame */
@@ -210,12 +157,20 @@ dd {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  max-width: 38.75rem;
-  height: 2rem;
+  max-width: 28rem;
+  height: 1.875rem;
   padding: 0 0.625rem;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
+  cursor: text;
+  transition:
+    border-color var(--quick),
+    box-shadow var(--quick);
+}
+
+.search-box:hover {
+  border-color: var(--text-muted);
 }
 
 .search-box > .icon {
@@ -234,7 +189,11 @@ dd {
 
 .search-box:focus-within {
   border-color: var(--accent);
-  box-shadow: inset 0 -1px var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search-box:focus-within > .icon {
+  color: var(--accent);
 }
 
 .content {
@@ -261,6 +220,30 @@ dd {
   color: var(--text-muted);
   font-size: var(--size-caption);
   white-space: nowrap;
+}
+
+.status-look {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 22rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+
+.status-look:hover {
+  text-decoration: underline;
+}
+
+.status-look .icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .status-end {
@@ -324,13 +307,6 @@ dd {
   margin-top: -0.25rem;
 }
 
-.scan-folder {
-  overflow: hidden;
-  padding: 0 var(--space-4) var(--space-4);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Files */
 
 .files {
@@ -362,6 +338,20 @@ dd {
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
+}
+
+.filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+/* Where to search is one thing, and narrowing it down another. */
+.segments + .filter-label {
+  margin-inline-start: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--border);
 }
 
 .filters-end {
@@ -510,7 +500,11 @@ mark {
   flex-direction: column;
   gap: var(--space-4);
   overflow: auto;
-  padding: var(--space-4);
+  /* Room for the scrollbar is always kept, so that nothing moves sideways when it comes or goes. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: var(--space-4) var(--space-2) var(--space-4) var(--space-4);
+  background: var(--panel);
 }
 
 .files[data-overlay] .details {
@@ -565,7 +559,31 @@ mark {
   margin-top: var(--space-2);
 }
 
-.details dl {
+.details h3 {
+  margin: 0;
+  font: 600 var(--size-heading) / 1.5rem var(--font);
+}
+
+.details h3 + dl {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.details-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 1.75rem;
+  border-radius: var(--radius);
+  font: inherit;
+  text-align: start;
+}
+
+.details-fold:hover {
+  background: var(--surface-hover);
+}
+
+.details dl:not([hidden]) {
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr);
   gap: 0.375rem var(--space-2);
@@ -605,12 +623,38 @@ mark {
   flex: 1;
 }
 
+/* Text to read: a page of its own on the pane. */
+.reading {
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  line-height: 1.6;
+  user-select: text;
+}
+
 .preview-text {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-2);
+}
+
+.note-section {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.note-section header {
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* About six lines. The rest of a long note is scrolled to. */
+.note-section .reading {
+  max-height: 9.5rem;
+  padding-block: var(--space-2);
 }
 
 .preview-text h4 {
@@ -768,10 +812,85 @@ mark {
 
 .grouping {
   display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.grouping-file {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.chips,
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  font: 600 var(--size-body) / 1.25rem var(--font);
+}
+
+.field-head .small {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-head .field-full {
+  color: var(--danger);
+}
+
+/* The tags and the place to type the next one are one field. */
+.tag-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  max-height: 9rem;
+  min-height: 2.25rem;
+  overflow: auto;
+  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tag-box:has(input:focus),
+.grouping textarea:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+.tag-box[data-problem]:has(input) {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+
+.tag-box input {
+  flex: 1;
+  min-width: 11rem;
+  height: 1.625rem;
+  padding: 0 0.375rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+}
+
+.grouping .problem:empty {
+  display: none;
+}
+
+.grouping textarea ~ p {
+  margin-top: var(--space-1);
+}
+
+.grouping textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+
 .checks {
   display: flex;
   flex-wrap: wrap;
@@ -804,20 +923,10 @@ mark {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  padding-inline-start: 0.625rem;
-  border: 1px solid var(--accent);
+  padding-inline-start: var(--space-2);
   border-radius: var(--radius);
+  background: var(--accent-soft);
   color: var(--accent);
-}
-
-.chips input {
-  width: 9rem;
-  height: 1.75rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
 }
 
 .hours {
@@ -836,21 +945,16 @@ mark {
   font: inherit;
 }
 
-.note-field {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.note-field textarea {
-  min-height: 4.5rem;
-  max-height: 40vh;
+.grouping textarea {
+  display: block;
+  width: 100%;
   padding: var(--space-2) 0.625rem;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  resize: vertical;
+  resize: none;
 }
 
 /* What a person wrote, with its own lines. */
@@ -898,14 +1002,17 @@ td .note {
 }
 
 .bar {
-  height: 0.5rem;
+  overflow: hidden;
+  height: 0.375rem;
+  border-radius: 3px;
+  background: var(--border);
 }
 
 .bar i {
   display: block;
-  min-width: 2px;
+  min-width: 0.375rem;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--accent);
   forced-color-adjust: none;
 }
@@ -1717,8 +1824,9 @@ td .note {
 
 .ask-place blockquote {
   margin: var(--space-1) 0 0;
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--control-border);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--panel);
   user-select: text;
   overflow-wrap: anywhere;
 }

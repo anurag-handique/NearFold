@@ -12,6 +12,9 @@ export type Root = {
   watched: boolean;
 };
 
+/** What became of the folders that were picked together. A refused one comes with the reason, as text for the person. */
+export type AddedRoots = { added: Root[]; refused: { name: string; message: string }[] };
+
 /** What a file with settings would change. Nothing has changed yet. */
 export type ImportPreview = {
   id: number;

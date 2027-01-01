@@ -198,7 +198,8 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 
 Asked for by Anurag on 1 January 2027; the details were chosen while building.
 
-- **When:** After Welcome come a name, an optional date of birth and a picture, then a password. Somebody who used an earlier version is asked once at the next start.
+- **When:** After Choose folders, while the index is built, come a name, an optional date of birth and a picture, then a password and its recovery key. Somebody who used an earlier version is asked once at the next start. "Not now" skips the profile as well as the password.
+- **Look:** Words, steps, buttons and index progress on the left, fields on a blue side, like Welcome. Anurag picked "Three steps" from `design/profile-options/` on 1 January 2027.
 - **Password:** At least 8 letters, and "Not now" is possible. It has nothing to do with the vault any more, which keeps its own of 12 letters. This changes the part of D-20 about the lock screen.
 - **Recovery key:** Every new password comes with a new one, shown once. Nobody else can reset the lock.
 - **Still no encryption:** The lock keeps people out of the window, and every place that offers it says so. Encrypting the index is D-12.

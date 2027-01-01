@@ -4,7 +4,8 @@ Features: APP-05, ADV-05 (D-31). Settings, Profile and lock. Windows Hello could
 have none.
 
 - [ ] Start with an index from before. The profile and the password are asked for once, and not at the next start.
-- [ ] Start without an index. They come after Welcome, and then the folders.
+- [ ] Start without an index. They come after the folders, with the index progress at the bottom left, and then "Building your index".
+- [ ] "Not now" on the profile and on the password. Nothing is asked at the next start, and Settings says "No name yet".
 - [ ] Choose a photo from a phone, held upright. It is upright here too, and is still there after a restart.
 - [ ] Set a password and restart. Nothing but your name and picture is shown before the password. No notification with a name appears while it is locked.
 - [ ] Forget the password: the recovery key opens it, and "Change password…" accepts the key as the old one.

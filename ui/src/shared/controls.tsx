@@ -78,14 +78,15 @@ export function Progress({ label, paused, share }: ProgressProps) {
       {percent === undefined ? (
         <div className="progress-part" />
       ) : (
-        <div className="progress-share" style={{ width: `${percent}%` }} />
+        // Moved, not resized: the graphics card can glide a move between two reports without laying the page out.
+        <div className="progress-share" style={{ transform: `translateX(${Math.min(share ?? 0, 1) * 100 - 100}%)` }} />
       )}
     </div>
   );
 }
 
 type Choice = { label: string; value: string; onChange(value: string): void };
-type Choices = Choice & { choices: readonly (readonly [value: string, label: string])[] };
+type Choices = Choice & { choices: readonly (readonly [value: string, label: string, icon?: LucideIcon])[] };
 
 export function Switch({ label, value, onChange }: Choice) {
   return (
@@ -105,7 +106,7 @@ export function Segments({ label, value, choices, onChange }: Choices) {
   const name = useId();
   return (
     <div className="segments" role="radiogroup" aria-label={label}>
-      {choices.map(([choice, text]) => (
+      {choices.map(([choice, text, Icon]) => (
         <label key={choice}>
           <input
             type="radio"
@@ -114,7 +115,10 @@ export function Segments({ label, value, choices, onChange }: Choices) {
             checked={choice === value}
             onChange={() => onChange(choice)}
           />
-          <span>{text}</span>
+          <span>
+            {Icon && <Icon className="icon" aria-hidden />}
+            {text}
+          </span>
         </label>
       ))}
     </div>
