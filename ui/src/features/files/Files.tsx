@@ -31,6 +31,8 @@ import { useResults } from "./use-results";
 
 type FilesProps = {
   search: FileSearch;
+  /** Starts with the recent files. */
+  recent: boolean;
   onChange(change: Partial<FileSearch>): void;
   /** The details pane when it opens over the table, in a narrow window. */
   overlay: boolean;
@@ -40,7 +42,9 @@ type FilesProps = {
 
 export function Files(props: FilesProps) {
   const { roots, texts, meaning } = useAppState();
-  const [open, setOpen] = useState<{ archive?: FileRow; recent?: true; former?: string; search: FileSearch } | null>(null);
+  const [open, setOpen] = useState<{ archive?: FileRow; recent?: true; former?: string; search: FileSearch } | null>(
+    props.recent ? { recent: true, search: props.search } : null,
+  );
   const addFolder = useAddFolder();
   if (roots.length === 0) {
     return (

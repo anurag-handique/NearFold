@@ -223,12 +223,12 @@ pub fn confine(setup: &Setup) -> Result<Confined, Failure> {
             HOST_MEMORY.min(setup.memory_bytes),
             setup.memory_bytes,
         )?;
-        allow_files(&host, programs, &model, folder)?;
+        allow_files(&host, programs, &model, Some(folder))?;
         block_calls(true)?;
         Ok(())
     };
     lock().map_err(|_| Failure::NotConfined)?;
-    if !is_locked(server) {
+    if !server.is_file() || !is_locked() {
         return Err(Failure::NotConfined);
     }
     Ok(Confined {
@@ -239,18 +239,35 @@ pub fn confine(setup: &Setup) -> Result<Confined, Failure> {
     })
 }
 
+/// Locks this process down for good, for a host that does the work itself. It can read the two folders
+/// and system files, start nothing it could not start before, and connect to nothing.
+pub fn confine_reading(programs: &Path, model: &Path, memory_bytes: u64) -> Result<(), Failure> {
+    let host = env::current_exe().map_err(|_| Failure::NotAvailable)?;
+    let model = File::open(model).map_err(|_| Failure::ModelUnreadable)?;
+    let lock = || -> Result<(), Box<dyn std::error::Error>> {
+        limit(Resource::Data, memory_bytes, memory_bytes)?;
+        allow_files(&host, programs, &model, None)?;
+        block_calls(false)
+    };
+    lock().map_err(|_| Failure::NotConfined)?;
+    if is_locked() {
+        Ok(())
+    } else {
+        Err(Failure::NotConfined)
+    }
+}
+
 /// Reads as empty and swallows what is written.
 pub fn nothing() -> io::Result<Stdio> {
     Ok(Stdio::null())
 }
 
 /// Tries what must not work any more, rather than trusting that no error means success.
-fn is_locked(server: &Path) -> bool {
+fn is_locked() -> bool {
     let denied = |result: io::Result<()>| {
         result.is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied)
     };
-    server.is_file()
-        && denied(fs::read_dir("/").map(|_| ()))
+    denied(fs::read_dir("/").map(|_| ()))
         && denied(File::open("/etc/passwd").map(|_| ()))
         && denied(std::net::UdpSocket::bind("127.0.0.1:0").map(|_| ()))
         && denied(std::net::TcpListener::bind("127.0.0.1:0").map(|_| ()))
@@ -261,7 +278,7 @@ fn allow_files(
     host: &Path,
     programs: &Path,
     model: &File,
-    folder: &Path,
+    folder: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let run = AccessFs::from_read(ABI::V1);
     let read = BitFlags::from(AccessFs::ReadFile);
@@ -292,7 +309,9 @@ fn allow_files(
     // Which processor cores there are.
     rules = add_if_present(rules, "/sys/devices/system", read | AccessFs::ReadDir)?;
     rules = add_if_present(rules, "/dev/null", read | AccessFs::WriteFile)?;
-    rules = add(rules, folder, AccessFs::MakeSock | AccessFs::RemoveFile)?;
+    if let Some(folder) = folder {
+        rules = add(rules, folder, AccessFs::MakeSock | AccessFs::RemoveFile)?;
+    }
     let status = rules.restrict_self()?;
     if status.ruleset == RulesetStatus::NotEnforced || !status.no_new_privs {
         return Err("not enforced".into());

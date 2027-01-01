@@ -113,6 +113,7 @@ fn run_tests() {
     fs::copy(env::current_exe().unwrap(), &program).unwrap();
     let mut options = Options {
         picture: false,
+        tables: false,
         ocr: Some(Ocr {
             program,
             data: folder.path().to_owned(),

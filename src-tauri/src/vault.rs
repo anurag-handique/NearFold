@@ -4,7 +4,7 @@
 //! `vault.json` with the place of that folder, and `app-lock.json` while the lock of the app is on. The lock keeps
 //! people out of the window. It encrypts nothing, and the interface says so.
 
-use nearfold_core::{Engine, Error, ErrorCode, ExclusionKind, Result};
+use nearfold_core::{Engine, Error, ErrorCode, Result};
 use nearfold_vault::{Cost, Problem, Secret, Vault, is_vault, opens};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -465,12 +465,7 @@ impl Vaults {
         *held = Some(vault);
         self.keep(|kept| kept.folder = Some(folder.clone()))?;
         // Encrypted files are nothing to find, and their names say nothing.
-        if engine.is_approved(&folder).unwrap_or(false) {
-            // It says no when the rule is there already.
-            let _ = engine.with(|index| {
-                index.add_exclusion(None, ExclusionKind::Path, &folder.display().to_string())
-            });
-        }
+        let _ = engine.leave_out(&folder);
         Ok(())
     }
 

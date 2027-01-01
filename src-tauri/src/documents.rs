@@ -8,8 +8,8 @@ use nearfold_core::{
 use nearfold_extract_worker::protocol::{
     self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
 };
-use nearfold_extract_worker::{Extractor, kind_of};
-use nearfold_tables::{Place as TablePlace, Table};
+use nearfold_extract_worker::{Extractor, archive_kind, kind_of};
+use nearfold_tables::{Doubt, Place as TablePlace, Table};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -21,6 +21,8 @@ use std::time::Duration;
 const VERSION: i64 = 1;
 /// The same for sound and video, which take no time to read again. Version 1 named MP3 twice.
 const MEDIA_VERSION: i64 = 2;
+/// And for ZIP files. Version 1 left out the PDFs in them.
+const ZIP_VERSION: i64 = 2;
 
 pub struct Worker {
     program: PathBuf,
@@ -122,6 +124,7 @@ impl DocumentReader for Worker {
     fn version(&self, name: &str) -> i64 {
         match kind_of(name) {
             Some(Kind::Media) => MEDIA_VERSION,
+            Some(Kind::Zip) => ZIP_VERSION,
             _ => VERSION,
         }
     }
@@ -206,22 +209,28 @@ impl DocumentReader for Worker {
     }
 
     fn lists(&self, name: &str) -> bool {
-        kind_of(name) == Some(Kind::Zip)
+        archive_kind(name).is_some()
+    }
+
+    fn unpacks(&self, name: &str) -> bool {
+        archive_kind(name) == Some(Kind::Zip)
     }
 
     /// Somebody is waiting for this, so it has a process of its own that is ended afterwards.
     fn list(
         &self,
+        name: &str,
         file: &File,
         cancel: &AtomicBool,
         sink: &mut dyn FnMut(ArchiveItem),
     ) -> Result<bool, &'static str> {
+        let kind = archive_kind(name).ok_or(Failure::Unsupported.code())?;
         let limits = Limits {
             time: Duration::from_secs(20),
             ..Limits::default()
         };
         Extractor::new(self.program.clone(), limits, None)
-            .extract(file, Kind::Zip, cancel, |item| {
+            .extract(file, kind, cancel, |item| {
                 if let Item::Entry(entry) = item {
                     sink(archive_item(entry));
                 }
@@ -254,6 +263,10 @@ impl DocumentReader for Worker {
             .map_err(code)
     }
 
+    fn is_recording(&self, name: &str) -> bool {
+        kind_of(name) == Some(Kind::Media)
+    }
+
     fn has_tables(&self, name: &str) -> bool {
         // The older formats have no reader for tables.
         let old = |ending: &str| {
@@ -261,10 +274,12 @@ impl DocumentReader for Worker {
                 .iter()
                 .any(|old| ending.eq_ignore_ascii_case(old))
         };
-        matches!(kind_of(name), Some(Kind::Word | Kind::Excel | Kind::Csv))
-            && name
-                .rsplit_once('.')
-                .is_some_and(|(_, ending)| !old(ending))
+        matches!(
+            kind_of(name),
+            Some(Kind::Word | Kind::Excel | Kind::Csv | Kind::Pdf)
+        ) && name
+            .rsplit_once('.')
+            .is_some_and(|(_, ending)| !old(ending))
     }
 
     /// Like `list`, in a process of its own.
@@ -276,7 +291,16 @@ impl DocumentReader for Worker {
         sink: &mut dyn FnMut(TablePart),
     ) -> Result<bool, &'static str> {
         let kind = kind_of(name).ok_or(Failure::Unsupported.code())?;
-        Extractor::new(self.program.clone(), Limits::default(), None)
+        let usual = Limits::default();
+        let limits = Limits {
+            // Somebody is waiting. What was found until then is shown.
+            pdf: PdfLimits {
+                total_time: Duration::from_secs(120),
+                ..usual.pdf
+            },
+            ..usual
+        };
+        Extractor::new(self.program.clone(), limits, None)
             .run(file, &Task::Tables(kind), cancel, |item| match item {
                 Item::Table(table) => sink(TablePart::Start(empty_table(table))),
                 Item::Rows(rows) => sink(TablePart::Rows(rows.0)),
@@ -306,6 +330,7 @@ fn empty_table(from: worker::Table) -> Table {
                 paragraph,
                 after: after.map(|name| name.0),
             },
+            From::Page { page, number } => TablePlace::Page { page, number },
         },
         columns: from.columns,
         rows: Vec::new(),
@@ -313,6 +338,11 @@ fn empty_table(from: worker::Table) -> Table {
         nested: from.nested,
         uncalculated: from.uncalculated,
         truncated: from.truncated,
+        doubt: from.doubt.map(|doubt| match doubt {
+            worker::TableDoubt::Gaps => Doubt::Gaps,
+            worker::TableDoubt::Uneven => Doubt::Uneven,
+            worker::TableDoubt::Letters => Doubt::Letters,
+        }),
     }
 }
 
@@ -401,8 +431,14 @@ fn archive_item(entry: worker::ZipEntry) -> ArchiveItem {
         size: entry.size.try_into().unwrap_or(i64::MAX),
         modified: entry.modified.map(|time| {
             format!(
-                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
-                time.year, time.month, time.day, time.hour, time.minute, time.second
+                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}",
+                time.year,
+                time.month,
+                time.day,
+                time.hour,
+                time.minute,
+                time.second,
+                if entry.utc { "Z" } else { "" }
             )
         }),
         nested: entry.nested,
@@ -762,8 +798,9 @@ mod tests {
             if path.is_dir() {
                 found.extend(all_paths(&path));
             }
-            // SQLite's own short-lived file: the history of space is written right after a scan.
-            if !path.to_string_lossy().ends_with("-journal") {
+            // The history of space is written a moment after a scan, with SQLite's own short-lived file.
+            let name = path.file_name().unwrap().to_string_lossy();
+            if !name.starts_with("history.db") && !name.ends_with("-journal") {
                 found.push(path);
             }
         }
@@ -774,6 +811,34 @@ mod tests {
     fn id_of(engine: &Engine, name: &str) -> i64 {
         let rows = indexed(engine);
         rows.iter().find(|row| row.name == name).unwrap().id
+    }
+
+    /// A RAR is listed when somebody asks. Its text is never read, and nothing can be taken out of it.
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn a_rar_is_only_listed() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let real = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-office/tests/fixtures/rar/"
+        );
+        for name in ["rar5-subdirs.rar", "rar5-hpsw.rar"] {
+            fs::copy(Path::new(real).join(name), folder.join(name)).unwrap();
+        }
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Scan);
+        let id = id_of(&engine, "rar5-subdirs.rar");
+        let page = engine.list_archive(id, "sub/with space", None).unwrap();
+        assert_eq!(page.problem, None);
+        assert_eq!(page.items[0].name, "long fn.txt");
+        let modified = page.items[0].modified.as_deref();
+        assert_eq!(modified, Some("2020-07-20T18:02:17Z"));
+        assert!(engine.plan_extract(id, &[], temp.path()).is_err());
+        let locked = id_of(&engine, "rar5-hpsw.rar");
+        let page = engine.list_archive(locked, "", None).unwrap();
+        assert_eq!(page.problem.as_deref(), Some("password_protected"));
     }
 
     /// Documents inside a ZIP are found, except where a skip rule says otherwise.
@@ -794,6 +859,23 @@ mod tests {
             zip.start_file(name, options).unwrap();
             std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
         }
+        let options = zip::write::SimpleFileOptions::default();
+        let fixtures = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-pdf/tests/fixtures/"
+        );
+        for (name, from) in [
+            ("2023/prices.pdf", "tables.pdf"),
+            ("private/prices.pdf", "tables.pdf"),
+            ("locked.pdf", "password.pdf"),
+            ("scan.pdf", "scan.pdf"),
+        ] {
+            zip.start_file(name, options).unwrap();
+            let bytes = fs::read(Path::new(fixtures).join(from)).unwrap();
+            std::io::Write::write_all(&mut zip, &bytes).unwrap();
+        }
+        zip.start_file("broken.pdf", options).unwrap();
+        std::io::Write::write_all(&mut zip, b"%PDF-1.7 and no more").unwrap();
         zip.finish().unwrap();
         let engine = open(temp.path());
         engine
@@ -813,6 +895,20 @@ mod tests {
         assert_eq!(hit.file.name, "old.zip");
         assert_eq!(hit.place.inside.as_deref(), Some("2024/pie.txt"));
         assert_eq!(hit.place.number, Some(2));
+        // A PDF in it is found by its page. The bad ones beside it cost nothing else.
+        let query = SearchQuery {
+            text: "worn near the cleats".into(),
+            ..SearchQuery::default()
+        };
+        let page = engine.with(|index| index.search_contents(&query)).unwrap();
+        let [hit] = &page.items[..] else {
+            panic!("{:?}", page.items);
+        };
+        assert_eq!(hit.place.inside.as_deref(), Some("2023/prices.pdf"));
+        assert_eq!(
+            (hit.place.kind, hit.place.number),
+            (PlaceKind::Page, Some(4))
+        );
     }
 
     /// Names, dates, reminders and checks from text the real worker read.
@@ -969,6 +1065,11 @@ mod tests {
             .find(|file| file.path == "office/ordinary.xlsx")
             .unwrap();
         fs::write(folder.join("sheet.xlsx"), sheet.bytes).unwrap();
+        let pdf = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-pdf/tests/fixtures/tables.pdf"
+        );
+        fs::copy(pdf, folder.join("price list.pdf")).unwrap();
         fs::write(folder.join("broken.docx"), "PK\x03\x04").unwrap();
         fs::write(folder.join("notes.txt"), "a,b").unwrap();
         let engine = open(temp.path());
@@ -1002,6 +1103,31 @@ mod tests {
         assert!(engine.export_table(id, 2, &other).is_err() && !other.exists());
         let own = temp.path().join("data").join("t.csv");
         assert!(engine.export_table(id, 1, &own).is_err() && !own.exists());
+
+        // A PDF names the page. The second page has no lines in its table, and the file says so.
+        let pdf = id_of(&engine, "price list.pdf");
+        let list = engine.list_tables(pdf).unwrap();
+        let found: Vec<_> = list
+            .tables
+            .iter()
+            .map(|t| (t.place.as_str(), t.doubt))
+            .collect();
+        assert_eq!(
+            found[..3],
+            [
+                ("Page 1, table 1", None),
+                ("Page 1, table 2", None),
+                ("Page 2, table 1", Some("gaps")),
+            ]
+        );
+        let target = temp.path().join("page 2.csv");
+        engine.export_table(pdf, 3, &target).unwrap();
+        let saved = fs::read_to_string(&target).unwrap();
+        assert!(
+            saved.contains("\r\nMooring rope,3,425.00,\"1,275.00\"\r\n"),
+            "{saved}"
+        );
+        assert!(saved.contains("Source,price list.pdf,\"Page 2, table 1\",The columns were"));
 
         let broken = engine.list_tables(id_of(&engine, "broken.docx")).unwrap();
         assert!(broken.problem.is_some() && broken.tables.is_empty());

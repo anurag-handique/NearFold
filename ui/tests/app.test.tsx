@@ -9,6 +9,7 @@ import { App } from "../src/app/App";
 import { keyNames, readKeys, writeKeys } from "../src/app/shortcuts";
 import { Store } from "../src/app/store";
 import { PRODUCT_NAME } from "../src/shared/product";
+import { sizeTicks, ticks } from "../src/features/overview/charts";
 import { SampleCore, allSettings, fail } from "./sample-core";
 
 const DOCUMENTS = "D:\\Documents";
@@ -109,7 +110,7 @@ test("every screen passes the accessibility checks", async () => {
     if (name === "Files") await screen.findByRole("grid");
     await expectAccessible();
   }
-  for (const name of ["Appearance", "Search", "Folders and scans", "Privacy and data", "Shortcuts"]) {
+  for (const name of ["Appearance", "Search", "Folders and scans", "Privacy and data", "Shortcuts", "About"]) {
     await user.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name }));
     await expectAccessible();
   }
@@ -515,6 +516,78 @@ test("storage adds up by type, folder and drive, and lists the largest files", a
   await expectAccessible();
 });
 
+const numbers = (found: HTMLElement[]) => found.map((each) => Number(/(\d+)$/.exec(each.textContent ?? "")?.[1] ?? 0));
+const total = (all: number[]) => all.reduce((sum, each) => sum + each, 0);
+
+test("the overview adds up, draws its graphs, and each number leads to its screen", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  const month = { year: 2026, files: 60, complete: true };
+  core.history = {
+    months: [{ ...month, month: 10, bytes: 2 * 1024 ** 3, complete: false }, { ...month, month: 12, bytes: 3 * 1024 ** 3 }],
+    folders: [{ displayPath: DOCUMENTS, fromMs: Date.now() - 30 * 86_400_000, toMs: Date.now(), files: 4, bytes: 1024 ** 3, most: null }],
+  };
+  core.suggest({ kind: "extraCopies" }, "Extra copies", "Same contents.", core.files.slice(0, 2).map(core.entry));
+  const user = await open(core);
+  const files = await screen.findByRole("button", { name: /^Files\s*80\s*\+4 in the past 30 days/ });
+  screen.getByText("Everything is up to date.", { exact: false });
+  screen.getByRole("button", { name: /Extra copies\s*Not checked/ });
+  expect(screen.queryByRole("button", { name: /Searchable documents/ })).toBeNull();
+  await expectAccessible();
+  // The graph as a table, and with the arrow keys.
+  const space = within(await screen.findByRole("region", { name: "Space used over time" }));
+  expect(space.getAllByRole("row").map((row) => row.textContent)).toEqual(["MonthSpace used", "Oct 20262.0 GB", "Dec 20263.0 GB"]);
+  space.getByText(/Not every folder was scanned in Oct 2026/);
+  space.getByRole("group").focus();
+  await user.keyboard("{ArrowLeft}");
+  expect(space.getAllByText("2.0 GB")).toHaveLength(2);
+  // Every file has an age, and those of the past 30 days are in the other graph too.
+  const ages = numbers(within(screen.getByRole("region", { name: "Age of your files" })).getAllByRole("listitem"));
+  expect(total(ages)).toBe(80);
+  const days = within(screen.getByRole("region", { name: "Files changed by day" })).getAllByRole("cell");
+  expect(days).toHaveLength(30);
+  expect(total(numbers(days))).toBe(ages[0]);
+  const back = () => user.click(rail().getByRole("button", { name: "Overview" }));
+  await user.click(files);
+  await screen.findByRole("grid");
+  await back();
+  await user.click(await screen.findByRole("button", { name: "See all recent files" }));
+  screen.getByRole("heading", { level: 1, name: "Recent files" });
+  // Files is the whole list again the next time.
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await back();
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await screen.findByRole("grid");
+  await back();
+  await user.click(await screen.findByRole("button", { name: "Review: Extra copies" }));
+  await screen.findByRole("button", { name: "Find copies" });
+});
+
+test("the overview says what is missing, and one part that fails leaves the others", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  core.disconnect(DOWNLOADS);
+  const dates = core.getFileDates;
+  core.getFileDates = () => Promise.reject(fail("UNAVAILABLE", "The index is busy."));
+  const user = await open(core);
+  await screen.findByText(/^1 folder is not up to date\./);
+  await screen.findByText(/^Nothing measured yet\./);
+  await screen.findByText("Nothing to suggest now.");
+  await screen.findByText(/, not connected$/);
+  expect(screen.getAllByText("The index is busy.")).toHaveLength(2);
+  await expectAccessible();
+  core.getFileDates = dates;
+  await user.click(button("Try again: Age of your files"));
+  await screen.findByText("1 to 12 months");
+  expect(screen.queryByText("The index is busy.")).toBeNull();
+});
+
+test("the axes of the graphs end at round numbers", () => {
+  expect(ticks(312)).toEqual([0, 200, 400]);
+  expect(ticks(6)).toEqual([0, 2, 4, 6]);
+  expect(sizeTicks(206.4 * 1024 ** 3).map(({ label }) => label)).toEqual(["0", "100 GB", "200 GB", "300 GB"]);
+  expect(sizeTicks(1.4 * 1024 ** 4).map(({ label }) => label)).toEqual(["0", "0.5 TB", "1 TB", "1.5 TB"]);
+  expect(sizeTicks(0)).toHaveLength(1);
+});
+
 test("copies are found, paused, listed and shown in their folder, and nothing offers to delete", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet, speed: 30 });
   const user = await open(core);
@@ -592,6 +665,19 @@ test("what is inside a ZIP file is listed by folder, and nothing in it can be op
   // A new search leaves it.
   await user.keyboard("{Control>}k{/Control}{Control>}a{/Control}notes");
   await screen.findByRole("grid");
+});
+
+test("what is inside a RAR file is listed, and nothing can be taken out", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const [file] = core.files;
+  if (file) Object.assign(file, { name: "holiday.rar", extension: "rar", archive: true });
+  const user = await open(core);
+  await user.keyboard("{Control>}k{/Control}holiday.rar");
+  await user.click(await screen.findByRole("button", { name: "See what is inside" }));
+  await screen.findByText(/as a RAR\. Listed without extracting\./);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Extract/ })).toBeNull();
+  await expectAccessible();
 });
 
 test("a search is saved by name, run again with current results, renamed and deleted", async () => {
@@ -802,7 +888,7 @@ test("settings the core does not support are not shown", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS], settings }));
   await user.keyboard("{Control>},{/Control}");
   const sections = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("button");
-  expect(sections.map((each) => each.textContent)).toEqual(["Folders and scans", "Privacy and data", "Shortcuts"]);
+  expect(sections.map((each) => each.textContent)).toEqual(["Folders and scans", "Privacy and data", "Shortcuts", "About"]);
   expect(screen.queryByText("Check for changes when Nearfold opens")).toBeNull();
   // A shortcut for an unsupported setting still works until the window closes.
   await user.keyboard("{Control>}b{/Control}{Control>}b{/Control}{Control>}b{/Control}");
@@ -1524,7 +1610,7 @@ test("a model file is added after the person saw what it is, and search by meani
   await user.click(button("Add a file you already have…"));
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("ai-models");
-  expect(core.ai?.adding).toBeNull();
+  expect(core.ai?.adding).toEqual([]);
   await user.click(button("Add model"));
   await screen.findByRole("progressbar", { name: "Copying nomic-embed-text-v2-moe" });
   await screen.findByText("1 of 1 document ready", undefined, { timeout: 5000 });
@@ -1553,12 +1639,74 @@ test("a model is downloaded only after the person agreed, and a stopped download
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("Hugging Face");
   expect(dialog.textContent).toContain("Apache-2.0");
-  expect(core.ai?.adding).toBeNull();
+  expect(core.ai?.adding).toEqual([]);
   await user.click(button("Download"));
   await user.click(await screen.findByRole("button", { name: "Stop Gemma 4 E2B" }));
   await user.click(await screen.findByRole("button", { name: "Resume Gemma 4 E2B" }));
   await user.click(button("Download"));
   await screen.findByText("Added", undefined, { timeout: 5000 });
+});
+
+test("several models are downloaded at once, and every screen shows how far they are", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  core.addVoice([]);
+  core.addedShare = 0.0001;
+  const user = await open(core);
+  expect(screen.queryByTitle(/^Downloading /)).toBeNull();
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  for (const name of ["Gemma 4 E2B", "Qwen3.5 4B"]) {
+    // oxlint-disable no-await-in-loop -- a person presses them one after the other
+    await user.click(button(`Download ${name}`));
+    await user.click(button("Download"));
+    await screen.findByRole("button", { name: `Stop ${name}` });
+    // oxlint-enable no-await-in-loop
+  }
+  await user.click(button("Voice"));
+  await user.click(button("Download Whisper base"));
+  await user.click(button("Download"));
+  await user.click(rail().getByRole("button", { name: "Overview" }));
+  const gemma = core.ai?.adding[0];
+  if (!gemma) throw new Error("nothing is downloaded");
+  gemma.done = gemma.total * 0.42;
+  const indicator = await screen.findByRole("button", { name: /gemma-4-E2B-it-qat-UD-Q4_K_XL\.gguf 42% \+2/ }, { timeout: 3000 });
+  await expectAccessible();
+  await user.click(indicator);
+  const list = within(screen.getByRole("region", { name: "Downloads" }));
+  expect(list.getAllByRole("progressbar")).toHaveLength(3);
+  await expectAccessible();
+  // One is paused and the others go on.
+  await user.click(list.getByRole("button", { name: "Pause Qwen3.5-4B-Q4_K_M.gguf" }));
+  await waitFor(() => expect(list.getAllByRole("progressbar")).toHaveLength(2));
+  await user.click(list.getByRole("button", { name: "Pause whisper-base-en.onnx" }));
+  expect(core.ai?.adding.map(({ name }) => name)).toEqual(["Gemma 4 E2B"]);
+  expect(core.voice?.adding).toEqual([]);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Downloads" })).toBeNull();
+  // The end of a download is told on any screen, and the indicator leaves.
+  gemma.done = gemma.total;
+  await screen.findByText("Gemma 4 E2B was added.", undefined, { timeout: 3000 });
+  expect(screen.queryByTitle(/\.gguf/)).toBeNull();
+});
+
+test("a download that failed says so on any screen, and can be tried again", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  core.addedShare = 0;
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  await user.click(button("Download Gemma 4 E2B"));
+  await user.click(button("Download"));
+  await screen.findByRole("button", { name: "Stop Gemma 4 E2B" });
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  if (core.ai) Object.assign(core.ai, { adding: [], problems: [{ id: "Gemma 4 E2B", name: "Gemma 4 E2B", text: "The download stopped." }] });
+  await screen.findByText("Gemma 4 E2B was not added. The download stopped.", undefined, { timeout: 3000 });
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  screen.getByText("Gemma 4 E2B was not added");
+  expect(button("Download Gemma 4 E2B").hasAttribute("disabled")).toBe(false);
 });
 
 function withQuestions(...models: string[]) {
@@ -1757,6 +1905,12 @@ test("a report is made from a collection, with a choice of parts and format", as
   await user.click(report.getByRole("button", { name: "Choose where to save" }));
   await screen.findByText("The report was saved.");
   expect(core.exports).toEqual([{ report: "Tax 2025", files: true, notes: false, format: "markdown" }]);
+
+  // Letters that a PDF cannot show are named, not lost in silence.
+  await user.click(await screen.findByRole("button", { name: "Export report" }));
+  await user.click(dialog().getByRole("radio", { name: "PDF" }));
+  await user.click(dialog().getByRole("button", { name: "Choose where to save" }));
+  await screen.findByText(/2 letters could not be written in a PDF/);
 });
 
 test("recent files show what was opened and leave private folders out", async () => {

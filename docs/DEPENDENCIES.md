@@ -30,6 +30,11 @@ in `Cargo.lock` and `package-lock.json`.
 | encoding_rs, chardetng (stage 2) | 0.8.44, 1.0.0 | (Apache-2.0 OR MIT) AND BSD-3-Clause; Apache-2.0 OR MIT | Recognise and read the encoding of text files | Yes |
 | sqlite-vec (SRC-07) | 0.1.9 | MIT OR Apache-2.0 | Stores and searches vectors, linked into the app | Yes |
 | getrandom, landlock, enumflags2, libc, seccompiler (AI-02) | 0.4.4, 0.4.8, 0.7.12, 0.2.192, 0.5.0 | MIT OR Apache-2.0; see each package | The access key and, on Linux, the lock-down of the model process | Yes |
+| krilla, without its default parts (KNW-08) | 0.8.2 | MIT OR Apache-2.0 | Writes reports as PDF. It brings arrayref, under BSD-2-Clause | Yes |
+| harfrust (KNW-08) | 0.16.2 | MIT | Puts the signs of Hindi and other scripts together for a PDF | Yes |
+| unicode-linebreak (KNW-08) | 0.1.5 | Apache-2.0 | Finds where a line may end | Yes |
+| Noto Sans, Noto Sans Devanagari (KNW-08) | from notofonts.github.io, 31 December 2026 | OFL-1.1 | The letters in a PDF report. Kept in `crates/reports/fonts/` | Yes |
+| crc32fast (ARC-04) | 1.5.0 | MIT OR Apache-2.0 | Checksums of the headers in RAR files | Yes |
 | base64 (ARC-03) | 0.23.1 | MIT OR Apache-2.0 | Bytes of unpacked files in the worker's JSON messages | Yes |
 | cap (stage 2) | 0.1.2 | MIT OR Apache-2.0 | Memory limit of the PDF worker. Last released in 2023 | Yes |
 | serde_json (stage 2) | 1.0.157 | MIT OR Apache-2.0 | Messages to the PDF worker | Yes |
@@ -39,6 +44,10 @@ in `Cargo.lock` and `package-lock.json`.
 | zeroize (ADV-05) | 1.9.2 | Apache-2.0 OR MIT | Wipes keys from memory | Yes |
 | ureq, only `native-tls-no-default` (AI-01, D-19) | 3.6.1 | MIT OR Apache-2.0 | Downloads an AI model when the person asks. Brings `ureq-proto`, `utf8-zero`, `der` and `rustls-pki-types` | Yes |
 | native-tls (through ureq) | 0.2.18 | MIT OR Apache-2.0 | The system's TLS: `schannel` 0.1.31 (MIT) on Windows, `openssl` 0.10.83 (Apache-2.0) and the system's OpenSSL on Linux | Yes |
+| cpal (VOI-01) | 0.18.2 | Apache-2.0 | The microphone: WASAPI on Windows, ALSA on Linux. Brings `dasp_sample`. Building on Linux needs `libasound2-dev` | Yes |
+| libloading (VOI-02) | 0.9.1 | ISC | Loads the speech library in its own process | Yes |
+| symphonia (DOC-11, D-26) | 0.6.1 | MPL-2.0 | Reads the sound of recordings and videos, in the speech program only. Used unchanged | Yes |
+| ropus (DOC-11, D-26) | 0.14.0 | BSD-3-Clause | Opus sound, as in voice messages. Brings `wide` 0.7.33 (Zlib OR Apache-2.0 OR MIT) | Yes |
 | rustix, `fs` (RES-02, AI-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Free disk space; the model store opens a chosen file without following a link or waiting on a pipe | Yes, on Linux |
 | rustix, `event` and `fs` (ADV-01) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `crates/watch` watches folders (inotify) | Watched folders on Linux |
 | rustix, `process` (stage 2) | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Limits on Tesseract, and no core dumps | Yes, on Linux |
@@ -158,6 +167,17 @@ with a program ("Distributable Code"). The note is in `scripts/licences/msvc-run
 ourselves with the runtime inside.
 
 Update llama.cpp regularly: nine security holes were published on 10 December 2026.
+
+## sherpa-onnx, for speech
+
+`scripts/speech.mjs` downloads the official build 2.0.4 **without speech synthesis** from GitHub, with ONNX Runtime 1.28.2
+inside, and the Silero VAD model v5 from its maker's repository. It refuses a file whose SHA-256 differs. sherpa-onnx is
+Apache-2.0; ONNX Runtime and Silero VAD are MIT. The part without synthesis is used because it holds nothing under the
+GPL. Only our own program `nearfold-speech-host` loads these libraries. The Windows installer includes them; the Linux
+packages come without voice for now.
+
+**No speech model is included.** The person can download two: Whisper base.en (MIT, 161 MB) and AI4Bharat IndicConformer
+Hindi (MIT, 198 MB), both already converted for sherpa-onnx by others, at one fixed version and checksum.
 
 ## Not yet verified
 

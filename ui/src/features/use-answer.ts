@@ -8,12 +8,12 @@ const CHANGES_WHILE_BUSY = 2;
 
 /**
  * Asks the core again whenever the files in the index, tags or collections may have changed. The older answer stays until the
- * new one is there. `ask` must not change from one render to the next.
+ * new one is there. `ask` must not change from one render to the next. `calm` waits for the end of the running jobs.
  */
-export function useAnswer<T>(ask: (core: Core) => Promise<T>) {
+export function useAnswer<T>(ask: (core: Core) => Promise<T>, calm = false) {
   const { store } = useApp();
   const { revision, library, jobs } = useAppState();
-  const change = jobs.some(isOpen) ? `busy ${Math.floor(revision / CHANGES_WHILE_BUSY)}` : revision;
+  const change = jobs.some(isOpen) ? (calm ? "busy" : `busy ${Math.floor(revision / CHANGES_WHILE_BUSY)}`) : revision;
   const [answer, setAnswer] = useState<T | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);

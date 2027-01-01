@@ -21,6 +21,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - Change the keyboard shortcuts.
 - Open a file, or show it in its folder. Programs and scripts are only shown, never opened.
 - See what uses space, the largest files and exact copies. Nothing is ever deleted.
+- See on the Overview how the space used changes, which days files changed on, how old they are and what each drive holds.
 - See your files as a map of boxes or a table, how the space used changes from scan to scan, and lists of files worth a
   look, such as old downloads.
 - See the files you opened from Nearfold and those that changed or arrived. Switch that record off, clear it, or keep
@@ -30,32 +31,40 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - Look up where a file was, when a scan found it moved, renamed or gone. This cannot recover deleted files.
 - Make rules that suggest a folder or a name for new files. You see what a rule matches before you turn it on, and
   nothing moves until you approve it.
-- Export the data Nearfold keeps to a ZIP file, and a list of the files and notes of a tag or collection to Word or
-  Markdown.
+- Export the data Nearfold keeps to a ZIP file, and a list of the files and notes of a tag or collection to Word,
+  PDF or Markdown.
 - Sort the files of one folder into folders, by type or month. You see every move first and approve it, and you can
   undo it. Files never move to another drive.
 - If you switch it on and add a model file yourself, search documents by meaning, and ask questions about them. The
   model runs on your computer without internet access. Each answer shows its sources and is held back when they do not
   support it, but it can still be wrong. A model is downloaded only when you press Download and agree, and everything else works without a model.
+  Several can be downloaded at once, and the bottom right of the window shows how far they are on every screen.
 - With a model, summarise a file or a folder, ask in one folder only, and say in your own words what to find, rename or
   move. Get suggested names, tags, folders and rules. Nothing changes until you approve it. This has not been tried with
   a real model yet.
 - See how documents, names, dates, tags and collections are connected, each connection with the line it comes from.
 - Keep encrypted copies of files in a vault that opens with a password or a recovery key, and lock Nearfold's window. The
   encryption has had no outside review yet. The lock screen encrypts nothing.
+- See what is inside a RAR file. It is only listed: nothing in it can be searched or taken out.
+- Talk to Nearfold in English or Hindi, by holding Ctrl+Space. The words become text on your computer, the sound is not
+  kept, and speech models are downloaded only when you agree. Not tried with a real microphone yet.
+- Have the speech in a recording or video written down, in English or Hindi, and search it. Each hit shows its time. This
+  runs on your computer, only for files you choose, and makes mistakes.
 - Find projects among your code, with their settings files, and search functions, types and comments in Rust, TypeScript,
   JavaScript and Python. With a model, have a project explained. Code is never run.
-- Show the tables of Word, Excel and CSV files and save one as CSV. Search the text of documents inside ZIP
-  files, and extract a ZIP file into a new folder after seeing the plan.
+- Show the tables of Word, Excel, CSV and PDF files and save one as CSV. Search the text of documents, PDFs too,
+  inside ZIP files, and extract a ZIP file into a new folder after seeing the plan.
 - See likely versions of a document, with the reason for each, and the names, dates and amounts in your documents,
   always with the line they come from. A timeline, reminders you make yourself, and checks of your documents
   against your own list. These use fixed rules, can miss or mistake things, and are not legal or financial advice.
+- See the version and the licences of all parts, and check for a newer version. Nearfold asks GitHub only when you press
+  the button, or at each start if you switch that on, and never downloads or installs one by itself.
 - Settings for appearance, notifications and how hard background work may run, with export and import.
 - The index stays on your computer, and can be deleted from the app.
 
 ### Not in the app yet
 
-- AI in the Linux packages.
+- AI and voice in the Linux packages.
 
 ### Known problems and limits
 
@@ -67,8 +76,6 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - The Windows installer is not signed. It has been installed, opened and removed on GitHub's test machine
   and on one PC.
 - Linux has been tried only in a cloud container, on Ubuntu 24.04.
-- The licence notices for the system libraries inside the AppImage are not complete, so it must not be given
-  to others yet.
 - The Windows installer brings three Microsoft C++ runtime files for the AI program. They may be passed on, but
   are not open source.
 - The index is not encrypted, and the programs that read documents have no sandbox.

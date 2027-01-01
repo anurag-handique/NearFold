@@ -19,6 +19,7 @@ import type {
   Comparison,
   EmptyFolder,
   Hardware,
+  FileDates,
   FileDetails,
   FileRules,
   FormerPlace,
@@ -62,9 +63,18 @@ import type {
 } from "./types";
 import type { DocumentsCore } from "./documents";
 import type { VaultCore } from "./vault";
+import type { VoiceCore } from "./voice";
 
 /** Everything the interface can ask for. It sends IDs and typed text, never a path to act on. */
-export type Core = DocumentsCore & VaultCore & {
+export type AboutCore = {
+  getAbout(): Promise<{ version: string; licences: boolean }>;
+  readLicences(): Promise<string>;
+  /** Asks GitHub. `pressed` is false when nobody pressed anything, which needs the setting. */
+  checkForUpdate(pressed: boolean): Promise<{ newer: string | null }>;
+  openReleases(): Promise<void>;
+};
+
+export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -113,6 +123,7 @@ export type Core = DocumentsCore & VaultCore & {
   /** Works only while the index is damaged. */
   rebuildIndex(): Promise<RebuildResult>;
   getStorageSummary(): Promise<StorageSummary>;
+  getFileDates(): Promise<FileDates>;
   findDuplicates(): Promise<ScanJob>;
   getDuplicateSummary(): Promise<DuplicateSummary>;
   listDuplicateGroups(cursor?: string): Promise<Page<DuplicateGroup>>;
@@ -144,8 +155,9 @@ export type Core = DocumentsCore & VaultCore & {
   chooseModel(): Promise<ChosenModel | null>;
   /** Copies the chosen file in the background; `getAiStatus` says how far it is. */
   addModel(chosenId: number): Promise<void>;
-  cancelAddingModel(): Promise<void>;
-  /** Uses the network. Downloads one model of the list in the background, or goes on with it. */
+  /** Stops one of them. What a download has so far is kept. */
+  cancelAddingModel(modelId: string): Promise<void>;
+  /** Uses the network. Downloads one model of the list in the background, or goes on with it. Several can run at once. */
   downloadModel(modelId: string): Promise<void>;
   discardDownload(modelId: string): Promise<void>;
   /** Deletes Nearfold's own copy, never the file it came from. */
@@ -176,7 +188,8 @@ export type Core = DocumentsCore & VaultCore & {
   /** Rust opens the system's dialog. False means cancelled there or with `cancelExport`. */
   exportData(choices: ExportChoices): Promise<boolean>;
   cancelExport(): Promise<void>;
-  exportReport(groupId: number, files: boolean, notes: boolean, format: ReportFormat): Promise<boolean>;
+  /** How many letters a PDF shows as boxes, because its fonts do not have them. `null` means cancelled. */
+  exportReport(groupId: number, files: boolean, notes: boolean, format: ReportFormat): Promise<number | null>;
   getAutomaticStatus(): Promise<AutomaticStatus>;
   /** `null` pauses until `resumeAutomatic`. */
   pauseAutomatic(minutes: number | null): Promise<void>;
@@ -253,6 +266,7 @@ export const tauriCore: Core = {
   resetIndex: () => invoke("reset_index", { confirm: true }),
   rebuildIndex: () => invoke("rebuild_index", { confirm: true }),
   getStorageSummary: () => invoke("get_storage_summary"),
+  getFileDates: () => invoke("get_file_dates"),
   findDuplicates: () => invoke("find_duplicates"),
   getDuplicateSummary: () => invoke("get_duplicate_summary"),
   listDuplicateGroups: (cursor) => invoke("list_duplicate_groups", { cursor }),
@@ -273,7 +287,7 @@ export const tauriCore: Core = {
   getAiStatus: () => invoke("get_ai_status"),
   chooseModel: () => invoke("choose_model"),
   addModel: (chosenId) => invoke("add_model", { chosenId }),
-  cancelAddingModel: () => invoke("cancel_adding_model"),
+  cancelAddingModel: (modelId) => invoke("cancel_adding_model", { modelId }),
   downloadModel: (modelId) => invoke("download_model", { modelId }),
   discardDownload: (modelId) => invoke("discard_download", { modelId }),
   removeModel: (modelId) => invoke("remove_model", { modelId, confirm: true }),
@@ -358,6 +372,21 @@ export const tauriCore: Core = {
   readVaultText: (itemId) => invoke("read_vault_text", { itemId }),
   saveVaultCopy: (itemId) => invoke("save_vault_copy", { itemId }),
   removeFromVault: (itemId) => invoke("remove_from_vault", { itemId, confirm: true }),
+  getVoice: () => invoke("get_voice"),
+  startListening: () => invoke("start_listening"),
+  finishListening: () => invoke("finish_listening"),
+  stopVoice: () => invoke("stop_voice"),
+  readAloud: (text) => invoke("read_aloud", { text }),
+  downloadVoiceModel: (modelId) => invoke("download_voice_model", { modelId }),
+  cancelVoiceDownload: (modelId) => invoke("cancel_voice_download", { modelId }),
+  removeVoiceModel: (modelId) => invoke("remove_voice_model", { modelId, confirm: true }),
+  transcribeFile: (fileId, language) => invoke("transcribe_file", { fileId, language }),
+  getTranscribing: () => invoke("get_transcribing"),
+  cancelTranscript: (fileId) => invoke("cancel_transcript", { fileId }),
+  getAbout: () => invoke("get_about"),
+  readLicences: () => invoke("read_licences"),
+  checkForUpdate: (pressed) => invoke("check_for_update", { pressed }),
+  openReleases: () => invoke("open_releases"),
 };
 
 /** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */

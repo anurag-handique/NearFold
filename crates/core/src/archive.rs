@@ -1,4 +1,4 @@
-//! What is inside a ZIP file, shown one folder at a time. The list comes from the same separate process that
+//! What is inside a ZIP or RAR file, shown one folder at a time. The list comes from the same separate process that
 //! reads documents. Nothing is unpacked and nothing is kept in the index.
 
 use crate::copies::Peek;
@@ -44,7 +44,7 @@ pub fn list(
     last: &mut Option<Listing>,
     reader: &dyn DocumentReader,
     peek: &Peek,
-    file: i64,
+    (file, name): (i64, &str),
     folder: &str,
     cursor: Option<&str>,
 ) -> Result<ArchivePage> {
@@ -56,7 +56,7 @@ pub fn list(
     });
     if !known {
         *last = None;
-        match read(reader, peek) {
+        match read(reader, peek, name) {
             Ok((items, complete)) => {
                 *last = Some(Listing {
                     file,
@@ -81,11 +81,12 @@ pub fn list(
 fn read(
     reader: &dyn DocumentReader,
     peek: &Peek,
+    name: &str,
 ) -> std::result::Result<(Vec<Item>, bool), &'static str> {
     let file = peek.open()?;
     let mut items = Vec::new();
     // The reader has a time limit of its own.
-    let complete = reader.list(&file, &AtomicBool::new(false), &mut |about| {
+    let complete = reader.list(name, &file, &AtomicBool::new(false), &mut |about| {
         items.push(Item::new(about));
     })?;
     if !peek.unchanged(&file) {

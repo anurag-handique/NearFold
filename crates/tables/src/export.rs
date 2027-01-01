@@ -1,6 +1,6 @@
 //! Writes a table as CSV.
 
-use crate::table::Table;
+use crate::table::{Doubt, Table};
 use std::io::{self, Write};
 
 /// What was written.
@@ -42,6 +42,16 @@ impl Table {
         if self.truncated {
             out.write_all(b",The end of this table is missing")?;
         }
+        out.write_all(match self.doubt {
+            None => b"",
+            Some(Doubt::Gaps) => {
+                b",The columns were worked out from gaps in the text: compare with the source"
+            }
+            Some(Doubt::Uneven) => {
+                b",Parts of this table may be wrong or missing: compare with the source"
+            }
+            Some(Doubt::Letters) => b",Some letters could not be read: compare with the source",
+        })?;
         out.write_all(b"\r\n")?;
         Ok(Export { guarded })
     }

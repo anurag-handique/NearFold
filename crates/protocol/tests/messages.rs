@@ -34,6 +34,7 @@ fn items() -> Vec<Item> {
         size: u64::MAX,
         packed: 1,
         modified: None,
+        utc: true,
         folder: false,
         encrypted: false,
         nested: false,
@@ -62,6 +63,7 @@ fn items() -> Vec<Item> {
                 nested: false,
                 uncalculated: 1,
                 truncated: false,
+                doubt: Some(TableDoubt::Gaps),
             }),
             Item::Rows(Rows(vec![vec![SECRET.to_owned(), String::new()]])),
             Item::Bytes {

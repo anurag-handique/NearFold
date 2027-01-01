@@ -1,6 +1,7 @@
 import { useApp, useAppState, type DialogName } from "../../app/context";
 import { useState } from "react";
 import type { AiModel, ChosenModel, ImportPreview, Root } from "../../bridge/types";
+import type { VoiceModel } from "../../bridge/voice";
 import { Button, Line, Panel, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { formatCount, formatSize } from "../../shared/format";
@@ -11,6 +12,8 @@ import { Grouping } from "../collections/Grouping";
 import { Extract } from "../documents/Extract";
 import { Facts } from "../knowledge/Facts";
 import { Tables } from "../documents/Tables";
+import { Licences } from "../settings/About";
+import { Transcribe } from "../files/Transcribe";
 import { VaultDialog } from "../privacy/VaultDialogs";
 import { Confirm } from "./Confirm";
 import { ExportData, ExportReport } from "./Export";
@@ -53,6 +56,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <DownloadModel model={dialog.model} onClose={close} />;
     case "removeModel":
       return <RemoveModel model={dialog.model} onClose={close} />;
+    case "downloadVoice":
+      return <DownloadVoice model={dialog.model} onClose={close} />;
+    case "removeVoice":
+      return <RemoveVoice model={dialog.model} onClose={close} />;
     case "resetSettings":
       return <ResetSettings onClose={close} />;
     case "deleteIndex":
@@ -61,6 +68,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <RebuildIndex onClose={close} />;
     case "tables":
       return <Tables file={dialog.file} onClose={close} />;
+    case "transcribe":
+      return <Transcribe file={dialog.file} onClose={close} />;
+    case "licences":
+      return <Licences onClose={close} />;
     case "facts":
       return <Facts file={dialog.file} onClose={close} />;
     case "suggest":
@@ -302,6 +313,41 @@ function RemoveModel({ model, onClose }: { model: AiModel; onClose(): void }) {
       } needs a model to work.`}
       action="Remove model"
       run={() => store.removeModel(model.id)}
+      onClose={onClose}
+    />
+  );
+}
+
+function DownloadVoice({ model, onClose }: { model: VoiceModel; onClose(): void }) {
+  const { store } = useApp();
+  return (
+    <Confirm
+      title={`Download ${model.name}?`}
+      text="This uses the network. Nearfold asks Hugging Face for the files of this one model and sends nothing about you or your files. They are used only if they are exactly the ones that were tested. You can stop and go on later."
+      action="Download"
+      look="main"
+      run={() => store.downloadVoiceModel(model.id)}
+      onClose={onClose}
+    >
+      <Panel>
+        <Line
+          title="Size"
+          detail={`${formatSize(model.size)}${model.partial > 0 ? `, of which ${formatSize(model.partial)} is here` : ""}`}
+        />
+        <Line title="Licence" detail={`${model.licence}. ${model.maker}`} />
+      </Panel>
+    </Confirm>
+  );
+}
+
+function RemoveVoice({ model, onClose }: { model: VoiceModel; onClose(): void }) {
+  const { store } = useApp();
+  return (
+    <Confirm
+      title={`Remove ${model.name}?`}
+      text={`Deletes ${formatSize(model.here ? model.size : model.partial)} from Nearfold’s folder. You can download it again.`}
+      action="Remove model"
+      run={() => store.removeVoiceModel(model.id)}
       onClose={onClose}
     />
   );

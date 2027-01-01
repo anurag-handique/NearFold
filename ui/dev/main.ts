@@ -1,8 +1,8 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
-// ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import, or ?texts for
-// ?vault for a vault, with &locked for the lock screen, or
-// documents whose text can be searched, ?ai for AI models and a question, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
+// ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import,
+// ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
+// documents whose text can be searched, ?ai for AI models and a question, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -41,6 +41,19 @@ if (options.has("ai")) {
           statements: [{ text: "The invoice must be paid within thirty days.", sources: [1] }],
           sources: [{ number: 1, passageId: 1, file, place, quote: "Payment is due within thirty days of the date above." }],
         };
+  }
+}
+if (options.has("voice")) {
+  core.addVoice();
+  core.settings["voice.on"] = "on";
+}
+if (options.has("downloads") && core.ai) {
+  // Two models at once, slowly. Needs ?ai.
+  core.addedShare = 0.002;
+  for (const [index, model] of core.ai.models.filter(({ here }) => !here).concat(core.ai.models.slice(0, 1)).entries()) {
+    model.here = false;
+    model.partial = model.size * (index === 0 ? 0.42 : 0.07);
+    await core.downloadModel(model.id);
   }
 }
 if (options.has("vault")) {
@@ -117,7 +130,7 @@ if (options.has("storage")) {
   for (const file of core.files.filter((_, index) => index % 3 === 0)) file.modifiedMs = new Date(2024, 3, 9).getTime();
   const gb = 1024 ** 3;
   core.history = {
-    months: [9, 10, 11, 12].map((month, index) => ({
+    months: [3, 4, 5, 6, 7, 9, 10, 11, 12].map((month, index) => ({
       year: 2026,
       month,
       files: 900 + index * 100,

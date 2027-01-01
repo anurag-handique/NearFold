@@ -129,6 +129,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** whisper.cpp is MIT; its models are extra downloads.
 - **Recommendation:** Leave for stage 6.
 - **Needed by:** Stage 5.
+- **Decided:** Not part of the first release. The owner asked for it on 1 January 2027, and it is built (D-26).
 
 ## D-12 Database encryption
 
@@ -145,6 +146,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence, platform and speed:** notify is CC0-1.0, which grants no patent rights.
 - **Recommendation:** Off.
 - **Needed by:** Stage 6.
+- **Built:** Off, and switched on for each folder. `notify` is not used.
 
 ## D-14 macOS
 
@@ -210,3 +212,102 @@ Chosen while building, 1 January 2027, within what D-17 says. Anurag asked for t
 - **Unlock again:** A new password or recovery key needs the old secret, although the vault is open, so that somebody at an unlocked PC cannot take it over.
 - **Only files from the index** can go in for now, because the program knows and checks them already.
 - **Format:** Written down in `crates/vault/README.md`, so that others can read it and check it.
+
+## D-21 How voice is built (VOI-01 to VOI-06)
+
+Chosen while building, 1 January 2027, within D-18. Anurag said not to wait for him, also for the test downloads. The measurements are in `research/voice/README.md`.
+
+- **Engine:** The official sherpa-onnx 2.0.4 without its speech synthesis, loaded only by our own small program, which is locked down like the program that reads documents.
+- **English:** Whisper base.en: 7.6 % of words wrong in our test, 498 MB of memory. small.en made 6.1 % but took almost three times as long and 1167 MB.
+- **Hindi is in:** AI4Bharat's IndicConformer had 11.9 % of words wrong and was fast. That is good enough to search and ask with, and what was heard is always shown. It is not good enough to act on without a look.
+- **One language at a time,** chosen in Settings. Mixed Hindi and English was not measured.
+- **Talk:** The button, or Ctrl+Space held down, only while Nearfold is in front. A shortcut for the whole PC would listen while the person works in something else.
+- **What words do:** With an answer model they go to Ask as a request. Without one they are a file search.
+- **Microphone and speaker:** The system's default ones. A choice of devices can come later.
+- **Replies:** The voices of Windows; on Linux eSpeak NG when it is installed. None is shipped.
+- **No wake word** (VOI-06), as D-18 says.
+- **Licence:** ISC is now allowed in `deny.toml`. It is as permissive as MIT.
+- **Not on Linux packages yet:** They come without AI and voice.
+
+## D-22 RAR files are listed, not unpacked (ARC-04)
+
+Chosen while building, 1 January 2027. Anurag said not to wait for him.
+
+- **Licence:** The source of UnRAR may be used in other programs, but not to recreate RAR's compression. That extra rule makes it not open source, and every ready package for Rust that wraps it carries the rule along. Nearfold is free and open source, so it is not used.
+- **Chosen:** A small reader of our own for the headers only, in `crates/extract-office/src/rar.rs`. RARLAB publishes how they are built. It covers RAR 1.5 to 7 and holds no unpacking at all, so there is nothing to attack in it either.
+- **What that means:** Names, sizes and dates can be seen. Files in a RAR cannot be searched or taken out; the person's own program does that. If the names are encrypted, Nearfold says so.
+- **Checked against:** The list that another open source program (rarfile 4.5) gives for its own 60 test files. All names, sizes, folders, links and passwords agreed; dates in old files can be one second off, because they are stored in steps of two.
+- **Cost:** `crc32fast` for the checksums, which the ZIP package used already.
+
+## D-23 Tables in PDFs (DOC-08)
+
+Chosen while building, 1 January 2027.
+
+- **How:** The PDF engine that reads the text already (`pdf_oxide`) finds the tables, page by page, in the same locked-down program. Nothing was added.
+- **Saying when it is not sure:** A PDF holds letters at places, not tables. A table counts as exact only when lines or boxes stand between its columns, every row has the same columns and all of the text there found a cell. Any other is shown with a note, and the CSV file has the note too.
+- **The author's marks are not used:** Tagged PDFs say where their tables are, but the engine then dropped blank cells, which moved the next ones to the left. Measured on a page printed by Chromium.
+- **A table over several pages** is one table for each page, so that the page in the source is right.
+- **Measured:** 15 made-up pages, each with and without marks. All with lines were exact. All without lines had the right cells except a table of contents, and were marked. Prose, lists, columns and letters gave no table. About 20 to 60 ms a page.
+
+## D-24 PDFs inside ZIP files (ARC-02)
+
+Chosen while building, 1 January 2027.
+
+- **How:** The worker unpacks one PDF at a time into memory and reads it there, in the same locked-down process. Nothing is written to disk.
+- **Limits:** 64 MB for each PDF, one level deep (a ZIP inside a ZIP is not opened), and the same limits on time, unpacked size and text as for the rest of a ZIP.
+- **No scanned pages:** Tesseract is given files, and a file from inside a ZIP must not be left on the disk unprotected. Extract the PDF to have it read.
+- **Read again once:** ZIP files that were read before are read once more, because their PDFs were passed over then.
+- **Measured:** 100 PDFs of 5 pages in one ZIP took 9.3 seconds in a test build. They are read in the background, after names can be found.
+
+## D-25 Reports as PDF (KNW-08)
+
+Chosen while building, 1 January 2027.
+
+- **Chosen:** The app writes the PDF itself: `krilla` for the pages, `harfrust` to put the signs of Hindi together, and two fonts inside the app, Noto Sans and Noto Sans Devanagari (0.9 MB, OFL-1.1). The result is the same on Windows and Linux, needs no printer and can be tested.
+- **Not chosen:** Printing through the web view. It opens a window, differs between systems and puts the page through the interface.
+- **Not chosen:** `rustybuzz`, which `krilla` brings by default. It is no longer maintained; `harfrust` follows it and was three times as fast here.
+- **Letters that are missing:** Chinese, Arabic, other Indian scripts and emoji are not in the two fonts. They are drawn as boxes, and Nearfold says how many there are. Fonts for everything would add tens of megabytes. Word and Markdown keep every letter.
+- **Measured:** 5,000 files took 2.6 seconds in a test build and gave a file of 331 KB.
+
+## D-26 Writing down recordings and videos (DOC-11)
+
+Chosen while building, 1 January 2027. It follows D-18.
+
+- **Only when asked:** The person presses Transcribe for a file and says which language is spoken. An hour of speech takes minutes of full work, so Nearfold never starts this by itself.
+- **How:** The app opens the file and hands its bytes to `nearfold-speech-host`, which cannot open it. That program reads the sound and turns it into text, with the same two models as for voice. Nothing is written to disk but the text, in the index.
+- **Reading the sound:** `symphonia` for the usual formats and `ropus` for Opus. MPL-2.0 asks us to pass on changes to symphonia's own files; there are none.
+- **Not chosen:** `opus-decoder`. It got quiet, narrow recordings wrong and crashed on some. `ropus` gave the same sound as ffmpeg in all 56 variants tried. ffmpeg itself was not chosen because of its size and licence.
+- **Quiet speech is made louder** before the model hears it. Without that, whole sentences were missed: 47 to 70 % of the English words in the test below were wrong, with it 9 to 10 %.
+- **Limits:** The first 10 hours of a file. WMA, AMR and Opus with more than two channels are not read. If a file is damaged, the text up to there is kept and marked as not complete.
+- **A hit shows its time**, such as "At 3:15". Opening the file starts the person's own player at the beginning, because there is no common way to tell players a time.
+- **Kept in the index only:** After the index is deleted or built again, a recording has to be transcribed again.
+- **Measured** on Linux, 4 cores, with 18 read sentences from FLEURS in each language, joined into 3 minutes: English 9 to 10 % of the words wrong, Hindi 17 to 18 %, at 9 to 20 times the speed of the speech. Real meetings, music and people who talk over each other will be worse; none was tried.
+
+## D-27 Licences of the libraries in the AppImage (REL-04)
+
+Chosen while building, 1 January 2027.
+
+- **How:** `scripts/appimage.mjs` looks at every program and library in the finished AppImage, asks the system it was built on which package each came from, and puts the licence texts, versions and source packages of all of them inside, as `LINUX-LIBRARIES.txt`. It stops when a file belongs to no known package, so none can be left out unseen.
+- **Source code:** The text says where the makers of the system keep the source of exactly these versions, and that a library may be exchanged, as the LGPL asks. This is our reading of the licences, not advice from a lawyer.
+- **Tried:** Built on Ubuntu 24.04, the AppImage names 114 packages for 181 programs and libraries, and opens after it was packed again. The text is 1.7 MB.
+- **In the app:** Settings, About shows the whole text. Models are listed too, although they are not inside.
+
+## D-28 Updates and signing (REL-03)
+
+Chosen while building, 1 January 2027. Nothing was bought.
+
+- **An update check, off by default.** Nearfold asks one GitHub address for the number of the newest version: when the person presses Check now, or at each start if they switch that on. GitHub sees the internet address, as any website does. The request does not say which version runs here.
+- **No download by itself.** Nearfold only opens the page with the versions. The person installs the new one over the old one, and the index stays. An updater that installs by itself needs a secret key that must never be lost or stolen, and is not worth that yet.
+- **Signing is prepared.** With `NEARFOLD_SIGN_COMMAND` set, `npm run bundle` signs on Windows and stops when a signature is not valid. No certificate was at hand, so signing itself was never run. Each build also gets a list of SHA-256 sums.
+- **Certificates,** prices looked up on 1 January 2027:
+
+| Choice | Cost | For an individual in India |
+|---|---|---|
+| **SignPath Foundation, recommended** | Free for open source | Has to be applied for. Asks for a public release first, builds on GitHub, a signing policy on the project's page and two-step sign-in. Windows then shows "SignPath Foundation" as the publisher |
+| Certum, Open Source Code Signing in the cloud | 49 euros in its shop | Shows "Open Source Developer" and the person's real name. Papers are checked. Whether it is open to India has to be asked |
+| Usual OV certificate | About 150 to 300 dollars a year | Yes, from several makers, with a hardware key |
+| EV certificate | From about 400 dollars a year | No longer avoids the warning, so not worth it |
+| Microsoft Artifact Signing | About 10 dollars a month | No: individuals only in the USA and Canada |
+
+- **What signing does not do:** Windows shows its warning for new files until enough people have installed them, with every one of these. Only the Microsoft Store avoids it.
+- Sources: [Microsoft on signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [SignPath's terms](https://signpath.org/terms), [Certum's shop](https://shop.certum.eu/open-source-code-signing-on-simplysign.html).

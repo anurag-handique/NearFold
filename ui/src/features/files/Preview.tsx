@@ -41,6 +41,7 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
 
   const first = page?.items[0];
   const last = page?.items.at(-1);
+  const spoken = page?.items.some((passage) => passage.place.kind === "time") ?? false;
   if (!page) return null;
   if (!first || !last) {
     return (
@@ -86,8 +87,9 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
         })}
       </div>
       <p className="small muted">
-        {partial ? "Text only, and some of it is missing. " : "Text only, without layout or pictures. "}
-        Open the file to see all of it.
+        {spoken && "Written down on this PC from the sound. It can contain mistakes. "}
+        {partial ? "Text only, and some of it is missing. " : !spoken && "Text only, without layout or pictures. "}
+        {spoken ? "Open the file to hear it." : "Open the file to see all of it."}
       </p>
     </section>
   );

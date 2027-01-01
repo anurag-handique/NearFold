@@ -28,8 +28,8 @@ use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
     AutomaticStatus, Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion,
-    FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText, GroupFile, GroupKind,
-    ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page, PrivacyStatus,
+    FileDates, FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText, GroupFile,
+    GroupKind, ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page, PrivacyStatus,
     PrivateFolder, RecentFiles, Root, RootStatus, RuleChoices, RuleFolder, SavedChoices,
     SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageHistory,
     SuggestionEntry, TextPage, TextSummary, WindowPlace,
@@ -643,6 +643,9 @@ impl Index {
         details.tables = self
             .documents()
             .is_some_and(|reader| reader.has_tables(&details.file.name));
+        details.recording = self
+            .documents()
+            .is_some_and(|reader| reader.is_recording(&details.file.name));
         Ok(details)
     }
 
@@ -779,6 +782,11 @@ impl Index {
 
     pub(crate) fn storage(&self) -> Result<storage::Totals> {
         storage::read(&lock(&self.reader))
+    }
+
+    /// When the files were last changed.
+    pub fn file_dates(&self) -> Result<FileDates> {
+        storage::dates(&self.own_reader()?)
     }
 
     pub(crate) fn peek(&self, file: i64) -> Result<Peek> {

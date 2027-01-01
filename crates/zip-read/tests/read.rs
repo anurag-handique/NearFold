@@ -29,7 +29,7 @@ fn read_with(
                 items.push((entry.name.clone(), String::new(), Err(Reason::Internal)));
             }
             Event::Text(part) => items.last_mut().unwrap().1 += part.text,
-            Event::Bytes(bytes) => items.last_mut().unwrap().1 += &String::from_utf8_lossy(bytes),
+            Event::Bytes(bytes) => items.last_mut().unwrap().1 += &String::from_utf8_lossy(&bytes),
             Event::End(result) => {
                 open = false;
                 items.last_mut().unwrap().2 = result.map(|_| ());

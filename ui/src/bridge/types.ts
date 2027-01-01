@@ -212,6 +212,8 @@ export type FileDetails = FileRow & {
   archive: boolean;
   /** Tables can be looked for in it. */
   tables: boolean;
+  /** Music, a recording or a video, in which there may be speech. */
+  recording: boolean;
   /** Its tags and collections. Their files are not counted here. */
   groups: FileGroup[];
   bookmarked: boolean;
@@ -246,7 +248,8 @@ export type ArchivePage = {
 
 /** Where something is in a document. The label comes from the document. */
 export type Place = {
-  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines" | "time";
+  /** Counted from 1. For `time`, the seconds from the start of a recording. */
   number: number | null;
   label: string | null;
   /** From 0 to 100, for text read from a picture. */
@@ -303,11 +306,24 @@ export type AiModel = {
   partial: number;
 };
 
+/** "waiting" is until another model has been checked. */
+export type AddingModel = {
+  id: string;
+  name: string;
+  file: string;
+  stage: "downloading" | "copying" | "waiting" | "checking";
+  done: number;
+  total: number;
+};
+
+export type ModelProblem = { id: string; name: string; text: string };
+
 export type AiStatus = {
   models: AiModel[];
-  adding: { name: string; stage: "downloading" | "copying" | "checking"; done: number; total: number } | null;
-  /** Why the last file was not added. */
-  problem: string | null;
+  /** What is being downloaded or copied now, the oldest first. Several can run side by side. */
+  adding: AddingModel[];
+  /** Why models were not added. At most one for each, until it is tried again. */
+  problems: ModelProblem[];
   /** Where Nearfold keeps the models. */
   folder: string;
 };
@@ -439,6 +455,14 @@ export type StorageSummary = {
   byRoot: { rootId: number; bytes: number }[];
 };
 
+/** By the day of their last change. */
+export type FileDates = {
+  /** The past 30 days, oldest first, each from midnight here. The last one is today. */
+  days: { startMs: number; files: number }[];
+  /** Each file is in one of these. `pastDays` is the same 30 days. `notKnown` has no date, or one still to come. */
+  ages: { pastDays: number; pastYear: number; oneToTwoYears: number; twoToFiveYears: number; older: number; notKnown: number };
+};
+
 export type Category = "videos" | "images" | "audio" | "documents" | "archives" | "code" | "other";
 /** What the space map shows. "folder" has the ID of a folder in the index. */
 export type SpaceLevel =
@@ -505,7 +529,7 @@ export type SuggestionEntry = {
 };
 
 export type ExportChoices = { files: boolean; text: boolean; activity: boolean; marks: boolean; settings: boolean };
-export type ReportFormat = "word" | "markdown";
+export type ReportFormat = "word" | "markdown" | "pdf";
 
 export type RebuildResult = {
   folders: number;

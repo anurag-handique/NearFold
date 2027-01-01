@@ -434,6 +434,7 @@ impl Sheet {
                 .filter(|&&cell| inside(cell))
                 .count() as u64,
             truncated: self.truncated || fits < height,
+            doubt: None,
         })
     }
 }

@@ -4,6 +4,7 @@ use crate::image::{self, Drawn};
 use crate::photo;
 use crate::platform;
 use crate::scratch;
+use crate::tables;
 use crate::tesseract::{self, Outcome, Place};
 use crate::wire::{Reply, Request};
 use crate::{Failure, Page, Problem, Source};
@@ -112,7 +113,10 @@ fn serve(request: &Request, bytes: Arc<Vec<u8>>) {
     });
 }
 
-fn read(request: &Request, bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
+fn read(request: &Request, mut bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
+    if let Some(bytes) = Arc::get_mut(&mut bytes).filter(|_| request.tables) {
+        tables::without_marks(bytes);
+    }
     if request.picture {
         return read_picture(request, &bytes);
     }
@@ -148,6 +152,10 @@ fn read(request: &Request, bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
             return Err(Failure::TooManyPages);
         }
         let index = number as usize - 1;
+        if request.tables {
+            say(&Reply::Part(page_tables(request, &document, index, number)));
+            continue;
+        }
         let mut page = stored_text(&document, index, number);
         if page.problem == Some(Problem::NeedsOcr) && request.ocr.is_some() {
             let pdf = drawing
@@ -178,6 +186,7 @@ fn read_picture(request: &Request, bytes: &[u8]) -> Result<(), Failure> {
         text: String::new(),
         source: Source::Text,
         problem: Some(Problem::NeedsOcr),
+        tables: Vec::new(),
     };
     if let (Some(ocr), Some(scratch)) = (&request.ocr, &request.scratch) {
         page.problem = None;
@@ -251,6 +260,29 @@ fn stored_text(document: &PdfDocument, index: usize, number: u32) -> Page {
         text: text.unwrap_or_default(),
         source: Source::Text,
         problem,
+        tables: Vec::new(),
+    }
+}
+
+fn page_tables(request: &Request, document: &PdfDocument, index: usize, number: u32) -> Page {
+    let found = guarded(|| tables::on_page(document, index, request.limits.page_text_bytes));
+    let picture = || {
+        let kind = guarded(|| document.classify_page(index).ok()).map(|page| page.kind);
+        matches!(kind, Some(PageKind::Scanned | PageKind::Mixed))
+    };
+    let skipped = Damage::of(document).skipped;
+    let problem = match &found {
+        None => Some(Problem::Unreadable),
+        Some((_, true)) => Some(Problem::TextLimit),
+        Some((tables, _)) if tables.is_empty() && picture() => Some(Problem::NeedsOcr),
+        Some(_) => skipped.then_some(Problem::Unreadable),
+    };
+    Page {
+        number,
+        text: String::new(),
+        source: Source::Text,
+        problem,
+        tables: found.map(|(tables, _)| tables).unwrap_or_default(),
     }
 }
 

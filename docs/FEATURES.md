@@ -66,7 +66,7 @@ not answer or answers with an error. High contrast was looked at on Settings and
 - [x] **STO-02 Overview and storage screens** (MVP, must, UI). Shows scan status, usage and quick search. Needs STO-01, APP-06.
 - [x] **STO-03 Large-file view** (MVP, must, UI). Sorted by size with filters. Needs STO-01.
 - [x] **PRV-04 Measured proof of no network traffic** (MVP, must, QA). A traffic capture during scan and search is on file. Needs IDX-09, SRC-03.
-- [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The owner installed, ran and removed a test build without AI on their PC. Open: the present version, an update over an older one, and whether the index stays.
+- [ ] **REL-01 Windows installer** (MVP, must, QA). Installs, runs offline and uninstalls cleanly on a test PC. Needs APP-02, APP-05. The owner installed, ran and removed a test build without AI on their PC. On GitHub's Windows machine the present installer installed, updated over a lower number, kept the index and was removed. Open: the same on an ordinary PC, and with the network off.
 - [ ] **REL-02 Linux DEB and AppImage** (MVP, must, QA). Installs and runs on the chosen distributions. Needs APP-04, APP-05. Tried in a cloud container only.
 - [x] **QLT-02 Repeatable benchmarks** (MVP, must, QA). Results recorded with the hardware used. Needs QLT-01, IDX-07, SRC-02.
 - [x] **QLT-03 Forced-shutdown and corruption recovery tests** (MVP, must, QA). No lost index and no changed originals. Needs IDX-12.
@@ -78,8 +78,8 @@ for copies, an index upgrade and a rebuild; the PC itself was not switched off.
 PRV-04 is measured on both systems, with the limits listed in [NETWORK.md](NETWORK.md). REL-01: a test build was
 installed, run and removed on the owner's PC, see [RELEASE.md](RELEASE.md). REL-02: on Ubuntu 24.04 in a cloud container the DEB installed, opened without any network
 and was removed again, leaving the index, and the AppImage opened in extract-and-run mode. Not tried: a real
-desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The licence list
-of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
+desktop, other distributions, a normal AppImage start, upgrades, and a scan from these packages. The AppImage was
+built again on 1 January 2027 with the licences of all its libraries, and opened there.
 
 ## Stage 2: Documents and content search
 
@@ -98,7 +98,7 @@ of the AppImage is not complete yet (REL-04, see [RELEASE.md](RELEASE.md)).
 
 DOC-01 to DOC-04, DOC-06 and ARC-01 were shown on Windows 11 with the made-up files of `nearfold-hostile-corpus`,
 through the real worker, the index and a search: every file that must be readable was found, every one that must be
-refused was refused, and nothing was written beside the index. ARC-01 lists `.zip` files only.
+refused was refused, and nothing was written beside the index. ARC-01 lists `.zip` files; `.rar` files came later (ARC-04).
 
 ## Stage 3: Local AI
 
@@ -127,9 +127,9 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [x] **STO-04 Empty folders and old-file candidates** (could, CORE). Never described as safe to delete. Needs STO-01.
 - [ ] **STO-05 Treemap and heatmap** (could, UI). Readable by keyboard and as a table. Needs STO-02. In the app as a map and as a table, with the keyboard, on Linux with made-up files (31 December 2026); not tried on Windows yet.
 - [ ] **STO-07 Downloads review, archive, backup and cleanup suggestions** (should, SAFE). Every suggestion goes through preview and approval. Needs ORG-01, STO-01. In the app as lists to look at, each with its reason. Nothing can be moved or deleted there; downloads lead to the organiser with its own preview. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
-- [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. In the app for Word, Excel and CSV files. Tables in PDFs are not covered. Not tried on Windows or on real documents.
+- [ ] **DOC-08 Table extraction** (could, DOCS). Exports to CSV with a source reference. Needs DOC-03, DOC-04. In the app for Word, Excel and CSV files. PDFs too: a table without lines, or one that does not add up, is marked as doubtful. Tables on scanned pages are not found. Not tried on Windows or on real documents.
 - [x] **DOC-10 Audio and video metadata** (could, DOCS). Duration and format are searchable. Needs DOC-01. Found as text, such as "3:45"; there is no filter by length.
-- [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. In the app. PDFs inside a ZIP are not covered. Not tried on Windows or on real documents.
+- [ ] **ARC-02 Search documents inside ZIP files** (could, DOCS). Bounded in size and depth; nothing is written to disk. Needs ARC-01, SRC-05. In the app, PDFs too, up to 64 MB each. Scanned pages and ZIP files inside a ZIP are not read. Not tried on Windows or on real documents.
 - [ ] **ARC-03 Extract to a folder after approval** (could, SAFE). No path can escape the chosen folder. Needs ARC-01, ORG-03. In the app: a plan first, then a new folder. Not tried on Windows or on real documents.
 - [x] **PRV-05 Activity screen: scans, operations, alerts** (should, UI). Every completed change is listed. Needs IDX-09, ORG-04.
 - [ ] **PRV-06 Export index data and activity log** (could, SAFE). Exports only to a place the user picks. Needs PRV-02. In the app: a ZIP file with the parts the person chooses, not encrypted. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
@@ -156,23 +156,23 @@ folder except its own folder of made-up files.
 - [x] **KNW-01 Tags and collections without moving files** (should, CORE). Survive a rename or move of the file. Needs IDX-07.
 - [x] **KNW-02 Collections and project workspaces screen** (should, UI). A file can be in several collections. Needs KNW-01.
 - [x] **KNW-03 Bookmarks and notes on files** (could, UI). Notes are searchable and stay local. Needs KNW-01.
-- [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05. In the app for a tag or a collection: files and notes, as Word or Markdown. Summaries are not in it yet. There is no PDF. Not tried on Windows or in Microsoft Word yet.
+- [ ] **KNW-08 Exportable summaries and reports** (could, UI). Export keeps the citations. Needs AI-05. In the app for a tag or a collection: files and notes, as Word, PDF or Markdown. A PDF holds Hindi with its own fonts; letters of other scripts, such as Chinese or Arabic, are boxes and are counted. Summaries are not in it yet. Not tried on Windows or in Microsoft Word yet.
 - [ ] **DEV-01 Group code by project and find configuration** (could, DOCS). Projects are found on the code corpus. Needs DOC-06. In the app under Knowledge, Code: Rust, JavaScript/TypeScript and Python projects with their settings files, from the names in the index. Java and others are not known. Checked on Linux with made-up projects. Not tried on Windows or by hand.
 
 ## Stage 5: Voice
 
-- [ ] **VOI-01 Microphone capture with push-to-talk** (should, AI). Listening is always visible; nothing is recorded otherwise. Needs AI-06.
-- [ ] **VOI-02 Local speech-to-text** (should, AI). Works with networking off. Needs VOI-01, AI-01.
-- [ ] **VOI-03 Voice requests through allowed tools** (should, SAFE). Sensitive actions need confirmation. Needs VOI-02, AI-06.
-- [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03.
-- [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01.
+- [ ] **VOI-01 Microphone capture with push-to-talk** (should, AI). Listening is always visible; nothing is recorded otherwise. Needs AI-06. Built: the Talk button and Ctrl+Space. Not tried with a real microphone.
+- [ ] **VOI-02 Local speech-to-text** (should, AI). Works with networking off. Needs VOI-01, AI-01. Built, for English and Hindi, measured on Linux with recorded speech. Not tried on Windows.
+- [ ] **VOI-03 Voice requests through allowed tools** (should, SAFE). Sensitive actions need confirmation. Needs VOI-02, AI-06. Built: spoken words are a request to Ask, or a file search without a model. Not tried with a real answer model.
+- [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03. Built with the voices of the PC. Not heard by anyone yet.
+- [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01. Built, without a choice of microphone. Not tried by hand.
 
 ## Stage 6: Advanced
 
 - [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01. In the app: one schedule for all folders, every few hours, days or weeks, only while Nearfold is open, with a pause. Tested on Linux with made-up times (31 December 2026). Waiting until the person is away works on Windows only, and nothing of it was tried there yet.
 - [ ] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01. In the app: measured after each scan that finishes, by month and by folder. Tested on Linux with made-up files (31 December 2026); not tried on Windows yet.
-- [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10.
-- [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Optional, after the first release; RAR's licence must be checked first (D-10).
+- [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10. Built, for English and Hindi, when the person asks for a file. Measured on Linux with recorded speech; not tried on Windows, with real meetings, or by hand. The player opens at the start, not at the time.
+- [ ] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Built: names, sizes and dates, never unpacked (D-22). Compared on Linux with another program on 60 real files. Not tried on Windows.
 - [x] **RES-03 Limits, quiet hours and battery awareness** (could, CORE). Background work respects each limit. Needs RES-01.
 - [ ] **ORG-06 User-defined rules** (could, SAFE). Off until activated; previewable; no shell commands. Needs ORG-04. In the app: Organise, Rules. A rule is off until its matches were previewed, and only suggests a plan that the person approves. Tested on Linux with made-up files; not tried on Windows yet.
 - [ ] **KNW-04 People, organisations, topics and related files** (should, AI). Each link shows its evidence. Needs DOC-09. In the app: Knowledge, and related files for a file. Not tried on Windows or on real documents.
@@ -181,7 +181,7 @@ folder except its own folder of made-up files.
 - [ ] **KNW-07 Deadlines and local reminders** (could, AI). Off by default; shows the source text. Needs DOC-09. In the app: Knowledge, Reminders. Shown only in the app, with no system notification. Not tried on Windows or on real documents.
 - [ ] **DEV-02 Symbol and comment search** (could, DOCS). Finds definitions in the supported languages. Needs DOC-06. In the app under Knowledge, Code, for Rust, TypeScript, JavaScript and Python, in all code or one project. Made from the text in the index after documents are read, without installed packages. 60,000 names were searched in about 0.1 seconds on Linux. Not tried on Windows or by hand.
 - [ ] **DEV-03 Explain and summarise source folders** (could, AI). Available only with a suitable model. Needs DEV-01, AI-05. In the app: "Explain" beside a project, with a source for each point; points the code does not clearly support are left out. Files that may hold passwords are never given to the model. Checked with made-up model answers only: no real model has done this yet.
-- [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04.
+- [ ] **VOI-06 Wake word and continuous conversation** (could, AI). Off by default; model licence allows our use. Needs VOI-04. Left out by D-18.
 - [ ] **ADV-01 Watch chosen folders for changes** (should, CORE). Off by default; can be paused; misses nothing after a restart. Needs IDX-07, RES-01. In the app: "Watch for changes" for each folder. Tested on Linux with made-up files (`crates/watch`); not tried on Windows, with an ejected drive or on a network drive.
 - [ ] **ADV-02 Where did my file go?** (should, CORE). Finds a moved or renamed file; does not claim to undelete. Needs ADV-01, DUP-01. In the app: from Recent and from a search without results. It knows only what scans noticed since this version. Not tried on Windows yet.
 - [ ] **ADV-03 Document health checks** (could, AI). Worded as checks, not legal or financial advice. Needs DOC-09. In the app: Knowledge, Health checks. The list is not saved. Not tried on Windows or on real documents.
@@ -190,8 +190,8 @@ folder except its own folder of made-up files.
 
 ## Stage 7: Public release
 
-- [ ] **REL-03 Signed builds and update process** (should, QA). Upgrade keeps the index; update checks are off by default. Needs REL-01, REL-02.
-- [ ] **REL-04 Licence notices, release notes and security reporting** (must, QA). Every shipped component and model is listed. Needs APP-03. The licences of our own packages are collected; the notices for the libraries inside the AppImage are missing.
+- [ ] **REL-03 Signed builds and update process** (should, QA). Upgrade keeps the index; update checks are off by default. Needs REL-01, REL-02. The check is built, off by default and tested; the build signs when it is given a certificate. On GitHub's Windows machine an update kept the index. Open: there is no certificate, so nothing was signed (D-28).
+- [ ] **REL-04 Licence notices, release notes and security reporting** (must, QA). Every shipped component and model is listed. Needs APP-03. Built: our packages, the programs beside the app, the fonts, the models and the libraries inside the AppImage are listed, and shown in Settings, About. Open: release notes for a first release.
 - [ ] **REL-05 Contribution guide and public issue tracker** (should, QA). A new contributor can build from the guide. Needs REL-04.
 
 ## Release checklist

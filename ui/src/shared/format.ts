@@ -51,6 +51,30 @@ export function formatMonth(year: number, month: number, formats: Formats): stri
   return monthFormats[formats].format(Date.UTC(year, month - 1));
 }
 
+const shortMonths = {
+  system: new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" }),
+  fixed: new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }),
+};
+
+/** For an axis. `month` starts at 1. */
+export function formatShortMonth(month: number, formats: Formats): string {
+  return shortMonths[formats].format(Date.UTC(2024, month - 1));
+}
+
+const dayFormats = {
+  system: new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }),
+  fixed: new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }),
+};
+
+/** "3 Dec". */
+export function formatDay(ms: number, formats: Formats): string {
+  return dayFormats[formats].format(ms);
+}
+
+/** A change, with its sign in front of `text`, which is the amount without one. */
+export const signed = (value: number, text: string) => (value === 0 ? text : `${value > 0 ? "+" : "−"}${text}`);
+export const signedSize = (bytes: number) => signed(bytes, formatSize(Math.abs(bytes)));
+
 export function formatTime(ms: number, formats: Formats): string {
   return timeFormats[formats].format(ms);
 }
@@ -66,6 +90,13 @@ export function formatWhen(ms: number, formats: Formats, now = new Date()): stri
   if (day === now.toDateString()) return `today at ${formatTime(ms, formats)}`;
   if (day === yesterday.toDateString()) return `yesterday at ${formatTime(ms, formats)}`;
   return formatDate(ms, formats);
+}
+
+/** A time in a recording, such as "3:05" or "1:02:03". */
+export function formatSeconds(seconds: number): string {
+  const all = Math.floor(seconds);
+  const [hours, minutes, rest] = [Math.floor(all / 3600), String(Math.floor(all / 60) % 60), String(all % 60).padStart(2, "0")];
+  return hours > 0 ? `${hours}:${minutes.padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
 export function capitalise(text: string): string {

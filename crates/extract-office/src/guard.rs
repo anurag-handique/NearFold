@@ -84,6 +84,8 @@ pub struct Source<'a, R> {
     inner: R,
     guard: &'a Guard<'a>,
     size: u64,
+    /// How much is read at once.
+    step: usize,
     buffer: Vec<u8>,
     /// Where `buffer` starts in the file.
     start: u64,
@@ -99,10 +101,15 @@ impl<'a, R: Read + Seek> Source<'a, R> {
             inner,
             guard,
             size,
+            step: BUFFER,
             buffer: Vec::new(),
             start: 0,
             position: 0,
         })
+    }
+
+    pub fn with_step(self, step: usize) -> Self {
+        Self { step, ..self }
     }
 
     pub fn size(&self) -> u64 {
@@ -113,7 +120,7 @@ impl<'a, R: Read + Seek> Source<'a, R> {
         self.guard
             .check()
             .map_err(|_| self.guard.explain_io(Reason::Internal))?;
-        self.buffer.resize(BUFFER, 0);
+        self.buffer.resize(self.step, 0);
         self.start = self.position;
         let result = self
             .inner

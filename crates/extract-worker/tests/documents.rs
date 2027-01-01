@@ -113,7 +113,9 @@ fn tables_come_with_their_place_and_cells() {
     assert_eq!(rows.0[1], ["quince", "12"]);
 
     let (result, _) = run(&mut extractor, &csv, &Task::Tables(Kind::Pdf));
-    assert_eq!(result, Err(Failure::Internal));
+    assert_eq!(result, Err(Failure::Damaged));
+    let (result, _) = run(&mut extractor, &csv, &Task::Tables(Kind::PowerPoint));
+    assert_eq!(result, Err(Failure::Unsupported));
 }
 
 fn zip_of(items: &[(&str, &[u8])]) -> File {
@@ -391,4 +393,70 @@ fn the_worker_leaves_no_core_dump_and_ends_with_its_extractor() {
     assert_eq!(words[4..6], ["1", "1"]);
     drop(extractor);
     assert!(!std::path::Path::new(&format!("/proc/{process}")).exists());
+}
+
+/// PDFs in a ZIP go from memory to their reader. One that crashes it costs only its page, and many are read fast.
+#[test]
+fn pdfs_in_a_zip_are_read_within_the_limits() {
+    use std::io::{Seek, Write};
+    let good = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../extract-pdf/tests/fixtures/tables.pdf"),
+    )
+    .unwrap();
+    let packed = |files: &[(String, &[u8])]| {
+        let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
+        for (name, bytes) in files {
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(name.as_str(), options).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        let mut file = zip.finish().unwrap();
+        file.rewind().unwrap();
+        file
+    };
+    let run = |limits: Limits, file: &File| {
+        let mut items = Vec::new();
+        let mut extractor = extractor(limits);
+        let cancel = AtomicBool::new(false);
+        let result = extractor.run(file, &Task::ZipDocuments, &cancel, |item| items.push(item));
+        (result, items)
+    };
+    let small = Limits {
+        pdf: PdfLimits {
+            memory_bytes: 64 << 20,
+            ..PdfLimits::default()
+        },
+        ..Limits::default()
+    };
+    let bomb = bomb("Page one", 128 << 20);
+    let file = packed(&[
+        ("bomb.pdf".into(), &bomb),
+        ("cut.pdf".into(), &good[..good.len() / 3]),
+        ("after.txt".into(), b"still read"),
+    ]);
+    let (result, items) = run(small, &file);
+    assert!(result.unwrap().incomplete >= 1);
+    assert!(text(&items).contains("Page one") && text(&items).contains("still read"));
+
+    let many: Vec<_> = (0..100)
+        .map(|at| (format!("{at}.pdf"), &good[..]))
+        .collect();
+    let file = packed(&many);
+    let started = std::time::Instant::now();
+    let (result, items) = run(Limits::default(), &file);
+    println!("100 PDFs of 5 pages in {:?}", started.elapsed());
+    let summary = result.unwrap();
+    assert_eq!((summary.truncated, summary.incomplete), (false, 0));
+    let inside = items.iter().filter(|item| matches!(item, Item::Inside(_)));
+    assert_eq!(inside.count(), 100);
+
+    let short = Limits {
+        zip_time: std::time::Duration::from_secs(1),
+        ..Limits::default()
+    };
+    let started = std::time::Instant::now();
+    let (result, _) = run(short, &file);
+    assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    assert!(result.unwrap().truncated);
 }

@@ -49,7 +49,7 @@ a choice for whoever connects the crate, because it has a price: if the disk fai
 the program can crash instead of getting an error, and the system counts the mapped file as the program's
 memory (530 MB for 500,000 vectors on Linux), though it can take that back.
 
-Repeat it with `examples/measure.rs`.
+Repeat it with `examples/measure_vectors.rs`.
 
 ## Which model makes the vectors: a recommendation
 

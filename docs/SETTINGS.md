@@ -121,7 +121,7 @@ could not be read and are more than at the last scan of that folder, a job that 
 | Delete the index | Button with confirmation | | 1b | action |
 | Move the index to another drive | Button | | 6 | action |
 | Export settings, import settings | Buttons | | 2 | action |
-| Check for updates | On, off | Off | 7 | `privacy.updateCheck` |
+| Look for a newer version at each start | On, off. In About, beside the button Check now | Off, D-28 | 7 | `privacy.updateCheck` |
 
 Downloading an AI model is not a setting: each download is asked for, with its size, licence and site (D-19).
 
@@ -142,6 +142,18 @@ The Privacy screen shows the facts. This section holds the controls, and each li
 Every shortcut is listed. Enter and Esc cannot be changed. New keys need Ctrl, and keys that another action
 or text editing uses are refused with the reason. The value names only what was changed, such as
 `search:ctrl+j`. Shortcuts work only while Nearfold is in front.
+
+## Voice (stage 5)
+
+| Setting | Choices | Default | Key |
+|---|---|---|---|
+| Talk to Nearfold | On, off; needs a speech model | Off | `voice.on` |
+| Language you speak | English, Hindi; one at a time | English | `voice.language` |
+| Read answers aloud | On, off; uses a voice of this PC | Off | `voice.read` |
+
+The microphone and speaker are the ones the system uses by default. Talking starts with the Talk button or Ctrl+Space,
+only while Nearfold is in front, and that shortcut cannot be changed. Downloading a speech model is not a setting: each
+download is asked for, like other models.
 
 ## Assistant (stage 3)
 
@@ -173,6 +185,6 @@ Not built yet:
 
 ## About
 
-Version, licences of every included part, and where data is stored. This section arrives with the licence
-list (REL-04). Until then the button to reset all settings is in Privacy and data. Resetting keeps the
+The version, the licences of every included part, and the check for a newer version (D-28). The button to reset all
+settings is in Privacy and data. Resetting keeps the
 folders, the skip rules and the index.

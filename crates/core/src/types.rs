@@ -315,6 +315,8 @@ pub struct FileDetails {
     pub archive: bool,
     /// Tables can be looked for in it.
     pub tables: bool,
+    /// There may be speech in it that can be written down.
+    pub recording: bool,
     /// Its tags and collections. `files` is not counted here.
     pub groups: Vec<FileGroup>,
     pub bookmarked: bool,
@@ -491,10 +493,12 @@ pub enum PlaceKind {
     Note,
     /// Lines of a text file. The label is the heading above them, if there are headings.
     Lines,
+    /// What is said in a recording. The number is the second at which it starts, counted from 0.
+    Time,
 }
 
 impl PlaceKind {
-    const ALL: [(Self, &str); 8] = [
+    const ALL: [(Self, &str); 9] = [
         (Self::Page, "page"),
         (Self::Slide, "slide"),
         (Self::SlideNotes, "slide_notes"),
@@ -503,6 +507,7 @@ impl PlaceKind {
         (Self::Section, "section"),
         (Self::Note, "note"),
         (Self::Lines, "lines"),
+        (Self::Time, "time"),
     ];
 
     pub(crate) fn as_str(self) -> &'static str {
@@ -525,7 +530,7 @@ impl PlaceKind {
 #[serde(rename_all = "camelCase")]
 pub struct Place {
     pub kind: PlaceKind,
-    /// Counted from 1.
+    /// Counted from 1, but seconds from 0.
     pub number: Option<i64>,
     /// Taken from the document. Only ever shown as plain text.
     pub label: Option<String>,
@@ -642,6 +647,38 @@ pub struct StorageSummary {
     pub by_folder: Vec<FolderUse>,
     pub by_drive: Vec<DriveUse>,
     pub by_root: Vec<RootUse>,
+}
+
+/// By the day of their last change.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDates {
+    /// The past 30 days, oldest first. The last one is today.
+    pub days: Vec<DayFiles>,
+    pub ages: FileAges,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DayFiles {
+    /// Midnight, where the person is.
+    pub start_ms: i64,
+    pub files: i64,
+}
+
+/// Each file is in one of these, so they add up to all files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileAges {
+    /// The same 30 days.
+    pub past_days: i64,
+    /// Before those days, and within a year.
+    pub past_year: i64,
+    pub one_to_two_years: i64,
+    pub two_to_five_years: i64,
+    pub older: i64,
+    /// Without a date, or with one that is still to come.
+    pub not_known: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -948,6 +985,7 @@ pub struct ExportChoices {
 pub enum ReportFormat {
     Word,
     Markdown,
+    Pdf,
 }
 
 impl ReportFormat {

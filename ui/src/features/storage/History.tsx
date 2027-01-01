@@ -4,7 +4,7 @@ import { useApp, useFormats } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { StorageHistory } from "../../bridge/types";
 import { Button, Line, Message, Panel } from "../../shared/controls";
-import { formatCount, formatDate, formatMonth, formatSize, type Formats } from "../../shared/format";
+import { formatCount, formatDate, formatMonth, signed, signedSize, type Formats } from "../../shared/format";
 import { Confirm } from "../dialogs/Confirm";
 import { useAnswer } from "../use-answer";
 import { Bars } from "./Bars";
@@ -84,9 +84,6 @@ function Months({ history: { months }, formats }: PartProps) {
     </Panel>
   );
 }
-
-const signed = (value: number, text: string) => (value === 0 ? text : `${value > 0 ? "+" : "−"}${text}`);
-const signedSize = (bytes: number) => signed(bytes, formatSize(Math.abs(bytes)));
 
 function Folders({ history: { folders }, formats }: PartProps) {
   return (

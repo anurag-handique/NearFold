@@ -132,6 +132,16 @@ export const SETTINGS = {
       ["ask", "Ask first"],
     ],
   },
+  "voice.on": { title: "Use voice", fallback: "off", choices: ON_OFF },
+  "voice.language": {
+    title: "I speak",
+    fallback: "en",
+    choices: [
+      ["en", "English"],
+      ["hi", "Hindi"],
+    ],
+  },
+  "voice.read": { title: "Read answers aloud", fallback: "off", choices: ON_OFF },
   "scan.ocr": {
     title: "Read scanned pages",
     fallback: "off",
@@ -185,6 +195,7 @@ export const SETTINGS = {
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
   "privacy.rememberOpened": { title: "Remember files I open", fallback: "on", choices: ON_OFF },
+  "privacy.updateCheck": { title: "Look for a newer version at each start", fallback: "off", choices: ON_OFF },
   "privacy.rememberMoved": { title: "Remember where files were", fallback: "on", choices: ON_OFF },
   "shortcuts.keys": { title: "Shortcuts", fallback: "none", choices: [["none", "The usual keys"]] },
   // Remembered by the app and not shown as settings.

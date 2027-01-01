@@ -88,6 +88,18 @@ fn main() -> Result<()> {
         times[REPEATS / 2],
         times[REPEATS - 1]
     );
+    let mut times = Vec::new();
+    for _ in 0..REPEATS {
+        let started = Instant::now();
+        engine.with(|index| index.file_dates())?;
+        times.push(started.elapsed().as_secs_f64() * 1000.0);
+    }
+    times.sort_unstable_by(f64::total_cmp);
+    println!(
+        "files by date: median {:.1} ms, slowest {:.1} ms",
+        times[REPEATS / 2],
+        times[REPEATS - 1]
+    );
     for name in ["finding copies", "finding copies again"] {
         let started = Instant::now();
         let job = engine.with(|index| index.find_duplicates())?;

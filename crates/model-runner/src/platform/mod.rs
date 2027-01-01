@@ -8,6 +8,7 @@
 //! For the host:
 //! - `prepare_host`: call it first, before this process opens anything itself.
 //! - `confine`: locks this process down, checks that it worked, and returns how to start llama-server.
+//! - `confine_reading`: the same for a host that loads a library itself instead of starting llama-server.
 //! - `nothing`: an empty input or output for llama-server.
 //! - [`Address`]: where llama-server listens.
 

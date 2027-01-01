@@ -209,6 +209,7 @@ dd {
   flex: 1;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   max-width: 38.75rem;
   height: 2rem;
   padding: 0 0.625rem;
@@ -687,19 +688,19 @@ mark {
   overflow-wrap: anywhere;
 }
 
-.list-archive th:nth-child(1) {
+.list-archive:not(.list-only) th:first-child {
   width: 2.25rem;
 }
 
-.list-archive th:nth-child(3) {
+.list-archive th:nth-last-child(3) {
   width: 8.5rem;
 }
 
-.list-archive th:nth-child(4) {
+.list-archive th:nth-last-child(2) {
   width: 6rem;
 }
 
-.list-archive th:nth-child(5) {
+.list-archive th:nth-last-child(1) {
   width: 11rem;
 }
 
@@ -1386,6 +1387,7 @@ td .note {
 .settings-body,
 .group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-2);
 }
@@ -1717,4 +1719,16 @@ td .note {
   border-left: 2px solid var(--control-border);
   user-select: text;
   overflow-wrap: anywhere;
+}
+
+.licences {
+  width: 100%;
+  height: 24rem;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--size-caption) / 1.45 ui-monospace, Consolas, monospace;
+  resize: none;
 }

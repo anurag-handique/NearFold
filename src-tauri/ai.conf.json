@@ -5,8 +5,9 @@
       "../target/readers/nearfold-extract-worker",
       "../target/readers/nearfold-extract-pdf",
       "../target/readers/nearfold-tesseract",
-      "../target/readers/nearfold-model-host"
+      "../target/readers/nearfold-model-host",
+      "../target/readers/nearfold-speech-host"
     ],
-    "resources": { "../target/readers/llama/": "llama/" }
+    "resources": { "../target/readers/llama/": "llama/", "../target/readers/speech/": "speech/" }
   }
 }

@@ -1,6 +1,7 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AiOutcome,
+  AiModel,
   AiStatus,
   AiTask,
   AiWork,
@@ -53,7 +54,7 @@ import type {
 } from "../src/bridge/types";
 import { highlight } from "../src/shared/highlight";
 import { SETTINGS } from "../src/shared/settings";
-import { SampleVault } from "./sample-vault";
+import { SampleVoice } from "./sample-voice";
 
 /**
  * A stand-in for the Rust core, with made-up files. For tests and the development page only: the app
@@ -120,7 +121,7 @@ function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
   return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
 }
 
-export class SampleCore extends SampleVault implements Core {
+export class SampleCore extends SampleVoice implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
   changesPage = 50;
@@ -185,7 +186,9 @@ export class SampleCore extends SampleVault implements Core {
   #passages = (id: number) =>
     (this.documents?.get(id) ?? []).map((text, index) => ({
       id: id * 1000 + index,
-      place: { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
+      place: this.files.find((file) => file.id === id)?.recording
+        ? { kind: "time" as const, number: index * 195, label: null, confidence: null, inside: null }
+        : { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
       text,
     }));
   searchContents = async (query: SearchQuery) => {
@@ -257,19 +260,21 @@ export class SampleCore extends SampleVault implements Core {
         model("Qwen3.5 4B", "answers", 2_740_937_888, "Alibaba, packed by Unsloth", "Qwen3.5-4B-Q4_K_M.gguf"),
         model("nomic-embed-text-v2-moe", "search", 512_225_120, "Nomic AI", "nomic-embed-text-v2-moe.Q8_0.gguf"),
       ],
-      adding: null,
-      problem: null,
+      adding: [],
+      problems: [],
     };
   }
+  /** What one question for the status adds to each of them, as a part of the whole. */
+  addedShare = 0.5;
   /** The file that the next picker returns, by the name of its model. */
   pickedModel: string | null = "nomic-embed-text-v2-moe";
   getAiStatus = async () => {
-    const adding = this.ai?.adding;
-    if (this.ai && adding) {
-      adding.done += adding.total / 2;
-      if (adding.done > adding.total) {
-        for (const model of this.ai.models) if (model.name === adding.name) model.here = true;
-        this.ai.adding = null;
+    for (const adding of this.ai?.adding ?? []) {
+      adding.done += adding.total * this.addedShare;
+      if (this.ai && adding.done > adding.total) {
+        for (const model of this.ai.models) if (model.id === adding.id) model.here = true;
+        this.ai.adding = this.ai.adding.filter((each) => each !== adding);
+        // oxlint-disable-next-line no-await-in-loop -- there is only one search model
         if (this.settings["search.meaning"] === "on") await this.prepareMeaning();
       }
     }
@@ -283,22 +288,24 @@ export class SampleCore extends SampleVault implements Core {
   };
   addModel = async () => {
     const model = this.ai?.models.find((each) => each.name === this.pickedModel);
-    if (this.ai && model) this.ai.adding = { name: model.name, stage: "copying", done: 0, total: model.size };
+    if (model) this.#adding(model, "copying", 0);
   };
   downloadModel = async (modelId: string) => {
     const model = this.ai?.models.find((each) => each.id === modelId);
-    if (this.ai && model)
-      this.ai.adding = { name: model.name, stage: "downloading", done: model.partial, total: model.size };
+    if (model) this.#adding(model, "downloading", model.partial);
   };
+  #adding({ id, name, file, size }: AiModel, stage: "copying" | "downloading", done: number) {
+    this.ai?.adding.push({ id, name, file, stage, done, total: size });
+  }
   discardDownload = async (modelId: string) => {
     for (const model of this.ai?.models ?? []) if (model.id === modelId) model.partial = 0;
   };
-  cancelAddingModel = async () => {
-    const adding = this.ai?.adding;
+  cancelAddingModel = async (modelId: string) => {
+    if (!this.ai) return;
+    const adding = this.ai.adding.find(({ id }) => id === modelId);
     // A stopped download keeps what arrived.
-    for (const model of this.ai?.models ?? [])
-      if (adding?.stage === "downloading" && model.name === adding.name) model.partial = adding.done;
-    if (this.ai) this.ai.adding = null;
+    for (const model of this.ai.models) if (adding?.stage === "downloading" && model.id === modelId) model.partial = adding.done;
+    this.ai.adding = this.ai.adding.filter((each) => each !== adding);
   };
   removeModel = async (modelId: string) => {
     for (const model of this.ai?.models ?? []) if (model.id === modelId) model.here = false;
@@ -493,8 +500,9 @@ export class SampleCore extends SampleVault implements Core {
         openable: extension !== "exe",
         copies: 0,
         text: null,
-        archive: extension === "zip",
+        archive: extension === "zip" || extension === "rar",
         tables: extension === "xlsx" || extension === "docx",
+        recording: extension === "m4a" || extension === "mp4",
         groups: [],
         bookmarked: false,
         note: null,
@@ -869,6 +877,26 @@ export class SampleCore extends SampleVault implements Core {
     return { ...job };
   }
   getUnexpectedType = async (fileId: number) => this.unexpected.get(this.#file(fileId).name) ?? null;
+  getFileDates = async () => {
+    const midnight = (years: number, days: number) => {
+      const now = new Date(this.#now);
+      return new Date(now.getFullYear() - years, now.getMonth(), now.getDate() + days).getTime();
+    };
+    const between = (from: number, to: number) =>
+      this.files.filter(({ modifiedMs }) => modifiedMs !== null && modifiedMs >= from && modifiedMs < to).length;
+    const first = midnight(0, -29);
+    const ages = {
+      pastDays: between(first, midnight(0, 1)),
+      pastYear: between(midnight(1, 0), first),
+      oneToTwoYears: between(midnight(2, 0), midnight(1, 0)),
+      twoToFiveYears: between(midnight(5, 0), midnight(2, 0)),
+      older: between(-Infinity, midnight(5, 0)),
+    };
+    return {
+      days: Array.from({ length: 30 }, (_, at) => ({ startMs: midnight(0, at - 29), files: between(midnight(0, at - 29), midnight(0, at - 28)) })),
+      ages: { ...ages, notKnown: this.files.length - Object.values(ages).reduce((all, count) => all + count, 0) },
+    };
+  };
   getStorageSummary = async () => {
     const by = (key: (file: FileDetails) => string) =>
       [...new Set(this.files.map(key))]
@@ -1110,7 +1138,7 @@ export class SampleCore extends SampleVault implements Core {
   };
   exportReport = async (groupId: number, files: boolean, notes: boolean, format: ReportFormat) => {
     this.exports.push({ report: this.groups.find(({ id }) => id === groupId)?.name, files, notes, format });
-    return true;
+    return format === "pdf" ? 2 : 0;
   };
   automatic: AutomaticStatus = { folders: [], paused: false, pausedUntilMs: null, scheduled: false, running: false, nextMs: null, held: null };
   getAutomaticStatus = async () => ({

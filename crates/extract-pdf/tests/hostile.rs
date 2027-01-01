@@ -303,6 +303,7 @@ mod tesseract {
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         Options {
             picture: false,
+            tables: false,
             ocr: Some(Ocr {
                 program,
                 data: folder.to_owned(),
@@ -405,6 +406,7 @@ mod tesseract {
 fn a_file_that_is_no_picture_is_refused_and_a_broken_one_harms_nothing() {
     let options = Options {
         picture: true,
+        tables: false,
         ..Options::default()
     };
     // The other formats are not promised, so a wrong name does not bring them in.

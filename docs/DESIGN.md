@@ -55,6 +55,10 @@ changes. High-contrast mode in Windows still needs testing on a real PC.
 - A narrow navigation rail with icons and names, then the content, then a thin status bar. The rail lists
   only screens that work and can shrink to icons only.
 - The search box sits at the top left of the content, above the results, on every screen.
+- While a model is downloaded or copied, the right end of the status bar shows its file name, a bar and the percentage,
+  on every screen. Pressing it lists all downloads, each with Pause or Cancel.
+- The hand pointer is on everything that can be clicked, set once in `controls.css`.
+- In a line of a panel, the text keeps room for a few words. A control that does not fit beside it goes below it.
 - The smallest window is 960 by 600. Below 1,100 wide, the details pane becomes a panel that opens over
   the table.
 - Long folder paths are shortened in the middle, never at the end, and shown in full in the details pane.
@@ -76,8 +80,18 @@ Where documents cannot be read, the welcome line says "by its name" only.
 One task: choose folders and start. States plainly what the app does and does not do.
 ![First run](design/screens/01-first-run-light.png)
 
-### Overview (stage 1b, space panel in 1c)
-Answers three questions: is it working, what is covered, what uses space.
+### Overview (stage 1b, graphs added on 1 January 2027)
+Answers four questions: is it working, what is covered, what uses space, what changed. Every figure and graph leads to the
+screen that explains it.
+
+- One line under the title says whether all folders are up to date. While a job runs, its panel with Pause and Cancel takes
+  the place of that line and of Scan now.
+- Graphs have one colour, the accent, and never a second axis. Only the last or highest value is written in the graph. The
+  others show with the pointer or the arrow keys, and a hidden table gives a screen reader all of them.
+- Nothing is estimated. A graph without enough measurements is a short line of text that says when it starts.
+- Each part loads by itself. One that fails says so and can be tried again; the rest stay.
+- In a narrow window or with large text the rows fold: four figures become two by two, and graphs go below each other.
+
 ![Overview](design/screens/02-overview-light.png)
 
 ### Files (stage 1b, copies in 1c)

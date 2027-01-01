@@ -44,6 +44,10 @@ impl DocumentReader for Simple {
         true
     }
 
+    fn is_recording(&self, name: &str) -> bool {
+        name.starts_with("song")
+    }
+
     fn limit_memory(&self, bytes: Option<u64>) {
         self.memory.store(bytes.unwrap_or(0), Ordering::Relaxed);
     }
@@ -1002,4 +1006,92 @@ fn documents_that_needed_more_memory_are_read_again_when_they_may_use_more() {
     limit("auto").unwrap();
     assert!(update(&setup).is_none());
     assert_eq!(count(), 6);
+}
+
+#[test]
+fn a_transcript_is_found_with_its_time_and_stays_with_its_version_of_the_file() {
+    let (setup, _) = setup();
+    setup.write("song.txt", "Title: Harbour");
+    setup.write("letter.txt", "no recording");
+    update(&setup);
+    let id = |name: &str| setup.find(name)[0].id;
+    let song = id("song.txt");
+    assert!(setup.engine.open_recording(id("letter.txt")).is_err());
+    let said = |second: u64, text: &str| nearfold_core::Spoken {
+        start_ms: second * 1000,
+        end_ms: second * 1000 + 900,
+        text: text.into(),
+    };
+    let write = |spoken: &[nearfold_core::Spoken], complete| {
+        let recording = setup.engine.open_recording(song)?;
+        setup
+            .engine
+            .store_transcript(song, &recording, spoken, complete)
+    };
+    let first = [
+        said(0, "Thanks for joining"),
+        said(195, "the deadline is in March"),
+    ];
+    assert_eq!(write(&first, true).unwrap(), 2);
+    let found = hits(&setup, "deadline");
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        (found[0].place.kind, found[0].place.number),
+        (PlaceKind::Time, Some(195))
+    );
+    // The title is still there.
+    assert_eq!(hits(&setup, "Harbour").len(), 1);
+
+    // Another transcript takes the place of the first.
+    let second = [said(7, "the closing date is in March")];
+    assert_eq!(write(&second, false).unwrap(), 1);
+    assert!(hits(&setup, "deadline").is_empty());
+    let details = setup.engine.with(|index| index.get_file(song)).unwrap();
+    assert!(details.recording && details.text.unwrap().partial);
+
+    // A better reader reads the title again and leaves the transcript alone.
+    let better = Arc::new(Simple {
+        songs: 2,
+        ..Simple::default()
+    });
+    let setup = reopen(setup, Some(Arc::clone(&better)));
+    update(&setup);
+    assert!(better.documents.load(Ordering::Relaxed) > 0);
+    assert_eq!(places(&setup, "closing"), [("song.txt".into(), Some(7))]);
+    assert_eq!(hits(&setup, "Harbour").len(), 1);
+
+    // Another version of the file is another recording.
+    let old = setup.engine.open_recording(song).unwrap();
+    setup.write("song.txt", "Title: Harbour, and now longer");
+    let late = setup.engine.store_transcript(song, &old, &second, true);
+    assert_eq!(late.unwrap_err().code, ErrorCode::Unavailable);
+    update(&setup);
+    assert!(hits(&setup, "closing").is_empty());
+    assert_eq!(hits(&setup, "longer").len(), 1);
+}
+
+#[test]
+fn a_very_long_transcript_does_not_slow_search() {
+    let (setup, _) = setup();
+    setup.write("song.txt", "Title: Harbour");
+    update(&setup);
+    let song = setup.find("song.txt")[0].id;
+    // Ten hours, a sentence every four seconds.
+    let spoken: Vec<_> = (0..9_000)
+        .map(|at| nearfold_core::Spoken {
+            start_ms: at * 4_000,
+            end_ms: at * 4_000 + 3_900,
+            text: format!("sentence {at} about the harbour and the ships in it"),
+        })
+        .collect();
+    let recording = setup.engine.open_recording(song).unwrap();
+    let begin = std::time::Instant::now();
+    let kept = setup
+        .engine
+        .store_transcript(song, &recording, &spoken, true);
+    println!("{} passages kept in {:?}", kept.unwrap(), begin.elapsed());
+    let begin = std::time::Instant::now();
+    assert_eq!(hits(&setup, "\"sentence 8888\"").len(), 1);
+    println!("found in {:?}", begin.elapsed());
+    assert!(begin.elapsed() < Duration::from_secs(1));
 }

@@ -25,17 +25,20 @@ pub enum Kind {
     Media,
     /// Lists what is inside. Nothing is unpacked.
     Zip,
+    /// The same. These are never unpacked at all.
+    Rar,
 }
 
 /// What to do with the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Task {
-    /// Its text, or for a ZIP the list of what is inside.
+    /// Its text, or for a ZIP or RAR the list of what is inside.
     Read(Kind),
-    /// The tables of a Word, Excel or CSV file.
+    /// The tables of a Word, Excel, CSV or PDF file.
     Tables(Kind),
-    /// The text of the documents inside a ZIP. Archives inside it stay closed, and PDFs are left out.
+    /// The text of the documents inside a ZIP. Archives inside it stay closed, and scanned pages of
+    /// PDFs in it are not read.
     ZipDocuments,
     /// The bytes of chosen items of a ZIP, given by their position in its list, from 0.
     ZipItems { numbers: Vec<usize>, bytes: u64 },
@@ -174,6 +177,16 @@ pub struct Table {
     /// Formulas without a saved result.
     pub uncalculated: u64,
     pub truncated: bool,
+    pub doubt: Option<TableDoubt>,
+}
+
+/// Why a table from a PDF may be wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableDoubt {
+    Gaps,
+    Uneven,
+    Letters,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +206,10 @@ pub enum TablePlace {
         number: u64,
         paragraph: u64,
         after: Option<Name>,
+    },
+    Page {
+        page: u32,
+        number: u32,
     },
 }
 
@@ -333,15 +350,16 @@ pub enum PageProblem {
     TextLimit,
 }
 
-/// One item of a ZIP file, as the file describes it.
+/// One item of a ZIP or RAR file, as the file describes it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZipEntry {
     /// The full name with `/` between folders. Never use it as a path.
     pub name: Name,
     pub size: u64,
     pub packed: u64,
-    /// Local time where the file was packed; ZIP does not say which time zone that was.
+    /// Local time where the file was packed, of a zone nobody knows, unless `utc`.
     pub modified: Option<Modified>,
+    pub utc: bool,
     pub folder: bool,
     pub encrypted: bool,
     /// Another archive. It is never opened.

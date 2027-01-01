@@ -1,5 +1,5 @@
 import { FolderOpen, MessageCircleQuestionMark, TriangleAlert } from "lucide-react";
-import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { FileRow, Question } from "../../bridge/types";
 import { Button, Message, Panel, Progress, Segments, Select } from "../../shared/controls";
@@ -26,8 +26,11 @@ const REASONS: Record<string, string> = {
 const HELD_BACK = "The model wrote something that these documents do not clearly support, so it is not shown.";
 
 /** Questions about the person's documents. An answer is only ever shown together with its sources. */
-export function Ask() {
-  const { store, openSettings } = useApp();
+/** Something said aloud. The number tells two of the same words apart. */
+export type Spoken = { request: string; number: number };
+
+export function Ask({ spoken }: { spoken: Spoken | null }) {
+  const { openSettings } = useApp();
   const { ai, roots } = useAppState();
   const asking = useSetting("assistant.on");
   const ready = ai?.models.some((model) => model.purpose === "answers" && model.here);
@@ -62,7 +65,7 @@ export function Ask() {
   if (roots.length === 0) {
     return <Message alone icon={FolderOpen} title="No folders added" text="Answers come from the documents in your folders. Add a folder in Files first." />;
   }
-  return <Modes key={store.getState().phase} />;
+  return <Modes key={spoken?.number ?? 0} request={spoken?.request ?? null} />;
 }
 
 const MODES = [
@@ -71,8 +74,8 @@ const MODES = [
   ["summary", "Summarise a folder"],
 ] as const;
 
-function Modes() {
-  const [mode, setMode] = useState("ask");
+function Modes({ request }: { request: string | null }) {
+  const [mode, setMode] = useState(request === null ? "ask" : "request");
   const [first, setFirst] = useState("");
   const head = (
     <div className="spread storage-head">
@@ -81,10 +84,11 @@ function Modes() {
     </div>
   );
   if (mode === "summary") return <FolderSummary head={head} />;
-  if (mode === "ask") return <Questions head={head} first={first} />;
+  if (mode === "ask") return <Questions head={head} first={first} spoken={request !== null && first !== ""} />;
   return (
     <Requests
       head={head}
+      spoken={request}
       onAsk={(question) => {
         setFirst(question);
         setMode("ask");
@@ -93,8 +97,9 @@ function Modes() {
   );
 }
 
-/** `first` is what the person wrote elsewhere on this screen. They still press the button. */
-function Questions({ head, first }: { head: ReactNode; first: string }) {
+/** `first` is what the person wrote elsewhere on this screen. They still press the button, unless they said it. */
+function Questions({ head, first, spoken }: { head: ReactNode; first: string; spoken: boolean }) {
+  const reads = useSetting("voice.read").value === "on" && spoken;
   const { store } = useApp();
   const { roots } = useAppState();
   const [root, setRoot] = useState("all");
@@ -139,6 +144,17 @@ function Questions({ head, first }: { head: ReactNode; first: string }) {
       setProblem(store.explain(error).message);
     }
   };
+  const latest = useRef(ask);
+  useEffect(() => {
+    latest.current = ask;
+  });
+  useEffect(() => {
+    if (spoken) void latest.current();
+  }, [spoken]);
+  const aloud = reads && asked && asked.question === first && !working ? spokenAnswer(asked) : null;
+  useEffect(() => {
+    if (aloud) void store.core.readAloud(aloud).catch(() => undefined);
+  }, [store, aloud]);
   const drop = () => {
     setAsked(null);
     void store.attempt(() => store.core.dropQuestion());
@@ -197,6 +213,12 @@ function Questions({ head, first }: { head: ReactNode; first: string }) {
       )}
     </div>
   );
+}
+
+/** What is read aloud. The sources stay on the screen. */
+function spokenAnswer({ state, statements }: Question): string {
+  if (state === "answered") return statements.map(({ text }) => text).join(" ");
+  return "There is no clear answer in your documents.";
 }
 
 function Result({ asked, onDrop }: { asked: Question; onDrop(): void }) {

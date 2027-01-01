@@ -15,6 +15,7 @@ mod legacy;
 mod out;
 mod package;
 mod powerpoint;
+mod rar;
 mod text;
 mod types;
 mod word;
@@ -86,9 +87,27 @@ pub fn list_zip(
     limits: &Limits,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<ZipListing, Reason> {
+    listed(limits, cancelled, |guard| {
+        archive::list(input, limits, guard)
+    })
+}
+
+/// The same for a RAR file.
+pub fn list_rar(
+    input: impl Read + Seek,
+    limits: &Limits,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<ZipListing, Reason> {
+    listed(limits, cancelled, |guard| rar::list(input, limits, guard))
+}
+
+fn listed(
+    limits: &Limits,
+    cancelled: &dyn Fn() -> bool,
+    list: impl FnOnce(&Guard<'_>) -> guard::Result<ZipListing>,
+) -> Result<ZipListing, Reason> {
     contain(|| {
-        let guard = Guard::new(limits, cancelled);
-        archive::list(input, limits, &guard).map_err(|stop| match stop {
+        list(&Guard::new(limits, cancelled)).map_err(|stop| match stop {
             Stop::Because(reason) => reason,
             Stop::Full => Reason::TooLarge,
         })

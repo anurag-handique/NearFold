@@ -2,7 +2,9 @@
 
 Features: ARC-02, ARC-03.
 
-- [ ] Search finds words in documents inside a real ZIP file. PDFs inside a ZIP are not covered.
+- [ ] Search finds words in documents inside a real ZIP file. PDFs too, since 1 January 2027: a word that
+  is only in a PDF inside a ZIP, and the page it is on. ZIP files are read again once after this update.
+- [ ] A scanned PDF inside a ZIP is not read, and nothing goes wrong. The same for a PDF with a password.
 - [ ] A skip rule also holds inside ZIP files after the next scan.
 - [ ] Extracting shows a plan first, then fills a new folder. No existing file is replaced or changed.
 - [ ] A ZIP with a password, a damaged one, a very large one, and one with names Windows does not allow.

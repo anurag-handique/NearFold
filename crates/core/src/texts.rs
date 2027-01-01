@@ -18,6 +18,7 @@ use crate::search::{self, Binds};
 use crate::settings;
 use crate::similar;
 use crate::tables::TablePart;
+use crate::transcript;
 use crate::types::{
     ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
     SearchQuery, TextPage, TextPart, TextSummary,
@@ -78,10 +79,15 @@ pub trait DocumentReader: Send + Sync {
     fn lists(&self, _name: &str) -> bool {
         false
     }
+    /// Whether they can be unpacked as well.
+    fn unpacks(&self, name: &str) -> bool {
+        self.lists(name)
+    }
     /// Hands over what an archive says is inside it and unpacks nothing. Answers as `read` does. Can be
     /// asked while a document is read.
     fn list(
         &self,
+        _name: &str,
         _file: &File,
         _cancel: &AtomicBool,
         _sink: &mut dyn FnMut(ArchiveItem),
@@ -99,6 +105,10 @@ pub trait DocumentReader: Send + Sync {
         _sink: &mut dyn FnMut(Unpacked),
     ) -> std::result::Result<(), &'static str> {
         Err(NOT_AVAILABLE)
+    }
+    /// Whether files with this name are music, recordings or videos.
+    fn is_recording(&self, _name: &str) -> bool {
+        false
     }
     /// Whether tables can be found in files with this name.
     fn has_tables(&self, _name: &str) -> bool {
@@ -124,7 +134,7 @@ pub const CANCELLED: &str = "cancelled";
 /// The program that read the document stopped, perhaps because it needed more memory than allowed.
 const CRASHED: &str = "crashed";
 /// Older than every version of a reader.
-const READ_AGAIN: i64 = -1;
+pub(crate) const READ_AGAIN: i64 = -1;
 /// Reasons that may be over at the next try, so they are not remembered.
 const PASSING: &[&str] = &[
     "changed",
@@ -400,6 +410,7 @@ fn store(
     let old = depends.languages && chosen.languages != settings::scan_languages(&transaction)?
         || depends.memory && chosen.memory != settings::memory_limit(&transaction)?;
     let version = if old { READ_AGAIN } else { version };
+    let transcript = transcript::take(&transaction, file, place)?;
     transaction.execute("DELETE FROM documents WHERE file_id = ?1", [file])?;
     let added = transaction.execute(
         "INSERT INTO documents (file_id, problem, partial, reader)
@@ -431,6 +442,7 @@ fn store(
             ))?;
         }
         similar::store(&transaction, file, &print)?;
+        transcript::put_back(&transaction, file, transcript)?;
     }
     transaction.commit()?;
     Ok(true)

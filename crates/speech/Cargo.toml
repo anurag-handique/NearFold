@@ -1,0 +1,29 @@
+[package]
+name = "nearfold-speech"
+description = "Turns speech into text with sherpa-onnx in a separate, locked-down process. No interface dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libloading = "0.9"
+# Reads the sound of recordings and videos, in the locked-down process only. No Opus in it.
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "adpcm", "aiff", "alac", "caf", "flac", "isomp4", "mkv", "mpa", "ogg", "pcm", "vorbis", "wav"] }
+# Voice messages of phones, and WebM. Opus in Rust, with the same output as the original in C.
+ropus = "0.14.0"
+nearfold-model-runner = { path = "../model-runner" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "nearfold-speech-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true

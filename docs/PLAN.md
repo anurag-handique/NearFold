@@ -1,13 +1,14 @@
 # Nearfold: technical plan
 
-Status, 31 December 2026:
+Status, 1 January 2027:
 
 - **Stages 0, 1a, 1b and 1c** are built and tested on Windows. Open: the present
   installers on a real PC, each screen's states with real conditions, and a rule on GitHub that stops a merge when a check
   fails.
 - **Stage 2** is built. Text inside documents is read, searched and shown, and what is inside a ZIP file can be
   listed. Scanned pages in PDFs can be read too, when the person switches it on, and so can JPG and PNG pictures
-  (DOC-05). Documents inside ZIP files are read, except PDFs.
+  (DOC-05). Documents inside ZIP files are read, PDFs too. RAR files are
+  listed only.
 - **Stage 3** has started. This PC's memory, processor, graphics and disk are shown (RES-02). Models can be
   added, search by meaning works, and questions about documents are answered with checked sources. All of it is off
   until the person switches it on and adds a model file. It was tried with the real models on Linux, not on Windows yet.
@@ -20,7 +21,9 @@ Status, 31 December 2026:
   the app, but nobody has tried them by hand on Windows.
 - **Stages 5 to 7** are a proposal. The limits on background work (RES-03), from stage 6, work.
   Scheduled scans, storage history, names and links, a timeline, reminders and checks are in the app, but nobody has tried them
-  by hand on Windows. Rules and watched folders are in the app, and wait for a try on Windows.
+  by hand on Windows. Rules, watched folders, the graph, code search, the encrypted vault with a lock
+  screen, voice, transcripts, licences and an update check are in the app too, and wait for the same. The vault needs an
+  outside review before a release (D-17). Signing waits for a certificate (D-28).
 
 [FEATURES.md](FEATURES.md) shows what has been proven, and [untested/](untested/README.md) what nobody has tried by hand yet.
 Source: *Product Vision, Initial Plan & Claude Code Handover*. Priority order when goals conflict:
@@ -115,6 +118,7 @@ filepilot/
     suggest/                                         names, tags and folders that a model suggests
     code-map/                                        projects, definitions and comments of code files
     vault/                                           encrypted copies of files, and their format
+    speech/                                          speech to text, in a process of its own
     rules/ watch/                                    file rules, and folders that are watched
     corpus/ hostile-corpus/ answer-eval/       test data; never shipped
   src-tauri/                  thin command layer, capabilities/, tauri.conf.json
@@ -174,6 +178,11 @@ One and two letter searches took 77 ms at 100,000 files in stage 1a. They now st
 of matches. Repeat with
 `cargo run --release -p nearfold-core --example measure -- <folder made by nearfold-corpus>`.
 
+Measured again on 1 January 2027, on Linux in a cloud container with 30,000 generated files, two runs each: the app before
+and after the parts of that night (watching, rules, code, vault, voice, transcripts, PDF tables). First scan 1.0 to
+1.1 s with both, a word 3.7 ms with both, finding copies 0.7 s with both. A rescan with nothing changed took 64 to 84 ms
+before and 70 to 108 ms after, close to the spread between runs. Reading text was not part of this.
+
 Measured in stage 2 on the same machine: 30,000 generated files, read shortly before, two runs of each mode.
 A search ran twenty times a second meanwhile. "Another busy program" keeps all twelve threads of the
 processor working, and the share is how much of its speed it keeps while copies are being found.
@@ -207,10 +216,10 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Vector search | settled 31 December 2026 | sqlite-vec with exact search, next to FTS5 (D-05). Built and measured on a Windows server; an ordinary PC is still to be measured |
 | PDF and OCR | settled 30 December 2026 | pdf_oxide for text, hayro for page images, Tesseract for OCR (D-06, D-07). Speed and memory for scanned pages on Windows are in D-07; PDF text is still to be measured there |
 | Database encryption | none, or SQLCipher | None in MVP; see threat model |
-| Background monitoring | on or off by default | Off |
-| Model download | in-app, or user-supplied files | User-supplied first, which is built; in-app later |
-| Archives | settled 31 December 2026 | ZIP only for the first release; RAR may follow (D-10) |
-| Transcription | in the first release, or later | Stage 6 (D-11) |
+| Background monitoring | on or off by default | Off, switched on for each folder (D-13) |
+| Model download | in-app, or user-supplied files | Both are built; a download only after consent (D-19) |
+| Archives | settled 31 December 2026 | ZIP only for the first release (D-10). RAR files are listed, not unpacked (D-22) |
+| Transcription | settled 1 January 2027 | Not part of the first release; built, on request for each file (D-26) |
 | macOS | later or never | Later; keep platform code isolated |
 | Model runtime | settled 31 December 2026 | llama.cpp with GGUF, as a separate process. First models: Gemma 4 E2B, with Qwen3.5 4B as an option (D-08) |
 | Speech output | settled 31 December 2026 | The voices already on the PC (D-15, D-18) |

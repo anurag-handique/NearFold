@@ -4,7 +4,7 @@ use nearfold_extract_office as office;
 use nearfold_extract_pdf as pdf;
 use nearfold_extract_worker::protocol::{
     Audio, Failure, Kind, Limits, Media, Modified, Name, NoteKind, Ocr, PageProblem, PdfLimits,
-    Place, Table, TablePlace, Video, ZipEntry,
+    Place, Table, TableDoubt, TablePlace, Video, ZipEntry,
 };
 use nearfold_media_info as media;
 use nearfold_tables as tables;
@@ -19,7 +19,7 @@ pub fn office_kind(kind: Kind) -> Option<office::Kind> {
         Kind::Word => office::Kind::Word,
         Kind::Excel => office::Kind::Excel,
         Kind::PowerPoint => office::Kind::PowerPoint,
-        Kind::Pdf | Kind::Picture | Kind::Media | Kind::Zip => return None,
+        Kind::Pdf | Kind::Picture | Kind::Media | Kind::Zip | Kind::Rar => return None,
     })
 }
 
@@ -81,12 +81,35 @@ pub fn table(table: &tables::Table) -> Table {
                 paragraph: *paragraph,
                 after: name(after),
             },
+            &From::Page { page, number } => TablePlace::Page { page, number },
         },
         columns: table.columns,
         merged: table.merged,
         nested: table.nested,
         uncalculated: table.uncalculated,
         truncated: table.truncated,
+        doubt: table.doubt.map(|doubt| match doubt {
+            tables::Doubt::Gaps => TableDoubt::Gaps,
+            tables::Doubt::Uneven => TableDoubt::Uneven,
+            tables::Doubt::Letters => TableDoubt::Letters,
+        }),
+    }
+}
+
+pub fn pdf_table(found: pdf::FoundTable, page: u32, number: u32) -> tables::Table {
+    tables::Table {
+        place: tables::Place::Page { page, number },
+        columns: found.rows.iter().map(Vec::len).max().unwrap_or(0),
+        rows: found.rows,
+        merged: found.merged,
+        nested: false,
+        uncalculated: 0,
+        truncated: false,
+        doubt: found.doubt.map(|doubt| match doubt {
+            pdf::Doubt::Gaps => tables::Doubt::Gaps,
+            pdf::Doubt::Uneven => tables::Doubt::Uneven,
+            pdf::Doubt::Letters => tables::Doubt::Letters,
+        }),
     }
 }
 
@@ -165,6 +188,7 @@ pub fn entry(entry: office::ZipEntry) -> ZipEntry {
             minute: time.minute,
             second: time.second,
         }),
+        utc: entry.utc,
         folder: entry.folder,
         encrypted: entry.encrypted,
         nested: entry.nested,

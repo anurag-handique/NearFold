@@ -21,7 +21,7 @@ use std::env::consts::EXE_SUFFIX;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -58,6 +58,8 @@ struct Inner {
     /// How many people's requests wait or run. Work on documents steps aside for them.
     waiting: AtomicUsize,
     adding: Mutex<Adding>,
+    /// Held while a file is checked and put into the store, which takes one at a time.
+    placing: Mutex<()>,
     question: Mutex<Option<Asked>>,
     work: Mutex<Option<work::Work>>,
 }
@@ -84,8 +86,10 @@ struct Adding {
     last_id: i64,
     /// Chosen, but not added yet.
     chosen: Option<(i64, Preview, &'static TrustedModel)>,
-    job: Option<Job>,
-    problem: Option<String>,
+    /// The oldest first. At most one for each model.
+    jobs: Vec<Job>,
+    /// Why a model was not added. At most one for each model, until it is tried again.
+    problems: Vec<(&'static TrustedModel, String)>,
 }
 
 struct Job {
@@ -95,11 +99,57 @@ struct Job {
     cancel: Arc<AtomicBool>,
 }
 
+impl Adding {
+    fn has(&self, model: &TrustedModel) -> bool {
+        self.jobs.iter().any(|job| job.model == model)
+    }
+
+    /// Starts a job for the model and forgets what went wrong with it before.
+    fn start(
+        &mut self,
+        model: &'static TrustedModel,
+        stage: Stage,
+        done: u64,
+    ) -> Result<Arc<AtomicBool>> {
+        if self.has(model) {
+            return Err(unavailable("This model is being added already."));
+        }
+        self.forget(model);
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.jobs.push(Job {
+            model,
+            stage,
+            done,
+            cancel: Arc::clone(&cancel),
+        });
+        Ok(cancel)
+    }
+
+    fn end(&mut self, model: &'static TrustedModel, problem: Option<String>) {
+        self.jobs.retain(|job| job.model != model);
+        self.problems
+            .extend(problem.map(|problem| (model, problem)));
+    }
+
+    fn forget(&mut self, model: &TrustedModel) {
+        self.problems.retain(|(other, _)| *other != model);
+    }
+
+    /// Bytes that the running jobs still have to write.
+    fn to_come(&self) -> u64 {
+        let writes = |job: &&Job| matches!(job.stage, Stage::Downloading | Stage::Copying);
+        let left = |job: &Job| job.model.size.saturating_sub(job.done);
+        self.jobs.iter().filter(writes).map(left).sum()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 enum Stage {
     Downloading,
     Copying,
+    /// Until another model has been checked.
+    Waiting,
     /// Reading the file to compare its SHA-256.
     Checking,
 }
@@ -124,9 +174,10 @@ struct Asked {
 pub struct AiStatus {
     /// Every model that Nearfold can use.
     models: Vec<ModelView>,
-    adding: Option<AddingView>,
-    /// Why the last file was not added.
-    problem: Option<String>,
+    /// What is being downloaded or copied now, the oldest first.
+    adding: Vec<AddingView>,
+    /// Why models were not added.
+    problems: Vec<ProblemView>,
     /// Where Nearfold keeps the models.
     folder: String,
 }
@@ -163,10 +214,20 @@ struct About {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AddingView {
+    id: &'static str,
     name: &'static str,
+    file: &'static str,
     stage: Stage,
     done: u64,
     total: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProblemView {
+    id: &'static str,
+    name: &'static str,
+    text: String,
 }
 
 /// A file that the person chose, before anything is copied.
@@ -296,6 +357,19 @@ fn listed(id: &str) -> Result<&'static TrustedModel> {
         .ok_or_else(|| Error::new(ErrorCode::NotFound, "Nearfold does not know this model."))
 }
 
+/// `others` is what running downloads and copies still have to write to the same disk.
+fn enough_space(store: &Store, missing: u64, others: u64) -> Result<()> {
+    let needed = missing + others + store::RESERVE;
+    if store.free_space().is_some_and(|free| free < needed) {
+        return Err(unavailable(if others > 0 {
+            "There is not enough free disk space for this model and the ones that are being added."
+        } else {
+            "There is not enough free disk space."
+        }));
+    }
+    Ok(())
+}
+
 fn not_downloadable() -> Error {
     unavailable("Nearfold cannot download this file. Add it yourself.")
 }
@@ -356,7 +430,6 @@ impl Ai {
             .ok_or_else(not_listed)?;
         let mut adding = lock(&inner.adding);
         adding.last_id += 1;
-        adding.problem = None;
         let chosen = ChosenModel {
             id: adding.last_id,
             name: model.name,
@@ -374,69 +447,51 @@ impl Ai {
     /// Copies the chosen file in the background. `then` is called when a new model can be used.
     pub fn add(&self, id: i64, then: impl FnOnce() + Send + 'static) -> Result<()> {
         let inner = self.inner()?;
-        inner.store()?;
+        let store = inner.store()?;
         let mut adding = lock(&inner.adding);
-        if adding.job.is_some() {
-            return Err(unavailable("Another model is being added."));
-        }
         let Some((_, preview, model)) = adding.chosen.take_if(|(chosen, ..)| *chosen == id) else {
             return Err(Error::new(
                 ErrorCode::NotFound,
                 "Choose the model file again.",
             ));
         };
-        let cancel = Arc::new(AtomicBool::new(false));
-        adding.problem = None;
-        adding.job = Some(Job {
-            model,
-            stage: Stage::Copying,
-            done: 0,
-            cancel: Arc::clone(&cancel),
-        });
+        enough_space(store, model.size, adding.to_come())?;
+        let cancel = adding.start(model, Stage::Copying, 0)?;
         drop(adding);
         let inner = Arc::clone(inner);
         thread::spawn(move || {
             let result = inner.copy(&preview, model, &cancel);
-            let mut adding = lock(&inner.adding);
-            adding.job = None;
-            match result {
-                Ok(()) => {
-                    drop(adding);
-                    then();
-                }
-                Err(store::Error::Cancelled) => {}
-                Err(error) => adding.problem = Some(refused(error).message),
+            let added = result.is_ok();
+            let problem = match result {
+                Ok(()) | Err(store::Error::Cancelled) => None,
+                Err(error) => Some(refused(error).message),
+            };
+            lock(&inner.adding).end(model, problem);
+            if added {
+                then();
             }
         });
         Ok(())
     }
 
     /// Downloads one model of the list in the background, or goes on with a stopped download. Only the
-    /// person starts this. `then` is called when the model can be used.
-    pub fn download(&self, id: &str, then: impl FnOnce() + Send + 'static) -> Result<()> {
+    /// person starts this, and several can run at the same time. `elsewhere` is what other downloads of the app
+    /// still have to write. `then` is called when the model can be used.
+    pub fn download(
+        &self,
+        id: &str,
+        elsewhere: u64,
+        then: impl FnOnce() + Send + 'static,
+    ) -> Result<()> {
         let inner = self.inner()?;
         let store = inner.store()?;
         let model = listed(id)?;
         download::source(model.sha256).ok_or_else(not_downloadable)?;
-        let done = inner.partial(model);
-        if store
-            .free_space()
-            .is_some_and(|free| free < model.size.saturating_sub(done) + store::RESERVE)
-        {
-            return Err(unavailable("There is not enough free disk space."));
-        }
         let mut adding = lock(&inner.adding);
-        if adding.job.is_some() {
-            return Err(unavailable("Another model is being added."));
-        }
-        let cancel = Arc::new(AtomicBool::new(false));
-        adding.problem = None;
-        adding.job = Some(Job {
-            model,
-            stage: Stage::Downloading,
-            done,
-            cancel: Arc::clone(&cancel),
-        });
+        let done = inner.partial(model);
+        let missing = model.size.saturating_sub(done);
+        enough_space(store, missing, adding.to_come() + elsewhere)?;
+        let cancel = adding.start(model, Stage::Downloading, done)?;
         drop(adding);
         let inner = Arc::clone(inner);
         thread::spawn(move || {
@@ -444,10 +499,7 @@ impl Ai {
             let ready = lock(&inner.models)
                 .iter()
                 .any(|usable| usable.model.sha256 == model.sha256);
-            let mut adding = lock(&inner.adding);
-            adding.job = None;
-            adding.problem = result.err().map(|error| error.message);
-            drop(adding);
+            lock(&inner.adding).end(model, result.err().map(|error| error.message));
             if ready {
                 then();
             }
@@ -459,21 +511,32 @@ impl Ai {
     pub fn discard_download(&self, id: &str) -> Result<()> {
         let inner = self.inner()?;
         let model = listed(id)?;
-        let adding = lock(&inner.adding);
-        if adding.job.as_ref().is_some_and(|job| job.model == model) {
+        let mut adding = lock(&inner.adding);
+        if adding.has(model) {
             return Err(unavailable("Stop the download first."));
         }
+        adding.forget(model);
         match fs::remove_file(inner.part(model)) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(not_written()),
             _ => Ok(()),
         }
     }
 
-    pub fn cancel_adding(&self) -> Result<()> {
-        if let Some(job) = &lock(&self.inner()?.adding).job {
-            job.cancel.store(true, Ordering::Relaxed);
+    /// Stops one of them. What a download has so far is kept.
+    pub fn cancel_adding(&self, id: &str) -> Result<()> {
+        let model = listed(id)?;
+        for job in &lock(&self.inner()?.adding).jobs {
+            if job.model == model {
+                job.cancel.store(true, Ordering::Relaxed);
+            }
         }
         Ok(())
+    }
+
+    /// Bytes that downloads and copies still have to write.
+    pub fn to_come(&self) -> u64 {
+        let inner = self.0.as_ref();
+        inner.map_or(0, |inner| lock(&inner.adding).to_come())
     }
 
     /// Deletes Nearfold's own copy. The file it was copied from stays.
@@ -624,6 +687,7 @@ impl Inner {
             answers: Seat::default(),
             waiting: AtomicUsize::new(0),
             adding: Mutex::default(),
+            placing: Mutex::default(),
             question: Mutex::default(),
             work: Mutex::default(),
         });
@@ -685,13 +749,27 @@ impl Inner {
                     partial: self.partial(model),
                 })
                 .collect(),
-            adding: adding.job.as_ref().map(|job| AddingView {
-                name: job.model.name,
-                stage: job.stage,
-                done: job.done,
-                total: job.model.size,
-            }),
-            problem: adding.problem.clone(),
+            adding: adding
+                .jobs
+                .iter()
+                .map(|job| AddingView {
+                    id: job.model.sha256,
+                    name: job.model.name,
+                    file: about(job.model).file,
+                    stage: job.stage,
+                    done: job.done,
+                    total: job.model.size,
+                })
+                .collect(),
+            problems: adding
+                .problems
+                .iter()
+                .map(|(model, text)| ProblemView {
+                    id: model.sha256,
+                    name: model.name,
+                    text: text.clone(),
+                })
+                .collect(),
             folder: plain(self.downloads.with_file_name("models"))
                 .to_string_lossy()
                 .into_owned(),
@@ -707,13 +785,38 @@ impl Inner {
         let store = self.store.as_ref().ok_or(store::Error::StoreFailed)?;
         let expected = Some(model.sha256.parse()?);
         let cancelled = || cancel.load(Ordering::Relaxed);
+        let _place = self.place(model, cancel).ok_or(store::Error::Cancelled)?;
         store.import(preview, expected, &cancelled, &mut |now: Progress| {
-            if let Some(job) = &mut lock(&self.adding).job {
-                (job.stage, job.done) = (now.phase.into(), now.done);
-            }
+            self.tell(model, now.phase.into(), now.done);
         })?;
         self.look();
         Ok(())
+    }
+
+    /// How far the job for this model is.
+    fn tell(&self, model: &TrustedModel, stage: Stage, done: u64) {
+        let mut adding = lock(&self.adding);
+        if let Some(job) = adding.jobs.iter_mut().find(|job| job.model == model) {
+            (job.stage, job.done) = (stage, done);
+        }
+    }
+
+    /// Waits until no other model is being put into the store. `None` when the person stopped it meanwhile.
+    fn place(&self, model: &TrustedModel, cancel: &AtomicBool) -> Option<MutexGuard<'_, ()>> {
+        let mut told = false;
+        while !cancel.load(Ordering::Relaxed) {
+            match self.placing.try_lock() {
+                Ok(place) => return Some(place),
+                Err(TryLockError::Poisoned(place)) => return Some(place.into_inner()),
+                Err(TryLockError::WouldBlock) => {}
+            }
+            if !told {
+                self.tell(model, Stage::Waiting, 0);
+                told = true;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        None
     }
 
     fn part(&self, model: &TrustedModel) -> PathBuf {
@@ -733,9 +836,7 @@ impl Inner {
         fs::create_dir_all(&self.downloads).map_err(|_| not_written())?;
         let cancelled = || cancel.load(Ordering::Relaxed);
         download::fetch(&source, &part, model.size, &cancelled, &mut |done| {
-            if let Some(job) = &mut lock(&self.adding).job {
-                job.done = done;
-            }
+            self.tell(model, Stage::Downloading, done);
         })
         .or_else(|error| match error {
             download::Error::Cancelled => Ok(()),
@@ -747,9 +848,9 @@ impl Inner {
             )),
             download::Error::Disk => Err(not_written()),
         })?;
-        if cancelled() {
+        let Some(_place) = self.place(model, cancel) else {
             return Ok(());
-        }
+        };
         let expected = model.sha256.parse().map_err(refused)?;
         let checked = store.adopt(
             &part,
@@ -757,9 +858,7 @@ impl Inner {
             expected,
             &cancelled,
             &mut |now: Progress| {
-                if let Some(job) = &mut lock(&self.adding).job {
-                    (job.stage, job.done) = (now.phase.into(), now.done);
-                }
+                self.tell(model, now.phase.into(), now.done);
             },
         );
         match checked {
@@ -1156,6 +1255,63 @@ pub mod tests {
     }
 
     #[test]
+    fn several_models_are_added_at_once_and_each_is_stopped_alone() {
+        let mut adding = Adding::default();
+        let [one, other, ..] = TRUSTED else {
+            panic!("the list has several models")
+        };
+        let first = adding.start(one, Stage::Downloading, 100).unwrap();
+        let second = adding.start(other, Stage::Downloading, 0).unwrap();
+        assert!(adding.start(one, Stage::Copying, 0).is_err());
+        assert_eq!(adding.to_come(), one.size - 100 + other.size);
+        // What is being checked is on the disk already.
+        adding.jobs[1].stage = Stage::Checking;
+        assert_eq!(adding.to_come(), one.size - 100);
+
+        let temp = tempfile::tempdir().unwrap();
+        let ai = made_up(temp.path());
+        let inner = ai.0.as_ref().unwrap();
+        *lock(&inner.adding) = adding;
+        ai.cancel_adding(other.sha256).unwrap();
+        assert!(second.load(Ordering::Relaxed) && !first.load(Ordering::Relaxed));
+        assert!(ai.discard_download(one.sha256).is_err());
+        lock(&inner.adding).end(other, Some("It broke.".into()));
+        let status = ai.status().unwrap();
+        assert_eq!(status.adding.len(), 1);
+        assert_eq!(status.adding[0].id, one.sha256);
+        assert_eq!(status.problems[0].id, other.sha256);
+        // Trying it again forgets what went wrong.
+        lock(&inner.adding)
+            .start(other, Stage::Downloading, 0)
+            .unwrap();
+        assert!(ai.status().unwrap().problems.is_empty());
+    }
+
+    #[test]
+    fn a_second_model_waits_until_the_first_is_in_its_place() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = made_up(temp.path());
+        let inner = Arc::clone(ai.0.as_ref().unwrap());
+        let model = &TRUSTED[0];
+        let cancel = lock(&inner.adding)
+            .start(model, Stage::Downloading, model.size)
+            .unwrap();
+        let first = inner.place(&TRUSTED[1], &AtomicBool::new(false)).unwrap();
+        let waiting = Arc::clone(&inner);
+        let stop = Arc::clone(&cancel);
+        let second = thread::spawn(move || waiting.place(model, &stop).is_some());
+        until(5, || {
+            (lock(&inner.adding).jobs[0].stage == Stage::Waiting).then_some(())
+        });
+        drop(first);
+        assert!(second.join().unwrap());
+        // Stopping works while it waits.
+        let _first = inner.place(&TRUSTED[1], &AtomicBool::new(false)).unwrap();
+        cancel.store(true, Ordering::Relaxed);
+        assert!(inner.place(model, &cancel).is_none());
+    }
+
+    #[test]
     fn a_question_needs_the_switch_and_a_model() {
         let temp = tempfile::tempdir().unwrap();
         let ai = made_up(temp.path());
@@ -1224,7 +1380,7 @@ pub mod tests {
             ai.add(chosen.id, move || told.store(true, Ordering::Relaxed))
                 .unwrap();
             until(300, || {
-                assert_eq!(lock(&ai.0.as_ref().unwrap().adding).problem, None);
+                assert!(lock(&ai.0.as_ref().unwrap().adding).problems.is_empty());
                 done.load(Ordering::Relaxed).then_some(())
             });
         }

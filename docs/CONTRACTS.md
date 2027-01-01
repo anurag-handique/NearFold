@@ -37,6 +37,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_hardware` | none | `ThisPc` | Memory, processor, graphics and the disk with the index, asked anew each time. `null` for what the system did not say. Not stored or logged |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
+| `get_file_dates` | none | `FileDates` | How many files were last changed on each of the past 30 days, and how old all files are. Days begin at midnight on this PC |
 | `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Joins the queue like a scan. `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
 | `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
 | `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
@@ -57,7 +58,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `set_file_groups` | `fileId`, `groupIds`, `newTags`, `note` | nothing | All or nothing. The file is then in exactly these groups. Tags in `newTags` are made if needed. An empty `note` removes the note; at most 10,000 characters |
 | `set_bookmark` | `fileId`, `on` | nothing | |
 | `take_out_of_group` | `groupId`, `fileId` | nothing | |
-| `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
+| `list_archive` | `fileId`, `folder`, `cursor?` | `ArchivePage` | What one folder inside a ZIP or RAR holds, folders first. Read by the separate document process from the ZIP's own list; nothing is unpacked or stored. `folder` is a place inside the ZIP and is only compared with names, never used as a path. `problem` says why a ZIP was refused. Other files give `INVALID_INPUT` |
 | `read_documents` | none | `ScanJob` | Reads new and changed documents. Also happens by itself after a scan. Refused while `search.contents` is off |
 | `list_loose_folders` | none | `LooseFolder[]` or `null` | Folders with two or more files of their own, at most 200. `null` when this version cannot move files; the interface then shows nothing about it, and the next five commands are refused |
 | `plan_moves` | `folderId`, `by` | `MovePlan` | Changes nothing. At most 1,000 files. Only the last plan can be approved |
@@ -68,10 +69,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 | `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next twelve commands are refused |
 | `choose_model` | none | `ChosenModel` or `null` | Rust opens the system's file picker. Copies nothing yet. A file whose size is not that of a model on the list is refused |
-| `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` says how far it is, or why the file was refused |
-| `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match |
+| `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` lists under `adding` how far each one is, and under `problems` why a file was refused |
+| `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match. Several can run at once, each model only once; they are checked one after the other |
 | `discard_download` | `modelId` | nothing | Deletes what a stopped download left |
-| `cancel_adding_model` | none | nothing | Also pauses a download; what arrived is kept |
+| `cancel_adding_model` | `modelId` | nothing | Stops that one only. Also pauses a download; what arrived is kept |
 | `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Nearfold's own copy, never the file it came from |
 | `get_meaning_summary` | none | `MeaningSummary` or `null` | How many documents can be found by meaning |
 | `prepare_meaning` | none | `ScanJob` | Makes the vectors for new and changed documents. Also happens by itself after documents were read. Needs `search.meaning` and a search model |
@@ -102,6 +103,19 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `read_vault_text` | `itemId` | `{ text, cut }` | Plain text, the first 1 MiB, in memory only. `text` is null for other files |
 | `save_vault_copy` | `itemId` | `string \| null` | Rust opens the folder picker. Not encrypted. Never replaces a file |
 | `remove_from_vault` | `itemId`, `confirm` | none | Deletes the encrypted copy for good |
+| `get_voice` | none | `VoiceStatus` or `null` | The speech models with their state, the downloads that run and any problems. Null in a build without voice |
+| `start_listening` | none | none | Opens the microphone, for at most 60 seconds. Refused while voice is off or without a model |
+| `finish_listening` | none | `{ text, words }` | Closes the microphone and turns the sound into text. `words` is what to search for. Starts nothing by itself |
+| `stop_voice` | none | none | Closes the microphone and drops the sound, or stops reading aloud |
+| `read_aloud` | `text` | none | With a voice of this PC. Only when that is switched on |
+| `download_voice_model`, `cancel_voice_download`, `remove_voice_model` | `id`; `id`; `id` | none | IDs from the shipped list only. Several downloads can run at once |
+| `transcribe_file` | `fileId`, `language` | none | Writes down what is said in a recording or video, one file after the other, at most 200 waiting. Needs the speech model of that language |
+| `get_transcribing` | none | `Transcribing` or `null` | The file at work and how far it is, those that wait, and how the last ones ended |
+| `cancel_transcript` | `fileId` | none | Stops it, or takes it out of the queue. An earlier transcript stays |
+| `get_about` | none | `{ version, licences }` | `licences` is false in a build from source, which has no list |
+| `read_licences` | none | `string` | The licences of all parts, at most 16 MiB |
+| `check_for_update` | `pressed` | `{ newer: string \| null }` | Asks GitHub for the newest version. With `pressed` false it needs `privacy.updateCheck`. Downloads nothing |
+| `open_releases` | none | none | Opens our page of versions in the browser. The address is fixed |
 | `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |
@@ -129,8 +143,8 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `forget_opened_files` | none | nothing | Clears the record of opened files |
 | `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |
 | `cancel_export` | none | nothing | Stops the export that runs, if there is one |
-| `export_report` | `groupId`, `files`, `notes`, `format` | `boolean` | The files and notes of a tag or collection, as `word` or `markdown`. Saved like `export_data` |
-| `list_tables` | `fileId` | `TableList` | The tables of a Word, Excel or CSV file, read in the worker |
+| `export_report` | `groupId`, `files`, `notes`, `format` | `number` or `null` | The files and notes of a tag or collection, as `word`, `markdown` or `pdf`. Saved like `export_data`. The number counts letters that a PDF shows as boxes; `null` means cancelled |
+| `list_tables` | `fileId` | `TableList` | The tables of a Word, Excel, CSV or PDF file, read in the worker. `doubt` says why one from a PDF may be wrong |
 | `export_table` | `fileId`, `number` | `TableExport` or `null` | CSV. Rust opens the save dialog. Cells that start like a formula are guarded |
 | `plan_extract` | `fileId`, `chosen` | `ExtractPlan` or `null` | Rust opens the folder picker. Writes nothing. `chosen` are paths as shown inside the ZIP; none means all |
 | `approve_extract` | `planId` | `ExtractReport` | Writes into a new folder and never replaces a file. Each plan works once |
@@ -299,8 +313,9 @@ type ArchivePage = {
 };
 
 type Place = {
-  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines";
-  number: number | null;       // from 1: the page, slide, row, paragraph or first line; null for a photo
+  kind: "page" | "slide" | "slideNotes" | "sheet" | "row" | "section" | "note" | "lines" | "time";
+  number: number | null;       // from 1: the page, slide, row, paragraph or first line; null for a photo.
+                               // For "time" the second at which it is said, from 0
   label: string | null;        // name of the sheet or heading, taken from the document
   confidence: number | null;   // 0 to 100, for text recognised from a picture
 };
@@ -335,6 +350,12 @@ type StorageSummary = {
   byFolder: { displayPath: string; loose: boolean; files: number; bytes: number }[];  // the 50 largest
   byDrive: { name: string; capacity: number | null; connected: boolean; files: number; bytes: number }[];
   byRoot: { rootId: number; bytes: number }[];
+};
+
+type FileDates = {
+  days: { startMs: number; files: number }[];  // 30, oldest first, the last one is today
+  // Each file is in one of these. `pastDays` is the same 30 days; `notKnown` has no date, or one still to come.
+  ages: { pastDays: number; pastYear: number; oneToTwoYears: number; twoToFiveYears: number; older: number; notKnown: number };
 };
 
 type LooseFolder = { id: number; displayPath: string; files: number };

@@ -2,6 +2,7 @@
 
 - [ ] A real desktop, other distributions, a normal AppImage start (with FUSE), and upgrades.
 - [ ] A real network share that drops during a scan.
+- [ ] In the AppImage, Settings, About, "Show licences" also names WebKitGTK and GTK, near the end.
 
 ## What happened
 

@@ -1,6 +1,6 @@
 //! Prints how many wrong answers the check catches, and how many right ones it blocks.
 //!
-//! `cargo run -p nearfold-answer-check --example measure`, with `-- list` for every single answer.
+//! `cargo run -p nearfold-answer-check --example measure_answers`, with `-- list` for every single answer.
 
 use nearfold_answer_check::Outcome;
 

@@ -1,16 +1,19 @@
 //! Everything the interface can ask for. Commands take IDs and plain values, never a file path; the
 //! core checks each one again. Listed in docs/CONTRACTS.md.
 
+pub mod about;
 pub mod automatic;
 pub mod documents;
 pub mod vault;
+pub mod voice;
 
 use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Task, WorkView};
 use crate::hardware::ThisPc;
+use crate::voice::Voice;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
     DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, ExportChoices,
-    FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
+    FileDates, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
     MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result, Root,
     SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, SpaceLevel,
     SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry, SuggestionKind,
@@ -305,6 +308,7 @@ pub fn get_settings(app: State<'_, App>) -> Result<Settings> {
 pub fn set_setting(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
     key: String,
     value: String,
 ) -> Result<Settings> {
@@ -312,6 +316,7 @@ pub fn set_setting(
         .engine()?
         .with(|index| index.set_setting(&key, &value))?;
     ai.follow(&settings);
+    voice.follow(&settings);
     Ok(settings)
 }
 
@@ -359,11 +364,13 @@ pub fn choose_import(app: State<'_, App>, window: WebviewWindow) -> Result<Optio
 pub fn apply_import(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
     import_id: i64,
     allow_weaker: bool,
 ) -> Result<Settings> {
     let settings = app.engine()?.apply_import(import_id, allow_weaker)?;
     ai.follow(&settings);
+    voice.follow(&settings);
     Ok(settings)
 }
 
@@ -371,6 +378,7 @@ pub fn apply_import(
 pub fn reset_settings(
     app: State<'_, App>,
     ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
     confirm: bool,
 ) -> Result<Settings> {
     if !confirm {
@@ -381,6 +389,7 @@ pub fn reset_settings(
     }
     let settings = app.engine()?.with(|index| index.reset_settings())?;
     ai.follow(&settings);
+    voice.follow(&settings);
     Ok(settings)
 }
 
@@ -406,6 +415,11 @@ pub fn rebuild_index(app: State<'_, App>, confirm: bool) -> Result<RebuildResult
 #[command(async)]
 pub fn get_storage_summary(app: State<'_, App>) -> Result<StorageSummary> {
     app.engine()?.storage_summary()
+}
+
+#[command(async)]
+pub fn get_file_dates(app: State<'_, App>) -> Result<FileDates> {
+    app.engine()?.with(|index| index.file_dates())
 }
 
 #[command(async)]
@@ -580,7 +594,7 @@ pub fn export_report(
     files: bool,
     notes: bool,
     format: ReportFormat,
-) -> Result<bool> {
+) -> Result<Option<usize>> {
     let engine = app.engine()?;
     let ending = format.extension();
     let picked = window
@@ -593,15 +607,16 @@ pub fn export_report(
             match format {
                 ReportFormat::Word => "Word document",
                 ReportFormat::Markdown => "Markdown",
+                ReportFormat::Pdf => "PDF document",
             },
             &[ending],
         )
         .blocking_save_file();
     let Some(picked) = picked else {
-        return Ok(false);
+        return Ok(None);
     };
-    engine.export_report(&on_this_pc(picked)?, group_id, files, notes, format)?;
-    Ok(true)
+    let missing = engine.export_report(&on_this_pc(picked)?, group_id, files, notes, format)?;
+    Ok(Some(missing))
 }
 
 // AI on this PC. Without the programs for it, the first one says `None` and the others are refused.
@@ -641,8 +656,13 @@ pub fn add_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, chosen_id: i64) -> R
 /// Downloads one model of the list, only when the person asks for it after seeing its size, licence and site.
 /// The address is fixed in the program; the interface gives only the model's ID.
 #[command(async)]
-pub fn download_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> {
-    ai.download(&model_id, move || {
+pub fn download_model(
+    handle: AppHandle,
+    ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
+    model_id: String,
+) -> Result<()> {
+    ai.download(&model_id, voice.to_come(), move || {
         if let Ok(engine) = handle.state::<App>().engine() {
             // Refused when search by meaning is switched off, which is fine.
             let _ = engine.with(|index| index.prepare_meaning_if_needed());
@@ -657,8 +677,8 @@ pub fn discard_download(ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> 
 }
 
 #[command(async)]
-pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>) -> Result<()> {
-    ai.cancel_adding()
+pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> {
+    ai.cancel_adding(&model_id)
 }
 
 /// Deletes Nearfold's own copy of a model. The interface asks first.

@@ -1,6 +1,6 @@
 [package]
 name = "nearfold-extract-office"
-description = "Reads text out of text, code and Office files, and lists ZIP files. No interface dependency."
+description = "Reads text out of text, code and Office files, and lists ZIP and RAR files. No interface dependency."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 chardetng = "1.0.0"
+crc32fast = "1.5.0"
 encoding_rs = "0.8.44"
 # Not used directly: its default is the unpacker written in safe Rust, and zip needs one to be chosen.
 flate2 = "1.2.0"

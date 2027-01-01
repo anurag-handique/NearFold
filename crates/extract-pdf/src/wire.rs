@@ -10,6 +10,7 @@ use std::path::PathBuf;
 pub struct Request {
     pub bytes: u64,
     pub picture: bool,
+    pub tables: bool,
     /// From 1. Later than 1 when a worker takes over from one that stopped.
     pub first_page: u32,
     pub ocr: Option<Ocr>,
