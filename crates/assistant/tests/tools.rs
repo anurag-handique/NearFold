@@ -154,3 +154,22 @@ fn a_new_name_without_its_type_keeps_the_type() {
         );
     }
 }
+
+#[test]
+fn a_question_is_answered_and_not_only_searched() {
+    let reply = r#"{"tool":"find_text","files":[],"names":[],"folder":0}"#;
+    assert_eq!(run("What is the monthly rent?", reply), Proposal::Ask);
+    assert!(matches!(
+        run("find the word rent", reply),
+        Proposal::FindText { .. }
+    ));
+}
+
+#[test]
+fn the_words_of_an_order_are_not_looked_for_in_names() {
+    assert_eq!(
+        nearfold_assistant::name_words("rename Budget 2027.xlsx to House budget"),
+        ["budget", "2027", "xlsx", "house"]
+    );
+    assert_eq!(nearfold_assistant::name_words("rename"), ["rename"]);
+}

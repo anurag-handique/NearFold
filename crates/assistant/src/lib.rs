@@ -37,7 +37,9 @@ pub use ask::{Answer, Near, Reply, Statement, Why, ask};
 pub use pick::{MAX_PASSAGES, search_query, search_words};
 pub use preferences::{MAX_PREFERENCE_CHARS, Preferences, Style};
 pub use summary::{MAX_POINTS, Point, Summary, explain, summarise};
-pub use tools::{Changes, Listed, MAX_LISTED, NameProblem, Proposal, Refused, check_name, propose};
+pub use tools::{
+    Changes, Listed, MAX_LISTED, NameProblem, Proposal, Refused, check_name, name_words, propose,
+};
 
 /// The longest question or request, in bytes.
 pub const MAX_QUESTION_BYTES: usize = nearfold_answer_check::MAX_QUESTION_BYTES;

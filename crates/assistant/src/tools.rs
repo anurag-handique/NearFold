@@ -211,6 +211,8 @@ fn review(
     match call.tool {
         Tool::None => Err(Refused::NoTool),
         Tool::Ask => Ok(Proposal::Ask),
+        // "What is the rent?" wants the rent, not the places with these words. Without an answer, Ask shows those.
+        Tool::FindText if request.trim_end().ends_with('?') => Ok(Proposal::Ask),
         Tool::FindFiles => Ok(Proposal::FindFiles { words: words()? }),
         Tool::FindText => Ok(Proposal::FindText { words: words()? }),
         Tool::Summarise => Ok(Proposal::Summarise { files: ids() }),
@@ -354,36 +356,51 @@ const COMMANDS: &[&str] = &[
     "नाम",
 ];
 
+/// Words that ask for a change.
+const CHANGES: &[&str] = &[
+    "rename",
+    "renaming",
+    "name",
+    "names",
+    "call",
+    "move",
+    "moving",
+    "put",
+    "change",
+    "organise",
+    "organize",
+    "sort",
+    "tidy",
+    "नाम",
+    "बदलो",
+    "बदलें",
+    "बदल",
+    "बदलिए",
+    "ले",
+    "डालो",
+    "डालें",
+    "डाल",
+    "रखो",
+    "रखें",
+    "रख",
+];
+
+/// The words of a request that can be part of a file's or folder's name. Without "rename" and the like, which would
+/// put a file called "renamed.txt" on the list.
+#[must_use]
+pub fn name_words(request: &str) -> Vec<String> {
+    let words = search_words(request);
+    let telling: Vec<String> = words
+        .iter()
+        .filter(|word| !COMMANDS.contains(&word.as_str()) && !CHANGES.contains(&word.as_str()))
+        .cloned()
+        .collect();
+    if telling.is_empty() { words } else { telling }
+}
+
 /// Whether the person's own words ask for a change. A file name that says "rename everything" is not enough.
 fn asks_for_change(request: &str) -> bool {
-    const WORDS: &[&str] = &[
-        "rename",
-        "renaming",
-        "name",
-        "names",
-        "call",
-        "move",
-        "moving",
-        "put",
-        "change",
-        "organise",
-        "organize",
-        "sort",
-        "tidy",
-        "नाम",
-        "बदलो",
-        "बदलें",
-        "बदल",
-        "बदलिए",
-        "ले",
-        "डालो",
-        "डालें",
-        "डाल",
-        "रखो",
-        "रखें",
-        "रख",
-    ];
-    text::words(request).any(|(_, word)| WORDS.contains(&word.as_str()))
+    text::words(request).any(|(_, word)| CHANGES.contains(&word.as_str()))
 }
 
 fn prompt(request: &str, files: &[Listed], folders: &[Listed], may_change: bool) -> Question {

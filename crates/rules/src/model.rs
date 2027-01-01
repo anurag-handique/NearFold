@@ -89,13 +89,13 @@ pub fn read_model_rule(answer: &str, roots: &[Root]) -> Result<Rule, Refused> {
     }
 }
 
-/// Small models write "Invoices/year" for "Invoices/{year}". The person sees the folder before it is kept.
+/// Small models write "Invoices/year" or "Invoices/by year" for "Invoices/{year}". The person sees the folder before it is kept.
 fn with_braces(path: &str) -> String {
     path.split('/')
-        .map(|part| match part {
-            "year" => "{year}",
-            "month" => "{month}",
-            part => part,
+        .map(|part| match part.to_lowercase().as_str() {
+            "year" | "by year" => "{year}",
+            "month" | "by month" => "{month}",
+            _ => part,
         })
         .collect::<Vec<_>>()
         .join("/")

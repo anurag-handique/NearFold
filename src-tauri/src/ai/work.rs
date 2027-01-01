@@ -740,9 +740,9 @@ fn request(
     cancel: &AtomicBool,
     progress: &dyn Fn(usize, usize),
 ) -> Result<Done> {
-    let words = assistant::search_words(text);
-    // Files are found by the person's words, so the model can point only at these.
-    let mut files: Vec<Listed> = Vec::new();
+    let words = assistant::name_words(text);
+    // Files are found by the person's words, so the model can point only at these. Most words first.
+    let mut found: Vec<(usize, Listed)> = Vec::new();
     for word in &words {
         let query = SearchQuery {
             text: word.clone(),
@@ -750,14 +750,22 @@ fn request(
             ..SearchQuery::default()
         };
         for file in engine.with(|index| index.search_files(&query))?.items {
-            if files.len() < LISTED && files.iter().all(|one| one.id != file.id) {
-                files.push(Listed {
-                    id: file.id,
-                    name: file.name,
-                });
+            if let Some((count, _)) = found.iter_mut().find(|(_, one)| one.id == file.id) {
+                *count += 1;
+            } else {
+                found.push((
+                    1,
+                    Listed {
+                        id: file.id,
+                        name: file.name,
+                    },
+                ));
             }
         }
     }
+    found.sort_by_key(|(count, _)| std::cmp::Reverse(*count));
+    found.truncate(LISTED);
+    let files: Vec<Listed> = found.into_iter().map(|(_, file)| file).collect();
     let folders: Vec<Listed> = engine
         .folders_named(&words, LISTED)?
         .into_iter()
