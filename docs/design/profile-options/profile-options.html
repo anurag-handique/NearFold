@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nearfold profile page options</title>
+<meta name="claude:search" content="Four live design options for Nearfold's first-run profile, password and recovery key pages. Switch between them, type in the fields and click through the three steps. Made-up data.">
+<style>
+/* Nearfold design tokens. The one place where colours, sizes and type are defined.
+   Copy to ui/src/shared/tokens.css when the interface is started. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces, text, accent and status colours. The accent marks the main action, the selected
+     item, links and focus only. Status colours always come with an icon or words. */
+  --window: #f3f4f5;
+  --rail: #e9ebed;
+  --surface: #ffffff;
+  --panel: #f6f7f8;
+  --surface-hover: #f0f3f6;
+  --border: #d8dce0;
+  --control-border: #7f8892;
+  --text: #1b1f24;
+  --text-muted: #545d67;
+  --accent: #2b5f8f;
+  --accent-hover: #234f78;
+  --accent-pressed: #1b3f61;
+  --accent-soft: #e1ebf5;
+  --on-accent: #ffffff;
+  --success: #2c6a3d;
+  --warning: #825200;
+  --danger: #a8302a;
+  --success-soft: #e4f1e7;
+  --warning-soft: #faefd9;
+  --danger-soft: #fae6e4;
+
+  /* Chart colours: for the parts of a chart and its bars only, never for text, icons or controls.
+     A file type keeps its colour (see type-colors.ts), and a chart always names it in words too. */
+  --chart-1: #2a78d6;
+  --chart-2: #1baf7a;
+  --chart-3: #eda100;
+  --chart-4: #4a3aa7;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #e34948;
+  --chart-rest: #b9c0c8;
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --size-caption: 0.75rem;   /* 12 */
+  --size-body: 0.875rem;     /* 14 */
+  --size-heading: 1rem;      /* 16 */
+  --size-title: 1.375rem;    /* 22 */
+
+  /* Space: multiples of 4 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Shape */
+  --radius: 4px;
+  --radius-panel: 8px;
+  --row: 2rem;               /* 32. Compact density sets 1.75rem, 28 */
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
+
+  /* Motion: only to show a change of state */
+  --quick: 120ms ease-out;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --window: #1b1d20;
+  --rail: #151719;
+  --surface: #232629;
+  --panel: #2a2e32;
+  --surface-hover: #2b2f33;
+  --border: #383d42;
+  --control-border: #7e8790;
+  --text: #eceef0;
+  --text-muted: #a9b1b9;
+  --accent: #8cbbe6;
+  --accent-hover: #a5caec;
+  --accent-pressed: #bdd8f1;
+  --accent-soft: #263b50;
+  --on-accent: #10243a;
+  --success: #86c795;
+  --warning: #e0b060;
+  --danger: #f09a92;
+  --success-soft: #21352a;
+  --warning-soft: #3b3020;
+  --danger-soft: #432826;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.5);
+  --chart-1: #3987e5;
+  --chart-2: #199e70;
+  --chart-3: #c98500;
+  --chart-4: #9085e9;
+  --chart-5: #d55181;
+  --chart-6: #008300;
+  --chart-7: #e66767;
+  --chart-rest: #5d656d;
+}
+
+[data-density="compact"] { --row: 1.75rem; }
+
+/* Accent choices. One is active at a time; fold blue is the default. */
+[data-accent="pine"] {
+  --accent: #2a6658;
+  --accent-hover: #235549;
+  --accent-pressed: #1c433a;
+  --accent-soft: #e3ebe9;
+}
+[data-accent="pine"][data-theme="dark"] {
+  --accent: #86c9b5;
+  --accent-hover: #a1d5c5;
+  --accent-pressed: #b9e0d4;
+  --accent-soft: #323e3e;
+  --on-accent: #182421;
+}
+[data-accent="clay"] {
+  --accent: #8f4a2b;
+  --accent-hover: #773d24;
+  --accent-pressed: #5e311c;
+  --accent-soft: #f0e7e3;
+}
+[data-accent="clay"][data-theme="dark"] {
+  --accent: #e5a888;
+  --accent-hover: #ebbba2;
+  --accent-pressed: #f0cdba;
+  --accent-soft: #403a37;
+  --on-accent: #291e18;
+}
+[data-accent="graphite"] {
+  --accent: #3d4650;
+  --accent-hover: #333a42;
+  --accent-pressed: #282e35;
+  --accent-soft: #e6e7e8;
+}
+[data-accent="graphite"][data-theme="dark"] {
+  --accent: #c3cad2;
+  --accent-hover: #d0d6dc;
+  --accent-pressed: #dce0e5;
+  --accent-soft: #3b3f42;
+  --on-accent: #232426;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; }
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--window);color:var(--text);font:14px/20px var(--font);padding:16px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{max-width:1100px;margin:0 auto 12px;display:grid;gap:8px}
+.tabs,.steps-pick{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button,.steps-pick button{min-height:36px;padding:0 14px;border:1px solid var(--control-border);border-radius:4px;background:var(--surface)}
+.tabs button[aria-pressed=true],.steps-pick button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.about{color:var(--text-muted);min-height:40px}
+.stage{max-width:1100px;margin:0 auto;overflow:hidden;border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow-menu)}
+/* The app window at its real opening size, 1100 by 720, scaled to fit. */
+.app{width:1100px;height:720px;transform-origin:0 0;display:grid;grid-template-columns:462px 1fr;background:var(--surface)}
+.side{display:flex;flex-direction:column;min-height:0;padding:40px 56px 28px 64px}
+.brand{display:flex;gap:10px;align-items:center;font:600 16px/24px var(--font-display)}
+.mark{width:26px;height:26px}.mark .s{fill:var(--accent)}.mark .f{fill:var(--accent-hover)}
+.words{margin:auto 0 28px}
+h1{font:600 36px/42px var(--font-display);letter-spacing:-.015em}
+.words p{margin-top:16px;font-size:16px;line-height:25px;color:var(--text-muted)}
+.words p.note{margin-top:10px;font-size:13px;line-height:19px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:auto;align-items:center}
+.btn{min-height:36px;padding:0 16px;border:1px solid var(--control-border);border-radius:4px;background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600;min-width:7rem}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.quiet{border-color:transparent;background:none;color:var(--accent)}
+.index{display:grid;gap:6px;max-width:25rem;font-size:13px;color:var(--text-muted)}
+.index div:first-child{display:flex;justify-content:space-between;gap:12px}
+.index b{color:var(--text);font-weight:600}
+.track{height:4px;border-radius:2px;background:var(--border);overflow:hidden}
+.track i{display:block;width:30%;height:100%;border-radius:2px;background:var(--accent);animation:run 1.6s linear infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+@media(prefers-reduced-motion:reduce){.track i{animation:none}}
+.blue{position:relative;background:var(--accent-soft);display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:32px 56px;gap:18px}
+.form{width:100%;max-width:440px;display:grid;gap:16px}
+.field{display:grid;gap:6px;font-weight:600;text-align:left}
+.field span{font-weight:400;color:var(--text-muted)}
+.field input{height:40px;padding:0 12px;border:1px solid var(--control-border);border-radius:4px;background:var(--surface);font-weight:400;font-size:15px;width:100%}
+.av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--surface);color:var(--accent);font-weight:600;overflow:hidden}
+.av .ic{width:55%;height:55%}
+.av.big{width:112px;height:112px;font-size:44px}
+.av.huge{width:148px;height:148px;font-size:58px}
+.ic{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px;flex:none}
+.pics{display:grid;grid-template-columns:repeat(9,max-content);gap:8px 6px}
+.pics button{border-radius:50%;padding:2px;border:2px solid transparent}
+.pics button[aria-pressed=true]{border-color:var(--accent)}
+.label{font-weight:600}
+.two{display:flex;gap:24px;align-items:center}.two .field{flex:1}
+.key{display:grid;grid-template-columns:repeat(4,auto);gap:14px 26px;justify-content:center;list-style:none;font:600 20px/28px ui-monospace,Consolas,monospace}
+.key small{font:400 12px var(--font);color:var(--text-muted);margin-right:8px}
+.hello{display:flex;gap:10px;align-items:center;justify-content:center}
+.hello input{width:18px;height:18px;accent-color:var(--accent)}
+.small{font-size:13px;line-height:19px;color:var(--text-muted)}
+.centre{text-align:center;justify-items:center}.centre .pics{justify-content:center}.lockbody .pics{grid-template-columns:repeat(8,max-content)}
+/* Option 3: numbered steps on the left, as in "Ready in three steps". */
+.steps{list-style:none;margin-top:22px;display:grid;gap:14px}
+.steps li{display:flex;gap:14px;align-items:center;color:var(--text-muted);font:600 16px/22px var(--font)}
+.steps .n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--rail);font-size:13px}
+.steps li.now{color:var(--text)}.steps li.now .n{background:none;border:2px solid var(--accent);color:var(--accent)}
+.steps li.done .n{background:var(--accent);color:var(--on-accent)}
+/* Option 4: the lock screen, filled in where it will appear. */
+.lockwin{width:520px;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:var(--shadow-menu)}
+.title{height:36px;display:flex;align-items:center;gap:10px;padding-left:12px;background:var(--window);font-size:12px}
+.title .mark{width:16px;height:16px}
+.lockbody{min-height:424px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 40px;text-align:center}
+.lockbody input.name{border:0;border-bottom:2px solid var(--control-border);background:none;text-align:center;font:600 24px/36px var(--font-display);width:100%;max-width:320px}
+.lockbody input.name:focus{border-bottom-color:var(--accent);outline:0}
+.lockbody .field{width:100%;max-width:300px}
+.done-note{color:var(--success);font-weight:600}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="tabs" id="tabs" role="group" aria-label="Design option"></div>
+  <p class="about" id="about"></p>
+  <div class="steps-pick" id="pick" role="group" aria-label="Page"></div>
+</div>
+<div class="stage" id="stage"><div class="app" id="app"></div></div>
+<script>
+{
+const IC = {"cat":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5\"/><path d=\"M8 14v.5\"/><path d=\"M16 14v.5\"/><path d=\"M11.25 16.25h1.5L12 17z\"/></svg>","dog":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M11.25 16.25h1.5L12 17z\"/><path d=\"M16 14v.5\"/><path d=\"M4.42 11.247A13.2 13.2 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.7 11.7 0 0 0-.493-3.309\"/><path d=\"M8 14v.5\"/><path d=\"M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.5 7.5 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5\"/></svg>","bird":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M16 7h.01\"/><path d=\"M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20\"/><path d=\"m20 7 2 .5-2 .5\"/><path d=\"M10 18v3\"/><path d=\"M14 17.75V21\"/><path d=\"M7 18a6 6 0 0 0 3.84-10.61\"/></svg>","fish":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6\"/><path d=\"M18 12v.5\"/><path d=\"M16 17.93a9.77 9.77 0 0 1 0-11.86\"/><path d=\"M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33\"/><path d=\"M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4\"/><path d=\"m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98\"/></svg>","rabbit":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M13 16a3 3 0 0 1 2.24 5\"/><path d=\"M18 12h.01\"/><path d=\"M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3\"/><path d=\"M20 8.54V4a2 2 0 1 0-4 0v3\"/><path d=\"M7.612 12.524a3 3 0 1 0-1.6 4.3\"/></svg>","squirrel":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15.236 22a3 3 0 0 0-2.2-5\"/><path d=\"M16 20a3 3 0 0 1 3-3h1a2 2 0 0 0 2-2v-2a4 4 0 0 0-4-4V4\"/><path d=\"M18 13h.01\"/><path d=\"M18 6a4 4 0 0 0-4 4 7 7 0 0 0-7 7c0-5 4-5 4-10.5a4.5 4.5 0 1 0-9 0 2.5 2.5 0 0 0 5 0C7 10 3 11 3 17c0 2.8 2.2 5 5 5h10\"/></svg>","turtle":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4z\"/><path d=\"M4.82 7.9 8 10\"/><path d=\"M15.18 7.9 12 10\"/><path d=\"M16.93 10H20a2 2 0 0 1 0 4H2\"/></svg>","leaf":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20\"/><path d=\"M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13\"/></svg>","flower-2":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><path d=\"M12 10v12\"/><path d=\"M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5\"/><path d=\"M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5\"/></svg>","mountain":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z\"/></svg>","rocket":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/><path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09\"/><path d=\"M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z\"/><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05\"/></svg>","bike":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17\"/><circle cx=\"16\" cy=\"5\" r=\"1\" fill=\"currentColor\"/><circle cx=\"18.5\" cy=\"17.5\" r=\"3.5\"/><circle cx=\"5.5\" cy=\"17.5\" r=\"3.5\"/></svg>","music":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/><circle cx=\"6\" cy=\"19\" r=\"3\"/></svg>","camera":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/></svg>","book-open":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 5v16\"/><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"/></svg>","coffee":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M10 2v2\"/><path d=\"M14 2v2\"/><path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\"/><path d=\"M6 2v2\"/></svg>","user-round":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"5\"/><path d=\"M20 21a8 8 0 0 0-16 0\"/></svg>","image-plus":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M16 5h6\"/><path d=\"M19 2v6\"/><path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/></svg>","fingerprint-pattern":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/></svg>","check":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M20 6 9 17l-5-5\"/></svg>","lock":"<svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>"};
+const root = document.documentElement;
+if (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) root.dataset.theme = "dark";
+const MARK = '<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="s" d="M4 4h8v24H4z"/><path class="s" d="M20 4h8v24h-8z"/><path class="f" d="M4 4h8l16 24h-8z"/></svg>';
+const OPTIONS = [
+  ["1. Plain fields", "Closest to your Welcome page. Name, date of birth and pictures sit straight on the blue panel."],
+  ["2. Picture first", "A large picture in the middle that changes as you type and pick. Everything is centred, like your folder page."],
+  ["3. Three steps", "The left side lists Profile, Password and Recovery key, like your “Ready in three steps” page."],
+  ["4. Your lock screen", "The blue side shows the app window. You fill in the lock screen exactly where your name will appear."],
+];
+const PAGES = ["Profile", "Password", "Recovery key"];
+const PICS = ["cat","dog","bird","fish","rabbit","squirrel","turtle","leaf","flower-2","mountain","rocket","bike","music","camera","book-open","coffee"];
+const KEY = ["K7MD","Q2XA","9PLR","T4WE","H8NC","V3JY","6FBS","Z5GU"];
+let option = 0, page = 0, done = "";
+const data = { name: "", birth: "", pic: "" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const first = () => { const n = data.name.trim(); return n ? esc([...n][0].toUpperCase()) : IC["user-round"]; };
+const face = (size) => `<span class="av ${size}" data-face>${data.pic ? IC[data.pic] : first()}</span>`;
+const pics = (count) => `<div class="pics" role="group" aria-label="Picture"><button data-pic="" aria-label="First letter" aria-pressed="${!data.pic}"><span class="av" data-letter>${first()}</span></button>${PICS.slice(0, count).map((p) => `<button data-pic="${p}" aria-label="${p}" aria-pressed="${data.pic === p}"><span class="av">${IC[p]}</span></button>`).join("")}</div>`;
+const photo = `<button class="btn" type="button" data-photo>${IC["image-plus"]}Choose a photo…</button>`;
+const nameField = `<label class="field">Your name<input id="name" maxlength="60" autocomplete="off" value="NAME"></label>`;
+const birthField = `<label class="field"><div>Date of birth <span>(optional)</span></div><input id="birth" type="date" value="BIRTH"></label>`;
+const fields = () => nameField.replace("NAME", () => esc(data.name)) + birthField.replace("BIRTH", () => data.birth);
+const passwords = `<label class="field">New password, 8 letters or more<input type="password" id="p1" autocomplete="new-password"></label><label class="field">The same password again<input type="password" id="p2" autocomplete="new-password"></label>`;
+const keyList = `<ol class="key" aria-label="Recovery key">${KEY.map((k, i) => `<li><small>${i + 1}</small>${k}</li>`).join("")}</ol>`;
+const hello = `<label class="hello">${IC["fingerprint-pattern"]}<span>Open with Windows Hello</span><input type="checkbox"></label>`;
+
+const WORDS = [
+  ["Set up your profile", "It stays on this PC and is sent nowhere.", "You can change it later in Settings."],
+  ["Protect it with a password", "Nearfold then asks for it at every start, to keep other people out.", "The password locks this window. It does not encrypt the index or your files."],
+  ["Write down your recovery key", "It opens Nearfold when you forget the password.", "Keep it on paper, away from this PC. It is shown only now."],
+];
+const actions = () => [
+  `<button class="btn main" data-go="1" id="next" ${data.name.trim() ? "" : "disabled"}>Continue</button><button class="btn quiet" data-go="1">Not now</button>`,
+  `<button class="btn" data-go="0">Back</button><button class="btn main" data-go="2" id="next" disabled>Set password</button><button class="btn quiet" data-done="Skipped. Nearfold opens without a password.">Not now</button>`,
+  `<button class="btn main" data-done="Done. The Overview opens next.">I have written it down</button>`,
+][page];
+
+function left() {
+  const [title, text, note] = WORDS[page];
+  const steps = option === 2 ? `<ol class="steps">${PAGES.map((p, i) => `<li class="${i === page ? "now" : i < page ? "done" : ""}"><span class="n">${i < page ? IC.check : i + 1}</span>${p}</li>`).join("")}</ol>` : "";
+  return `<section class="side"><div class="brand">${MARK}Nearfold</div>
+    <div class="words"><h1>${title}</h1><p>${text}</p><p class="note">${note}</p>${steps}</div>
+    <div class="actions">${actions()}<p class="done-note" role="status">${done}</p></div>
+    <div class="index"><div><b>Building your index</b><span>3,412 files checked</span></div><div class="track" role="progressbar" aria-label="Building your index"><i></i></div></div></section>`;
+}
+
+function right() {
+  if (option === 3) {
+    const body = [
+      `${face("big")}<input class="name" id="name" aria-label="Your name" placeholder="Your name" maxlength="60" autocomplete="off" value="${esc(data.name)}">${pics(7)}<div class="two">${birthField.replace("BIRTH", () => data.birth)}</div>${photo}`,
+      `${face("big")}<b style="font:600 20px var(--font-display)">${data.name.trim() ? esc(data.name) : "Your name"}</b>${passwords}`,
+      `<span class="label">Your recovery key</span>${keyList.replace('class="key"', 'class="key" style="grid-template-columns:repeat(2,auto)"')}${hello}`,
+    ][page];
+    return `<div class="blue"><div class="lockwin"><div class="title">${MARK}Nearfold</div><div class="lockbody">${body}</div></div></div>`;
+  }
+  if (option === 1) {
+    const body = [
+      `${face("huge")}${pics(16)}${photo}<div class="two" style="width:100%;align-items:start">${fields()}</div>`,
+      `${face("big")}<b style="font:600 20px var(--font-display)">${data.name.trim() ? esc(data.name) : "Your name"}</b><div class="form">${passwords}</div>`,
+      `${keyList}${hello}`,
+    ][page];
+    return `<div class="blue centre"><div class="form centre">${body}</div></div>`;
+  }
+  const body = [
+    `${option === 2 ? `<div class="two">${face("big")}${photo}</div>` : ""}${fields()}<div class="field">Picture${pics(16)}</div>${option === 0 ? `<div>${photo}</div>` : ""}`,
+    passwords,
+    `${keyList}${hello}`,
+  ][page];
+  return `<div class="blue"><div class="form">${body}</div></div>`;
+}
+
+function draw() {
+  $("tabs").innerHTML = OPTIONS.map(([n], i) => `<button aria-pressed="${i === option}" data-option="${i}">${n}</button>`).join("");
+  $("pick").innerHTML = PAGES.map((p, i) => `<button aria-pressed="${i === page}" data-go="${i}">${p} page</button>`).join("");
+  $("about").textContent = OPTIONS[option][1];
+  $("app").innerHTML = left() + right();
+}
+function fit() {
+  const scale = Math.min(1, $("stage").clientWidth / 1100);
+  $("app").style.transform = `scale(${scale})`;
+  $("stage").style.height = 720 * scale + 2 + "px";
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.option) { option = +b.dataset.option; done = ""; draw(); }
+  else if (b.dataset.go) { page = +b.dataset.go; done = ""; draw(); }
+  else if (b.dataset.done) { done = b.dataset.done; draw(); }
+  else if ("pic" in b.dataset) { data.pic = b.dataset.pic; draw(); }
+  else if ("photo" in b.dataset) { done = "In the app this opens the Windows file picker."; draw(); }
+});
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.id === "name") {
+    data.name = t.value;
+    for (const el of document.querySelectorAll("[data-letter]")) el.innerHTML = first();
+    if (!data.pic) for (const el of document.querySelectorAll("[data-face]")) el.innerHTML = first();
+    $("next").disabled = !t.value.trim();
+  }
+  if (t.id === "birth") data.birth = t.value;
+  if (t.id === "p1" || t.id === "p2") $("next").disabled = !($("p1").value.length >= 8 && $("p1").value === $("p2").value);
+});
+new ResizeObserver(fit).observe($("stage"));
+draw(); fit();
+}
+</script>
+</body>
+</html>

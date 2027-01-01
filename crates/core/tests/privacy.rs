@@ -225,11 +225,12 @@ fn hidden_files_are_skipped_until_asked_for() {
 fn settings_start_safe_and_unknown_ones_are_refused() {
     let setup = Setup::new();
     let settings = setup.engine.with(|index| index.get_settings()).unwrap();
-    // Protections and scanning rules are on, and only the note about Welcome and two kinds of notification,
+    // Protections and scanning rules are on, and only the notes about Welcome and AI and two kinds of notification,
     // reading scanned pages, search by meaning, questions and the schedule, are off, and nobody is asked for a newer version.
     for (key, value) in &settings {
         let off = [
             "general.welcomeDone",
+            "general.askHintDone",
             "notify.scanDone",
             "notify.showNames",
             "performance.quietHours",
@@ -249,7 +250,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 47 } else { 45 });
+    assert_eq!(settings.len(), if cfg!(windows) { 49 } else { 47 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))

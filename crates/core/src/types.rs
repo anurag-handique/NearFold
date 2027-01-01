@@ -46,6 +46,21 @@ pub struct Root {
     pub watched: bool,
 }
 
+/// What became of the folders that were picked together. One that is refused does not stop the others.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AddedRoots {
+    pub added: Vec<Root>,
+    pub refused: Vec<RefusedRoot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RefusedRoot {
+    /// Its name, without the folders above it.
+    pub name: String,
+    /// Why, as plain text for the person.
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum JobState {

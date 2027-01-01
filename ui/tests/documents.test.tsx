@@ -6,6 +6,8 @@ import { StrictMode } from "react";
 import { expect, test } from "vitest";
 import { App } from "../src/app/App";
 import { Store } from "../src/app/store";
+import { daysTo, inDays } from "../src/features/overview/ComingUp";
+import { percents } from "../src/features/overview/Space";
 import { SampleCore, allSettings } from "./sample-core";
 
 const quiet = allSettings({ "scan.onOpen": "off" });
@@ -115,6 +117,61 @@ test("versions are shown with reasons, and one can be kept out and taken back", 
     [one.id, [two.id], true],
     [one.id, [two.id], false],
   ]);
+});
+
+/** As a document's date, such as 2027-01-04. */
+const dayFromNow = (days: number) => {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
+
+const deadline = (id: number, name: string, key: string, days: number | null, meaning: string) => ({
+  evidence: { file: versionFile(id, name), line: `The line in ${name}` },
+  key,
+  day: days === null ? null : dayFromNow(days),
+  meaning,
+  daysBefore: null,
+});
+
+test("the overview shows the dates that come up, soonest first, and leads to them", async () => {
+  const sample = new SampleCore({ folders: ["D:\\Documents"], settings: quiet });
+  sample.documents = new Map([[1, ["Text."]]]);
+  sample.deadlines = {
+    due: [],
+    // The second says the same again, and the last has no certain day.
+    upcoming: [deadline(1, "invoice.pdf", "1", 3, "due"), deadline(1, "invoice.pdf", "2", 3, "due"), deadline(2, "lease.docx", "3", 30, "ends"), deadline(3, "policy.pdf", "4", null, "renews")],
+    cut: false,
+  };
+  const { user } = await open(sample);
+  const coming = within(await screen.findByRole("region", { name: "Coming up" }));
+  const due = await coming.findByRole("button", { name: /^Due .+, In 3 days, in invoice\.pdf$/ });
+  coming.getByRole("button", { name: /^Ends .+, In 30 days, in lease\.docx$/ });
+  expect(coming.getAllByRole("button")).toHaveLength(3);
+  await expectAccessible();
+  await user.click(due);
+  expect(await screen.findAllByText("The line in invoice.pdf")).toHaveLength(2);
+});
+
+test("the percentages of the types add up to 100, and something is never 0%", () => {
+  expect(percents([1, 1, 1])).toEqual(["34%", "33%", "33%"]);
+  expect(percents([996, 3, 1, 0])).toEqual(["100%", "<1%", "<1%", "0%"]);
+  expect(percents([5])).toEqual(["100%"]);
+  expect(percents([0, 0])).toEqual(["0%", "0%"]);
+});
+
+test("how far a date is, in words", () => {
+  const now = new Date(2026, 11, 31, 23, 30);
+  expect(["2026-12-31", "2027-01-01", "2027-01-04", "2026-12-01"].map((day) => daysTo(day, now))).toEqual([0, 1, 4, -30]);
+  expect([-30, 0, 1, 7, 90, 1100].map(inDays)).toEqual(["This month", "Today", "Tomorrow", "In 7 days", "In 3 months", "In 3 years"]);
+});
+
+test("the overview has no dates when documents are not read", async () => {
+  const sample = new SampleCore({ folders: ["D:\\Documents"], settings: { ...quiet, "search.contents": "off" } });
+  sample.documents = new Map([[1, ["Text."]]]);
+  await open(sample);
+  await screen.findByRole("region", { name: "Recent files" });
+  expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
 });
 
 test("dates are shown with their line, can be corrected and reminded of, and a list can be checked", async () => {

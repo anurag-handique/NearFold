@@ -9,16 +9,23 @@ type NameDialogProps = {
   text?: string;
   action: string;
   name?: string;
+  /** For names that can't have every character. */
+  only?: { keep(text: string): string; rule: string; max: number };
   save(name: string): Promise<unknown>;
   onDone(): void;
   onClose(): void;
 };
 
 /** Asks for a name. It stays open when the name is refused, with the reason. */
-export function NameDialog({ title, text, action, name: before = "", save, onDone, onClose }: NameDialogProps) {
+export function NameDialog({ title, text, action, name: before = "", only, save, onDone, onClose }: NameDialogProps) {
   const { store } = useApp();
   const [name, setName] = useState(before);
   const [problem, setProblem] = useState<string | null>(null);
+  const onType = (typed: string) => {
+    const kept = only ? only.keep(typed) : typed;
+    setName(kept);
+    setProblem(only && kept !== typed ? only.rule : null);
+  };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     save(name).then(
@@ -36,7 +43,7 @@ export function NameDialog({ title, text, action, name: before = "", save, onDon
         <div className="fields">
           <label>
             Name
-            <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+            <input value={name} maxLength={only ? Math.max(only.max, before.length) : 80} onChange={(event) => onType(event.target.value)} />
           </label>
         </div>
         <p className="problem" role="alert">

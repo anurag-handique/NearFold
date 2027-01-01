@@ -28,8 +28,8 @@ const REASONS: Record<string, string> = {
 const HELD_BACK = "The model wrote something that these documents do not clearly support, so it is not shown.";
 
 /** Questions about the person's documents. An answer is only ever shown together with its sources. */
-/** Something said aloud. The number tells two of the same words apart. */
-export type Spoken = { request: string; number: number };
+/** Something said aloud, or written on the Overview. The number tells two of the same words apart. */
+export type Spoken = { request: string; aloud: boolean; number: number };
 
 export function Ask({ spoken }: { spoken: Spoken | null }) {
   const { openSettings } = useApp();
@@ -67,7 +67,7 @@ export function Ask({ spoken }: { spoken: Spoken | null }) {
   if (roots.length === 0) {
     return <Message alone icon={FolderOpen} title="No folders added" text="Answers come from the documents in your folders. Add a folder in Files first." />;
   }
-  return <Modes key={spoken?.number ?? 0} request={spoken?.request ?? null} />;
+  return <Modes key={spoken?.number ?? 0} request={spoken?.request ?? null} aloud={spoken?.aloud ?? false} />;
 }
 
 const MODES = [
@@ -76,7 +76,7 @@ const MODES = [
   ["summary", "Summarise a folder"],
 ] as const;
 
-function Modes({ request }: { request: string | null }) {
+function Modes({ request, aloud }: { request: string | null; aloud: boolean }) {
   const [mode, setMode] = useState(request === null ? "ask" : "request");
   const [first, setFirst] = useState("");
   const head = (
@@ -86,7 +86,7 @@ function Modes({ request }: { request: string | null }) {
     </div>
   );
   if (mode === "summary") return <FolderSummary head={head} />;
-  if (mode === "ask") return <Questions head={head} first={first} spoken={request !== null && first !== ""} />;
+  if (mode === "ask") return <Questions head={head} first={first} spoken={request !== null && first !== ""} aloud={aloud} />;
   return (
     <Requests
       head={head}
@@ -100,8 +100,8 @@ function Modes({ request }: { request: string | null }) {
 }
 
 /** `first` is what the person wrote elsewhere on this screen. They still press the button, unless they said it. */
-function Questions({ head, first, spoken }: { head: ReactNode; first: string; spoken: boolean }) {
-  const reads = useSetting("voice.read").value === "on" && spoken;
+function Questions({ head, first, spoken, aloud: said }: { head: ReactNode; first: string; spoken: boolean; aloud: boolean }) {
+  const reads = useSetting("voice.read").value === "on" && spoken && said;
   const { store } = useApp();
   const { roots } = useAppState();
   const [root, setRoot] = useState("all");

@@ -1,11 +1,25 @@
 import { toAppError, type Core } from "../bridge/core";
-import type { AiStatus, AppError, MeaningSummary, ModelProblem, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
+import type { AiStatus, AppError, FormerPlace, MeaningSummary, ModelProblem, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
 import type { Profile } from "../bridge/profile";
 import type { VaultView } from "../bridge/vault";
 import type { Transcribing, VoiceStatus } from "../bridge/voice";
+import { formatCount } from "../shared/format";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
+
+/** A search for where a file went. It is kept until the app closes, and is not written down. */
+export type Looking = {
+  text: string;
+  state: "looking" | "done" | "failed";
+  places: readonly FormerPlace[];
+  /** Why it did not work. */
+  problem: string;
+  /** The revision of the index that was asked. */
+  revision: number;
+  /** Whether the person has seen how it ended. */
+  seen: boolean;
+};
 
 export type State = {
   phase: "loading" | "ready" | "failed";
@@ -38,6 +52,7 @@ export type State = {
   library: number;
   /** Whether this version can move files. */
   organise: boolean;
+  looking: Looking | null;
 };
 
 const EMPTY: State = {
@@ -59,6 +74,7 @@ const EMPTY: State = {
   revision: 0,
   library: 0,
   organise: false,
+  looking: null,
 };
 
 const POLL_MS = 500;
@@ -166,6 +182,8 @@ export class Store {
         olderJobs: jobs.nextCursor,
         revision: this.#state.revision + 1,
         organise: loose !== null,
+        // After the lock, or another index, an old answer is not shown.
+        looking: null,
       });
       this.#watch();
       if (ai?.adding.length) void this.attempt(() => this.#readAi());
@@ -244,18 +262,42 @@ export class Store {
 
   // Folders
 
-  /** Opens the system's folder picker. Returns the new folder, or null if the person cancelled. */
-  async addFolder(): Promise<Root | null> {
-    const root = await this.core.addRoot();
-    if (root) await this.#readRoots();
-    return root;
+  /** Opens the system's folder picker, where several can be selected. Returns the new folders, and why others were not added. */
+  async addFolders(): Promise<{ added: readonly Root[]; problem: string | null }> {
+    const picked = await this.core.addRoots();
+    if (!picked) return { added: [], problem: null };
+    const { added, refused } = picked;
+    if (added.length > 0) await this.#readRoots();
+    const first = refused[0];
+    if (!first) return { added, problem: null };
+    if (refused.length === 1 && added.length === 0) return { added, problem: first.message };
+    const count = refused.length === 1 ? `${first.name} was not added` : `${formatCount(refused.length, "folder")} were not added. The first is ${first.name}`;
+    return { added, problem: `${count}. ${first.message}` };
   }
 
   async removeFolder(rootId: number): Promise<void> {
     await this.core.removeRoot(rootId);
-    this.#set({ jobs: this.#state.jobs.filter((job) => job.rootId !== rootId) });
+    this.#set({ jobs: this.#state.jobs.filter((job) => job.rootId !== rootId), looking: null });
     await this.#readRoots();
   }
+
+  /** Looks for where a file went. It goes on when the person leaves the page. A newer question replaces an older one. */
+  async look(text: string): Promise<void> {
+    const asked: Looking = { text, state: "looking", places: [], problem: "", revision: this.#state.revision, seen: false };
+    this.#set({ looking: asked });
+    let ended: Looking;
+    try {
+      ended = { ...asked, state: "done", places: await this.core.findFormerPlaces(text) };
+    } catch (problem) {
+      ended = { ...asked, state: "failed", problem: this.explain(problem).message };
+    }
+    if (this.#state.looking === asked) this.#set({ looking: ended });
+  }
+
+  readonly sawLooking = (): void => {
+    const { looking } = this.#state;
+    if (looking) this.#set({ looking: { ...looking, seen: true } });
+  };
 
   /** Has a folder scanned by itself when something in it changes. */
   async setWatched(rootId: number, on: boolean): Promise<void> {
@@ -465,8 +507,16 @@ export class Store {
     const before = this.#state.jobs.filter(isOpen).length;
     const newest = this.#state.jobs[0]?.id;
     try {
-      const page = await this.core.listScanJobs();
-      this.#putJobs(page.items);
+      let page = await this.core.listScanJobs();
+      const items = [...page.items];
+      // The oldest job runs first. With a hundred folders or more it is on a later page.
+      const oldest = this.#state.jobs.findLast(isOpen)?.id ?? Infinity;
+      while (page.nextCursor && (items.at(-1)?.id ?? 0) > oldest) {
+        // oxlint-disable-next-line no-await-in-loop
+        page = await this.core.listScanJobs(page.nextCursor);
+        items.push(...page.items);
+      }
+      this.#putJobs(items);
       this.#polls += 1;
       const open = this.#state.jobs.filter(isOpen).length;
       const news = open < before || this.#state.jobs[0]?.id !== newest;
@@ -503,6 +553,8 @@ export class Store {
     try {
       await this.core.setSetting(key, value);
       if (key === "scan.schedule") this.#watch();
+      // The core has forgotten the old places.
+      if (key === "privacy.rememberMoved" && value === "off") this.#set({ looking: null });
     } catch (problem) {
       this.#set({ settings: { ...this.#state.settings, [key]: before } });
       this.notify("error", `That setting was not saved. ${toAppError(problem).message}`);

@@ -61,6 +61,10 @@ const LAST_SCREEN: &str = "general.lastScreen";
 /// Shortcuts that were changed, such as "search:ctrl+j details:ctrl+shift+d".
 const SHORTCUTS: &str = "shortcuts.keys";
 const WELCOME_DONE: &str = "general.welcomeDone";
+/// The note about AI on the Overview was closed.
+const ASK_HINT_DONE: &str = "general.askHintDone";
+/// The details of a file are unfolded beside its text.
+const FILE_DETAILS: &str = "general.fileDetails";
 /// Not a setting: never listed, and `set` refuses it.
 const WINDOW_PLACE: &str = "window.place";
 
@@ -73,6 +77,8 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("general.showExtensions", ON),
     ("general.formats", &["system", "fixed"]),
     (WELCOME_DONE, OFF),
+    (ASK_HINT_DONE, OFF),
+    (FILE_DETAILS, ON),
     (LAST_SCREEN, &["overview"]),
     ("appearance.theme", &["system", "light", "dark"]),
     ("appearance.accent", &["blue", "pine", "clay", "graphite"]),
@@ -120,7 +126,8 @@ const SETTINGS: &[(&str, &[&str])] = &[
 
 /// Something the person chooses, unlike what the app only remembers for itself.
 pub fn is_choice(key: &str) -> bool {
-    key != LAST_SCREEN && key != WELCOME_DONE && SETTINGS.iter().any(|(known, _)| *known == key)
+    ![LAST_SCREEN, WELCOME_DONE, ASK_HINT_DONE, FILE_DETAILS].contains(&key)
+        && SETTINGS.iter().any(|(known, _)| *known == key)
 }
 
 pub fn is_valid(key: &str, value: &str) -> bool {

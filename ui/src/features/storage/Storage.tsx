@@ -19,6 +19,7 @@ import { Similar } from "./Similar";
 import { Versions } from "./Versions";
 import { SpaceMap } from "./SpaceMap";
 import { Suggestions } from "./Suggestions";
+import { typeColors } from "../../shared/type-colors";
 import { byFolder, byType } from "./uses";
 
 const VIEWS = [
@@ -52,7 +53,7 @@ export function Storage({ view, onView }: StorageProps) {
         <Panel>
           <Message icon={HardDrive} title="No folders added" text="Add a folder to see what uses space.">
             <Button look="main" onClick={addFolder}>
-              Add folder
+              Add folders
             </Button>
           </Message>
         </Panel>
@@ -110,7 +111,7 @@ function Types() {
         {answer.cloudBytes > 0 && ` ${formatSize(answer.cloudBytes)} of it is only in the cloud.`}
       </p>
       <Panel title="By type">
-        <Bars uses={byType(answer)} />
+        <Bars uses={byType(answer)} colors={typeColors(byType(answer).map(({ key }) => key))} />
       </Panel>
       <div className="columns">
         <Panel title="By folder">

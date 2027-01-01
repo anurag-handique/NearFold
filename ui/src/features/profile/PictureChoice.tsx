@@ -1,5 +1,5 @@
 import { ImagePlus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useApp } from "../../app/context";
 import { toAppError } from "../../bridge/core";
 import type { Picture } from "../../bridge/profile";
@@ -7,10 +7,16 @@ import { Button } from "../../shared/controls";
 import { Avatar, ICONS } from "./Avatar";
 import { shrink } from "./photo";
 
-type PictureChoiceProps = { name: string; value: Picture | null; onChange(picture: Picture | null): void };
+type PictureChoiceProps = {
+  name: string;
+  value: Picture | null;
+  onChange(picture: Picture | null): void;
+  /** On the page of the first steps: the picture is shown large at the top, and these come between it and the choices. */
+  children?: ReactNode;
+};
 
 /** The first letter, a photo from this PC, or one of the ready-made pictures. */
-export function PictureChoice({ name, value, onChange }: PictureChoiceProps) {
+export function PictureChoice({ name, value, onChange, children }: PictureChoiceProps) {
   const { store } = useApp();
   const group = useId();
   const [problem, setProblem] = useState<string | null>(null);
@@ -39,24 +45,47 @@ export function PictureChoice({ name, value, onChange }: PictureChoiceProps) {
   ];
   const same = (picture: Picture | null) =>
     picture?.kind === value?.kind && (picture?.kind !== "icon" || (value?.kind === "icon" && value.name === picture.name));
+  const pictures = (
+    <div className="pictures" role="radiogroup" aria-label="Picture">
+      {choices.map(([label, picture]) => (
+        <label key={label} title={label}>
+          <input type="radio" name={group} aria-label={label} checked={same(picture)} onChange={() => onChange(picture)} />
+          <Avatar who={{ name, picture }} />
+        </label>
+      ))}
+    </div>
+  );
+  const photo = (
+    <Button small={!children} icon={ImagePlus} disabled={busy} onClick={() => void pick()}>
+      Choose a photo…
+    </Button>
+  );
+  const alert = problem && (
+    <p className="problem" role="alert">
+      {problem}
+    </p>
+  );
+  if (children) {
+    return (
+      <>
+        <div className="profile-top">
+          <Avatar who={{ name, picture: value }} size="large" />
+          {photo}
+        </div>
+        {alert}
+        {children}
+        <div className="secret-field">
+          <span aria-hidden>Picture</span>
+          {pictures}
+        </div>
+      </>
+    );
+  }
   return (
     <div className="picture-choice">
-      <div className="pictures" role="radiogroup" aria-label="Picture">
-        {choices.map(([label, picture]) => (
-          <label key={label} title={label}>
-            <input type="radio" name={group} aria-label={label} checked={same(picture)} onChange={() => onChange(picture)} />
-            <Avatar who={{ name, picture }} />
-          </label>
-        ))}
-      </div>
-      <Button small icon={ImagePlus} disabled={busy} onClick={() => void pick()}>
-        Choose a photo…
-      </Button>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
+      {pictures}
+      {photo}
+      {alert}
     </div>
   );
 }
