@@ -253,6 +253,9 @@ fn main() {
                 // Hidden until it is in place, so that it does not jump.
                 .visible(false)
                 .build()?;
+            // Without these switches the window still works, and the page holds the same keys back.
+            #[cfg(windows)]
+            let _ = window.with_webview(|view| web::settle(&view.controller()));
             if let Some(place) = place {
                 window::restore(&window, place);
             }
