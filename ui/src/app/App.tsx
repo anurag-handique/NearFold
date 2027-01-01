@@ -68,7 +68,7 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -83,7 +83,7 @@ function Loading({ store }: { store: Store }) {
 
 function LockedPage({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -98,7 +98,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -144,11 +144,13 @@ function Ready({ store }: { store: Store }) {
   const [search, setSearch] = useState(NEW_SEARCH);
   const [middle, setMiddle] = useState<GraphPoint | null>(null);
   const [overlay, setOverlay] = useState(false);
+  const [recent, setRecent] = useState(false);
   const [spoken, setSpoken] = useState<Spoken | null>(null);
   const spokenCount = useRef(0);
   const app = useMemo<AppContext>(() => {
     const go = (next: Screen) => {
       setSpoken(null);
+      setRecent(false);
       setScreen(next);
       void store.setSetting("general.lastScreen", next);
     };
@@ -176,6 +178,11 @@ function Ready({ store }: { store: Store }) {
         go("ask");
         spokenCount.current += 1;
         setSpoken({ request, number: spokenCount.current });
+      },
+      openRecent: () => {
+        setSearch(NEW_SEARCH);
+        go("files");
+        setRecent(true);
       },
       openSearch: (next) => {
         setSearch({ ...NEW_SEARCH, ...next });
@@ -205,6 +212,7 @@ function Ready({ store }: { store: Store }) {
         <Frame
           screen={screen}
           search={search}
+          recent={recent}
           onSearch={(change) => setSearch((before) => ({ ...before, ...change }))}
           overlay={overlay}
           onOverlay={setOverlay}
@@ -250,6 +258,8 @@ function FirstRun({ onDone }: { onDone(screen: Screen): void }) {
 type FrameProps = {
   screen: Screen;
   search: FileSearch;
+  /** Files starts with the recent ones. */
+  recent: boolean;
   onSearch(change: Partial<FileSearch>): void;
   overlay: boolean;
   onOverlay(open: boolean): void;
@@ -258,7 +268,7 @@ type FrameProps = {
   children: ReactNode;
 };
 
-function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
+function Frame({ screen, search, recent, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
   const { store, go, showDialog } = useApp();
   const searchBox = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLDivElement>(null);
@@ -317,7 +327,7 @@ function Frame({ screen, search, onSearch, overlay, onOverlay, dialogOpen, child
       <main className="content">
         {screen === "overview" && <Overview />}
         {screen === "files" && (
-          <Files search={search} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
+          <Files search={search} recent={recent} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
         )}
         {screen === "organise" && <Organise />}
         {screen === "privacy" && <Privacy />}

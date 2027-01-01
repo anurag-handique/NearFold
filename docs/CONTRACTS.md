@@ -37,6 +37,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_hardware` | none | `ThisPc` | Memory, processor, graphics and the disk with the index, asked anew each time. `null` for what the system did not say. Not stored or logged |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
 | `get_storage_summary` | none | `StorageSummary` | File sizes added up, not space on the disk. A folder inside another chosen folder is counted once |
+| `get_file_dates` | none | `FileDates` | How many files were last changed on each of the past 30 days, and how old all files are. Days begin at midnight on this PC |
 | `find_duplicates` | none | `ScanJob` | Returns at once. Covers every folder. Joins the queue like a scan. `NOT_FOUND` when there is no folder. Pausing, resuming and cancelling use the scan commands |
 | `get_duplicate_summary` | none | `DuplicateSummary` | What the last check found |
 | `list_duplicate_groups` | `cursor?` | `Page<DuplicateGroup>` | Most extra space first |
@@ -349,6 +350,12 @@ type StorageSummary = {
   byFolder: { displayPath: string; loose: boolean; files: number; bytes: number }[];  // the 50 largest
   byDrive: { name: string; capacity: number | null; connected: boolean; files: number; bytes: number }[];
   byRoot: { rootId: number; bytes: number }[];
+};
+
+type FileDates = {
+  days: { startMs: number; files: number }[];  // 30, oldest first, the last one is today
+  // Each file is in one of these. `pastDays` is the same 30 days; `notKnown` has no date, or one still to come.
+  ages: { pastDays: number; pastYear: number; oneToTwoYears: number; twoToFiveYears: number; older: number; notKnown: number };
 };
 
 type LooseFolder = { id: number; displayPath: string; files: number };

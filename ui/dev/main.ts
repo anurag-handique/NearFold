@@ -130,7 +130,7 @@ if (options.has("storage")) {
   for (const file of core.files.filter((_, index) => index % 3 === 0)) file.modifiedMs = new Date(2024, 3, 9).getTime();
   const gb = 1024 ** 3;
   core.history = {
-    months: [9, 10, 11, 12].map((month, index) => ({
+    months: [3, 4, 5, 6, 7, 9, 10, 11, 12].map((month, index) => ({
       year: 2026,
       month,
       files: 900 + index * 100,

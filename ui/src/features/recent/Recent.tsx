@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, FolderOpen, History } from "lucide-react";
+import { ArrowLeft, ExternalLink, FolderOpen, History, type LucideIcon } from "lucide-react";
 import { useApp, useFormats } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { RecentFile, RecentGroup } from "../../bridge/types";
@@ -7,7 +7,7 @@ import { formatCount, formatWhen } from "../../shared/format";
 import { useFileActions } from "../files/use-file-actions";
 import { useAnswer } from "../use-answer";
 
-const askRecent = (core: Core) => core.getRecentFiles();
+export const askRecent = (core: Core) => core.getRecentFiles();
 
 const PERIODS: Record<RecentGroup["period"], string> = {
   today: "Today",
@@ -79,11 +79,12 @@ export function Recent({ onClose, onFormer }: { onClose(): void; onFormer(): voi
   );
 }
 
-function Row({ recent: { file, kind, atMs } }: { recent: RecentFile }) {
+export function Row({ recent: { file, kind, atMs }, icon }: { recent: RecentFile; icon?: LucideIcon }) {
   const actions = useFileActions();
   const formats = useFormats();
   return (
     <Line
+      {...(icon && { icon })}
       title={<span className="path">{file.name}</span>}
       detail={
         <>

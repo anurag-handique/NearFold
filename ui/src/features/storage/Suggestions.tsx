@@ -8,7 +8,7 @@ import { formatCount, formatDate, formatSize } from "../../shared/format";
 import { useAnswer } from "../use-answer";
 import { Unreadable } from "./Storage";
 
-const ICONS = { downloads: Download, extraCopies: Copy, archive: Archive, backup: HardDrive };
+export const ICONS = { downloads: Download, extraCopies: Copy, archive: Archive, backup: HardDrive };
 const askSuggestions = (core: Core) => core.listSuggestions();
 const kindOf = (each: Suggestion): SuggestionKind =>
   each.kind === "backup" ? { kind: each.kind, folder: each.folder } : { kind: each.kind };

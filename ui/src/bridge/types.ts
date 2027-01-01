@@ -455,6 +455,14 @@ export type StorageSummary = {
   byRoot: { rootId: number; bytes: number }[];
 };
 
+/** By the day of their last change. */
+export type FileDates = {
+  /** The past 30 days, oldest first, each from midnight here. The last one is today. */
+  days: { startMs: number; files: number }[];
+  /** Each file is in one of these. `pastDays` is the same 30 days. `notKnown` has no date, or one still to come. */
+  ages: { pastDays: number; pastYear: number; oneToTwoYears: number; twoToFiveYears: number; older: number; notKnown: number };
+};
+
 export type Category = "videos" | "images" | "audio" | "documents" | "archives" | "code" | "other";
 /** What the space map shows. "folder" has the ID of a folder in the index. */
 export type SpaceLevel =

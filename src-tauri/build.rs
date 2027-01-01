@@ -26,6 +26,7 @@ fn main() {
         "get_privacy_status",
         "reset_index",
         "get_storage_summary",
+        "get_file_dates",
         "find_duplicates",
         "get_duplicate_summary",
         "list_duplicate_groups",

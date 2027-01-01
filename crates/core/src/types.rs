@@ -649,6 +649,38 @@ pub struct StorageSummary {
     pub by_root: Vec<RootUse>,
 }
 
+/// By the day of their last change.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDates {
+    /// The past 30 days, oldest first. The last one is today.
+    pub days: Vec<DayFiles>,
+    pub ages: FileAges,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DayFiles {
+    /// Midnight, where the person is.
+    pub start_ms: i64,
+    pub files: i64,
+}
+
+/// Each file is in one of these, so they add up to all files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileAges {
+    /// The same 30 days.
+    pub past_days: i64,
+    /// Before those days, and within a year.
+    pub past_year: i64,
+    pub one_to_two_years: i64,
+    pub two_to_five_years: i64,
+    pub older: i64,
+    /// Without a date, or with one that is still to come.
+    pub not_known: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RootUse {

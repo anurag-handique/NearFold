@@ -31,6 +31,7 @@
     "allow-get-privacy-status",
     "allow-reset-index",
     "allow-get-storage-summary",
+    "allow-get-file-dates",
     "allow-find-duplicates",
     "allow-get-duplicate-summary",
     "allow-list-duplicate-groups",

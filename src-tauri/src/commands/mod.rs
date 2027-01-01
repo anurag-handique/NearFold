@@ -13,7 +13,7 @@ use crate::voice::Voice;
 use nearfold_core::{
     ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
     DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, ExportChoices,
-    FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
+    FileDates, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
     MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result, Root,
     SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, SpaceLevel,
     SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry, SuggestionKind,
@@ -415,6 +415,11 @@ pub fn rebuild_index(app: State<'_, App>, confirm: bool) -> Result<RebuildResult
 #[command(async)]
 pub fn get_storage_summary(app: State<'_, App>) -> Result<StorageSummary> {
     app.engine()?.storage_summary()
+}
+
+#[command(async)]
+pub fn get_file_dates(app: State<'_, App>) -> Result<FileDates> {
+    app.engine()?.with(|index| index.file_dates())
 }
 
 #[command(async)]

@@ -80,8 +80,18 @@ Where documents cannot be read, the welcome line says "by its name" only.
 One task: choose folders and start. States plainly what the app does and does not do.
 ![First run](design/screens/01-first-run-light.png)
 
-### Overview (stage 1b, space panel in 1c)
-Answers three questions: is it working, what is covered, what uses space.
+### Overview (stage 1b, graphs added on 1 January 2027)
+Answers four questions: is it working, what is covered, what uses space, what changed. Every figure and graph leads to the
+screen that explains it.
+
+- One line under the title says whether all folders are up to date. While a job runs, its panel with Pause and Cancel takes
+  the place of that line and of Scan now.
+- Graphs have one colour, the accent, and never a second axis. Only the last or highest value is written in the graph. The
+  others show with the pointer or the arrow keys, and a hidden table gives a screen reader all of them.
+- Nothing is estimated. A graph without enough measurements is a short line of text that says when it starts.
+- Each part loads by itself. One that fails says so and can be tried again; the rest stay.
+- In a narrow window or with large text the rows fold: four figures become two by two, and graphs go below each other.
+
 ![Overview](design/screens/02-overview-light.png)
 
 ### Files (stage 1b, copies in 1c)

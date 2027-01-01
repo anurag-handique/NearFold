@@ -21,6 +21,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - Change the keyboard shortcuts.
 - Open a file, or show it in its folder. Programs and scripts are only shown, never opened.
 - See what uses space, the largest files and exact copies. Nothing is ever deleted.
+- See on the Overview how the space used changes, which days files changed on, how old they are and what each drive holds.
 - See your files as a map of boxes or a table, how the space used changes from scan to scan, and lists of files worth a
   look, such as old downloads.
 - See the files you opened from Nearfold and those that changed or arrived. Switch that record off, clear it, or keep

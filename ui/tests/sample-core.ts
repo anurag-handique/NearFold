@@ -877,6 +877,26 @@ export class SampleCore extends SampleVoice implements Core {
     return { ...job };
   }
   getUnexpectedType = async (fileId: number) => this.unexpected.get(this.#file(fileId).name) ?? null;
+  getFileDates = async () => {
+    const midnight = (years: number, days: number) => {
+      const now = new Date(this.#now);
+      return new Date(now.getFullYear() - years, now.getMonth(), now.getDate() + days).getTime();
+    };
+    const between = (from: number, to: number) =>
+      this.files.filter(({ modifiedMs }) => modifiedMs !== null && modifiedMs >= from && modifiedMs < to).length;
+    const first = midnight(0, -29);
+    const ages = {
+      pastDays: between(first, midnight(0, 1)),
+      pastYear: between(midnight(1, 0), first),
+      oneToTwoYears: between(midnight(2, 0), midnight(1, 0)),
+      twoToFiveYears: between(midnight(5, 0), midnight(2, 0)),
+      older: between(-Infinity, midnight(5, 0)),
+    };
+    return {
+      days: Array.from({ length: 30 }, (_, at) => ({ startMs: midnight(0, at - 29), files: between(midnight(0, at - 29), midnight(0, at - 28)) })),
+      ages: { ...ages, notKnown: this.files.length - Object.values(ages).reduce((all, count) => all + count, 0) },
+    };
+  };
   getStorageSummary = async () => {
     const by = (key: (file: FileDetails) => string) =>
       [...new Set(this.files.map(key))]

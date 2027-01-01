@@ -19,6 +19,7 @@ import type {
   Comparison,
   EmptyFolder,
   Hardware,
+  FileDates,
   FileDetails,
   FileRules,
   FormerPlace,
@@ -122,6 +123,7 @@ export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
   /** Works only while the index is damaged. */
   rebuildIndex(): Promise<RebuildResult>;
   getStorageSummary(): Promise<StorageSummary>;
+  getFileDates(): Promise<FileDates>;
   findDuplicates(): Promise<ScanJob>;
   getDuplicateSummary(): Promise<DuplicateSummary>;
   listDuplicateGroups(cursor?: string): Promise<Page<DuplicateGroup>>;
@@ -264,6 +266,7 @@ export const tauriCore: Core = {
   resetIndex: () => invoke("reset_index", { confirm: true }),
   rebuildIndex: () => invoke("rebuild_index", { confirm: true }),
   getStorageSummary: () => invoke("get_storage_summary"),
+  getFileDates: () => invoke("get_file_dates"),
   findDuplicates: () => invoke("find_duplicates"),
   getDuplicateSummary: () => invoke("get_duplicate_summary"),
   listDuplicateGroups: (cursor) => invoke("list_duplicate_groups", { cursor }),

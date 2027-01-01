@@ -22,7 +22,7 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | Part | Things to try at first |
 |---|---|
 | [First start](01-first-start.md) | 5 |
-| [Storage](02-storage.md) | 3 |
+| [Storage](02-storage.md) | 4 |
 | [Export and reports](03-export-and-reports.md) | 2 |
 | [Recent files and private folders](04-recent-files.md) | 2 |
 | [Scheduled scans](05-scheduled-scans.md) | 3 |

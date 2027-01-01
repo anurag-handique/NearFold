@@ -46,6 +46,7 @@ fn main() {
             commands::get_privacy_status,
             commands::reset_index,
             commands::get_storage_summary,
+            commands::get_file_dates,
             commands::find_duplicates,
             commands::get_duplicate_summary,
             commands::list_duplicate_groups,

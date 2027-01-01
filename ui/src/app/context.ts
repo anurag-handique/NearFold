@@ -49,6 +49,7 @@ export type AppContext = {
   openSettings(section: SettingsSection): void;
   openStorage(view: StorageView): void;
   openActivity(view: ActivityView): void;
+  openRecent(): void;
   /** Shows Files with this search. */
   openSearch(search: { text: string; inside: boolean }): void;
   /** Shows Ask and starts on what was said there. Changes still need the person's approval. */

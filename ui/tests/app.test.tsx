@@ -9,6 +9,7 @@ import { App } from "../src/app/App";
 import { keyNames, readKeys, writeKeys } from "../src/app/shortcuts";
 import { Store } from "../src/app/store";
 import { PRODUCT_NAME } from "../src/shared/product";
+import { sizeTicks, ticks } from "../src/features/overview/charts";
 import { SampleCore, allSettings, fail } from "./sample-core";
 
 const DOCUMENTS = "D:\\Documents";
@@ -513,6 +514,78 @@ test("storage adds up by type, folder and drive, and lists the largest files", a
   await user.click(await screen.findByRole("button", { name: "Clear filters" }));
   await waitFor(() => expect(names()).toHaveLength(80));
   await expectAccessible();
+});
+
+const numbers = (found: HTMLElement[]) => found.map((each) => Number(/(\d+)$/.exec(each.textContent ?? "")?.[1] ?? 0));
+const total = (all: number[]) => all.reduce((sum, each) => sum + each, 0);
+
+test("the overview adds up, draws its graphs, and each number leads to its screen", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  const month = { year: 2026, files: 60, complete: true };
+  core.history = {
+    months: [{ ...month, month: 10, bytes: 2 * 1024 ** 3, complete: false }, { ...month, month: 12, bytes: 3 * 1024 ** 3 }],
+    folders: [{ displayPath: DOCUMENTS, fromMs: Date.now() - 30 * 86_400_000, toMs: Date.now(), files: 4, bytes: 1024 ** 3, most: null }],
+  };
+  core.suggest({ kind: "extraCopies" }, "Extra copies", "Same contents.", core.files.slice(0, 2).map(core.entry));
+  const user = await open(core);
+  const files = await screen.findByRole("button", { name: /^Files\s*80\s*\+4 in the past 30 days/ });
+  screen.getByText("Everything is up to date.", { exact: false });
+  screen.getByRole("button", { name: /Extra copies\s*Not checked/ });
+  expect(screen.queryByRole("button", { name: /Searchable documents/ })).toBeNull();
+  await expectAccessible();
+  // The graph as a table, and with the arrow keys.
+  const space = within(await screen.findByRole("region", { name: "Space used over time" }));
+  expect(space.getAllByRole("row").map((row) => row.textContent)).toEqual(["MonthSpace used", "Oct 20262.0 GB", "Dec 20263.0 GB"]);
+  space.getByText(/Not every folder was scanned in Oct 2026/);
+  space.getByRole("group").focus();
+  await user.keyboard("{ArrowLeft}");
+  expect(space.getAllByText("2.0 GB")).toHaveLength(2);
+  // Every file has an age, and those of the past 30 days are in the other graph too.
+  const ages = numbers(within(screen.getByRole("region", { name: "Age of your files" })).getAllByRole("listitem"));
+  expect(total(ages)).toBe(80);
+  const days = within(screen.getByRole("region", { name: "Files changed by day" })).getAllByRole("cell");
+  expect(days).toHaveLength(30);
+  expect(total(numbers(days))).toBe(ages[0]);
+  const back = () => user.click(rail().getByRole("button", { name: "Overview" }));
+  await user.click(files);
+  await screen.findByRole("grid");
+  await back();
+  await user.click(await screen.findByRole("button", { name: "See all recent files" }));
+  screen.getByRole("heading", { level: 1, name: "Recent files" });
+  // Files is the whole list again the next time.
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await back();
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  await screen.findByRole("grid");
+  await back();
+  await user.click(await screen.findByRole("button", { name: "Review: Extra copies" }));
+  await screen.findByRole("button", { name: "Find copies" });
+});
+
+test("the overview says what is missing, and one part that fails leaves the others", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet });
+  core.disconnect(DOWNLOADS);
+  const dates = core.getFileDates;
+  core.getFileDates = () => Promise.reject(fail("UNAVAILABLE", "The index is busy."));
+  const user = await open(core);
+  await screen.findByText(/^1 folder is not up to date\./);
+  await screen.findByText(/^Nothing measured yet\./);
+  await screen.findByText("Nothing to suggest now.");
+  await screen.findByText(/, not connected$/);
+  expect(screen.getAllByText("The index is busy.")).toHaveLength(2);
+  await expectAccessible();
+  core.getFileDates = dates;
+  await user.click(button("Try again: Age of your files"));
+  await screen.findByText("1 to 12 months");
+  expect(screen.queryByText("The index is busy.")).toBeNull();
+});
+
+test("the axes of the graphs end at round numbers", () => {
+  expect(ticks(312)).toEqual([0, 200, 400]);
+  expect(ticks(6)).toEqual([0, 2, 4, 6]);
+  expect(sizeTicks(206.4 * 1024 ** 3).map(({ label }) => label)).toEqual(["0", "100 GB", "200 GB", "300 GB"]);
+  expect(sizeTicks(1.4 * 1024 ** 4).map(({ label }) => label)).toEqual(["0", "0.5 TB", "1 TB", "1.5 TB"]);
+  expect(sizeTicks(0)).toHaveLength(1);
 });
 
 test("copies are found, paused, listed and shown in their folder, and nothing offers to delete", async () => {
