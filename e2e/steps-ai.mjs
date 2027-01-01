@@ -46,12 +46,12 @@ export default async function steps({ ui, test, must, at, out, disk, sleep, quer
     await ui.keys("escape"); await ui.click("Talk"); await ui.see("Listening", 20); must(/nearfold|ALSA|alsa/i.test(sh("pactl list source-outputs")), "the microphone is open while it listens"); await ui.keys("escape"); await sleep(1500); must(sh("pactl list short source-outputs").trim() === "", "the microphone is closed after Esc"); must(!(await ui.text()).includes("Listening"), "the panel is gone");
   });
   await test("voice: a spoken question is answered and read aloud", async () => {
-    await ui.go("Settings"); await section("Voice"); await ui.click("Read", { kind: "[role=switch]", exact: false });
+    await ui.go("Settings"); await section("Voice"); if ((await ui.invoke("get_settings"))["voice.read"] !== "on") await ui.click("Read", { kind: "[role=switch]", exact: false });
     await ui.click("Talk"); await ui.see("Listening", 20); sh("paplay --device=mic /home/tester/q.wav"); await sleep(500); await ui.click("Stop"); let loudest = 0; const since = Date.now(); while (loudest < 0.3 && Date.now() - since < 120_000) loudest = Math.max(loudest, heard(6)); keep("talk ask", await ui.text("main")); const loud = loudest;  keep("read aloud seconds", loud); must(loud > 0.3, `sound was played: ${loud}`);
   });
   }
   await test("voice: write down a recording, and find a word in it", async () => {
     const f = await fileOf("team meeting.wav"); await ui.invoke("transcribe_file", { fileId: f.id, language: "en" }).catch(async () => { await ui.go("Files"); await ui.search("team meeting"); await ui.click("Transcribe…"); await ui.click("Transcribe"); });
-    const hit = await ui.until("the words", async () => { const r = (await ui.invoke("search_contents", { query: { text: "harbour", sort: "relevance", limit: 50 } })).items.filter((x) => JSON.stringify(x).includes("team meeting.wav")); return r.length && r; }, 120); keep("transcript", hit);
+    let hit; try { hit = await ui.until("the words", async () => { const r = (await ui.invoke("search_contents", { query: { text: "budget", sort: "relevance", limit: 50 } })).items.filter((x) => JSON.stringify(x).includes("team meeting.wav")); return r.length && r; }, 120); } finally { keep("transcribing", await ui.invoke("get_transcribing")); const has = {}; for (const w of ["budget", "harbour", "harbor", "steel", "april"]) has[w] = (await ui.invoke("search_contents", { query: { text: w, sort: "relevance", limit: 50 } })).items.filter((x) => JSON.stringify(x).includes("team meeting.wav")).length; keep("words heard", has); } keep("transcript", hit);
   });
 }

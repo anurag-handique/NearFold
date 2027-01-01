@@ -15,7 +15,7 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
     await ui.idle(120); const second = await ui.invoke("start_scan", { rootId: root.id }); await ui.invoke("cancel_scan", { jobId: second.id }).catch((e) => states.push(e.message)); await ui.idle(60); must((await names("")).length > 50, `still listed (${states.join(", ")})`); await scan();
   });
   await test("a skip rule hides a folder after a scan, and its end brings it back", async () => {
-    const rule = await ui.invoke("add_exclusion", { rootId: null, kind: "dir_name", pattern: "Media" }); await scan(); must((await names("song")).length === 0, "hidden"); await ui.invoke("remove_exclusion", { exclusionId: rule.id }); await scan(); must((await names("song")).length > 0, "back again");
+    const rule = await ui.invoke("add_exclusion", { rootId: null, kind: "dir_name", pattern: "Media" }); await scan(); must((await names("pcm.wav")).length === 0, "hidden"); await ui.invoke("remove_exclusion", { exclusionId: rule.id }); await scan(); must((await names("pcm.wav")).length > 0, "back again");
   });
   await test("recent: the list of opened files can be cleared", async () => { await ui.invoke("forget_opened_files"); const r = await ui.invoke("get_recent_files"); must(!r.often.length, "empty"); });
   await test("versions: a file kept out of a group stays out after a scan", async () => {
@@ -28,6 +28,7 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
     const downloads = await folderOf("Downloads"); const [one] = await turnOn(rule("Add year", downloads, { types: ["log"], action: { kind: "rename", name: "{year} {name}" } })); const [two] = await turnOn(rule("Tell me", downloads, { nameWords: ["parcel"] }));
     writeFileSync(at("Downloads", "machine.log"), "x"); writeFileSync(at("Downloads", "parcel note.txt"), "y"); await scan(); const s = await ui.invoke("get_rule_suggestions", { rootId: (await roots())[0].id });
     must(JSON.stringify(s.plan).includes(`${new Date().getFullYear()} machine.log`), "a new name is suggested"); must(s.told.some((t) => t.file.name === "parcel note.txt"), "told about the file"); must(existsSync(at("Downloads", "machine.log")), "nothing was renamed yet");
+    await ui.invoke("dismiss_rule_files", { fileIds: [...s.files.map((f) => f.fileId), ...s.told.map((t) => t.file.id)] }); const after = await ui.invoke("get_rule_suggestions", { rootId: (await roots())[0].id }); must(!after.told.length && !JSON.stringify(after.plan).includes("machine.log"), "the list is empty once it was cleared");
     const [a] = await turnOn(rule("To Old", downloads, { types: ["log"], action: { kind: "move", to: "Old" } })); const b = await ui.invoke("save_rule", { ruleId: null, choices: rule("Back", await folderOf("Old"), { types: ["log"], action: { kind: "move", to: "Downloads" } }) });
     const circle = (await ui.invoke("list_rules")).rules.filter((r) => r.circle.length).map((r) => r.id); must(circle.length > 0, "the circle is named"); for (const id of [one, two, a, b]) await ui.invoke("delete_rule", { ruleId: id });
   });
