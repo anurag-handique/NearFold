@@ -173,6 +173,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 ## D-17 Encrypted vault (ADV-05)
 
 - **Decided:** by Anurag on 31 December 2026. Build it after the public release, with the RustCrypto packages. Show the recovery key once. Offer to remove the originals only after the encrypted copies are checked, and only with approval. Start with text preview only, without taking files out to open them. Get an outside review before release. No separate app lock before the vault exists.
+- **No outside review:** by Anurag on 1 January 2027. This replaces the outside review above: a release does not wait for one. Nobody outside the project has reviewed the vault's code.
 - **Getting files out:** Save a copy to a folder the person picks, for any file type, by Darsana on 31 December 2026. The copy is not encrypted. No opening in other programs.
 - **Evidence:** `research/vault/README.md`.
 
@@ -326,12 +327,13 @@ Chosen while building, 1 January 2027. Nothing was bought.
 
 | Choice | Cost | For an individual in India |
 |---|---|---|
-| **SignPath Foundation, recommended** | Free for open source | Has to be applied for. Asks for a public release first, builds on GitHub, a signing policy on the project's page and two-step sign-in. Windows then shows "SignPath Foundation" as the publisher |
+| SignPath Foundation | Free for open source | Has to be applied for. Asks for a public release first, builds on GitHub, a signing policy on the project's page and two-step sign-in. Windows then shows "SignPath Foundation" as the publisher |
 | Certum, Open Source Code Signing in the cloud | 49 euros in its shop | Shows "Open Source Developer" and the person's real name. Papers are checked. Whether it is open to India has to be asked |
 | Usual OV certificate | About 150 to 300 dollars a year | Yes, from several makers, with a hardware key |
 | EV certificate | From about 400 dollars a year | No longer avoids the warning, so not worth it |
 | Microsoft Artifact Signing | About 10 dollars a month | No: individuals only in the USA and Canada |
 
+- **Decided:** by Anurag on 1 January 2027: no certificate for now, paid or free, and nothing is applied for. Builds stay unsigned, so Windows is expected to warn before the installer runs. The table stays for later.
 - **What signing does not do:** Windows shows its warning for new files until enough people have installed them, with every one of these. Only the Microsoft Store avoids it.
 - Sources: [Microsoft on signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [SignPath's terms](https://signpath.org/terms), [Certum's shop](https://shop.certum.eu/open-source-code-signing-on-simplysign.html).
 
