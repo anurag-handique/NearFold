@@ -1,6 +1,7 @@
 # What is not tested yet
 
-Status, 31 December 2026. Each file here is one part of the app that is in `main`, but that nobody has tried by hand on an
+Status, 1 January 2027. All automated checks passed on GitHub's Windows machine that day, for the version with everything
+listed here (6d088f0). Each file here is one part of the app that is in `main`, but that nobody has tried by hand on an
 ordinary PC, or where a known test is missing. Automated tests are not enough to tick a line.
 
 1. Open the files in order, and start with the first one.
