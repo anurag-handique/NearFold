@@ -348,6 +348,8 @@ export type Question = {
   model: string | null;
   /** About Nearfold itself: a fixed text of the app, without sources. */
   about: boolean;
+  /** General knowledge of the model: not from the files, not checked, may be wrong. */
+  general: boolean;
   /** Plain text. The numbers are those of the sources, at least one each. */
   statements: { text: string; sources: number[] }[];
   sources: { number: number; passageId: number; file: FileRow; place: Place; quote: string }[];

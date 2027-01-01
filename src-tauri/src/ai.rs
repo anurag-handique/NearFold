@@ -254,6 +254,8 @@ pub struct QuestionView {
     model: Option<&'static str>,
     /// The answer is about Nearfold itself. It is a fixed text, so it has no sources.
     about: bool,
+    /// General knowledge of the model, not from the files and not checked.
+    general: bool,
     /// Checked against the sources. Plain text.
     statements: Vec<StatementView>,
     sources: Vec<SourceView>,
@@ -622,6 +624,7 @@ impl Ai {
             state: QuestionState::Searching,
             model: usable.as_ref().map(|usable| usable.model.name),
             about: false,
+            general: false,
             statements: Vec::new(),
             sources: Vec::new(),
             why: None,
@@ -1016,6 +1019,15 @@ impl Inner {
                     ..asked.clone()
                 }
             }
+            Ok(Reply::General(text)) => QuestionView {
+                state: QuestionState::Answered,
+                general: true,
+                statements: vec![StatementView {
+                    text,
+                    sources: Vec::new(),
+                }],
+                ..asked.clone()
+            },
             Ok(Reply::NotEnough { why, closest }) => {
                 let mut near: Vec<ClosestView> = Vec::new();
                 for one in closest {
@@ -1399,6 +1411,7 @@ pub mod tests {
             state: QuestionState::Answering,
             model: None,
             about: false,
+            general: false,
             statements: Vec::new(),
             sources: Vec::new(),
             why: None,

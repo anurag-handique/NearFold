@@ -307,7 +307,7 @@ fn only_title(passage: &Passage) -> bool {
 }
 
 /// How many of the wanted words a passage or its title has.
-fn shared(wanted: &[String], passage: &Passage) -> usize {
+pub(crate) fn shared(wanted: &[String], passage: &Passage) -> usize {
     let own: HashSet<String> = words(&passage.title)
         .chain(words(&passage.text))
         .map(|(_, word)| word)

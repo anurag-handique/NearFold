@@ -2,7 +2,7 @@
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import,
 // ?setup for the profile and password, which ?new shows too, with &hello for Windows Hello, ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
-// documents whose text can be searched, ?ai for AI models and a question, with &nothing for no answer or &about for a question about Nearfold, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
+// documents whose text can be searched, ?ai for AI models and a question, with &nothing for no answer or &about for a question about Nearfold, &general for general knowledge, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
@@ -36,7 +36,9 @@ if (options.has("ai")) {
   core.meanings.set("deadline", "payment");
   const file = core.files.find(({ name }) => name === "Invoice-0412-Harbour-Print.pdf");
   const place = { kind: "page", number: 1, label: null, confidence: null, inside: null } as const;
-  if (options.has("about")) {
+  if (options.has("general")) {
+    core.reply = { state: "answered", general: true, statements: [{ text: "Paris.", sources: [] }] };
+  } else if (options.has("about")) {
     core.reply = { state: "answered", about: true, model: null, statements: [{ text: ABOUT, sources: [] }] };
   } else if (file) {
     core.reply = options.has("nothing")
