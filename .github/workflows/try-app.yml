@@ -1,0 +1,49 @@
+name: try the app
+
+# Installs the app on a Windows machine that is thrown away and uses it like a person, with made-up files.
+on:
+  push:
+    branches: [test/cloud-run]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Get the installer that was built before
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$(cat e2e/run-id.txt)" -n nearfold-Windows -D "$RUNNER_TEMP/app"
+      - name: Install it
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\app" -Recurse -Filter *-setup.exe | Select-Object -First 1
+          Get-FileHash $setup; Start-Process $setup.FullName -ArgumentList '/S' -Wait; Get-ChildItem "$env:LOCALAPPDATA\Nearfold"
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Make the files
+        shell: bash
+        env:
+          PYTHONUTF8: 1
+        run: |
+          pip install -q python-docx openpyxl python-pptx reportlab pillow
+          mkdir -p /c/nf
+          python e2e/fixtures.py 'C:\nf\NF-Test' . 'C:\Windows\Fonts\Nirmala.ttc' 'C:\Windows\Fonts\arial.ttf'
+      - name: Use the app
+        shell: bash
+        run: |
+          node e2e/start-windows.mjs
+          node e2e/suite.mjs 'C:\nf\NF-Test' "$RUNNER_TEMP/results"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: results
+          path: ${{ runner.temp }}/results
