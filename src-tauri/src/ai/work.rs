@@ -138,6 +138,10 @@ pub enum Outcome {
     Ask {
         question: String,
     },
+    /// An answer about Nearfold itself. A fixed text, without a model.
+    About {
+        text: String,
+    },
     /// New names or places, to be approved.
     Changes {
         plan: Plan,
@@ -230,6 +234,10 @@ impl Ai {
         let usable = inner
             .for_answers(setting("assistant.model"))
             .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a model for answers first."))?;
+        let about = match &task {
+            Task::Request { text } => self.about(text, settings),
+            _ => None,
+        };
         let wishes = Wishes {
             preferences: preferences(settings),
             changes: if setting("assistant.suggestChanges") == "ask" {
@@ -253,12 +261,23 @@ impl Ai {
             problem: None,
             result: None,
         };
+        let view = match about {
+            Some(text) => WorkView {
+                state: State::Done,
+                result: Some(Outcome::About { text }),
+                ..view
+            },
+            None => view,
+        };
         *place = Some(Work {
             cancel: Arc::clone(&cancel),
             view: view.clone(),
             proposed: None,
         });
         drop(place);
+        if view.state == State::Done {
+            return Ok(view);
+        }
         let inner = Arc::clone(inner);
         thread::spawn(move || {
             let _busy = Waiting::new(&inner.waiting);

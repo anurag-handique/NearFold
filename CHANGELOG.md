@@ -18,6 +18,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - Save searches. Give files tags, collections, bookmarks and notes, which stay with a file that is moved.
 - Find similar documents and compare two side by side. See empty folders and old files.
 - See earlier scans and problems in Activity, and set quiet hours for background work.
+- Ask what Nearfold can do, who built it or whether your files stay private, by typing or by voice.
 - Change the keyboard shortcuts.
 - Open a file, or show it in its folder. Programs and scripts are only shown, never opened.
 - See what uses space, the largest files and exact copies. Nothing is ever deleted.

@@ -22,6 +22,8 @@ pub fn complete(text: impl Into<String>) -> Result<Answer, Failure> {
 pub struct Script {
     pub replies: Vec<Result<Answer, Failure>>,
     pub prompts: Vec<Question>,
+    /// What it says when it has no other reply left.
+    pub always: Option<String>,
 }
 
 impl Script {
@@ -31,11 +33,16 @@ impl Script {
         Self {
             replies,
             prompts: Vec::new(),
+            always: None,
         }
     }
 
+    /// The same each time, because an answer that is held back is asked for once more.
     pub fn says(text: &str) -> Self {
-        Self::new([complete(text)])
+        Self {
+            always: Some(text.to_owned()),
+            ..Self::default()
+        }
     }
 
     pub fn user(&self, at: usize) -> &str {
@@ -50,7 +57,10 @@ impl Script {
 impl Model for Script {
     fn answer(&mut self, prompt: &Question, _: &AtomicBool) -> Result<Answer, Failure> {
         self.prompts.push(prompt.clone());
-        self.replies.pop().expect("the model was asked too often")
+        self.replies
+            .pop()
+            .or_else(|| self.always.clone().map(complete))
+            .expect("the model was asked too often")
     }
 }
 

@@ -15,6 +15,8 @@ real microphone or a Windows voice yet: the automated tests use recorded speech,
 - [ ] Settings, Voice, Voices for reading aloud: download Kokoro (360 MB). An English answer is read by it, without gaps between the sentences. Esc stops it at once.
 - [ ] Download Supertonic 3 (145 MB). The dialog shows the rules of its licence. A Hindi answer is read by it, with its numbers in Hindi.
 - [ ] Listen for names and file names. Write down which ones sound wrong.
+- [ ] Say "what can you do?" and "who built you?", with and without an answer model. The answer stands in the small panel, and is
+  read aloud when that is switched on.
 - [ ] Ask again while an answer is read: the old one stops.
 - [ ] Take the PC off the internet. Everything above still works, except downloading.
 - [ ] Watch the memory in the Task Manager: a few minutes after talking, `nearfold-speech-host` is gone.

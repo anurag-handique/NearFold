@@ -21,7 +21,7 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
   };
   voice: VoiceStatus | null = null;
   microphone: "closed" | "open" = "closed";
-  heard: Said = { text: "Show me the invoices.", words: "invoices" };
+  heard: Said = { text: "Show me the invoices.", words: "invoices", about: null };
   /** Set to make the next call fail with this text. */
   voiceProblem: string | null = null;
   readTexts: string[] = [];

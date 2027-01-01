@@ -2,9 +2,12 @@
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import,
 // ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
-// documents whose text can be searched, ?ai for AI models and a question, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
+// documents whose text can be searched, ?ai for AI models and a question, with &nothing for no answer or &about for a question about Nearfold, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
+
+/** A part of what the app says about itself. */
+const ABOUT = "I work with the files in the folders you add. I can:\n• find files by name, and search the text inside them\n• answer questions from your documents and show the source\nEverything stays on this PC.";
 
 const options = new URLSearchParams(location.search);
 const files = Number(options.get("files") ?? 400);
@@ -33,9 +36,11 @@ if (options.has("ai")) {
   core.meanings.set("deadline", "payment");
   const file = core.files.find(({ name }) => name === "Invoice-0412-Harbour-Print.pdf");
   const place = { kind: "page", number: 1, label: null, confidence: null, inside: null } as const;
-  if (file) {
+  if (options.has("about")) {
+    core.reply = { state: "answered", about: true, model: null, statements: [{ text: ABOUT, sources: [] }] };
+  } else if (file) {
     core.reply = options.has("nothing")
-      ? { state: "notEnough", why: "not_in_passages", closest: [{ passageId: 1, file, place }] }
+      ? { state: "notEnough", why: "not_in_passages", closest: [{ passageId: 1, file, place, quote: "The closest line of the document." }] }
       : {
           state: "answered",
           statements: [{ text: "The invoice must be paid within thirty days.", sources: [1] }],
@@ -46,6 +51,7 @@ if (options.has("ai")) {
 if (options.has("voice")) {
   core.addVoice();
   core.settings["voice.on"] = "on";
+  if (options.has("about")) core.heard = { text: "What can you do?", words: "What can you do?", about: ABOUT };
 }
 if (options.has("downloads") && core.ai) {
   // Two models at once, slowly. Needs ?ai.

@@ -252,6 +252,8 @@ pub struct QuestionView {
     question: String,
     state: QuestionState,
     model: Option<&'static str>,
+    /// The answer is about Nearfold itself. It is a fixed text, so it has no sources.
+    about: bool,
     /// Checked against the sources. Plain text.
     statements: Vec<StatementView>,
     sources: Vec<SourceView>,
@@ -304,6 +306,8 @@ struct ClosestView {
     passage_id: i64,
     file: FileRow,
     place: Place,
+    /// What the document says that is closest to the question. Plain text, and may be empty.
+    quote: String,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -557,6 +561,23 @@ impl Ai {
         removed
     }
 
+    /// The answer to a question about Nearfold itself, such as "what can you do?". It needs no model and no switch.
+    pub fn about(
+        &self,
+        question: &str,
+        settings: &BTreeMap<&'static str, String>,
+    ) -> Option<String> {
+        let choice = settings.get("assistant.model").map_or("", String::as_str);
+        let usable = self.0.as_ref().and_then(|inner| inner.for_answers(choice));
+        assistant::about(
+            question,
+            &assistant::Facts {
+                version: env!("CARGO_PKG_VERSION"),
+                model: usable.map(|usable| usable.model.name),
+            },
+        )
+    }
+
     /// Starts on a question. An earlier one is stopped and forgotten.
     pub fn ask(
         &self,
@@ -580,9 +601,14 @@ impl Ai {
                 "Ask one question of up to a few sentences.",
             ));
         }
-        let usable = inner
-            .for_answers(setting("assistant.model"))
-            .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a model for answers first."))?;
+        let about = self.about(question, settings);
+        let usable = inner.for_answers(setting("assistant.model"));
+        if usable.is_none() && about.is_none() {
+            return Err(Error::new(
+                ErrorCode::NotFound,
+                "Add a model for answers first.",
+            ));
+        }
         let preferences = work::preferences(settings);
         let cancel = Arc::new(AtomicBool::new(false));
         let mut place = lock(&inner.question);
@@ -594,18 +620,35 @@ impl Ai {
             id: last.map_or(1, |last| last.view.id + 1),
             question: question.to_owned(),
             state: QuestionState::Searching,
-            model: Some(usable.model.name),
+            model: usable.as_ref().map(|usable| usable.model.name),
+            about: false,
             statements: Vec::new(),
             sources: Vec::new(),
             why: None,
             closest: Vec::new(),
             problem: None,
         };
+        let view = match about {
+            Some(text) => QuestionView {
+                state: QuestionState::Answered,
+                model: None,
+                about: true,
+                statements: vec![StatementView {
+                    text,
+                    sources: Vec::new(),
+                }],
+                ..view
+            },
+            None => view,
+        };
         *place = Some(Asked {
             cancel: Arc::clone(&cancel),
             view: view.clone(),
         });
         drop(place);
+        let Some(usable) = usable.filter(|_| !view.about) else {
+            return Ok(view);
+        };
         let (inner, asked) = (Arc::clone(inner), view.clone());
         thread::spawn(move || {
             let _busy = Waiting::new(&inner.waiting);
@@ -975,15 +1018,16 @@ impl Inner {
             }
             Ok(Reply::NotEnough { why, closest }) => {
                 let mut near: Vec<ClosestView> = Vec::new();
-                for place in closest {
+                for one in closest {
                     if near.len() < CLOSEST
-                        && near.iter().all(|one| one.file.id != place.file)
-                        && let Some(text) = found.iter().find(|text| text.id == place.id)
+                        && near.iter().all(|other| other.file.id != one.place.file)
+                        && let Some(text) = found.iter().find(|text| text.id == one.place.id)
                     {
                         near.push(ClosestView {
                             passage_id: text.id,
                             file: text.file.clone(),
                             place: text.place.clone(),
+                            quote: one.quote,
                         });
                     }
                 }
@@ -1330,12 +1374,31 @@ pub mod tests {
     }
 
     #[test]
+    fn questions_about_nearfold_need_no_model() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = made_up(temp.path());
+        let settings = BTreeMap::from([("assistant.on", "on".to_owned())]);
+        let view = ai
+            .ask("Who built you?", None, &settings, |_| {
+                panic!("nothing is searched")
+            })
+            .unwrap();
+        assert!(view.about && view.state == QuestionState::Answered && view.sources.is_empty());
+        assert!(view.statements[0].text.contains("Anurag Handique"));
+        assert!(ai.question().unwrap().unwrap().about);
+        // Spoken, also with the switch off.
+        assert!(ai.about("what can you do", &BTreeMap::new()).is_some());
+        assert!(ai.about("find the lease", &settings).is_none());
+    }
+
+    #[test]
     fn a_broken_model_never_becomes_an_answer() {
         let asked = QuestionView {
             id: 1,
             question: "?".into(),
             state: QuestionState::Answering,
             model: None,
+            about: false,
             statements: Vec::new(),
             sources: Vec::new(),
             why: None,

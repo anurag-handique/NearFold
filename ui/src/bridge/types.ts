@@ -346,13 +346,15 @@ export type Question = {
   question: string;
   state: "searching" | "starting" | "answering" | "answered" | "notEnough" | "failed";
   model: string | null;
+  /** About Nearfold itself: a fixed text of the app, without sources. */
+  about: boolean;
   /** Plain text. The numbers are those of the sources, at least one each. */
   statements: { text: string; sources: number[] }[];
   sources: { number: number; passageId: number; file: FileRow; place: Place; quote: string }[];
   /** A fixed word for why there is no answer. */
   why: string | null;
   /** Where to look instead. */
-  closest: { passageId: number; file: FileRow; place: Place }[];
+  closest: { passageId: number; file: FileRow; place: Place; /** The document's own words, or empty. */ quote: string }[];
   problem: string | null;
 };
 
@@ -404,6 +406,7 @@ export type AiOutcome =
   | { kind: "ask"; question: string }
   | { kind: "changes"; plan: MovePlan }
   | { kind: "rule"; rule: { choices: RuleChoices; text: string; doubts: string[] } }
+  | { kind: "about"; text: string }
   | { kind: "nothing"; why: string };
 export type AiWork = {
   id: number;

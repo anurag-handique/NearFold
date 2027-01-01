@@ -24,9 +24,15 @@ pub fn start_listening(app: State<'_, App>, voice: Held<'_>) -> Result<()> {
 
 /// Closes the microphone and returns what was said.
 #[command(async)]
-pub fn finish_listening(app: State<'_, App>, voice: Held<'_>) -> Result<Said> {
+pub fn finish_listening(
+    app: State<'_, App>,
+    voice: Held<'_>,
+    ai: State<'_, Arc<Ai>>,
+) -> Result<Said> {
     let settings = app.engine()?.with(|index| index.get_settings())?;
-    voice.finish(&settings)
+    let mut said = voice.finish(&settings)?;
+    said.about = ai.about(said.text(), &settings);
+    Ok(said)
 }
 
 /// Closes the microphone, forgets what was said, and stops reading aloud.

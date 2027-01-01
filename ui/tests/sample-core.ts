@@ -386,6 +386,7 @@ export class SampleCore extends SampleVoice implements Core {
       question: question.trim(),
       state: "searching",
       model: "Gemma 4 E2B",
+      about: false,
       statements: [],
       sources: [],
       why: null,
