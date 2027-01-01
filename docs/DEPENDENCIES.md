@@ -170,14 +170,21 @@ Update llama.cpp regularly: nine security holes were published on 10 December 20
 
 ## sherpa-onnx, for speech
 
-`scripts/speech.mjs` downloads the official build 2.0.4 **without speech synthesis** from GitHub, with ONNX Runtime 1.28.2
+`scripts/speech.mjs` downloads the official build 2.0.4 from GitHub, with ONNX Runtime 1.28.2
 inside, and the Silero VAD model v5 from its maker's repository. It refuses a file whose SHA-256 differs. sherpa-onnx is
-Apache-2.0; ONNX Runtime and Silero VAD are MIT. The part without synthesis is used because it holds nothing under the
-GPL. Only our own program `nearfold-speech-host` loads these libraries. The Windows installer includes them; the Linux
+Apache-2.0; ONNX Runtime and Silero VAD are MIT. Since version 2.0.0 it holds nothing under the GPL: eSpeak NG was taken
+out. Only our own program `nearfold-speech-host` loads these libraries. The Windows installer includes them; the Linux
 packages come without voice for now.
 
 **No speech model is included.** The person can download two: Whisper base.en (MIT, 161 MB) and AI4Bharat IndicConformer
 Hindi (MIT, 198 MB), both already converted for sherpa-onnx by others, at one fixed version and checksum.
+
+**No voice is included either.** The person can download two (D-29), at one fixed version and checksum:
+
+| Voice | Size | Licence | Notes |
+|---|---|---|---|
+| Kokoro 82M v1.0, English | 360 MB | Apache-2.0 | With the word list of Misaki, by the same maker, also Apache-2.0 |
+| Supertonic 3, Hindi | 145 MB | OpenRAIL-M | Commercial use is allowed. Its rules for use must be passed on: the download dialog sums them up, and the full text is in the licence file of the app |
 
 ## Not yet verified
 

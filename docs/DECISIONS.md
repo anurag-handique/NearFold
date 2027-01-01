@@ -182,6 +182,17 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Limit:** The test needs about 1 GB of downloads. It comes after AI answers work in the app, and Anurag is asked again just before downloading.
 - **Evidence:** `research/voice/README.md`.
 
+## D-29 Voices that sound human (VOI-04)
+
+- **Decided:** by Anurag on 1 January 2027. Kokoro reads English and Supertonic 3 reads Hindi, both with sherpa-onnx. This changes the part of D-18 about replies. The voices of the PC stay for whoever downloads none.
+- **Only when asked:** Each voice is a download of its own in Settings. None is included.
+- **Kokoro in full size (360 MB), not the small versions.** The one with 8-bit numbers took as long as the speech itself, and the one with 16-bit numbers gave no sound for 1 of 13 sentences.
+- **Words and numbers:** The voices leave out or misread numbers, and Kokoro leaves out every word that is not in its list, such as most names. So `crates/speech/src/words` writes numbers as words, in Hindi too, and sounds out unknown words by rules. Names can be a little wrong.
+- **Which voice:** One Hindi word in the text is enough for the Hindi voice, which also reads English words.
+- **Where:** In `nearfold-speech-host`, which is locked down. Only the sound comes back. The app plays it and keeps nothing.
+- **Licence of Supertonic 3:** OpenRAIL-M allows commercial use and forbids some uses. The dialog says so before the download.
+- **Evidence:** `research/voice/README.md`. Nobody has listened to it in the app yet.
+
 ## Sources
 
 - [File Pilot, the existing app](https://filepilot.tech/)
@@ -224,7 +235,7 @@ Chosen while building, 1 January 2027, within D-18. Anurag said not to wait for 
 - **Talk:** The button, or Ctrl+Space held down, only while Nearfold is in front. A shortcut for the whole PC would listen while the person works in something else.
 - **What words do:** With an answer model they go to Ask as a request. Without one they are a file search.
 - **Microphone and speaker:** The system's default ones. A choice of devices can come later.
-- **Replies:** The voices of Windows; on Linux eSpeak NG when it is installed. None is shipped.
+- **Replies:** The voices of Windows; on Linux eSpeak NG when it is installed. None is shipped. Changed by D-29.
 - **No wake word** (VOI-06), as D-18 says.
 - **Licence:** ISC is now allowed in `deny.toml`. It is as permissive as MIT.
 - **Not on Linux packages yet:** They come without AI and voice.

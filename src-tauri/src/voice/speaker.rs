@@ -4,22 +4,21 @@
 /// Reading out more than this takes minutes. The rest is left on the screen.
 const MOST_BYTES: usize = 3000;
 
-/// What is read of this text.
-fn part(text: &str) -> String {
+/// As much of this text as is read.
+pub fn cut(text: &str) -> &str {
     let mut end = text.len().min(MOST_BYTES);
     while !text.is_char_boundary(end) {
         end -= 1;
     }
-    text[..end]
+    &text[..end]
+}
+
+/// What a voice of the system reads of this text.
+fn part(text: &str) -> String {
+    cut(text)
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect()
-}
-
-/// Hindi letters need a voice that knows them.
-fn is_hindi(text: &str) -> bool {
-    let hindi = |c: &char| ('\u{900}'..='\u{97f}').contains(c);
-    text.chars().filter(hindi).count() * 2 > text.chars().filter(|c| c.is_alphabetic()).count()
 }
 
 #[cfg(windows)]
@@ -28,7 +27,8 @@ pub use windows_voice::Speaker;
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows_voice {
-    use super::{is_hindi, part};
+    use super::part;
+    use nearfold_speech::words::is_hindi;
     use std::sync::mpsc::{Sender, channel};
     use std::thread;
     use windows::Win32::Media::Speech::{
@@ -127,7 +127,8 @@ pub use system_program::Speaker;
 
 #[cfg(not(windows))]
 mod system_program {
-    use super::{is_hindi, part};
+    use super::part;
+    use nearfold_speech::words::is_hindi;
     use std::io::Write;
     use std::path::Path;
     use std::process::{Child, Command, Stdio};
@@ -189,9 +190,6 @@ mod tests {
         let read = part(&long);
         assert_eq!(read.len(), MOST_BYTES);
         assert_eq!(part("a\u{0}b\nc"), "a b c");
-        assert!(is_hindi("किराया 18,500 है"));
-        assert!(!is_hindi("The rent (किराया) is 18,500."));
-        assert!(!is_hindi(""));
     }
 
     #[test]

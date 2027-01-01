@@ -2,7 +2,7 @@
 
 use crate::models::{Model, checked};
 use crate::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
-use crate::{LONGEST_SECONDS, SPEECH_FINDER};
+use crate::{LONGEST_SECONDS, LONGEST_TEXT, SPEECH_FINDER};
 use nearfold_model_runner::Failure;
 use nearfold_model_runner::platform::{self, Process};
 use std::fmt;
@@ -15,7 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const TICK: Duration = Duration::from_millis(30);
-/// Text for at most half a minute of speech.
+/// Text for at most half a minute of speech, or about a second of sound.
 const LONGEST_LINE: u64 = 1 << 20;
 
 /// Both must be full paths.
@@ -76,6 +76,54 @@ pub struct Transcript {
     pub heard: Vec<Heard>,
     /// False when some of the sound could not be read or it was too long.
     pub complete: bool,
+}
+
+/// Reads text aloud with one voice, in the same kind of process as [`Listener`]. Everything here blocks.
+pub struct Talker(Listener);
+
+impl Talker {
+    /// `folder` holds the files of the voice and nothing else. Nothing is started or opened yet.
+    pub fn new(programs: Programs, voice: &'static Model, folder: PathBuf, limits: Limits) -> Self {
+        Self(Listener::new(programs, voice, folder, limits))
+    }
+
+    pub fn voice(&self) -> &'static Model {
+        self.0.model
+    }
+
+    /// `hear` gets the sound piece by piece while it is made: one channel with `rate` samples a second.
+    /// Cancelling ends the process, so that the next text waits for the voice to be opened again.
+    pub fn say(
+        &mut self,
+        text: &str,
+        rate: u32,
+        cancel: &AtomicBool,
+        hear: &mut dyn FnMut(Vec<i16>),
+    ) -> Result<(), Failure> {
+        if text.len() > LONGEST_TEXT {
+            return Err(Failure::TooLong);
+        }
+        self.0.start(cancel)?;
+        let mut running = self.0.running.take().ok_or(Failure::NotAvailable)?;
+        self.0.last_id += 1;
+        let id = self.0.last_id;
+        let request = Request::Speak {
+            id,
+            rate,
+            text: text.to_owned(),
+        };
+        write_line(&mut running.input, &request).map_err(|_| Failure::Crashed)?;
+        loop {
+            match running.next(self.0.limits.silence, cancel)? {
+                Reply::Sound { id: about, samples } if about == id => hear(samples),
+                Reply::Done { id: about } if about == id => {
+                    self.0.running = Some(running);
+                    return Ok(());
+                }
+                _ => return Err(Failure::Crashed),
+            }
+        }
+    }
 }
 
 /// Runs one model. Everything here blocks, so call it from a background thread. The process is kept for the

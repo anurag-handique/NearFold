@@ -1,6 +1,6 @@
-// Fetches what turns speech into text, sherpa-onnx with ONNX Runtime, and the small model that finds speech in a
+// Fetches what turns speech into text and text into speech, sherpa-onnx with ONNX Runtime, and the small model that finds speech in a
 // recording: the official files, and only the parts that Nearfold loads. Also builds the program that locks them
-// down. No model that understands speech is fetched or included.
+// down. No model that understands speech and no voice is fetched or included.
 // Nothing is downloaded when the app runs; this is for whoever builds it.
 // Usage: node scripts/speech.mjs [folder of the app's program]
 import { execFileSync, spawnSync } from "node:child_process";
@@ -14,16 +14,16 @@ if (process.arch !== "x64" || !["win32", "linux"].includes(process.platform)) th
 const windows = process.platform === "win32";
 const end = windows ? ".exe" : "";
 
-/** The exact version, which crates/speech expects. This build has no part that speaks. */
+/** The exact version, which crates/speech expects. */
 const VERSION = "2.0.4";
-const NAME = `sherpa-onnx-v${VERSION}-${windows ? "win-x64-shared-MD-Release" : "linux-x64-shared"}-no-tts`;
+const NAME = `sherpa-onnx-v${VERSION}-${windows ? "win-x64-shared-MD-Release" : "linux-x64-shared"}`;
 const PARTS = windows ? ["onnxruntime.dll", "sherpa-onnx-c-api.dll"] : ["libonnxruntime.so", "libsherpa-onnx-c-api.so"];
 const FINDER = "silero_vad_v5.onnx";
 /** A file with other contents is refused. */
 const FILES = {
   [`${NAME}.tar.bz2`]: [
     `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${VERSION}/${NAME}.tar.bz2`,
-    windows ? "1499cb2ef70798fec2cd9061ef7d632b4cd437bb6505d253d19f8fa4156bba24" : "cfcec5d93bf52bd3d4653fe766a6cf6018ca2986563a4245617b9353c1eb1327",
+    windows ? "5a1ad01f99cc4ccb4dfd2078d55bd96a3b22b369e9c55d293202f5851919a84a" : "941e4d2617bd6cc7a57c0b5db13d1066cecaf1972c500e885bbfd754d441f4d0",
   ],
   [FINDER]: [
     "https://raw.githubusercontent.com/snakers4/silero-vad/v5.0/files/silero_vad.onnx",

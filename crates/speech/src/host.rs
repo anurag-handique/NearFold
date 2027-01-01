@@ -1,11 +1,13 @@
-//! Locks itself down, loads sherpa-onnx, and turns the sound it is sent into text.
+//! Locks itself down, loads sherpa-onnx, and turns the sound it is sent into text, or text into sound.
 
 use nearfold_model_runner::{Failure, platform};
 use nearfold_speech::level::Leveller;
-use nearfold_speech::library::{Library, Recognizer, SpeechFinder};
+use nearfold_speech::library::{Library, Line, Recognizer, SpeechFinder, Voice};
 use nearfold_speech::sound::{self, End};
 use nearfold_speech::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
-use nearfold_speech::{LONGEST_SECONDS, SPEECH_FINDER};
+use nearfold_speech::words::english::Pronouncer;
+use nearfold_speech::words::{is_hindi, pieces, sentences, written};
+use nearfold_speech::{Kind, LONGEST_SECONDS, SPEECH_FINDER};
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -29,7 +31,18 @@ const PARTS: usize = 6;
 enum Work {
     Sound(Sound),
     File(Remote),
+    Text { id: u64, rate: u32, text: String },
 }
+
+/// What one host does. It has a model for listening or a voice, never both.
+enum Engine {
+    Listens(Recognizer, SpeechFinder),
+    /// Kokoro needs to be told how words sound.
+    Speaks(Voice, Option<Pronouncer>),
+}
+
+/// The most of a sound in one line to the app.
+const MOST_SAMPLES: usize = 32_000;
 
 struct Sound {
     id: u64,
@@ -85,6 +98,11 @@ pub fn run() -> ! {
                         break;
                     }
                 }
+                Request::Speak { id, rate, text } => {
+                    if !RATES.contains(&rate) || give.send(Work::Text { id, rate, text }).is_err() {
+                        break;
+                    }
+                }
                 Request::Setup(_) => break,
             }
         }
@@ -92,9 +110,9 @@ pub fn run() -> ! {
         exit(0);
     });
     match open(&setup) {
-        Ok((recognizer, finder)) => {
+        Ok(engine) => {
             say(&Reply::Ready);
-            serve(&recognizer, &finder, &work, &cancelled)
+            serve(&engine, &work, &cancelled)
         }
         Err(failure) => fail(failure),
     }
@@ -126,7 +144,7 @@ fn fail(failure: Failure) -> ! {
     exit(1);
 }
 
-fn open(setup: &Setup) -> Result<(Recognizer, SpeechFinder), Failure> {
+fn open(setup: &Setup) -> Result<Engine, Failure> {
     let libraries = Path::new(&setup.libraries);
     let model = Path::new(&setup.model);
     platform::confine_reading(libraries, model, setup.memory_bytes)?;
@@ -134,13 +152,29 @@ fn open(setup: &Setup) -> Result<(Recognizer, SpeechFinder), Failure> {
     // The library gets names without a folder, because on Windows it cannot open a path with letters such as
     // those of Hindi, which the folder of a user can have.
     let enter = |folder| std::env::set_current_dir(folder).map_err(|_| Failure::ModelUnreadable);
+    let files: Vec<&str> = setup.files.iter().map(String::as_str).collect();
+    let threads = i32::try_from(setup.threads).unwrap_or(2);
+    if matches!(setup.kind, Kind::Kokoro | Kind::Supertonic) {
+        enter(model)?;
+        let voice =
+            Voice::new(&library, setup.kind, &files, threads).ok_or(Failure::ModelNotLoaded)?;
+        let words = match (setup.kind, files.get(2)) {
+            (Kind::Kokoro, Some(words)) => {
+                let list = std::fs::read_to_string(words).map_err(|_| Failure::ModelUnreadable)?;
+                Some(Pronouncer::new(&list))
+            }
+            _ => None,
+        };
+        return Ok(Engine::Speaks(voice, words));
+    }
     enter(libraries)?;
     let finder = SpeechFinder::new(&library, SPEECH_FINDER).ok_or(Failure::NotAvailable)?;
     enter(model)?;
-    let files: Vec<&str> = setup.files.iter().map(String::as_str).collect();
-    let threads = i32::try_from(setup.threads).unwrap_or(2);
     let recognizer = Recognizer::new(&library, setup.kind, &files, threads);
-    Ok((recognizer.ok_or(Failure::ModelNotLoaded)?, finder))
+    Ok(Engine::Listens(
+        recognizer.ok_or(Failure::ModelNotLoaded)?,
+        finder,
+    ))
 }
 
 /// Speech that has ended is turned into text and told. `cancelled` stops that.
@@ -236,16 +270,54 @@ fn transcribe(recognizer: &Recognizer, finder: &SpeechFinder, remote: Remote) {
     });
 }
 
-fn serve(
-    recognizer: &Recognizer,
-    finder: &SpeechFinder,
-    work: &Receiver<Work>,
-    cancelled: &AtomicU64,
-) -> ! {
+/// Each sentence is sent when it is ready, so that the first is heard while the next ones are made.
+fn speak(voice: &Voice, words: Option<&Pronouncer>, id: u64, rate: u32, text: &str) {
+    for sentence in sentences(text) {
+        let hindi = words.is_none() && is_hindi(&sentence);
+        let pieces = pieces(&sentence, hindi);
+        let (from, samples) = match words {
+            Some(words) => voice.say(&Line::Sounds(&words.sounds(&pieces))),
+            None => voice.say(&Line::Letters {
+                text: &written(&pieces),
+                hindi,
+            }),
+        };
+        if from == 0 || samples.is_empty() {
+            continue;
+        }
+        let samples = if from == rate {
+            samples
+        } else {
+            voice.library().resample(&samples, from, rate)
+        };
+        let samples: Vec<i16> = samples
+            .iter()
+            .map(|one| (one.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16)
+            .collect();
+        for part in samples.chunks(MOST_SAMPLES) {
+            say(&Reply::Sound {
+                id,
+                samples: part.to_vec(),
+            });
+        }
+    }
+    say(&Reply::Done { id });
+}
+
+fn serve(engine: &Engine, work: &Receiver<Work>, cancelled: &AtomicU64) -> ! {
     for work in work {
-        match work {
-            Work::Sound(sound) => hear(recognizer, finder, sound, cancelled),
-            Work::File(remote) => transcribe(recognizer, finder, remote),
+        match (engine, work) {
+            (Engine::Listens(recognizer, finder), Work::Sound(sound)) => {
+                hear(recognizer, finder, sound, cancelled);
+            }
+            (Engine::Listens(recognizer, finder), Work::File(remote)) => {
+                transcribe(recognizer, finder, remote);
+            }
+            (Engine::Speaks(voice, words), Work::Text { id, rate, text }) => {
+                speak(voice, words.as_ref(), id, rate, &text);
+            }
+            // The app never asks for this.
+            _ => break,
         }
     }
     exit(0);

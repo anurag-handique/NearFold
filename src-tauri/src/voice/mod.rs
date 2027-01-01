@@ -3,6 +3,7 @@
 //! locked-down process, and is then forgotten. The text goes to the window, which treats it like typed text.
 //! Nothing here is offered when the programs for it are not next to the app.
 
+mod aloud;
 mod microphone;
 mod speaker;
 mod transcribe;
@@ -11,7 +12,7 @@ use microphone::{Problem, Recording, Sound};
 use nearfold_core::{Error, ErrorCode, Result};
 use nearfold_model_download as download;
 use nearfold_speech::{
-    Failure, Limits, Listener, MODELS, Model, ModelFile, Programs, SPEECH_FINDER,
+    Failure, Limits, Listener, MODELS, Model, ModelFile, Programs, SPEECH_FINDER, Talker, VOICES,
 };
 use serde::Serialize;
 use speaker::Speaker;
@@ -46,6 +47,10 @@ struct Inner {
     speaker: Speaker,
     recording: Mutex<Option<Recording>>,
     seat: Mutex<Option<(Listener, Instant)>>,
+    /// The voice that was used last, and when.
+    talker: Mutex<Option<(Talker, Instant)>>,
+    /// Stops what is read aloud.
+    quiet: Mutex<Arc<AtomicBool>>,
     /// Stops the text that is being made.
     cancel: Mutex<Arc<AtomicBool>>,
     adding: Mutex<Adding>,
@@ -83,7 +88,10 @@ impl Adding {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceStatus {
+    /// What listens.
     models: Vec<VoiceModel>,
+    /// What reads aloud.
+    voices: Vec<VoiceModel>,
     /// What is being downloaded now, the oldest first.
     adding: Vec<AddingView>,
     /// Why downloads did not work.
@@ -153,6 +161,7 @@ fn unavailable(message: &str) -> Error {
 fn listed(id: &str) -> Result<&'static Model> {
     MODELS
         .iter()
+        .chain(VOICES)
         .find(|model| model.id == id)
         .ok_or_else(|| Error::new(ErrorCode::NotFound, "Nearfold does not know this model."))
 }
@@ -214,7 +223,7 @@ impl Voice {
     pub fn listen(&self, settings: &BTreeMap<&'static str, String>) -> Result<()> {
         let inner = self.inner()?;
         let model = inner.model_for(settings)?;
-        inner.speaker.stop();
+        aloud::be_quiet(inner);
         let mut recording = lock(&inner.recording);
         // Closed before it is opened anew.
         *recording = None;
@@ -246,12 +255,12 @@ impl Voice {
         if let Some(inner) = &self.0 {
             lock(&inner.recording).take();
             lock(&inner.cancel).store(true, Ordering::Relaxed);
-            inner.speaker.stop();
+            aloud::be_quiet(inner);
         }
     }
 
     pub fn say(&self, text: &str) -> Result<()> {
-        self.inner()?.speaker.say(text);
+        aloud::say(self.inner()?, text);
         Ok(())
     }
 
@@ -261,7 +270,10 @@ impl Voice {
             self.cancel();
             if let Some(inner) = self.0.clone() {
                 // It may still be busy for a moment.
-                thread::spawn(move || lock(&inner.seat).take());
+                thread::spawn(move || {
+                    lock(&inner.seat).take();
+                    lock(&inner.talker).take();
+                });
             }
         }
     }
@@ -338,6 +350,7 @@ impl Voice {
         self.cancel();
         // The program keeps the files open.
         lock(&inner.seat).take_if(|(listener, _)| listener.model() == model);
+        lock(&inner.talker).take_if(|(talker, _)| talker.voice() == model);
         let mut done = Ok(());
         for file in model.files {
             for path in [inner.path(model, file), inner.part(file)] {
@@ -362,6 +375,8 @@ impl Inner {
             speaker: Speaker::new(),
             recording: Mutex::default(),
             seat: Mutex::default(),
+            talker: Mutex::default(),
+            quiet: Mutex::default(),
             cancel: Mutex::default(),
             adding: Mutex::default(),
             transcriber: Transcriber::default(),
@@ -403,7 +418,7 @@ impl Inner {
 
     fn status(&self) -> VoiceStatus {
         let adding = lock(&self.adding);
-        let models = MODELS.iter().map(|model| {
+        let view = |model: &'static Model| {
             let here = self.is_here(model);
             VoiceModel {
                 id: model.id,
@@ -415,9 +430,10 @@ impl Inner {
                 here,
                 partial: if here { 0 } else { self.partial(model) },
             }
-        });
+        };
         VoiceStatus {
-            models: models.collect(),
+            models: MODELS.iter().map(view).collect(),
+            voices: VOICES.iter().map(view).collect(),
             adding: adding
                 .jobs
                 .iter()
@@ -462,13 +478,26 @@ impl Inner {
 
     /// Not started yet.
     fn listener(&self, model: &'static Model) -> Listener {
-        let threads = thread::available_parallelism().map_or(2, |count| count.get() / 2);
-        let limits = Limits {
-            threads: threads.clamp(2, 4) as u32,
-            ..Limits::default()
-        };
         let folder = self.folder.join(model.id);
-        Listener::new(self.programs.clone(), model, folder, limits)
+        Listener::new(self.programs.clone(), model, folder, limits())
+    }
+
+    /// Gives the running voice, or starts another one.
+    fn talk<T>(
+        &self,
+        voice: &'static Model,
+        work: impl FnOnce(&mut Talker) -> std::result::Result<T, Failure>,
+    ) -> std::result::Result<T, Failure> {
+        let mut seat = lock(&self.talker);
+        seat.take_if(|(talker, _)| talker.voice() != voice);
+        let (talker, used) = seat.get_or_insert_with(|| {
+            let folder = self.folder.join(voice.id);
+            let talker = Talker::new(self.programs.clone(), voice, folder, limits());
+            (talker, Instant::now())
+        });
+        let result = work(talker);
+        *used = Instant::now();
+        result
     }
 
     /// Gives the running model, or starts another one.
@@ -555,6 +584,14 @@ impl Inner {
     }
 }
 
+fn limits() -> Limits {
+    let threads = thread::available_parallelism().map_or(2, |count| count.get() / 2);
+    Limits {
+        threads: threads.clamp(2, 4) as u32,
+        ..Limits::default()
+    }
+}
+
 fn said(text: &str) -> Result<Said> {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if !text.contains(char::is_alphanumeric) {
@@ -581,6 +618,9 @@ fn end_unused(inner: &Weak<Inner>) {
         let Some(inner) = inner.upgrade() else { return };
         // In use when it cannot be locked.
         if let Ok(mut seat) = inner.seat.try_lock() {
+            seat.take_if(|(_, used)| used.elapsed() > KEEP);
+        }
+        if let Ok(mut seat) = inner.talker.try_lock() {
             seat.take_if(|(_, used)| used.elapsed() > KEEP);
         }
     }
@@ -631,6 +671,7 @@ mod tests {
             status
                 .models
                 .iter()
+                .chain(&status.voices)
                 .all(|model| !model.here && model.partial == 0)
         );
         let off = settings(&[("voice.on", "off"), ("voice.language", "en")]);
@@ -721,7 +762,7 @@ mod tests {
     /// Every file can be downloaded, from one fixed version of it.
     #[test]
     fn every_model_has_an_address() {
-        for file in MODELS.iter().flat_map(|model| model.files) {
+        for file in MODELS.iter().chain(VOICES).flat_map(|model| model.files) {
             assert!(download::source(file.sha256).is_some());
         }
     }

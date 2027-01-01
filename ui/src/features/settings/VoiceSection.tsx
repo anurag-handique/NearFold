@@ -37,7 +37,7 @@ export function VoiceSection() {
               )}
               <SettingLine
                 setting="voice.read"
-                detail="Reads answers to spoken questions with a voice that is on this PC already"
+                detail="Reads answers to spoken questions, with a voice from below or else with one of your system"
                 control="switch"
               />
             </>
@@ -62,6 +62,18 @@ export function VoiceSection() {
             <Model key={model.id} model={model} />
           ))}
         </Panel>
+      </section>
+      <section className="group">
+        <h2>Voices for reading aloud</h2>
+        <Panel>
+          {voice.voices.map((model) => (
+            <Model key={model.id} model={model} />
+          ))}
+        </Panel>
+        <p className="small muted">
+          These sound more natural than the voices of your system and work without the internet. The language follows the
+          text that is read. Without a voice for it, one of your system is used.
+        </p>
       </section>
     </>
   );

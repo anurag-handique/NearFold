@@ -211,3 +211,25 @@ test("without a speech model, a transcript leads to Settings", async () => {
   await user.click(button("Choose a speech model"));
   await screen.findByRole("heading", { name: "Speech models" });
 });
+
+test("a voice for reading aloud is added after its rules were shown, and never counts as a speech model", async () => {
+  const core = sample();
+  core.addVoice([]);
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(await screen.findByRole("button", { name: "Voice" }));
+  await screen.findByRole("heading", { name: "Voices for reading aloud" });
+  await user.click(button("Download Supertonic 3"));
+  const dialog = await screen.findByRole("dialog");
+  within(dialog).getByText("Rules of this licence");
+  await expectAccessible();
+  await user.click(within(dialog).getByRole("button", { name: "Download" }));
+  await user.click(await screen.findByRole("button", { name: "Pause Supertonic 3" }));
+  await screen.findByRole("button", { name: "Resume Supertonic 3" });
+  core.voice?.voices.forEach((voice) => Object.assign(voice, { here: true }));
+  // Without a model that listens there is still nothing to talk to.
+  screen.getByText("A model for this language is missing");
+  expect(screen.queryByRole("button", { name: "Talk" })).toBeNull();
+  await user.click(button("Download Kokoro"));
+  expect(within(await screen.findByRole("dialog")).queryByText("Rules of this licence")).toBeNull();
+});

@@ -138,7 +138,7 @@ const report = [
   `These parts are covered by the Mozilla Public License 2.0. Nearfold uses them unchanged. Their source code is at:\n${mozilla.map((one) => `  ${one.name} ${one.version}: ${one.source}`).join("\n")}`,
   "SQLite is in the public domain: https://www.sqlite.org/copyright.html\nThe Rust standard library is available under MIT or Apache-2.0: https://github.com/rust-lang/rust",
   `Everything, with its licence:\n${all.map((one) => `  ${one.name} ${one.version}: ${one.licence}`).join("\n")}`,
-  ...(target.includes("windows") ? [`These models are not inside Nearfold. It downloads one only when you ask, under its own licence:\n${models()}`] : []),
+  ...(target.includes("windows") ? [`These models are not inside Nearfold. It downloads one only when you ask, under its own licence:\n${models()}\n\nThe licence of Supertonic 3, with its rules for use:\n\n${kept("supertonic-3.txt").trim()}`] : []),
   ...[...groups.values()].map(({ text, names }) => `${line}\n${names.join(", ")}\n${line}\n\n${text}`),
 ].join("\n\n");
 mkdirSync(dirname(output), { recursive: true });

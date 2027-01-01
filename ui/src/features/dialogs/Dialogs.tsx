@@ -335,6 +335,12 @@ function DownloadVoice({ model, onClose }: { model: VoiceModel; onClose(): void 
           detail={`${formatSize(model.size)}${model.partial > 0 ? `, of which ${formatSize(model.partial)} is here` : ""}`}
         />
         <Line title="Licence" detail={`${model.licence}. ${model.maker}`} />
+        {model.licence === "OpenRAIL-M" && (
+          <Line
+            title="Rules of this licence"
+            detail="By using it you agree not to use it to break the law, to harm, deceive or harass people, to pretend to be somebody, or for medical advice. The full text is under Licences in Settings, About."
+          />
+        )}
       </Panel>
     </Confirm>
   );

@@ -1,5 +1,5 @@
 import type { AboutCore } from "../src/bridge/core";
-import type { Said, Transcribing, VoiceCore, VoiceStatus } from "../src/bridge/voice";
+import type { Said, Transcribing, VoiceCore, VoiceModel, VoiceStatus } from "../src/bridge/voice";
 import { SampleVault } from "./sample-vault";
 
 /** The part of the made-up core that listens. There is no microphone, and nothing is downloaded. */
@@ -41,9 +41,18 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
     });
     this.voice = {
       models: [model("whisper-base-en", "Whisper base", "en", 160_626_066), model("indicconformer-hi", "IndicConformer Hindi", "hi", 197_663_198)],
+      voices: [
+        { ...model("kokoro-en", "Kokoro", "en", 359_718_988), here: false },
+        { ...model("supertonic-hi", "Supertonic 3", "hi", 145_295_768), here: false, licence: "OpenRAIL-M" },
+      ],
       adding: [],
       problems: [],
     };
+  }
+  /** Changes one of them. */
+  #change(id: string, change: Partial<VoiceModel>) {
+    const changed = (model: VoiceModel) => (model.id === id ? { ...model, ...change } : model);
+    if (this.voice) this.voice = { ...this.voice, models: this.voice.models.map(changed), voices: this.voice.voices.map(changed) };
   }
   #check() {
     // oxlint-disable-next-line no-throw-literal -- commands fail with a plain object
@@ -76,20 +85,18 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
     this.transcribing = { ...this.transcribing, now: null };
   };
   downloadVoiceModel = async (modelId: string) => {
-    const model = this.voice?.models.find(({ id }) => id === modelId);
+    const model = [...(this.voice?.models ?? []), ...(this.voice?.voices ?? [])].find(({ id }) => id === modelId);
     if (!this.voice || !model) return;
     const now = { id: modelId, name: model.name, file: `${modelId}.onnx`, done: 40_000_000, total: model.size };
     this.voice = { ...this.voice, adding: [...this.voice.adding, now] };
   };
   cancelVoiceDownload = async (id: string) => {
     if (this.voice) {
-      const models = this.voice.models.map((model) => (model.id === id ? { ...model, partial: 40_000_000 } : model));
-      this.voice = { ...this.voice, adding: this.voice.adding.filter((each) => each.id !== id), models };
+      this.voice = { ...this.voice, adding: this.voice.adding.filter((each) => each.id !== id) };
+      this.#change(id, { partial: 40_000_000 });
     }
   };
   removeVoiceModel = async (modelId: string) => {
-    if (!this.voice) return;
-    const models = this.voice.models.map((model) => (model.id === modelId ? { ...model, here: false, partial: 0 } : model));
-    this.voice = { ...this.voice, models };
+    this.#change(modelId, { here: false, partial: 0 });
   };
 }
