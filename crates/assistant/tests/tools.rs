@@ -136,3 +136,21 @@ fn bad_names_are_refused() {
         );
     }
 }
+
+#[test]
+fn a_new_name_without_its_type_keeps_the_type() {
+    for (name, kept) in [
+        ("Lease 2025", "Lease 2025.pdf"),
+        ("Lease v1.2 signed", "Lease v1.2 signed.pdf"),
+        ("Lease.PDF", "Lease.PDF"),
+    ] {
+        let reply = format!(r#"{{"tool":"rename","files":[1],"names":["{name}"],"folder":0}}"#);
+        assert!(
+            run("Rename the first one", &reply)
+                == Proposal::Rename {
+                    files: vec![(100, kept.into())]
+                },
+            "{name}"
+        );
+    }
+}

@@ -233,7 +233,8 @@ fn review(
             let mut taken = HashSet::new();
             let mut renamed = Vec::new();
             for (file, name) in chosen.iter().zip(&call.names) {
-                let name = check_name(&file.name, name).map_err(Refused::BadName)?;
+                let name = with_type(&file.name, name);
+                let name = check_name(&file.name, &name).map_err(Refused::BadName)?;
                 if !taken.insert(name.to_lowercase()) {
                     return Err(Refused::BadName(NameProblem::Twice));
                 }
@@ -258,6 +259,20 @@ pub enum NameProblem {
     Same,
     /// Two files would get one name.
     Twice,
+}
+
+/// People say "rename Budget.xlsx to House budget", and mean that it stays a workbook.
+fn with_type(old: &str, new: &str) -> String {
+    let typed = |name: &str| {
+        name.rsplit_once('.')
+            .is_some_and(|(own, end)| !own.is_empty() && !end.is_empty() && !end.contains(' '))
+    };
+    match old.rsplit_once('.') {
+        Some((_, end)) if typed(old) && !typed(new) && !new.trim().is_empty() => {
+            format!("{}.{end}", new.trim())
+        }
+        _ => new.to_owned(),
+    }
 }
 
 /// Checks a new name for a file by the rules of Windows, which are the stricter ones. Whether the folder already
