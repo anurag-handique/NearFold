@@ -1,9 +1,15 @@
-import { Plus, X } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { X } from "lucide-react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useApp } from "../../app/context";
 import type { FileGroup, FileRow } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
+import { FileIcon } from "../../shared/file-types";
+import { formatCount } from "../../shared/format";
+import { MAX_TAG, TAG_RULE, onlyLetters } from "../../shared/tags";
+
+/** What is written from now on. The index takes more, and what is longer already stays whole. */
+const MAX_NOTE = 2000;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -14,7 +20,11 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [added, setAdded] = useState<readonly string[]>([]);
   const [tag, setTag] = useState("");
+  /** What is wrong with the tag that is typed. */
+  const [refused, setRefused] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [longest, setLongest] = useState(MAX_NOTE);
+  const ids = useId();
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,6 +35,7 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
         setAll(groups);
         setChosen(new Set(details.groups.map(({ id }) => id)));
         setNote(details.note ?? "");
+        setLongest(Math.max(MAX_NOTE, details.note?.trim().length ?? 0));
       },
       (error: unknown) => current && setProblem(store.explain(error).message),
     );
@@ -35,6 +46,11 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
 
   const tags = (all ?? []).filter(({ kind }) => kind === "tag");
   const collections = (all ?? []).filter(({ kind }) => kind === "collection");
+  const longestTag = Math.max(MAX_TAG, ...tags.map(({ name }) => name.length));
+  // More can be typed or pasted than fits, so that nothing is cut off unseen. It can't be saved until it is shorter.
+  const tagOver = tag.trim().length - longestTag;
+  const noteOver = note.trim().length - longest;
+  const fits = tagOver <= 0 && noteOver <= 0;
   const choose = (id: number, on: boolean) => {
     const next = new Set(chosen);
     if (on) next.add(id);
@@ -50,12 +66,20 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
   };
   const addTag = (event: FormEvent) => {
     event.preventDefault();
+    const name = tag.trim();
+    if (name === "" || tagOver > 0) return;
+    const there = [...tags.filter(({ id }) => chosen.has(id)).map((each) => each.name), ...added].find((each) => same(each, name));
+    if (there) {
+      setRefused(`This file already has the tag “${there}”.`);
+      return;
+    }
     const next = withTyped();
     setChosen(next.chosen);
     setAdded(next.added);
     setTag("");
   };
   const save = () => {
+    if (!fits) return;
     const next = withTyped();
     store.core.setFileGroups(file.id, [...next.chosen], [...next.added], note).then(
       () => {
@@ -68,68 +92,100 @@ export function Grouping({ file, onClose }: { file: FileRow; onClose(): void }) 
 
   return (
     <Dialog title="Tags, collections and note" onClose={onClose}>
-      <p className="path muted">{file.name}</p>
+      <p className="grouping-file muted">
+        <FileIcon extension={file.extension} />
+        <span className="path">{file.name}</span>
+      </p>
       <div className="grouping">
-        <h3 className="small muted">Tags</h3>
-        <form className="chips" onSubmit={addTag}>
-          {tags
-            .filter(({ id }) => chosen.has(id))
-            .map(({ id, name }) => (
-              <Chip key={id} name={name} onRemove={() => choose(id, false)} />
-            ))}
-          {added.map((name) => (
-            <Chip key={name} name={name} onRemove={() => setAdded(added.filter((each) => each !== name))} />
-          ))}
-          <input
-            aria-label="New tag"
-            placeholder="Add a tag"
-            list="known-tags"
-            maxLength={80}
-            value={tag}
-            onChange={(event) => setTag(event.target.value)}
-          />
-          <datalist id="known-tags">
-            {tags
-              .filter(({ id }) => !chosen.has(id))
-              .map(({ id, name }) => (
-                <option key={id}>{name}</option>
-              ))}
-          </datalist>
-          <Button small type="submit" icon={Plus} disabled={tag.trim() === ""}>
-            Add tag
-          </Button>
-        </form>
-        <h3 className="small muted">Collections</h3>
-        {all && collections.length === 0 ? (
-          <p className="small muted">There are none yet. Make one on the Collections screen.</p>
-        ) : (
-          <div className="checks">
-            {collections.map(({ id, name }) => (
-              <label key={id}>
-                <input type="checkbox" checked={chosen.has(id)} onChange={(event) => choose(id, event.target.checked)} />
-                <span>{name}</span>
-              </label>
-            ))}
+        <form onSubmit={addTag}>
+          <div className="field-head">
+            <label htmlFor={`${ids}tag`}>Tags</label>
+            <Counter id={`${ids}tag-count`} length={tag.trim().length} max={longestTag} />
           </div>
-        )}
-        <label className="note-field">
-          <span className="small muted">Note</span>
+          <div className="tag-box" data-problem={refused !== null || tagOver > 0 || undefined}>
+            {tags
+              .filter(({ id }) => chosen.has(id))
+              .map(({ id, name }) => (
+                <Chip key={id} name={name} onRemove={() => choose(id, false)} />
+              ))}
+            {added.map((name) => (
+              <Chip key={name} name={name} onRemove={() => setAdded(added.filter((each) => each !== name))} />
+            ))}
+            <input
+              id={`${ids}tag`}
+              placeholder="Type a tag and press Enter"
+              list={`${ids}known`}
+              autoComplete="off"
+              aria-invalid={refused !== null || tagOver > 0}
+              aria-describedby={`${ids}tag-count`}
+              value={tag}
+              onChange={(event) => {
+                const typed = event.target.value;
+                // A tag from the list is taken as it is.
+                const kept = tags.some(({ name }) => name === typed) ? typed : onlyLetters(typed);
+                setTag(kept);
+                setRefused(kept === typed ? null : TAG_RULE);
+              }}
+            />
+            <datalist id={`${ids}known`}>
+              {tags
+                .filter(({ id }) => !chosen.has(id))
+                .map(({ id, name }) => (
+                  <option key={id}>{name}</option>
+                ))}
+            </datalist>
+            {tag.trim() !== "" && tagOver <= 0 && (
+              <Button look="link" type="submit">
+                Add
+              </Button>
+            )}
+          </div>
+          <p className="problem small" role="alert">
+            {tagOver > 0 ? tooLong("tag", tagOver) : refused}
+          </p>
+        </form>
+        <fieldset>
+          <legend className="field-head">Collections</legend>
+          {all && collections.length === 0 ? (
+            <p className="small muted">You have no collections yet. You can make one on the Collections screen.</p>
+          ) : (
+            <div className="checks">
+              {collections.map(({ id, name }) => (
+                <label key={id}>
+                  <input type="checkbox" checked={chosen.has(id)} onChange={(event) => choose(id, event.target.checked)} />
+                  <span>{name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+        <div>
+          <div className="field-head">
+            <label htmlFor={`${ids}note`}>Note</label>
+            <Counter id={`${ids}note-count`} length={note.trim().length} max={longest} />
+          </div>
           <textarea
-            rows={4}
-            maxLength={10_000}
+            id={`${ids}note`}
+            rows={5}
+            placeholder="Anything you want to remember about this file"
+            aria-invalid={noteOver > 0}
+            aria-describedby={`${ids}note-count`}
             disabled={!all}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
-        </label>
+          <p className="problem small" role="alert">
+            {noteOver > 0 && tooLong("note", noteOver)}
+          </p>
+          <p className="small muted">You can search for the words in your note. It stays on this PC, and the file is not changed.</p>
+        </div>
       </div>
-      <p className="small muted">Search finds the file by the words of its note. Stored on this PC. The file itself is not changed.</p>
       <p className="problem" role="alert">
         {problem}
       </p>
       <div className="dialog-footer">
         <Button onClick={onClose}>Cancel</Button>
-        <Button look="main" disabled={!all} onClick={save}>
+        <Button look="main" disabled={!all || !fits} onClick={save}>
           Save
         </Button>
       </div>
@@ -142,6 +198,19 @@ function Chip({ name, onRemove }: { name: string; onRemove(): void }) {
     <span className="chip">
       <span className="cut">{name}</span>
       <Button look="icon" small icon={X} aria-label={`Take off ${name}`} onClick={onRemove} />
+    </span>
+  );
+}
+
+const numbers = new Intl.NumberFormat("en-GB");
+
+const tooLong = (what: string, over: number) => `This ${what} is too long. Remove ${formatCount(over, "character")} to save.`;
+
+/** How much of a field is used. */
+function Counter({ id, length, max }: { id: string; length: number; max: number }) {
+  return (
+    <span id={id} className={length > max ? "small field-full" : "small muted"}>
+      {`${numbers.format(length)} / ${numbers.format(max)}`}
     </span>
   );
 }

@@ -79,6 +79,8 @@ export function Menu({ label, groups, at, onClose }: MenuProps) {
     event.stopPropagation();
   }
 
+  // Choices with icons have a column for the tick before them, and every other line keeps to it.
+  const ticks = groups.some((group) => group.some(({ icon, checked }) => icon && checked !== undefined));
   return (
     // Focus is always on an item. This only hears the keys that bubble up from them.
     <div ref={ref} className="menu" role="menu" tabIndex={-1} aria-label={label} style={place} onKeyDown={onKeyDown}>
@@ -98,7 +100,8 @@ export function Menu({ label, groups, at, onClose }: MenuProps) {
                   onSelect();
                 }}
               >
-                {Icon ? <Icon className="icon" aria-hidden /> : <Check className="icon menu-check" aria-hidden />}
+                {(ticks || !Icon) && <Check className="icon menu-check" aria-hidden />}
+                {Icon && <Icon className="icon" aria-hidden />}
                 <span>{text}</span>
                 {keys && <span className="menu-keys">{keys}</span>}
               </button>
@@ -113,13 +116,17 @@ type MenuButtonProps = {
   label: string;
   groups: MenuGroups;
   selected?: boolean;
+  /** Looks like the links beside it. */
+  link?: boolean;
   icon: LucideIcon;
+  /** What the choice is about, shown before it. */
+  about?: LucideIcon;
   /** The current choice, shown on the button. */
   text: string;
 };
 
 /** A small button that opens a menu under itself. */
-export function MenuButton({ label, groups, selected, icon: Icon, text }: MenuButtonProps) {
+export function MenuButton({ label, groups, selected, link = false, icon: Icon, about, text }: MenuButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const [at, setAt] = useState<MenuProps["at"] | null>(null);
@@ -131,11 +138,13 @@ export function MenuButton({ label, groups, selected, icon: Icon, text }: MenuBu
     <>
       <Button
         ref={button}
-        small
+        small={!link}
+        look={link ? "link" : "normal"}
+        icon={about}
         className={selected ? "button-selected" : undefined}
         aria-haspopup="menu"
         aria-expanded={at !== null}
-        aria-label={`${label}: ${text}`}
+        aria-label={text === label ? label : `${label}: ${text}`}
         onPointerDown={() => (wasOpen.current = at !== null)}
         onClick={() => {
           // Pressing the button has just closed the menu, so this click must not open it again.

@@ -122,10 +122,15 @@ impl Profiles {
         Ok(new)
     }
 
-    /// The first steps are not shown again.
+    /// The first steps are not shown again. Somebody who skipped the profile gets an empty one.
     pub fn finish(&self) -> Result<Profile> {
         let mut held = self.hold();
-        let mut new = held.clone().ok_or_else(|| invalid("Type a name first."))?;
+        let mut new = held.clone().unwrap_or(Profile {
+            name: String::new(),
+            birth_date: None,
+            picture: None,
+            finished: false,
+        });
         new.finished = true;
         write(&self.file, &new)?;
         *held = Some(new.clone());
@@ -218,7 +223,10 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let profiles = Profiles::new(temp.path());
         assert!(profiles.get().is_none() && profiles.who().is_none());
-        assert!(profiles.finish().is_err());
+        // The profile can be skipped. It is then asked for no more.
+        let skipped = profiles.finish().unwrap();
+        assert!(skipped.name.is_empty() && skipped.finished);
+        assert!(Profiles::new(temp.path()).get().unwrap().finished);
         let icon = Some(Picture::Icon { name: "cat".into() });
         profiles
             .save("  अनुराग   H ", Some("1999-02-28".into()), icon.clone())

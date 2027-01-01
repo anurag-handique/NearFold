@@ -53,7 +53,7 @@ export function useTalk(blocked: boolean) {
       }
       if (helps) {
         show(null);
-        openAsk(said.text);
+        openAsk(said.text, true);
         return;
       }
       openSearch({ text: said.words, inside: false });

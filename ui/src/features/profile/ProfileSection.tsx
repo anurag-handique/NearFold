@@ -34,7 +34,7 @@ function Edit({ profile }: { profile: Profile }) {
   const save = (change: Partial<Omit<Profile, "finished">>) => void store.attempt(() => store.saveProfile(change));
   return (
     <Panel>
-      <Line mark={<Avatar who={profile} size="large" />} title={profile.name} detail="Only on this PC. Deleting the index keeps it." />
+      <Line mark={<Avatar who={profile} size="large" />} title={profile.name || "No name yet"} detail="Only on this PC. Deleting the index keeps it." />
       <Line title="Name">
         <input
           className="profile-input"

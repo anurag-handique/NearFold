@@ -1,6 +1,6 @@
-import { Bookmark, Star, Tag, X } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronRight, Star, Tag, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { useApp, useAppState, useFormats } from "../../app/context";
+import { useApp, useAppState, useFormats, useSetting } from "../../app/context";
 import type { FileDetails, FileRow } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { FileIcon, fileTypeName } from "../../shared/file-types";
@@ -32,6 +32,14 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
   const actions = useFileActions();
   const [details, setDetails] = useState<FileDetails | null>(null);
   const [inside, setInside] = useState<string | null>(null);
+  const facts = useSetting("general.fileDetails");
+  const open = facts.value === "on";
+  const Fold = open ? ChevronDown : ChevronRight;
+  const warning = inside && (
+    <span className="details-note">
+      {`Its contents are of another type: ${inside === "exe" ? "a program" : fileTypeName(inside)}.`}
+    </span>
+  );
   const readable = !file.missing && !file.cloudOnly;
   useEffect(() => {
     let current = true;
@@ -105,15 +113,19 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its folder is not connected or can’t be read, so it can’t be opened.</p>}
       {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}
-      <dl>
+      <h3>
+        <button type="button" className="details-fold" aria-expanded={open} onClick={() => facts.set(open ? "off" : "on")}>
+          <Fold className="icon" aria-hidden />
+          File details
+        </button>
+      </h3>
+      {/* A file that is not what it says it is must not be missed. */}
+      {!open && warning}
+      <dl hidden={!open}>
         <dt>Type</dt>
         <dd>
           {fileTypeName(file.extension)}
-          {inside && (
-            <span className="details-note">
-              {`Its contents are of another type: ${inside === "exe" ? "a program" : fileTypeName(inside)}.`}
-            </span>
-          )}
+          {warning}
         </dd>
         <dt>Size</dt>
         <dd>{formatSize(file.size)}</dd>
@@ -147,15 +159,9 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
                 </span>
               ))}
               <Button look="link" onClick={() => showDialog({ name: "grouping", file })}>
-                {details.groups.length > 0 || details.note ? "Change" : "Add tags, collections or a note"}
+                {details.groups.length > 0 ? "Change" : details.note ? "Add tags or collections" : "Add tags, collections or a note"}
               </Button>
             </dd>
-          </>
-        )}
-        {details?.note && (
-          <>
-            <dt>Note</dt>
-            <dd className="note">{details.note}</dd>
           </>
         )}
         <dt>Folder</dt>
@@ -168,6 +174,21 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
           ))}
         </dd>
       </dl>
+      {details?.note && (
+        <section className="note-section" aria-labelledby="note">
+          <header>
+            <h3 id="note">Note</h3>
+            <Button look="link" aria-label="Change the note" onClick={() => showDialog({ name: "grouping", file })}>
+              Change
+            </Button>
+          </header>
+          {/* A long note scrolls, so the keyboard has to reach it. Another file starts at its top. */}
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role */}
+          <div key={file.id} className="reading note" role="group" aria-label="Text of the note" tabIndex={0}>
+            {details.note}
+          </div>
+        </section>
+      )}
       {read?.problem && (
         <p className="small muted">{`Its text can’t be searched: ${skipReason(read.problem)[0].toLowerCase()}.`}</p>
       )}

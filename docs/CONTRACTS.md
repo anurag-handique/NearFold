@@ -9,7 +9,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 
 | Command | Input | Returns | Notes |
 |---|---|---|---|
-| `add_root` | none | `Root` or `null` | Rust opens the system folder picker. `null` means cancelled. A folder inside, or around, one already listed is refused |
+| `add_roots` | none | `AddedRoots` or `null` | Rust opens the system folder picker, where several folders can be selected. `null` means cancelled. A folder inside, or around, one already listed is refused, and the others are still added |
 | `list_roots` | none | `Root[]` | |
 | `remove_root` | `rootId` | nothing | Removes index entries only. Refused during a scan. Confirm in the interface |
 | `list_exclusions` | none | `Exclusion[]` | |
@@ -94,7 +94,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `set_hello` | `on` | none | Windows checks the person before it is switched on |
 | `get_profile` | none | `Profile \| null` | `{ name, birthDate, picture, finished }`. Null before the first steps |
 | `save_profile` | `name`, `birthDate`, `picture` | `Profile` | `picture` is `{ kind: "icon", name }`, `{ kind: "photo", jpeg }` (base64, at most 300,000 letters) or null |
-| `finish_setup` | none | `Profile` | The first steps are not shown again |
+| `finish_setup` | none | `Profile` | The first steps are not shown again. A skipped profile is saved with an empty name |
 | `choose_picture` | none | bytes | Rust opens the file picker and returns a JPG, PNG or WebP of at most 25 MB, or nothing when cancelled. The window makes it small |
 | `still_here` | none | none | Someone uses the window. At most every 20 seconds |
 | `get_vault` | none | `VaultView` | State, files while it is open, and progress |
@@ -200,8 +200,8 @@ A scan that the schedule started has `automatic: true`. The schedule never cance
 Settings are a map of key to text, and `set_setting` returns the whole map. Switches are `on` or
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
 `general.rememberWindow`, `performance.mode`, `performance.memoryLimit`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
-`privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone` and
-`general.lastScreen` are remembered and not shown.
+`privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone`,
+`general.askHintDone`, `general.fileDetails` and `general.lastScreen` are remembered and not shown.
 
 ## Progress
 
@@ -219,6 +219,8 @@ type Root = {
   lastScanMs: number | null;   // the last scan that finished
   files: number;               // files that search can find
 };
+
+type AddedRoots = { added: Root[]; refused: { name: string; message: string }[] };
 
 type ScanJob = {
   id: number; kind: "scan" | "copies" | "texts" | "meaning" | "moves";

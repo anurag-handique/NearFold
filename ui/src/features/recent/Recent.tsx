@@ -15,11 +15,11 @@ const PERIODS: Record<RecentGroup["period"], string> = {
   pastWeek: "Past week",
   earlier: "Past 30 days",
 };
-const KINDS: Record<RecentFile["kind"], string> = { opened: "Opened", added: "Added", changed: "Changed" };
+export const KINDS: Record<RecentFile["kind"], string> = { opened: "Opened", added: "Added", changed: "Changed" };
 
 /** What was opened from Nearfold, and what changed or arrived, without looking at the disk. */
-export function Recent({ onClose, onFormer }: { onClose(): void; onFormer(): void }) {
-  const { openSettings } = useApp();
+export function Recent({ onClose }: { onClose(): void }) {
+  const { openSettings, openFormer } = useApp();
   const { answer, problem, retry } = useAnswer(askRecent);
   return (
     <div className="page">
@@ -29,7 +29,7 @@ export function Recent({ onClose, onFormer }: { onClose(): void; onFormer(): voi
           <h1>Recent files</h1>
         </div>
         <span className="buttons">
-          <Button onClick={onFormer}>Where did my file go?</Button>
+          <Button onClick={() => openFormer()}>Where did my file go?</Button>
           <Button onClick={() => openSettings("privacy")}>Choose what is shown</Button>
         </span>
       </div>

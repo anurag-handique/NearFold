@@ -27,18 +27,18 @@ use crate::storage;
 use crate::texts::{self, DocumentReader};
 use crate::transfer::{self, Import};
 use crate::types::{
-    AutomaticStatus, Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary, Exclusion,
-    FileDates, FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText, GroupFile,
-    GroupKind, ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page, PrivacyStatus,
-    PrivateFolder, RecentFiles, Root, RootStatus, RuleChoices, RuleFolder, SavedChoices,
-    SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, StorageHistory,
-    SuggestionEntry, TextPage, TextSummary, WindowPlace,
+    AddedRoots, AutomaticStatus, Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary,
+    Exclusion, FileDates, FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText,
+    GroupFile, GroupKind, ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page,
+    PrivacyStatus, PrivateFolder, RecentFiles, RefusedRoot, Root, RootStatus, RuleChoices,
+    RuleFolder, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy,
+    StorageHistory, SuggestionEntry, TextPage, TextSummary, WindowPlace,
 };
 use nearfold_storage_insights::cleanup::{Kind as SuggestionKind, Suggestion};
 use nearfold_storage_insights::map::{Level as SpaceLevel, SpaceMap};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -119,8 +119,35 @@ impl Index {
 
     /// Approves a folder. The path comes from the system's folder picker, never from the interface.
     pub fn add_root(&self, chosen: &Path) -> Result<Root> {
+        self.root(self.insert_root(chosen)?)
+    }
+
+    /// Approves each of the folders that were picked together, and says why one was refused.
+    pub fn add_roots(&self, chosen: &[PathBuf]) -> Result<AddedRoots> {
+        let mut ids = Vec::new();
+        let mut refused = Vec::new();
+        for folder in chosen {
+            match self.insert_root(folder) {
+                Ok(id) => ids.push(id),
+                Err(error) => refused.push(RefusedRoot {
+                    name: folder
+                        .file_name()
+                        .unwrap_or(folder.as_os_str())
+                        .to_string_lossy()
+                        .into_owned(),
+                    message: error.message,
+                }),
+            }
+        }
+        // Read once, because it counts the files of every folder.
+        let mut added = self.list_roots()?;
+        added.retain(|root| ids.contains(&root.id));
+        Ok(AddedRoots { added, refused })
+    }
+
+    fn insert_root(&self, chosen: &Path) -> Result<i64> {
         let shared = &self.queue.shared;
-        let id = self.change(|connection| {
+        self.change(|connection| {
             let existing: Vec<String> = connection
                 .prepare("SELECT path FROM scan_roots")?
                 .query_map([], |row| row.get(0))?
@@ -144,8 +171,7 @@ impl Index {
                 path: &path,
             });
             Ok(id)
-        })?;
-        self.root(id)
+        })
     }
 
     fn root(&self, id: i64) -> Result<Root> {

@@ -1,0 +1,189 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Welcome, everyday moments</title><style>/* Nearfold design tokens. The one place where colours, sizes and type are defined.
+   Copy to ui/src/shared/tokens.css when the interface is started. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces, text, accent and status colours. The accent marks the main action, the selected
+     item, links and focus only. Status colours always come with an icon or words. */
+  --window: #f3f4f5;
+  --rail: #e9ebed;
+  --surface: #ffffff;
+  --panel: #f6f7f8;
+  --surface-hover: #f0f3f6;
+  --border: #d8dce0;
+  --control-border: #7f8892;
+  --text: #1b1f24;
+  --text-muted: #545d67;
+  --accent: #2b5f8f;
+  --accent-hover: #234f78;
+  --accent-pressed: #1b3f61;
+  --accent-soft: #e1ebf5;
+  --on-accent: #ffffff;
+  --success: #2c6a3d;
+  --warning: #825200;
+  --danger: #a8302a;
+  --success-soft: #e4f1e7;
+  --warning-soft: #faefd9;
+  --danger-soft: #fae6e4;
+
+  /* Chart colours: for the parts of a chart and its bars only, never for text, icons or controls.
+     A file type keeps its colour (see type-colors.ts), and a chart always names it in words too. */
+  --chart-1: #2a78d6;
+  --chart-2: #1baf7a;
+  --chart-3: #eda100;
+  --chart-4: #4a3aa7;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #e34948;
+  --chart-rest: #b9c0c8;
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --size-caption: 0.75rem;   /* 12 */
+  --size-body: 0.875rem;     /* 14 */
+  --size-heading: 1rem;      /* 16 */
+  --size-title: 1.375rem;    /* 22 */
+
+  /* Space: multiples of 4 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Shape */
+  --radius: 4px;
+  --radius-panel: 8px;
+  --row: 2rem;               /* 32. Compact density sets 1.75rem, 28 */
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
+
+  /* Motion: only to show a change of state */
+  --quick: 120ms ease-out;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --window: #1b1d20;
+  --rail: #151719;
+  --surface: #232629;
+  --panel: #2a2e32;
+  --surface-hover: #2b2f33;
+  --border: #383d42;
+  --control-border: #7e8790;
+  --text: #eceef0;
+  --text-muted: #a9b1b9;
+  --accent: #8cbbe6;
+  --accent-hover: #a5caec;
+  --accent-pressed: #bdd8f1;
+  --accent-soft: #263b50;
+  --on-accent: #10243a;
+  --success: #86c795;
+  --warning: #e0b060;
+  --danger: #f09a92;
+  --success-soft: #21352a;
+  --warning-soft: #3b3020;
+  --danger-soft: #432826;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.5);
+  --chart-1: #3987e5;
+  --chart-2: #199e70;
+  --chart-3: #c98500;
+  --chart-4: #9085e9;
+  --chart-5: #d55181;
+  --chart-6: #008300;
+  --chart-7: #e66767;
+  --chart-rest: #5d656d;
+}
+
+[data-density="compact"] { --row: 1.75rem; }
+
+/* Accent choices. One is active at a time; fold blue is the default. */
+[data-accent="pine"] {
+  --accent: #2a6658;
+  --accent-hover: #235549;
+  --accent-pressed: #1c433a;
+  --accent-soft: #e3ebe9;
+}
+[data-accent="pine"][data-theme="dark"] {
+  --accent: #86c9b5;
+  --accent-hover: #a1d5c5;
+  --accent-pressed: #b9e0d4;
+  --accent-soft: #323e3e;
+  --on-accent: #182421;
+}
+[data-accent="clay"] {
+  --accent: #8f4a2b;
+  --accent-hover: #773d24;
+  --accent-pressed: #5e311c;
+  --accent-soft: #f0e7e3;
+}
+[data-accent="clay"][data-theme="dark"] {
+  --accent: #e5a888;
+  --accent-hover: #ebbba2;
+  --accent-pressed: #f0cdba;
+  --accent-soft: #403a37;
+  --on-accent: #291e18;
+}
+[data-accent="graphite"] {
+  --accent: #3d4650;
+  --accent-hover: #333a42;
+  --accent-pressed: #282e35;
+  --accent-soft: #e6e7e8;
+}
+[data-accent="graphite"][data-theme="dark"] {
+  --accent: #c3cad2;
+  --accent-hover: #d0d6dc;
+  --accent-pressed: #dce0e5;
+  --accent-soft: #3b3f42;
+  --on-accent: #232426;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; }
+}
+
+*{box-sizing:border-box;margin:0;padding:0}body{height:100vh;overflow:hidden;font:14px/20px var(--font);background:var(--window);color:var(--text)}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px;flex:none}
+.w{height:100%;display:grid;grid-template-columns:1fr 540px;gap:56px;align-items:center;padding:0 64px 36px;max-width:1280px;margin:auto}
+.logo{width:40px;height:40px;stroke:none;margin-left:-5px}h1{font:600 36px/44px var(--font-display);letter-spacing:-.01em;margin-top:8px}.lead{font-size:16px;line-height:24px;color:var(--text-muted);margin:6px 0 16px;max-width:31rem}
+ol{list-style:none;margin:0 0 20px -14px}li{display:flex;gap:14px;align-items:center;padding:7px 14px;border-radius:8px;cursor:pointer;transition:background .25s}li:hover{background:var(--rail)}li.on{background:var(--surface);box-shadow:0 1px 4px rgb(0 0 0/.1)}li>div{flex:1}li b{font-size:15px;line-height:22px}li .f{float:right;color:var(--text-muted);font-size:13px;line-height:22px}
+.d{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.1,.9,.2,1);clear:both}.d p{overflow:hidden;color:var(--text-muted);font-size:13px}li.on .d{grid-template-rows:1fr}
+.tile{display:grid;place-items:center;width:34px;height:40px;border-radius:5px;background:var(--c);color:#fff;flex:none}li .tile{height:34px;border-radius:7px}
+.go{display:flex;gap:8px;align-items:center}button,.go a{font:600 15px/40px var(--font);height:40px;padding:0 28px;border-radius:4px;border:0;background:var(--accent);color:#fff;text-decoration:none}#pp{width:40px;padding:0;display:grid;place-items:center;background:none;color:var(--text-muted)}#pp:hover{background:var(--rail)}
+footer{position:fixed;left:24px;bottom:14px;display:flex;gap:18px;font-size:12px;color:var(--text-muted)}footer a{color:var(--accent)}footer span:last-child{position:fixed;right:24px;bottom:14px;display:flex;gap:6px;align-items:center}footer svg{width:16px;height:16px}
+.stage{position:relative;height:430px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 16px 40px rgb(0 0 0/.09);overflow:hidden}.sc{position:absolute;inset:0;visibility:hidden}.sc.on,.sc.out{visibility:visible}
+.sb{position:absolute;left:28px;right:28px;top:28px;height:44px;border:1px solid var(--accent);box-shadow:0 0 0 3px var(--accent-soft);border-radius:4px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:15px}.ty{white-space:nowrap}
+.list{position:absolute;left:28px;top:92px;width:240px}.pick{position:absolute;inset:0 0 auto;height:64px;border-radius:6px;background:var(--accent-soft)}.res{position:relative;display:flex;gap:14px;align-items:center;padding:12px 10px}.res b,.due b,.stop b,.pass b,.done b{display:block;font-weight:600}.res span,.due span,.stop span,.pass span,.done span{font-size:12px;color:var(--text-muted)}
+.page{position:absolute;right:28px;top:96px;width:228px;height:360px;background:#fff;color:#1b1f24;border:1px solid var(--border);border-radius:4px;box-shadow:0 12px 28px rgb(0 0 0/.14);padding:22px}.page u{display:block;height:7px;border-radius:2px;background:var(--rail);margin-bottom:12px}.page p{position:relative;font-weight:600;margin:6px 0 16px}.page p s{position:absolute;inset:-3px -5px;background:var(--chart-3);opacity:.38;border-radius:2px;transform-origin:left}.page small{display:block;color:var(--text-muted);margin-bottom:16px}
+.chat{padding:32px}.q{margin-left:auto;width:fit-content;background:var(--accent);color:#fff;border-radius:12px 12px 2px 12px;padding:11px 16px;font-size:15px}.an{font-size:18px;line-height:28px;margin:30px 0 32px}.an span{display:block}.from{color:var(--text-muted)}.chat .res{padding:12px 0;border-top:1px solid var(--border)}.from+.res{margin-top:10px}
+.ttl{font:600 18px/26px var(--font-display)}.trace{padding:36px 44px}.rail{position:absolute;left:62px;top:112px;width:4px;height:230px;border-radius:2px;background:var(--rail);overflow:hidden}.rail b{display:block;height:100%;background:var(--chart-2);transform-origin:top}.mv{position:absolute;left:41px;top:92px;z-index:2}.mv .tile{width:46px;height:54px;border:3px solid var(--surface)}.mv svg{width:26px;height:26px}.stop{position:absolute;left:112px;right:40px}.stop:nth-of-type(4){top:98px}.stop:nth-of-type(5){top:205px}.stop:nth-of-type(6){top:312px}.stop b{font-size:16px;line-height:24px}.now span{color:var(--success);font-weight:600}
+.dues{padding:36px}.due{display:flex;gap:18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--border)}.due:last-child{border:0}.ttl+.due{margin-top:10px}.due>div:nth-child(2){flex:1}.due b{font-size:15px}.due em{font-style:normal;color:var(--text-muted)}.ttl+.due em{color:var(--warning);font-weight:600}.cal{width:54px;height:60px;border-radius:7px;border:1px solid var(--border);overflow:hidden;text-align:center;transform-origin:top}.cal s{display:block;background:var(--c);color:#fff;text-decoration:none;font-size:11px;font-weight:600;line-height:20px}.cal b{font:600 22px/38px var(--font-display)!important}
+.space{padding:44px;text-align:center}.pile{position:relative;height:130px}.big{position:absolute;left:50%;top:10px;margin-left:-46px;width:92px;height:110px;border-radius:9px;border:3px solid var(--surface)}.big svg{width:54px;height:54px}.same{margin:20px 0 42px;font-size:15px}.disk{display:flex;gap:2px;height:20px;border-radius:4px;overflow:hidden;background:var(--rail)}.disk i{background:var(--c);transform-origin:left}.leg{display:flex;justify-content:space-between;margin-top:12px;font-size:15px}
+.vault{height:100%}.safe{position:absolute;left:50%;top:178px;margin-left:-64px;width:128px;height:128px;color:var(--chart-6)}.safe svg{width:128px;height:128px;stroke-width:1.4}.bd{fill:var(--chart-6);stroke:var(--chart-6)}.safe .bd+*{}.pass{position:absolute;left:50%;top:44px;width:250px;margin-left:-125px;display:flex;gap:14px;align-items:center;padding:14px;background:#fff;color:#1b1f24;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.12)}.done{position:absolute;left:0;right:0;top:330px;text-align:center}.done b{font-size:17px;line-height:26px}.done span{font-size:13px}</style>
+<div class="w"><section><svg class="logo" viewBox="0 0 32 32"><path fill="var(--accent)" d="M4 4h8v24H4zM20 4h8v24h-8z"/><path fill="var(--accent-hover)" d="M4 4h8l16 24h-8z"/></svg><h1>Your files and folders.<br>All in one place.</h1><p class="lead">Find, read and ask about your documents, for all the small things that come up every day.</p>
+<ol><li><i class="tile " style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4"/></svg></i><div><span class="f">Search inside documents</span><b>“Where is that warranty?”</b><div class="d"><p>Type the words you remember and go straight to the right page.</p></div></div></li><li><i class="tile " style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H10l-5 4v-4H4zM8 8h8M8 12h5"/></svg></i><div><span class="f">Ask your files</span><b>“When does my lease end?”</b><div class="d"><p>Get an answer with its source, from an AI model you add to your PC.</p></div></div></li><li><i class="tile " style="--c:var(--chart-2)"><svg viewBox="0 0 24 24"><path d="M6 4a2 2 0 100 4 2 2 0 000-4zM18 16a2 2 0 100 4 2 2 0 000-4zM6 8v4a3 3 0 003 3h6a3 3 0 013 3"/></svg></i><div><span class="f">Trace a lost file</span><b>“I saved it somewhere…”</b><div class="d"><p>See where a file was, and where it is now.</p></div></div></li><li><i class="tile " style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4"/></svg></i><div><span class="f">See what’s coming up</span><b>“What is due this month?”</b><div class="d"><p>Bills, leases and renewals, collected from your documents.</p></div></div></li><li><i class="tile " style="--c:var(--chart-7)"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg></i><div><span class="f">Reclaim your space</span><b>“My PC is full again.”</b><div class="d"><p>Find extra copies and large files. You decide what goes.</p></div></div></li><li><i class="tile " style="--c:var(--chart-6)"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3"/></svg></i><div><span class="f">Protect what matters</span><b>“Who can see my passport?”</b><div class="d"><p>Keep an encrypted copy in a vault that only you can open.</p></div></div></li></ol>
+<div class="go"><a href="three-steps-colour.html">Get started</a><button id="pp" aria-label="Pause the animation"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button></div></section>
+<div class="stage" aria-hidden="true"><div class="sc"><div class="sb"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4"/></svg><span class="ty">washing machine warranty</span></div><div class="list"><div class="pick"></div><div class="res"><i class="tile " style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i><div><b>Appliance-receipt.pdf</b><span>Page 2</span></div></div><div class="res"><i class="tile " style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h6"/></svg></i><div><b>Kitchen-notes.docx</b><span>Section 4</span></div></div><div class="res"><i class="tile " style="--c:var(--chart-6)"><svg viewBox="0 0 24 24"><path d="M5 6h14v12H5zM5 11h14M11 6v12"/></svg></i><div><b>Home-expenses.xlsx</b><span>Sheet: Repairs</span></div></div></div><div class="page"><small>Page 2</small><u style="width:88%"></u><u style="width:66%"></u><p><s></s>Washing machine<br>warranty: 5 years</p><u></u><u style="width:92%"></u><u style="width:74%"></u><u style="width:86%"></u></div></div><div class="sc"><div class="chat"><p class="q">When does my lease end?</p><p class="an"><span>Your lease ends on <b>31 January 2027</b>.</span><span>You need to give three months’ notice.</span></p><small class="from">From your files</small><div class="res"><i class="tile " style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i><div><b>Lease-agreement.pdf</b><span>Page 3</span></div></div><div class="res"><i class="tile " style="--c:var(--chart-1)"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h6"/></svg></i><div><b>Landlord-letter.docx</b><span>Section 2</span></div></div></div></div><div class="sc"><div class="trace"><div class="ttl">Visa-application.pdf</div><div class="rail"><b></b></div><div class="mv"><i class="tile " style="--c:var(--chart-3)"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 11h4M14 11h3v6h-3zM7 15h4"/></svg></i></div><div class="stop"><b>Downloads</b><span>First seen on 3 November</span></div><div class="stop"><b>Desktop</b><span>Moved on 9 November</span></div><div class="stop now"><b>Documents › Travel</b><span>It is here now</span></div></div></div><div class="sc"><div class="dues"><div class="ttl">Coming up</div><div class="due"><div class="cal" style="--c:var(--chart-7)"><s>JAN</s><b>4</b></div><div><b>Electricity bill</b><span>Payment due</span></div><em>In 3 days</em></div><div class="due"><div class="cal" style="--c:var(--chart-1)"><s>JAN</s><b>31</b></div><div><b>Lease agreement</b><span>Lease ends</span></div><em>In 30 days</em></div><div class="due"><div class="cal" style="--c:var(--chart-2)"><s>FEB</s><b>12</b></div><div><b>Car insurance</b><span>Renews</span></div><em>In 42 days</em></div></div></div><div class="sc"><div class="space"><div class="pile"><i class="tile big" style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i><i class="tile big" style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i><i class="tile big" style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i></div><p class="same">3 identical copies of <b>Holiday-video.mp4</b></p><div class="disk"><i style="--c:var(--chart-1);width:38%"></i><i style="--c:var(--chart-3);width:24%"></i><i class="ex" style="--c:var(--chart-7);width:26%"></i></div><p class="leg"><span>This PC</span><b id="gb">Checking…</b></p></div></div><div class="sc"><div class="vault"><div class="safe"><svg viewBox="0 0 24 24"><path class="shk" d="M8 11V8a4 4 0 018 0v3"/><path class="bd" d="M5 11h14v10H5zM12 15v2"/></svg></div><div class="pass"><i class="tile " style="--c:var(--chart-4)"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 4 3-3 4 5M15 7h.01"/></svg></i><div><b>Passport-scan.jpg</b><span>Personal</span></div></div><div class="done"><b>Encrypted copy saved</b><span>It opens only with your password or recovery key</span></div></div></div></div></div>
+<footer><span>Version 0.1.0</span><a>Privacy</a><a>Licence</a><span><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3"/></svg>Your files never leave this PC</span></footer>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const IN="cubic-bezier(.1,.9,.2,1)",MOVE="cubic-bezier(.55,.55,0,1)",POP="cubic-bezier(.3,1.5,.5,1)";
+const SC=$$(".sc"),LI=$$("li"),LONG=[5600,5400,5600,4800,5600,5400],still=matchMedia("(prefers-reduced-motion:reduce)").matches;let now=-1,live=[],paused=false,tick;
+const a=(el,f,delay,duration,easing=IN,fill="both")=>{const x=el.animate(f,{delay,duration,easing,fill});live.push(x);return x};
+const up=(el,at,d=520,y=24)=>a(el,[{opacity:0,transform:"translateY("+y+"px)"},{opacity:1,transform:"none"}],at,d);
+const play=[
+ s=>{up($(".sb",s),60,480,-16);a($(".ty",s),[{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0 0 0)"}],500,1300,"steps(24)");$$(".res",s).forEach((r,k)=>up(r,1850+k*90));a($(".pick",s),[{opacity:0},{opacity:1}],2750,240);a($(".page",s),[{opacity:0,transform:"translate(60px,24px) scale(.94)"},{opacity:1,transform:"none"}],2900,640);a($(".page s",s),[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],3500,560,MOVE)},
+ s=>{a($(".q",s),[{opacity:0,transform:"translate(30px,20px) scale(.9)"},{opacity:1,transform:"none"}],250,520);$$(".an span",s).forEach((l,k)=>a(l,[{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0 0 0)"}],1100+k*750,750,"ease-out"));up($(".from",s),2700);$$(".res",s).forEach((r,k)=>up(r,2850+k*140))},
+ s=>{up($(".ttl",s),80);const T=$$(".stop",s);T.forEach((t,k)=>up(t,300+k*1350,480,14));a($(".mv",s),[{opacity:0,transform:"scale(.6)"},{opacity:1,transform:"none"}],250,420,POP);const m=$(".mv",s);a(m,[{transform:"none"},{transform:"translateY(107px)"}],1150,800,MOVE,"forwards");a(m,[{transform:"translateY(107px)"},{transform:"translateY(214px)"}],2500,800,MOVE,"forwards");a(m,[{transform:"translateY(214px)"},{transform:"translateY(214px) scale(1.14)"},{transform:"translateY(214px)"}],3350,380,"ease-out","forwards");a($(".rail b",s),[{transform:"scaleY(0)"},{transform:"scaleY(.5)"}],1150,800,MOVE);a($(".rail b",s),[{transform:"scaleY(.5)"},{transform:"scaleY(1)"}],2500,800,MOVE,"forwards")},
+ s=>{up($(".ttl",s),60);$$(".due",s).forEach((d,k)=>{up(d,300+k*420);a($(".cal",d),[{transform:"perspective(300px) rotateX(-90deg)"},{transform:"none"}],480+k*420,560,POP);a($("em",d),[{opacity:0,transform:"translateX(16px)"},{opacity:1,transform:"none"}],850+k*420,420)})},
+ s=>{const B=$$(".big",s),X=[-118,118,0];B.forEach((b,k)=>{a(b,[{opacity:0,transform:"translateX("+X[k]+"px) translateY(24px) rotate("+X[k]/14+"deg)"},{opacity:1,transform:"translateX("+X[k]+"px) rotate("+X[k]/14+"deg)"}],120+k*110,520);if(k<2)a(b,[{transform:"translateX("+X[k]+"px) rotate("+X[k]/14+"deg)",opacity:1},{transform:"none",opacity:1,offset:.9},{transform:"scale(.9)",opacity:0}],2300+k*160,720,MOVE,"forwards")});a(B[2],[{transform:"none"},{transform:"scale(1.07)"},{transform:"none"}],3050,360,"ease-out","forwards");
+   up($(".same",s),700);$$(".disk i",s).forEach((g,k)=>a(g,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],900+k*220,420,"ease-out"));a($(".ex",s),[{transform:"scaleX(1)"},{transform:"scaleX(.3)"}],2950,900,MOVE,"forwards");up($(".leg",s),900)},
+ s=>{a($(".safe",s),[{opacity:0,transform:"scale(.7)"},{opacity:1,transform:"none"}],80,520,POP);const c=$(".pass",s);up(c,400,520,-30);a(c,[{transform:"none",opacity:1},{transform:"translateY(170px) scale(.3)",opacity:1,offset:.88},{transform:"translateY(186px) scale(.2)",opacity:0}],1700,760,MOVE,"forwards");a($(".shk",s),[{transform:"translateY(-3.500px)"},{transform:"none"}],2500,300,POP);a($(".safe svg",s),[{transform:"none"},{transform:"scale(1.08)"},{transform:"none"}],2600,340,"ease-out");up($(".done",s),2950)}];
+function count(){if(now===4&&live[0]){const p=Math.max(0,Math.min(1,(live[0].currentTime-2950)/900));$("#gb").textContent=p?(4.8*p).toFixed(1)+" GB reclaimed":"4.8 GB in extra copies"}tick=requestAnimationFrame(count)}
+function go(k){const old=now;cancelAnimationFrame(tick);if(old>=0&&old!==k&&!still){const o=SC[old];o.classList.add("out");o.animate([{opacity:1,transform:"none"},{opacity:0,transform:"scale(.97)"}],{duration:150,easing:"ease-in"}).onfinish=()=>o.classList.remove("out")}
+ const gone=live;live=[];if(old>=0&&old!==k&&!still)setTimeout(()=>gone.forEach(x=>x.cancel()),155);else gone.forEach(x=>x.cancel());now=k;SC.forEach((c,i)=>c.classList.toggle("on",i===k));LI.forEach((l,i)=>l.classList.toggle("on",i===k));
+ const clock=a($(".stage"),[{outlineOffset:0},{outlineOffset:0}],0,LONG[k],"linear");play[k](SC[k]);if(still)live.forEach(x=>x.finish());else{clock.onfinish=()=>go((k+1)%6);if(paused)live.forEach(x=>x.pause())}count()}
+$("#pp").onclick=e=>{paused=!paused;live.forEach(x=>{if(x.playState!=="finished")paused?x.pause():x.play()});e.currentTarget.innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>';e.currentTarget.setAttribute("aria-label",paused?"Play the animation":"Pause the animation")};
+LI.forEach((l,i)=>l.onclick=()=>go(i));if(still)$("#pp").hidden=true;go(0)</script></html>

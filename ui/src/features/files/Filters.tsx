@@ -1,4 +1,24 @@
-import { ChevronDown, FolderPlus, X } from "lucide-react";
+import {
+  Calendar,
+  CalendarClock,
+  CalendarRange,
+  ChevronDown,
+  File,
+  Files,
+  FileSearch as FileSearchIcon,
+  Folder,
+  FolderPlus,
+  Folders,
+  HardDrive,
+  Lightbulb,
+  ListFilter,
+  SignalHigh,
+  SignalLow,
+  SignalMedium,
+  SlidersHorizontal,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useAppState, useSetting } from "../../app/context";
 import type { Sort } from "../../bridge/types";
@@ -20,10 +40,14 @@ const SORTS: readonly (readonly [Sort, string])[] = [
 ];
 
 const PLACES = [
-  ["names", "Names"],
-  ["inside", "Inside files"],
-  ["meaning", "By meaning"],
+  ["names", "Names", File],
+  ["inside", "Inside files", FileSearchIcon],
+  ["meaning", "By meaning", Lightbulb],
 ] as const;
+
+type RangeIcons = { any: LucideIcon; presets: readonly LucideIcon[]; custom: LucideIcon };
+const SIZE_ICONS: RangeIcons = { any: HardDrive, presets: [SignalLow, SignalMedium, SignalHigh], custom: SlidersHorizontal };
+const DATE_ICONS: RangeIcons = { any: Calendar, presets: [], custom: CalendarRange };
 
 /** Only there when the text of documents can be searched. */
 export function WhereToSearch({ search, onChange }: FiltersProps) {
@@ -47,33 +71,40 @@ export function Filters({ search, onChange }: FiltersProps) {
   const type = FILE_TYPES.find((each) => each.id === search.type);
   const root = roots.find((each) => each.id === search.rootId);
 
-  const ranges = (name: "size" | "date", any: string, presets: readonly Range[], other: string): MenuGroups => {
+  const ranges = (name: "size" | "date", any: string, presets: readonly Range[], other: string, icons: RangeIcons): MenuGroups => {
     const chosen = search[name];
     const isPreset = presets.some((range) => range.label === chosen?.label);
     return [
       [
-        { label: any, checked: chosen === null, onSelect: () => onChange({ [name]: null }) },
-        ...presets.map((range) => ({
+        { label: any, icon: icons.any, checked: chosen === null, onSelect: () => onChange({ [name]: null }) },
+        ...presets.map((range, index) => ({
           label: range.label,
+          icon: icons.presets[index] ?? CalendarClock,
           checked: range.label === chosen?.label,
           onSelect: () => onChange({ [name]: range }),
         })),
-        { label: other, checked: chosen !== null && !isPreset, onSelect: () => setCustom(name) },
+        { label: other, icon: icons.custom, checked: chosen !== null && !isPreset, onSelect: () => setCustom(name) },
       ],
     ];
   };
 
   return (
     <>
+      <span className="filter-label small muted">
+        <ListFilter className="icon" aria-hidden />
+        Filter by
+      </span>
       <Filter
         name="Type"
+        icon={type?.icon ?? Files}
         any="Any type"
         chosen={type?.label}
         onClear={() => onChange({ type: null })}
         groups={[
-          [{ label: "Any type", checked: !type, onSelect: () => onChange({ type: null }) }],
-          FILE_TYPES.map(({ id, label }) => ({
+          [{ label: "Any type", icon: Files, checked: !type, onSelect: () => onChange({ type: null }) }],
+          FILE_TYPES.map(({ id, label, icon }) => ({
             label,
+            icon,
             checked: id === search.type,
             onSelect: () => onChange({ type: id }),
           })),
@@ -81,31 +112,35 @@ export function Filters({ search, onChange }: FiltersProps) {
       />
       <Filter
         name="Size"
+        icon={HardDrive}
         any="Any size"
         chosen={search.size?.label}
         onClear={() => onChange({ size: null })}
-        groups={ranges("size", "Any size", SIZES, "Custom size…")}
+        groups={ranges("size", "Any size", SIZES, "Custom size…", SIZE_ICONS)}
       />
       <Filter
         name="Date"
+        icon={Calendar}
         any="Any date"
         chosen={search.date?.label}
         onClear={() => onChange({ date: null })}
-        groups={ranges("date", "Any date", recentDates(), "Custom dates…")}
+        groups={ranges("date", "Any date", recentDates(), "Custom dates…", DATE_ICONS)}
       />
       <Filter
         name="Folder"
+        icon={Folder}
         any="All folders"
         chosen={root && lastPart(root.displayPath)}
         onClear={() => onChange({ rootId: null })}
         groups={[
-          [{ label: "All folders", checked: !root, onSelect: () => onChange({ rootId: null }) }],
+          [{ label: "All folders", icon: Folders, checked: !root, onSelect: () => onChange({ rootId: null }) }],
           roots.map(({ id, displayPath, status }) => ({
             label: status === "unavailable" ? `${displayPath} (unavailable)` : displayPath,
+            icon: Folder,
             checked: id === search.rootId,
             onSelect: () => onChange({ rootId: id }),
           })),
-          [{ label: "Add a folder…", icon: FolderPlus, onSelect: addFolder }],
+          [{ label: "Add folders…", icon: FolderPlus, onSelect: addFolder }],
         ]}
       />
       {custom === "size" && (
@@ -146,16 +181,17 @@ export function SortMenu({ search, onChange }: FiltersProps) {
 
 type FilterProps = {
   name: string;
+  icon: LucideIcon;
   any: string;
   chosen: string | undefined;
   groups: MenuGroups;
   onClear(): void;
 };
 
-function Filter({ name, any, chosen, groups, onClear }: FilterProps) {
+function Filter({ name, icon, any, chosen, groups, onClear }: FilterProps) {
   return (
     <span className={chosen ? "filter filter-on" : "filter"}>
-      <MenuButton label={name} text={chosen ?? any} groups={groups} selected={Boolean(chosen)} icon={ChevronDown} />
+      <MenuButton label={name} text={chosen ?? any} groups={groups} selected={Boolean(chosen)} about={icon} icon={ChevronDown} />
       {chosen && (
         <Button small icon={X} className="filter-clear" aria-label={`Clear ${name.toLowerCase()} filter`} onClick={onClear} />
       )}

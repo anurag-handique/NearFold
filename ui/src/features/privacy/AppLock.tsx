@@ -1,5 +1,5 @@
 import { Fingerprint, KeyRound, Lock, Timer } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useApp, useAppState } from "../../app/context";
 import { toAppError } from "../../bridge/core";
 import type { Hello } from "../../bridge/vault";
@@ -164,24 +164,24 @@ export const KEY_TEXT = `It opens ${PRODUCT_NAME} when you forget the password. 
 type PasswordProps = { onMade(key: string): void; onClose(): void };
 
 function SetPassword({ onMade, onClose }: PasswordProps) {
+  const { ready, fields, submit } = useFirstPassword(onMade);
   return (
     <Dialog title={`Set a password for ${PRODUCT_NAME}`} onClose={onClose}>
-      <NewPasswordForm onMade={onMade}>
-        {(ready) => (
-          <div className="dialog-footer">
-            <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" look="main" disabled={!ready}>
-              Set password
-            </Button>
-          </div>
-        )}
-      </NewPasswordForm>
+      <form className="secret-form" onSubmit={submit}>
+        {fields}
+        <div className="dialog-footer">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" look="main" disabled={!ready}>
+            Set password
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 }
 
-/** The first password. The buttons differ between the first steps and the dialog. */
-export function NewPasswordForm({ onMade, children }: { onMade(key: string): void; children(ready: boolean): ReactNode }) {
+/** The two fields of the first password, and what sets it. The form around them is the caller's. */
+export function useFirstPassword(onMade: (key: string) => void) {
   const { store } = useApp();
   const { password, ready, fields } = useNewPassword(LOCK_LETTERS);
   const [busy, setBusy] = useState(false);
@@ -198,21 +198,21 @@ export function NewPasswordForm({ onMade, children }: { onMade(key: string): voi
       setBusy(false);
     }
   };
-  return (
-    <form
-      className="secret-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void set();
-      }}
-    >
-      {fields(true)}
-      <p className="problem" role="alert">
-        {problem}
-      </p>
-      {children(ready && !busy)}
-    </form>
-  );
+  return {
+    ready: ready && !busy,
+    fields: (
+      <>
+        {fields(true)}
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      </>
+    ),
+    submit: (event: { preventDefault(): void }) => {
+      event.preventDefault();
+      void set();
+    },
+  };
 }
 
 function ChangePassword({ onMade, onClose }: PasswordProps) {
