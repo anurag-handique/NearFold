@@ -2,7 +2,7 @@
 
 A vault is a folder with encrypted copies of files. The plan and what it protects against are in
 [research/vault/README.md](../../research/vault/README.md), the decisions in [D-17 and D-20](../../docs/DECISIONS.md).
-**Nobody outside the project has reviewed this code yet. That has to happen before a release.**
+**Nobody outside the project has reviewed this code yet.** The owner decided on 1 January 2027 that a release does not wait for that (D-17).
 
 There is no cryptography of our own here: Argon2id, XChaCha20-Poly1305, its STREAM form and BLAKE3 come from packages.
 

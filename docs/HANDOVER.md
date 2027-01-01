@@ -29,7 +29,7 @@ Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURE
 - Code: projects, settings files, definitions and comments, from `code-map`, joined in `crates/core/src/code.rs`. Outlines are
   made at the end of the job that reads text. Checked on Linux with made-up projects only.
 - The encrypted vault and the lock screen, from `vault`, joined in `src-tauri/src/vault.rs` and `crates/core/src/leaving.rs`.
-  The format is in `crates/vault/README.md`. **An outside review has to come before a release** (D-17).
+  The format is in `crates/vault/README.md`. Nobody outside the project has reviewed it, and the owner decided that a release does not wait for that (D-17).
 - Voice, from `crates/speech` and `src-tauri/src/voice/`: hold Ctrl+Space or press Talk. The speech library runs in
   `nearfold-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need four variables, see
   `crates/speech/tests/real.rs`, and are skipped without them. Recordings and videos are transcribed there too, from
