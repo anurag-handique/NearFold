@@ -17,7 +17,12 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
   const scan = async () => { for (const r of await ui.invoke("list_roots")) await ui.invoke("start_scan", { rootId: r.id }); await sleep(300); await ui.idle(180); };
 
   await test("first start: welcome, choose a folder, first scan", async () => {
-    await ui.see("Welcome to"); await ui.click("Get started"); await ui.click("Continue");
+    await ui.see("Welcome to"); await ui.click("Get started");
+    await sleep(800); const newer = (await ui.text()).includes("Set up your profile");
+    if (newer) {
+  await ui.see("Set up your profile"); await ui.type("Your name", "Test Person"); await ui.shot(join(out, "profile.png")); await ui.click("Continue");
+      await ui.see("Protect it with a password"); await ui.type("New password", "short"); await ui.type("The same password again", "short"); must(await ui.js("return [...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Set password').disabled"), "a short password is refused"); await ui.click("Not now"); await sleep(500); }
+    await ui.click("Continue");
     await ui.click("Add folder"); await pick(files); await ui.see(files.split(/[\\/]/).at(-1), 20);
     await ui.click("Start scan"); await ui.see("Scan finished", 90); await ui.click("Go to Overview"); await ui.idle(240);
     must((await names("")).length > 50, "more than 50 files found");
@@ -145,6 +150,18 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
     for (const [k, w] of [["ctrl+1", "Overview"], ["ctrl+3", "Storage"], ["ctrl+4", "Activity"], ["ctrl+5", "Privacy"], ["ctrl+2", "Files"]]) { await ui.keys(k); must((await ui.js("return document.querySelector('nav.rail [aria-current=page]')?.innerText.trim()")) === w, `${k} opens ${w}`); }
     await ui.js("window.stillHere=1"); for (const k of ["f5", "ctrl+r", "ctrl+shift+r", "ctrl+p", "ctrl+f", "alt+left"]) await ui.keys(k); await sleep(700); must((await ui.js("return window.stillHere")) === 1, "the page was not loaded again");
     await ui.keys("ctrl+shift+k"); await ui.see("Find an action", 5).catch(async () => must(await ui.find("Find an action"), "quick actions")); await ui.keys("escape");
+  });
+  await test("profile and password: set, lock, wrong, recovery key, change, turn off", async () => {
+    if (!(await ui.invoke("get_profile").catch(() => null))) return "skipped: an installer without profiles"; const one = "harbour lights at noon", two = "quiet river stones 7"; const keyOf = async () => (await ui.js("return [...document.querySelectorAll('.recovery-key li')].map(l=>l.lastChild.textContent)")).join("-");
+    const unlock = async (secret) => { await ui.type("assword", secret); await ui.click("Unlock"); };
+    await ui.go("Settings"); await ui.click("Profile and lock", { kind: '[aria-label="Settings sections"] button' }); await ui.see("Test Person"); await ui.shot(join(out, "profile-settings.png"));
+    await ui.click("Set a password…"); await ui.type("New password", one); await ui.type("The same password again", one); await ui.click("Set password"); await ui.see("Write down the recovery key", 30); const key = await keyOf(); must(key.length > 20, "a recovery key"); await ui.click("I have written it down");
+    await ui.click("Lock now"); await ui.see("Nearfold is locked", 20); await sleep(500); await ui.shot(join(out, "locked.png")); const shown = await ui.text(); must(shown.includes("Test Person") && !shown.includes("NF-Test"), `only the name is shown: ${shown.slice(0, 200)}`);
+    let refused = false; try { await ui.invoke("search_files", { query: { text: "harbour" } }); } catch { refused = true; } must(refused, "the core gives nothing while it is locked");
+    await unlock("not the password"); await sleep(3000); must((await ui.text()).includes("is locked"), "a wrong password is refused"); await unlock(one); await ui.until("open", async () => !(await ui.text()).includes("is locked"), 20);
+    await ui.go("Settings"); await ui.click("Profile and lock", { kind: '[aria-label="Settings sections"] button' }); await ui.click("Lock now"); await ui.see("Nearfold is locked", 20); await ui.click("Use the recovery key"); await ui.type("Recovery key", key); await ui.click("Unlock"); await ui.until("open with the key", async () => !(await ui.text()).includes("is locked"), 20);
+    await ui.go("Settings"); await ui.click("Profile and lock", { kind: '[aria-label="Settings sections"] button' }); await ui.click("Change password…"); await ui.type("Password", one, { exact: true }).catch(() => ui.type("assword", one)); await ui.type("New password", two); await ui.type("The same password again", two); await ui.click("Change password", { kind: "dialog .button-main,[role=dialog] .button-main" }); await ui.see("Write down the recovery key", 30); must((await keyOf()) !== key, "a new key"); await ui.click("I have written it down");
+    await ui.click("Turn off…"); await ui.type("assword", two); await ui.click("Turn off", { kind: "dialog .button-main,[role=dialog] .button-main" }); await ui.see("Set a password…", 20);
   });
   await test("vault: make, put in, show, save a copy, delete the original, lock, unlock", async () => {
     const PASSWORD = "correct horse battery"; const folder = at("..", "NF-Vault"); rmSync(folder, { recursive: true, force: true }); mkdirSync(folder); writeFileSync(at("Documents", "secret plan.txt"), "the treasure is under the old fig tree"); await scan();

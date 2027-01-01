@@ -1,31 +1,42 @@
+# Types a path into the open or save dialog of Nearfold and accepts it.
 param([string]$path)
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-$A = [System.Windows.Automation.AutomationElement]; $S = [System.Windows.Automation.TreeScope]
-function Cond($p, $v) { New-Object System.Windows.Automation.PropertyCondition($p, $v) }
+Add-Type @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class W {
+  public delegate bool P(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static string Class(IntPtr h) { var s = new StringBuilder(200); GetClassNameW(h, s, 200); return s.ToString(); }
+  public static List<IntPtr> Dialogs(uint id) { var all = new List<IntPtr>(); EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == id && Class(h) == "#32770" && IsWindowVisible(h)) all.Add(h); return true; }, IntPtr.Zero); return all; }
+  public static List<IntPtr> Children(IntPtr of) { var all = new List<IntPtr>(); EnumChildWindows(of, (h, l) => { all.Add(h); return true; }, IntPtr.Zero); return all; }
+}
+"@
 $dialog = $null
 for ($i = 0; $i -lt 60 -and -not $dialog; $i++) {
   Start-Sleep -Milliseconds 250
-  $ids = (Get-Process nearfold -ErrorAction SilentlyContinue).Id
-  foreach ($id in $ids) {
-    foreach ($top in $A::RootElement.FindAll($S::Children, (Cond $A::ProcessIdProperty $id))) {
-      if ($top.Current.ClassName -eq '#32770') { $dialog = $top }
-      else { $in = $top.FindFirst($S::Children, (Cond $A::ClassNameProperty '#32770')); if ($in) { $dialog = $in } }
-    }
-  }
+  foreach ($id in (Get-Process nearfold -ErrorAction SilentlyContinue).Id) { $d = [W]::Dialogs($id); if ($d.Count) { $dialog = $d[0] } }
 }
 if (-not $dialog) { Write-Output "no dialog"; exit 1 }
+# 1152 is the box of a folder dialog, 1148 of an open dialog and 1001 of a save dialog.
 $edit = $null
 for ($i = 0; $i -lt 40 -and -not $edit; $i++) {
-  foreach ($n in '1152','1148','1001') { if (-not $edit) {
-    $and = New-Object System.Windows.Automation.AndCondition((Cond $A::AutomationIdProperty $n), (Cond $A::ControlTypeProperty ([System.Windows.Automation.ControlType]::Edit)))
-    $edit = $dialog.FindFirst($S::Descendants, $and) } }
-  if (-not $edit) { Start-Sleep -Milliseconds 250 }
+  Start-Sleep -Milliseconds 250
+  foreach ($h in [W]::Children($dialog)) {
+    if ([W]::Class($h) -ne 'Edit') { continue }
+    $ids = @([W]::GetDlgCtrlID($h), [W]::GetDlgCtrlID([W]::GetParent($h)), [W]::GetDlgCtrlID([W]::GetParent([W]::GetParent($h))))
+    if ($ids | ? { $_ -in 1152, 1148, 1001 }) { $edit = $h }
+  }
 }
-if (-not $edit) { $dialog.FindAll($S::Descendants, (Cond $A::ControlTypeProperty ([System.Windows.Automation.ControlType]::Edit))) | % { Write-Output ("edit " + $_.Current.AutomationId + " " + $_.Current.Name) }; exit 2 }
-$edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($path)
+if (-not $edit) { foreach ($h in [W]::Children($dialog)) { Write-Output ([W]::Class($h) + " " + [W]::GetDlgCtrlID($h)) }; exit 2 }
+[void][W]::SendMessageW($edit, 0x000C, [IntPtr]::Zero, $path)
 Start-Sleep -Milliseconds 400
-$ok = $dialog.FindFirst($S::Children, (Cond $A::AutomationIdProperty '1'))
-if (-not $ok) { $ok = $dialog.FindFirst($S::Descendants, (Cond $A::AutomationIdProperty '1')) }
-$ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-Start-Sleep -Milliseconds 700
-Write-Output "ok"
+[void][W]::PostMessageW($dialog, 0x0111, [IntPtr]1, [IntPtr]::Zero)
+for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 250; if (-not [W]::IsWindowVisible($dialog)) { Write-Output "ok"; exit 0 } }
+Write-Output "still open"; exit 3
