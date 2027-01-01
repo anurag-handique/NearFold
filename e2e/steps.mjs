@@ -1,6 +1,9 @@
 import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+/** The open vault holds its lock file, which Windows then lets nobody read. */
+const readable = (path) => { try { return readFileSync(path); } catch (error) { if (error.code === "EBUSY") return ""; throw error; } };
+
 export default async function steps({ ui, test, must, at, files, out, disk, pick, query, sleep, windows }) {
   const names = async (text, more) => (await ui.invoke("search_files", { query: query(text, more) })).items.map((f) => f.name);
   const inside = async (text) => (await ui.invoke("search_contents", { query: query(text, { sort: "relevance" }) })).items;
@@ -72,7 +75,7 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
     await select("damaged.zip"); await ui.see("Its text can’t be searched").catch(() => {});
   });
   await test("extract a ZIP: a plan first, nothing escapes, twice replaces nothing", async () => {
-    const target = at("..", "NF-Extract"); mkdirSync(target, { recursive: true });
+    const target = at("..", `NF-Extract-${Date.now()}`); mkdirSync(target, { recursive: true });
     for (let n = 1; n <= 2; n += 1) {
       await select("papers.zip"); await ui.click("See what is inside"); await ui.see("warranty.pdf"); await ui.click("Extract all…", { exact: false }); await pick(target);
       await sleep(800); await ui.click("Extract"); await ui.see("Done", 30); await ui.click("Done");
@@ -153,13 +156,13 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
   });
   await test("a report as Word, PDF and Markdown", async () => {
     for (const [format, file] of [["Word", "report.docx"], ["PDF", "report.pdf"], ["Markdown", "report.md"]]) {
-      await ui.go("Collections"); await ui.click("printing", { exact: false }); await ui.click("Export", { exact: false }); await segment(format); const path = join(out, file); rmSync(path, { force: true }); await ui.click("Choose where to save"); await pick(path); await ui.see("The report was saved", 30); must(statSync(path).size > 300, `${file} has contents`);
+      if (format === "Word") { await ui.go("Collections"); await ui.click("printing", { exact: false }); } await ui.click("Export report"); await segment(format); const path = join(out, file); rmSync(path, { force: true }); await ui.click("Choose where to save"); await pick(path); await ui.see("The report was saved", 30); must(statSync(path).size > 300, `${file} has contents`);
       if (format === "Markdown") must(readFileSync(path, "utf8").includes("Invoice-0412-Harbour-Print.pdf"), "the file is listed"); if (format === "PDF") must(readFileSync(path).subarray(0, 5).toString() === "%PDF-", "a PDF"); await ui.keys("escape"); await sleep(300);
     }
   });
   await test("private folder: stays out of Recent, search still finds it", async () => {
-    await ui.go("Privacy"); await ui.click("Add private folder"); await pick(at("Scans")); await ui.until("the folder in the list", async () => (await ui.text("main")).includes("Scans"), 15);
-    const f = await fileOf("scanned agreement.pdf"); await ui.invoke("open_file", { fileId: f.id }).catch(() => {}); await sleep(1500); await ui.go("Recent"); await sleep(800); must(!(await ui.text("main")).includes("scanned agreement"), "not in Recent"); must((await names("scanned agreement")).length > 0, "search still finds it");
+    await ui.go("Settings"); await ui.click("Privacy and data", { kind: '[aria-label="Settings sections"] button' }); await ui.click("Add private folder"); await pick(at("Scans")); await ui.until("the folder in the list", async () => (await ui.text("main")).includes("Scans"), 15);
+    const f = await fileOf("scanned agreement.pdf"); await ui.invoke("open_file", { fileId: f.id }).catch(() => {}); await sleep(1500); await ui.go("Files"); await ui.click("Recent"); await sleep(800); must(!(await ui.text("main")).includes("scanned agreement"), "not in Recent"); must((await names("scanned agreement")).length > 0, "search still finds it");
   });
   await test("a scan starts by itself at the set time", async () => {
     const soon = new Date(Date.now() + 60_000); const two = (n) => String(n).padStart(2, "0"); const before = Date.now(); writeFileSync(at("Old", "came by itself.txt"), "found by a scheduled scan");
@@ -183,7 +186,7 @@ export default async function steps({ ui, test, must, at, files, out, disk, pick
     await ui.go("Privacy"); await ui.click("Make a vault…"); await ui.type("New password", PASSWORD); await ui.type("The same password again", PASSWORD); await ui.click("Choose where to make it"); await pick(folder); await ui.see("Write down the recovery key", 60);
     const key = (await ui.js("return [...document.querySelectorAll('.recovery-key li')].map(l=>l.lastChild.textContent)")).join("-"); await ui.click("I have written it down"); const parts = key.split("-"); await ui.type("Part 2", "WRONG"); await ui.type("Part 7", parts[6]); await ui.click("Finish"); await ui.see("That is not what the key says"); await ui.type("Part 2", parts[1]); await ui.click("Finish"); await ui.see("The vault is open", 30);
     await select("secret plan.txt"); await ui.click("Put in the vault…"); await ui.click("Put in the vault"); await ui.see("Delete the original?", 30); await ui.click("Delete the original"); await ui.until("the original to go", () => !existsSync(at("Documents", "secret plan.txt")), 15); await sleep(500); await ui.keys("escape"); must((await names("secret plan")).length === 0, "gone from search");
-    must(!readdirSync(folder, { recursive: true, withFileTypes: true }).some((e) => e.isFile() && readFileSync(join(e.parentPath, e.name)).includes("fig tree")), "nothing readable in the vault folder");
+    must(!readdirSync(folder, { recursive: true, withFileTypes: true }).some((e) => e.isFile() && readable(join(e.parentPath, e.name)).includes("fig tree")), "nothing readable in the vault folder");
     await ui.go("Privacy"); await ui.click("Show the text of secret plan.txt"); await ui.see("old fig tree"); await ui.keys("escape"); const back = at("..", "NF-Back"); rmSync(back, { recursive: true, force: true }); mkdirSync(back);
     for (let i = 0; i < 2; i += 1) { await ui.click("Save a copy of secret plan.txt"); await pick(back); await ui.see("Saved, not encrypted", 15); await sleep(300); } must(readdirSync(back).length === 2 && readdirSync(back).every((n) => readFileSync(join(back, n), "utf8").includes("fig tree")), `two copies: ${readdirSync(back)}`);
     await ui.click("Lock", { nth: 0 }); await ui.see("The vault is locked"); await ui.click("Unlock…"); await ui.type("assword", "wrong password 123"); await ui.click("Unlock"); await sleep(4000); must(!(await ui.text()).includes("The vault is open"), "a wrong password is refused"); await ui.type("assword", PASSWORD); await ui.click("Unlock"); await ui.see("The vault is open", 30);

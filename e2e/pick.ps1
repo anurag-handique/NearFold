@@ -37,7 +37,12 @@ for ($i = 0; $i -lt 40 -and -not $edit; $i++) {
   }
 }
 if (-not $edit) { foreach ($h in [W]::Children($dialog)) { Write-Output ([W]::Class($h) + " " + [W]::GetDlgCtrlID($h)) }; exit 2 }
-[void][W]::SendMessageW($edit, 0x000C, [IntPtr]::Zero, $path)
+if (@([W]::GetDlgCtrlID($edit), [W]::GetDlgCtrlID([W]::GetParent($edit))) -contains 1001) {
+  # A save dialog notices only what is typed.
+  [void][W]::SendMessageW($edit, 0x000C, [IntPtr]::Zero, '')
+  foreach ($c in $path.ToCharArray()) { [void][W]::PostMessageW($edit, 0x0102, [IntPtr][int]$c, [IntPtr]1) }
+  Start-Sleep -Milliseconds 800
+} else { [void][W]::SendMessageW($edit, 0x000C, [IntPtr]::Zero, $path) }
 Start-Sleep -Milliseconds 400
 for ($try = 0; $try -lt 4; $try++) {
   # A folder dialog first goes to the folder, and takes it at the second press.
