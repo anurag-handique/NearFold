@@ -2,11 +2,11 @@ import { FileLock2, KeyRound, Lock, LockOpen, Timer, TriangleAlert, Vault as Vau
 import { useEffect } from "react";
 import { useApp, useAppState } from "../../app/context";
 import type { VaultStep } from "../../app/context";
-import { Button, Line, Panel, Progress, Select, Switch } from "../../shared/controls";
+import { Button, Line, Panel, Progress, Select } from "../../shared/controls";
 import { formatCount, formatSize } from "../../shared/format";
 import { PRODUCT_NAME } from "../../shared/product";
 
-const IDLE = [
+export const IDLE = [
   ["5", "After 5 minutes"],
   ["10", "After 10 minutes"],
   ["30", "After 30 minutes"],
@@ -15,7 +15,7 @@ const IDLE = [
 ] as const;
 
 export function Vault() {
-  const { store, showDialog } = useApp();
+  const { store, showDialog, openSettings } = useApp();
   const { vault } = useAppState();
   const busy = Boolean(vault?.work);
   useEffect(() => {
@@ -146,28 +146,10 @@ export function Vault() {
           onChange={(value) => change(() => store.core.setVaultIdle(Number(value)))()}
         />
       </Line>
-      <Line
-        icon={Lock}
-        title={`Lock ${PRODUCT_NAME} too`}
-        detail="Asks for the vault’s password at every start and after that time. It is only a lock screen: the index and your other files are not encrypted."
-      >
-        {vault.appLock && (
-          <Button
-            onClick={() =>
-              void store.attempt(async () => {
-                await store.core.lockApp();
-                store.reload();
-              })
-            }
-          >
-            Lock now
-          </Button>
-        )}
-        <Switch
-          label={`Lock ${PRODUCT_NAME} too`}
-          value={vault.appLock ? "on" : "off"}
-          onChange={(value) => change(() => store.core.setAppLock(value === "on"))()}
-        />
+      <Line icon={Lock} title={`Lock ${PRODUCT_NAME} too`} detail={`${PRODUCT_NAME} can ask for a password of its own before it shows anything.`}>
+        <Button look="link" onClick={() => openSettings("profile")}>
+          {vault.appLock ? "Change" : "Set up"}
+        </Button>
       </Line>
     </Panel>
   );

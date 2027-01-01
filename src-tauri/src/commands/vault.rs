@@ -1,9 +1,12 @@
 //! The vault and the lock of the app. No command takes a path: folders come from the system's own dialog.
 
 use super::{App, on_this_pc};
+use crate::hello::{self, Hello};
+use crate::profile::{Profiles, Who};
 use crate::vault::{AddReport, LockView, SecretKind, VaultText, VaultView, Vaults};
 use crate::voice::Voice;
 use nearfold_core::{Error, ErrorCode, Result};
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{State, WebviewWindow, command};
@@ -12,7 +15,7 @@ use tauri_plugin_dialog::DialogExt;
 type Held<'a> = State<'a, Arc<Vaults>>;
 
 /// The commands that work while Nearfold is locked. Everything else is refused in one place, in `main`.
-pub const WHILE_LOCKED: [&str; 2] = ["get_lock", "unlock_app"];
+pub const WHILE_LOCKED: [&str; 3] = ["get_lock", "unlock_app", "unlock_with_hello"];
 
 fn pick(window: &WebviewWindow, title: &str) -> Result<Option<PathBuf>> {
     let picked = window
@@ -34,9 +37,21 @@ fn approved(confirm: bool) -> Result<()> {
     ))
 }
 
+#[derive(Serialize)]
+pub struct LockAnswer {
+    #[serde(flatten)]
+    lock: LockView,
+    /// Whom the lock screen greets. Only while it is locked, because this is asked every few seconds.
+    who: Option<Who>,
+}
+
 #[command(async)]
-pub fn get_lock(vaults: Held<'_>) -> LockView {
-    vaults.lock_view()
+pub fn get_lock(vaults: Held<'_>, profiles: State<'_, Profiles>) -> LockAnswer {
+    let lock = vaults.lock_view();
+    LockAnswer {
+        who: lock.locked.then(|| profiles.who()).flatten(),
+        lock,
+    }
 }
 
 #[command(async)]
@@ -51,9 +66,42 @@ pub fn lock_app(vaults: Held<'_>, voice: State<'_, Arc<Voice>>) {
     vaults.lock();
 }
 
+/// What opens the lock now, when there is one.
+#[derive(Deserialize)]
+pub struct Old {
+    kind: SecretKind,
+    secret: String,
+}
+
+/// Turns the lock on, or changes its password. Returns the recovery key, once.
 #[command(async)]
-pub fn set_app_lock(vaults: Held<'_>, on: bool) -> Result<()> {
-    vaults.set_app_lock(on)
+pub fn set_app_password(vaults: Held<'_>, old: Option<Old>, password: String) -> Result<String> {
+    let old = old.as_ref().map(|old| (old.kind, old.secret.as_str()));
+    vaults.set_app_password(old, &password)
+}
+
+#[command(async)]
+pub fn remove_app_password(vaults: Held<'_>, kind: SecretKind, secret: String) -> Result<()> {
+    vaults.remove_app_password(kind, &secret)
+}
+
+/// Whether this PC can check a face, a fingerprint or a PIN for Nearfold.
+#[command(async)]
+pub fn get_hello() -> Hello {
+    hello::state()
+}
+
+#[command(async)]
+pub fn set_hello(vaults: Held<'_>, window: WebviewWindow, on: bool) -> Result<()> {
+    if on {
+        hello::verify(&window, "Use Windows Hello to open Nearfold")?;
+    }
+    vaults.set_hello(on)
+}
+
+#[command(async)]
+pub fn unlock_with_hello(vaults: Held<'_>, window: WebviewWindow) -> Result<()> {
+    vaults.unlock_with(|| hello::verify(&window, "Open Nearfold"))
 }
 
 /// The window says that someone is using it.

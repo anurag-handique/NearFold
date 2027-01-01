@@ -14,6 +14,7 @@ import { Facts } from "../knowledge/Facts";
 import { Tables } from "../documents/Tables";
 import { Licences } from "../settings/About";
 import { Transcribe } from "../files/Transcribe";
+import { AppLockDialog } from "../privacy/AppLock";
 import { VaultDialog } from "../privacy/VaultDialogs";
 import { Confirm } from "./Confirm";
 import { ExportData, ExportReport } from "./Export";
@@ -80,6 +81,8 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <SummaryDialog file={dialog.file} onClose={close} />;
     case "vault":
       return <VaultDialog step={dialog.step} onClose={close} />;
+    case "appLock":
+      return <AppLockDialog step={dialog.step} onClose={close} />;
     case "extract":
       return <Extract plan={dialog.plan} onClose={close} />;
   }

@@ -108,6 +108,11 @@ export function Privacy() {
                   Edit
                 </Button>
               </Line>
+              <Line title="Your profile" detail="Your name, your date of birth if you gave it, and your picture, in profile.json beside the index">
+                <Button look="link" aria-label="Edit your profile" onClick={() => openSettings("profile")}>
+                  Edit
+                </Button>
+              </Line>
               <Line
                 title="Storage history"
                 detail="How much space your folders used after each scan, in history.db beside the index"

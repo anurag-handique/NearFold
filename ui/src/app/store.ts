@@ -1,5 +1,6 @@
 import { toAppError, type Core } from "../bridge/core";
 import type { AiStatus, AppError, MeaningSummary, ModelProblem, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
+import type { Profile } from "../bridge/profile";
 import type { VaultView } from "../bridge/vault";
 import type { Transcribing, VoiceStatus } from "../bridge/voice";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
@@ -24,6 +25,8 @@ export type State = {
   meaning: MeaningSummary | null;
   /** Null when this version comes without AI. Nothing about it is shown then. */
   ai: AiStatus | null;
+  /** Null until the person has given a name. */
+  profile: Profile | null;
   /** Null until it was asked for. */
   vault: VaultView | null;
   /** Null when this version comes without voice. */
@@ -49,6 +52,7 @@ const EMPTY: State = {
   texts: null,
   meaning: null,
   ai: null,
+  profile: null,
   vault: null,
   voice: null,
   transcribing: null,
@@ -62,6 +66,13 @@ const POLL_MS = 500;
 const POLL_IDLE_MS = 5000;
 /** Counting files is dearer than reading progress, so it happens on every fourth poll. */
 const POLLS_PER_COUNT = 4;
+
+/** Whoever was born on 29 February has it on the 28th in other years. */
+export function isBirthday(birthDate: string, now: Date): boolean {
+  const [, month = 0, day = 0] = birthDate.split("-").map(Number);
+  const last = new Date(now.getFullYear(), month, 0).getDate();
+  return now.getMonth() + 1 === month && now.getDate() === Math.min(day, last);
+}
 
 export function isActive(job: ScanJob): boolean {
   return job.state === "running" || job.state === "paused";
@@ -127,7 +138,7 @@ export class Store {
   async #load(): Promise<void> {
     this.#checked = false;
     try {
-      const [settings, roots, jobs, texts, loose, meaning, ai, vault, voice, transcribing] = await Promise.all([
+      const [settings, roots, jobs, texts, loose, meaning, ai, vault, voice, transcribing, profile] = await Promise.all([
         this.core.getSettings(),
         this.core.listRoots(),
         this.core.listScanJobs(),
@@ -138,6 +149,7 @@ export class Store {
         this.core.getVault(),
         this.core.getVoice(),
         this.core.getTranscribing(),
+        this.core.getProfile(),
       ]);
       this.#set({
         phase: "ready",
@@ -147,6 +159,7 @@ export class Store {
         texts,
         meaning,
         ai,
+        profile,
         vault,
         voice,
         transcribing,
@@ -168,10 +181,30 @@ export class Store {
   checkOnOpen(): void {
     if (this.#checked) return;
     this.#checked = true;
+    this.#wish();
     const { settings, roots } = this.#state;
     if (isSupported(settings, "privacy.updateCheck") && settingValue(settings, "privacy.updateCheck") === "on") void this.#askForUpdate();
     if (!isSupported(settings, "scan.onOpen") || settingValue(settings, "scan.onOpen") !== "on") return;
     void this.scan(roots.filter((root) => root.lastScanMs !== null).map((root) => root.id));
+  }
+
+  #wished = false;
+
+  /** Once in a run of the app, on the day. */
+  #wish(now = new Date()): void {
+    const { profile } = this.#state;
+    if (this.#wished || !profile?.birthDate || !isBirthday(profile.birthDate, now)) return;
+    this.#wished = true;
+    this.notify("info", `Happy birthday, ${profile.name}!`);
+  }
+
+  async saveProfile(change: Partial<Omit<Profile, "finished">>): Promise<void> {
+    const { name, birthDate, picture } = { name: "", birthDate: null, picture: null, ...this.#state.profile, ...change };
+    this.#set({ profile: await this.core.saveProfile({ name, birthDate, picture }) });
+  }
+
+  async finishSetup(): Promise<void> {
+    this.#set({ profile: await this.core.finishSetup() });
   }
 
   /** By itself, so being offline is not worth a message. */

@@ -1,4 +1,4 @@
-import { Info, Bell, Bot, FolderSync, Gauge, Keyboard, Mic, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { Info, Bell, Bot, FolderSync, Gauge, Keyboard, Mic, Plus, Search, Settings as Cog, Shield, SunMoon, UserRound, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
@@ -8,6 +8,7 @@ import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
 import { folderDetail } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 import { RecentPrivacy } from "../recent/RecentPrivacy";
+import { ProfileSection } from "../profile/ProfileSection";
 import { About } from "./About";
 import { AiSection } from "./AiSection";
 import { Schedule, useWatching } from "./Schedule";
@@ -27,6 +28,7 @@ type Section = {
 };
 
 const SECTIONS: readonly Section[] = [
+  { id: "profile", label: "Profile and lock", icon: UserRound, body: ProfileSection },
   {
     id: "general",
     label: "General",

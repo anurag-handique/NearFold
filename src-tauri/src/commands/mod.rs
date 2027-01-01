@@ -4,6 +4,7 @@
 pub mod about;
 pub mod automatic;
 pub mod documents;
+pub mod profile;
 pub mod vault;
 pub mod voice;
 

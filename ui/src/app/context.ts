@@ -9,7 +9,7 @@ import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "knowledge" | "ask" | "settings";
-export type SettingsSection = "general" | "appearance" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
+export type SettingsSection = "profile" | "general" | "appearance" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "versions" | "old" | "map" | "suggestions" | "history";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
@@ -36,7 +36,8 @@ export type DialogName =
   | { name: "facts"; file: FileRow }
   | { name: "suggest"; file: FileRow }
   | { name: "summary"; file: FileRow }
-  | { name: "vault"; step: VaultStep };
+  | { name: "vault"; step: VaultStep }
+  | { name: "appLock"; step: "set" | "change" | "remove" };
 
 export type VaultStep =
   | { do: "make" | "unlock" | "password" | "recovery" | "forget" }

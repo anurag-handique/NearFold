@@ -40,10 +40,11 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Suggestions, summaries and requests](17-suggestions-and-summaries.md) | 10 |
 | [Code](18-code.md) | 6 |
 | [Knowledge graph](19-graph.md) | 6 |
-| [Vault and lock screen](20-vault.md) | 12 |
+| [Vault](20-vault.md) | 11 |
 | [Voice](21-voice.md) | 11 |
 | [RAR files](22-rar.md) | 6 |
 | [Transcripts](23-transcripts.md) | 7 |
+| [Profile, password and Windows Hello](25-profile-and-lock.md) | 10 |
 
 ## Merged on 31 December 2026 without a trial build
 

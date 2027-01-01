@@ -124,12 +124,24 @@ test("a locked window shows nothing but the lock", async () => {
   makeOpen(core);
   const user = await open(core);
   await user.click(button("Privacy"));
-  await user.click(vault().getByRole("switch", { name: "Lock Nearfold too" }));
-  await user.click(await vault().findByRole("button", { name: "Lock now" }));
+  await user.click(vault().getByRole("button", { name: "Set up" }));
+  await user.click(button("Set a password…"));
+  await user.type(screen.getByLabelText(/^New password, 8/), "eight 88");
+  await user.type(screen.getByLabelText("The same password again"), "eight 88{Enter}");
+  await screen.findByRole("list", { name: "Recovery key" });
+  await expectAccessible();
+  await user.click(button("I have written it down"));
+  await expectAccessible();
+  await user.click(button("Lock now"));
   await screen.findByRole("heading", { name: "Nearfold is locked" });
+  await screen.findByText("Asha");
+  expect(screen.queryByRole("button", { name: "Use Windows Hello" })).toBeNull();
   expect(screen.queryByRole("navigation")).toBeNull();
   await expectAccessible();
   await user.type(screen.getByLabelText("Password"), `${VAULT_PASSWORD}{Enter}`);
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("does not open it"));
+  await user.clear(screen.getByLabelText("Password"));
+  await user.type(screen.getByLabelText("Password"), "eight 88{Enter}");
   await screen.findByRole("navigation", { name: "Screens" });
 });
 

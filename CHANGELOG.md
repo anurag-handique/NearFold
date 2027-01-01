@@ -8,6 +8,8 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 
 ### In the app
 
+- Set up a profile with your name and a picture, and a password or Windows Hello that opens Nearfold. All of it stays on
+  your computer. The lock keeps people out of the window; it does not encrypt the index.
 - Choose folders and scan them. Pause, resume or cancel a scan; later scans look only at what changed.
 - Find files by name or folder, with filters for type, size, date and folder.
 - Search the text inside PDF, Word, Excel, PowerPoint, text and code files, with a text preview. The installer

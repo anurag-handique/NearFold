@@ -21,6 +21,7 @@ import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
 import { JOB_NAMES, heldText } from "../features/scan-text";
+import { Avatar } from "../features/profile/Avatar";
 import { Downloads } from "../features/downloads/Downloads";
 import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
 import { openJobs } from "./store";
@@ -95,6 +96,18 @@ export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
         <kbd aria-hidden>{show("search")}</kbd>
       )}
     </search>
+  );
+}
+
+/** Who is using it, and the way to their profile and the lock. */
+export function ProfileButton() {
+  const { openSettings } = useApp();
+  const { profile } = useAppState();
+  if (!profile) return null;
+  return (
+    <button type="button" className="avatar-button" title={profile.name} aria-label={`Profile of ${profile.name}`} onClick={() => openSettings("profile")}>
+      <Avatar who={profile} />
+    </button>
   );
 }
 

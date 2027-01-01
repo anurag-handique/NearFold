@@ -1,11 +1,11 @@
 //! The encrypted vault and the lock of the app (ADV-05), between `nearfold-vault` and the commands.
 //!
 //! The vault has its own folder, where the person made it. Nearfold keeps two small files beside its index:
-//! `vault.json` with the place of that folder, and `app-lock.json` while the lock of the app is on. The lock keeps
-//! people out of the window. It encrypts nothing, and the interface says so.
+//! `vault.json` with the place of that folder, and `app-lock.json` while the lock of the app is on. The lock has its
+//! own password, needs no vault, and keeps people out of the window. It encrypts nothing, and the interface says so.
 
 use nearfold_core::{Engine, Error, ErrorCode, Result};
-use nearfold_vault::{Cost, Problem, Secret, Vault, is_vault, opens};
+use nearfold_vault::{Cost, Problem, Secret, Vault, is_vault, new_lock, opens};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 const FOLDER: &str = "Nearfold vault";
+const LOCK_FILE: &str = "app-lock.json";
 /// Minutes that can be chosen. 0 is never.
 const IDLE: [u32; 5] = [0, 5, 10, 30, 60];
 const MOST_FILES: usize = 500;
@@ -35,10 +36,16 @@ impl Default for Kept {
     }
 }
 
-/// The header of the vault, which can tell whether a password is right and nothing else.
-#[derive(Serialize, Deserialize)]
+/// A header that can tell whether a password is right and nothing else.
+#[derive(Default, Serialize, Deserialize)]
 struct AppLock {
     header: Vec<u8>,
+    /// Made from a password of its own. Before 2027 it was always the header of the vault.
+    #[serde(default)]
+    own: bool,
+    /// Windows Hello opens it too.
+    #[serde(default)]
+    hello: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -86,6 +93,9 @@ pub struct VaultView {
     pub work: Option<VaultWork>,
     pub idle_minutes: u32,
     pub app_lock: bool,
+    /// The lock of the app opens with this vault's password, as it did before it had its own.
+    pub shares_password: bool,
+    pub app_hello: bool,
 }
 
 /// What the window needs to know before anything else.
@@ -95,6 +105,9 @@ pub struct LockView {
     pub locked: bool,
     /// Worth asking again, because it can lock by itself.
     pub on: bool,
+    /// The person allowed Windows Hello to open it.
+    pub hello: bool,
+    pub shares_password: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -237,6 +250,18 @@ impl SecretKind {
     }
 }
 
+impl AppLock {
+    fn check(&self, kind: SecretKind, secret: &str) -> Result<()> {
+        if self.header.is_empty() {
+            return Err(Error::new(
+                ErrorCode::Unavailable,
+                "The lock file is damaged. Close Nearfold and delete app-lock.json in its data folder. Your vault stays encrypted.",
+            ));
+        }
+        opens(&self.header, kind.of(secret)).map_err(why)
+    }
+}
+
 impl Vaults {
     pub fn new(data: &Path) -> Arc<Self> {
         Self::with_cost(data, Cost::default())
@@ -245,10 +270,10 @@ impl Vaults {
     fn with_cost(data: &Path, cost: Cost) -> Arc<Self> {
         let kept: Kept = read(&data.join("vault.json")).unwrap_or_default();
         // A lock that cannot be read counts as on: it then opens with nothing, and the message says what to do.
-        let file = data.join("app-lock.json");
+        let file = data.join(LOCK_FILE);
         let lock = file
             .exists()
-            .then(|| read(&file).unwrap_or(AppLock { header: Vec::new() }));
+            .then(|| read::<AppLock>(&file).unwrap_or_default());
         Arc::new(Self {
             data: data.to_owned(),
             cost,
@@ -302,9 +327,12 @@ impl Vaults {
     }
 
     pub fn lock_view(&self) -> LockView {
+        let lock = hold(&self.lock);
         LockView {
             locked: self.is_locked(),
-            on: hold(&self.lock).is_some(),
+            on: lock.is_some(),
+            hello: lock.as_ref().is_some_and(|lock| lock.hello),
+            shares_password: lock.as_ref().is_some_and(|lock| !lock.own),
         }
     }
 
@@ -316,61 +344,115 @@ impl Vaults {
 
     pub fn unlock_app(&self, kind: SecretKind, secret: &str) -> Result<()> {
         // One guess at a time.
-        let lock = hold(&self.lock);
-        if let Some(lock) = &*lock {
-            if lock.header.is_empty() {
-                return Err(Error::new(
-                    ErrorCode::Unavailable,
-                    "The lock file is damaged. Close Nearfold and delete app-lock.json in its data folder. Your vault stays encrypted.",
-                ));
-            }
-            opens(&lock.header, kind.of(secret)).map_err(why)?;
+        if let Some(lock) = &*hold(&self.lock) {
+            lock.check(kind, secret)?;
         }
+        self.let_in();
+        Ok(())
+    }
+
+    /// `verify` asks Windows, which can take as long as the person does, so nothing is held meanwhile.
+    pub fn unlock_with(&self, verify: impl FnOnce() -> Result<()>) -> Result<()> {
+        if !self.lock_view().hello {
+            return Err(Error::new(
+                ErrorCode::NotAllowed,
+                "Windows Hello is not switched on for Nearfold. Use your password.",
+            ));
+        }
+        verify()?;
+        self.let_in();
+        Ok(())
+    }
+
+    fn let_in(&self) {
         self.used();
         self.locked.store(false, Ordering::Release);
+    }
+
+    /// Sets the password of the app, and turns the lock on. Returns a new recovery key, to show once. When there is a
+    /// lock already, `old` has to open it: whoever finds the window open must not be able to take it over.
+    pub fn set_app_password(&self, old: Option<(SecretKind, &str)>, new: &str) -> Result<String> {
+        let mut lock = hold(&self.lock);
+        if let Some(lock) = &*lock {
+            let (kind, secret) = old.ok_or_else(|| why(Problem::WrongSecret))?;
+            lock.check(kind, secret)?;
+        }
+        let (header, shown) = new_lock(new, self.cost).map_err(|problem| match problem {
+            Problem::WeakPassword => invalid("Use a password of 8 letters or more."),
+            problem => why(problem),
+        })?;
+        let hello = lock.as_ref().is_some_and(|lock| lock.hello);
+        self.keep_lock(
+            &mut lock,
+            AppLock {
+                header,
+                own: true,
+                hello,
+            },
+        )?;
+        self.used();
+        Ok(shown.to_string())
+    }
+
+    /// Turns the lock off. Asks for the secret for the same reason.
+    pub fn remove_app_password(&self, kind: SecretKind, secret: &str) -> Result<()> {
+        let mut lock = hold(&self.lock);
+        if let Some(lock) = &*lock {
+            lock.check(kind, secret)?;
+        }
+        match fs::remove_file(self.data.join(LOCK_FILE)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(why(error.into())),
+            _ => {
+                *lock = None;
+                Ok(())
+            }
+        }
+    }
+
+    /// Whether Windows Hello may open the app too. Windows has checked the person before this is switched on.
+    pub fn set_hello(&self, on: bool) -> Result<()> {
+        let mut lock = hold(&self.lock);
+        let Some(now) = &*lock else {
+            return Err(invalid("Set a password first."));
+        };
+        let new = AppLock {
+            header: now.header.clone(),
+            own: now.own,
+            hello: on,
+        };
+        self.keep_lock(&mut lock, new)
+    }
+
+    fn keep_lock(&self, lock: &mut Option<AppLock>, new: AppLock) -> Result<()> {
+        write(&self.data.join(LOCK_FILE), &new)?;
+        *lock = Some(new);
         Ok(())
     }
 
-    /// Needs the open vault, because its password is what unlocks the app.
-    pub fn set_app_lock(&self, on: bool) -> Result<()> {
-        self.with(|vault| {
-            let file = self.data.join("app-lock.json");
-            let mut lock = hold(&self.lock);
-            if on {
-                let new = AppLock {
-                    header: vault.header(),
-                };
-                write(&file, &new)?;
-                *lock = Some(new);
-            } else {
-                match fs::remove_file(&file) {
-                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                        return Err(why(error.into()));
-                    }
-                    _ => *lock = None,
-                }
-            }
-            Ok(())
-        })
-    }
-
-    /// After a new password or recovery key, the lock of the app must open with that one.
+    /// After a new password or recovery key of the vault, a lock that shares them must open with that one.
     fn follow(&self, vault: &Vault) -> Result<()> {
         let mut lock = hold(&self.lock);
-        if lock.is_some() {
-            let new = AppLock {
-                header: vault.header(),
-            };
-            write(&self.data.join("app-lock.json"), &new)?;
-            *lock = Some(new);
-        }
-        Ok(())
+        let Some(AppLock {
+            own: false, hello, ..
+        }) = *lock
+        else {
+            return Ok(());
+        };
+        let new = AppLock {
+            header: vault.header(),
+            own: false,
+            hello,
+        };
+        self.keep_lock(&mut lock, new)
     }
 
     // The vault
 
     pub fn view(&self) -> VaultView {
-        let app_lock = hold(&self.lock).is_some();
+        let (app_lock, shares_password, app_hello) = match &*hold(&self.lock) {
+            Some(lock) => (true, !lock.own, lock.hello),
+            None => (false, false, false),
+        };
         let view = hold(&self.view);
         let folder = view.kept.folder.as_deref();
         VaultView {
@@ -387,6 +469,8 @@ impl Vaults {
             work: view.work.clone(),
             idle_minutes: view.kept.idle_minutes,
             app_lock,
+            shares_password,
+            app_hello,
         }
     }
 
@@ -426,9 +510,9 @@ impl Vaults {
 
     /// Forgets where the vault is. Changes nothing in its folder.
     pub fn forget(&self) -> Result<()> {
-        if hold(&self.lock).is_some() {
+        if hold(&self.lock).as_ref().is_some_and(|lock| !lock.own) {
             return Err(invalid(
-                "Turn off the lock of Nearfold first. It uses the password of this vault.",
+                "Give Nearfold its own password first, in Settings. It still uses the one of this vault.",
             ));
         }
         let mut held = hold(&self.vault);
@@ -697,12 +781,12 @@ impl Vaults {
     }
 }
 
-fn read<T: for<'a> Deserialize<'a>>(file: &Path) -> Option<T> {
+pub fn read<T: for<'a> Deserialize<'a>>(file: &Path) -> Option<T> {
     serde_json::from_slice(&fs::read(file).ok()?).ok()
 }
 
 /// The old one or the new one, never half of one.
-fn write(file: &Path, value: &impl Serialize) -> Result<()> {
+pub fn write(file: &Path, value: &impl Serialize) -> Result<()> {
     let part = file.with_added_extension("part");
     let bytes = serde_json::to_vec(value).map_err(|_| why(Problem::Damaged))?;
     fs::write(&part, bytes)
@@ -878,18 +962,26 @@ mod tests {
         let setup = Setup::new();
         let (engine, vaults) = (&setup.engine, &setup.vaults);
         assert!(
-            vaults.set_app_lock(true).is_err(),
-            "without a vault there is no lock"
+            vaults.set_hello(true).is_err(),
+            "nothing but a password comes first"
         );
         vaults.lock_app();
         assert!(!vaults.is_locked());
         let key = setup.made();
-        vaults.set_app_lock(true).unwrap();
+        // As earlier versions wrote it: the header of the vault and nothing else.
+        let header = vaults.with(|vault| Ok(vault.header())).unwrap();
+        let data = setup.temp.path().join("data");
+        fs::write(
+            data.join(LOCK_FILE),
+            serde_json::json!({ "header": header }).to_string(),
+        )
+        .unwrap();
+        *hold(&vaults.lock) = read(&data.join(LOCK_FILE));
+        assert!(vaults.view().shares_password);
         assert!(vaults.forget().is_err());
         vaults
             .set_password(SecretKind::Password, PASSWORD, "another long password")
             .unwrap();
-        let data = setup.temp.path().join("data");
         vaults.lock();
 
         let again = Vaults::with_cost(&data, quick());
@@ -904,7 +996,14 @@ mod tests {
         again.lock_app();
         again.unlock_app(SecretKind::Recovery, &key).unwrap();
         again.unlock(engine, SecretKind::Recovery, &key).unwrap();
-        again.set_app_lock(false).unwrap();
+        assert!(
+            again
+                .remove_app_password(SecretKind::Password, "no")
+                .is_err()
+        );
+        again
+            .remove_app_password(SecretKind::Recovery, &key)
+            .unwrap();
         assert!(!Vaults::with_cost(&data, quick()).is_locked());
         again.forget().unwrap();
         assert_eq!(
@@ -913,9 +1012,75 @@ mod tests {
         );
 
         // A lock that is damaged does not open by itself.
-        fs::write(data.join("app-lock.json"), "half").unwrap();
+        fs::write(data.join(LOCK_FILE), "half").unwrap();
         let damaged = Vaults::with_cost(&data, quick());
         assert!(damaged.is_locked() && damaged.unlock_app(SecretKind::Password, "").is_err());
+    }
+
+    #[test]
+    fn nearfold_has_a_password_without_any_vault() {
+        let setup = Setup::new();
+        let vaults = &setup.vaults;
+        assert!(vaults.set_app_password(None, "1234567").is_err());
+        assert!(!vaults.lock_view().on);
+        let key = vaults.set_app_password(None, "eight 88").unwrap();
+        assert!(vaults.lock_view().on && !vaults.is_locked());
+        // Not without the old one, and with a wrong one nothing changes.
+        assert!(vaults.set_app_password(None, "a new password").is_err());
+        let wrong = Some((SecretKind::Password, "wrong"));
+        assert!(vaults.set_app_password(wrong, "a new password").is_err());
+
+        let data = setup.temp.path().join("data");
+        let again = Vaults::with_cost(&data, quick());
+        assert!(again.is_locked());
+        assert!(again.unlock_app(SecretKind::Password, "eight 8").is_err());
+        again.unlock_app(SecretKind::Recovery, &key).unwrap();
+        let old = Some((SecretKind::Recovery, key.as_str()));
+        again.set_app_password(old, "a new password").unwrap();
+        again.lock_app();
+        for (kind, secret) in [
+            (SecretKind::Password, "eight 88"),
+            (SecretKind::Recovery, key.as_str()),
+        ] {
+            assert!(again.unlock_app(kind, secret).is_err() && again.is_locked());
+        }
+        again
+            .unlock_app(SecretKind::Password, "a new password")
+            .unwrap();
+
+        // A vault has nothing to do with it.
+        again
+            .create(&setup.engine, &setup.files(), PASSWORD)
+            .unwrap();
+        again
+            .set_password(SecretKind::Password, PASSWORD, "another long password")
+            .unwrap();
+        again.forget().unwrap();
+        again.lock_app();
+        again
+            .unlock_app(SecretKind::Password, "a new password")
+            .unwrap();
+    }
+
+    #[test]
+    fn windows_hello_opens_it_only_when_allowed_and_sure() {
+        let setup = Setup::new();
+        let vaults = &setup.vaults;
+        vaults.set_app_password(None, "eight 88").unwrap();
+        vaults.lock_app();
+        assert!(vaults.unlock_with(|| panic!("not allowed yet")).is_err());
+        vaults.set_hello(true).unwrap();
+        assert!(vaults.unlock_with(|| Err(app_locked())).is_err());
+        assert!(vaults.is_locked());
+        vaults.unlock_with(|| Ok(())).unwrap();
+        assert!(!vaults.is_locked());
+        // It stays allowed after a restart and with a new password.
+        let old = Some((SecretKind::Password, "eight 88"));
+        vaults.set_app_password(old, "a new password").unwrap();
+        let again = Vaults::with_cost(&setup.temp.path().join("data"), quick());
+        assert!(again.lock_view().hello);
+        again.set_hello(false).unwrap();
+        assert!(again.unlock_with(|| Ok(())).is_err() && again.is_locked());
     }
 
     #[test]
@@ -923,7 +1088,7 @@ mod tests {
         let setup = Setup::new();
         let vaults = &setup.vaults;
         setup.made();
-        vaults.set_app_lock(true).unwrap();
+        vaults.set_app_password(None, "eight 88").unwrap();
         let later = |minutes: u64| SystemTime::now() + Duration::from_secs(minutes * 60);
         vaults.lock_if_idle(later(9));
         assert_eq!(vaults.view().state, VaultState::Open);

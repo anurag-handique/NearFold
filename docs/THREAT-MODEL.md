@@ -24,7 +24,8 @@ File contents, file names and paths, the index, later extracted text and prompts
 | Time since the last key press or mouse movement, on Windows, while a schedule waits for the person to be away | Windows gives one number for the whole PC; no keys are read | Not stored | No |
 | Exported data and reports | What the person ticks | A file at the place they choose in the system's dialog. Not encrypted, and Nearfold does not keep track of it; the dialog says so | No |
 | Files in the vault | What the person puts in | Encrypted, in a folder the person chose. Where that folder is: `vault.json` beside the index | Yes, with XChaCha20-Poly1305 |
-| The lock of the window, while it is on | The person | `app-lock.json` beside the index: the header of the vault, which holds its key encrypted under the password and the recovery key | The key in it is |
+| The lock of the window, while it is on | The person | `app-lock.json` beside the index: what checks the password and the recovery key (Argon2id), never the two themselves. A lock made before 2027 is the header of the vault until its password is changed | Not needed |
+| Profile: name, date of birth if given, and a picture | What the person types and picks | `profile.json` beside the index. A photo is cut to 256 dots a side, and its place and camera details are left out. Not in exported settings or data. Kept when the index is deleted. Name and picture show on the lock screen | No |
 | Settings and scan errors | App | Same database | No |
 | Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Nearfold | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
@@ -70,7 +71,7 @@ index file, such as an old backup of it, can then read that text, even after the
 | A changed, cut or swapped file in the vault | Every piece is checked before it is used, with the vault, the file and its place in it. An older copy of the whole vault put back in its place is not noticed |
 | Losing a file on its way into the vault | The copy is read back and compared before it counts, and once more before the original is deleted. Tests stop the program at every step |
 | Traces of a file that went into the vault | It leaves the index, also the unused parts of the database. Other copies cannot be reached: backups, sync services, mail, and parts of the drive not written over yet. The dialog names them, and nothing is called secure deletion |
-| Somebody at the unlocked PC | The vault locks after a time without use, and so can the window. The lock screen is not encryption: the index and the files stay readable on the disk. Whoever controls the PC while the vault is open can read it. Copies of the password in the window's memory cannot be wiped |
+| Somebody at the unlocked PC | The vault locks after a time without use, and so can the window. The lock screen is not encryption: the index and the files stay readable on the disk, and whoever can delete `app-lock.json` removes the lock. Windows Hello only answers yes or no to Nearfold, and accepts anyone who can sign in to this Windows account with it, also with the PIN. Whoever controls the PC while the vault is open can read it. Copies of the password in the window's memory cannot be wiped |
 | Supply chain | Lock files, few dependencies, licence and advisory checks in the build |
 
 ## Network

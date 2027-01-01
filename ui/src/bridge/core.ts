@@ -62,6 +62,7 @@ import type {
   TextSummary,
 } from "./types";
 import type { DocumentsCore } from "./documents";
+import type { ProfileCore } from "./profile";
 import type { VaultCore } from "./vault";
 import type { VoiceCore } from "./voice";
 
@@ -74,7 +75,7 @@ export type AboutCore = {
   openReleases(): Promise<void>;
 };
 
-export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
+export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCore & {
   addRoot(): Promise<Root | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
@@ -354,7 +355,15 @@ export const tauriCore: Core = {
   getLock: () => invoke("get_lock"),
   unlockApp: (kind, secret) => invoke("unlock_app", { kind, secret }),
   lockApp: () => invoke("lock_app"),
-  setAppLock: (on) => invoke("set_app_lock", { on }),
+  unlockWithHello: () => invoke("unlock_with_hello"),
+  setAppPassword: (old, password) => invoke("set_app_password", { old, password }),
+  removeAppPassword: (kind, secret) => invoke("remove_app_password", { kind, secret }),
+  getHello: () => invoke("get_hello"),
+  setHello: (on) => invoke("set_hello", { on }),
+  getProfile: () => invoke("get_profile"),
+  saveProfile: ({ name, birthDate, picture }) => invoke("save_profile", { name, birthDate, picture }),
+  finishSetup: () => invoke("finish_setup"),
+  choosePicture: () => invoke("choose_picture"),
   stillHere: () => invoke("still_here"),
   getVault: () => invoke("get_vault"),
   createVault: (password) => invoke("create_vault", { password }),
