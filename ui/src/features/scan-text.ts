@@ -28,8 +28,9 @@ export function folderStatus(root: Root, jobs: readonly ScanJob[]): FolderStatus
   const last = jobs.find((job) => job.rootId === root.id && job.kind === "scan");
   if (last?.state === "running") return { tone: "busy", text: "Scanning" };
   if (last?.state === "paused") return { tone: "busy", text: "Paused" };
-  if (last?.state === "queued") return { tone: "plain", text: "Waiting" };
+  // A drive that is away says so, also while a scan of it waits its turn.
   if (root.status === "unavailable") return { tone: "warning", text: "Unavailable" };
+  if (last?.state === "queued") return { tone: "plain", text: "Waiting" };
   if (last && last.state !== "completed") return { tone: "warning", text: "Scan not finished" };
   return root.lastScanMs === null
     ? { tone: "plain", text: "Not scanned yet" }

@@ -47,6 +47,7 @@ fn main() {
         ("the app is killed", app_killed),
         ("the real llama-server", real::test),
     ];
+    let added = stray_exclusions();
     let only = env::args().nth(1).filter(|word| !word.starts_with('-'));
     let mut failed = 0;
     for (name, test) in tests {
@@ -62,7 +63,42 @@ fn main() {
         println!("test {name} ... {result} ({:.1?})", started.elapsed());
         failed += i32::from(!ok);
     }
+    remove_exclusions(&added);
     exit(failed.min(1));
+}
+
+/// Windows keeps this list for the user. Starting a runner adds the programs it starts to it, so
+/// that no crash report is kept of them, and here those are copies made for a test.
+const EXCLUSIONS: &str =
+    r"HKCU\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications";
+
+/// The names the tests will put on the list that are not on it yet. One that the app put there
+/// before stays.
+fn stray_exclusions() -> Vec<String> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let mut names = vec![host().file_name().unwrap().to_string_lossy().into_owned()];
+    names.extend(["llama-server.exe", "llama-server-old.exe", "text"].map(String::from));
+    names.retain(|name| !reg(&["query", EXCLUSIONS, "/v", name]));
+    names
+}
+
+fn remove_exclusions(names: &[String]) {
+    for name in names {
+        // One that no test reached is not there, and that is fine.
+        reg(&["delete", EXCLUSIONS, "/v", name, "/f"]);
+    }
+}
+
+fn reg(arguments: &[&str]) -> bool {
+    Command::new("reg")
+        .args(arguments)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap()
+        .success()
 }
 
 struct Place {

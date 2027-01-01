@@ -1,9 +1,9 @@
 //! Measures speed and memory with made-up vectors, at the settings the core uses for its database.
 //! Each step is a program run of its own, so that the memory shown is the memory of that step:
-//! `cargo run --release -p nearfold-vector-search --example measure -- store <new file> <count> <size>`
-//! `cargo run --release -p nearfold-vector-search --example measure -- search <file> <count> <size>`
-//! `cargo run --release -p nearfold-vector-search --example measure -- search-mapped <file> <count> <size>`
-//! `cargo run --release -p nearfold-vector-search --example measure -- change <file> <count> <size>`
+//! `cargo run --release -p nearfold-vector-search --example measure_vectors -- store <new file> <count> <size>`
+//! `cargo run --release -p nearfold-vector-search --example measure_vectors -- search <file> <count> <size>`
+//! `cargo run --release -p nearfold-vector-search --example measure_vectors -- search-mapped <file> <count> <size>`
+//! `cargo run --release -p nearfold-vector-search --example measure_vectors -- change <file> <count> <size>`
 //! `search-mapped` lets SQLite map the file into memory instead of reading it page by page.
 //! The last step replaces and then deletes 1,000 vectors, so use a file once.
 
