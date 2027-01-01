@@ -1,10 +1,12 @@
 // What differs between Windows and Linux: starting the app, and the system's own dialogs.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { Cdp } from "./cdp.mjs";
 import { Ui, sleep } from "./ui.mjs";
 export const windows = process.platform === "win32";
 const SESSION = windows ? `${process.env.RUNNER_TEMP ?? process.env.TEMP}\\nf-session` : "/tmp/nf-session";
 export async function connect() {
+  if (windows) return Cdp.attach(9222);
   const [base, session] = readFileSync(SESSION, "utf8").trim().split(" ");
   return session ? new Ui(base, session) : new Ui("http://127.0.0.1:4444", base);
 }

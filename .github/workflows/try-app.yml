@@ -27,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-ChildItem "$env:RUNNER_TEMP\app" -Recurse -Filter *-setup.exe | Select-Object -First 1
-          Get-FileHash $setup; Start-Process $setup.FullName -ArgumentList '/S' -Wait; Get-ChildItem "$env:LOCALAPPDATA\Nearfold"
+          Get-FileHash $setup; Start-Process $setup.FullName -ArgumentList '/S' -Wait
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Make the files
         shell: bash
@@ -39,6 +39,7 @@ jobs:
           python e2e/fixtures.py 'C:\nf\NF-Test' . 'C:\Windows\Fonts\Nirmala.ttc' 'C:\Windows\Fonts\arial.ttf'
       - name: Use the app
         shell: bash
+        timeout-minutes: 22
         run: |
           node e2e/start-windows.mjs
           node e2e/suite.mjs 'C:\nf\NF-Test' "$RUNNER_TEMP/results"
