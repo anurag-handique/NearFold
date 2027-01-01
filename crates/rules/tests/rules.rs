@@ -546,3 +546,10 @@ fn what_the_person_did_not_say_is_marked() {
         ]
     );
 }
+
+#[test]
+fn a_model_that_forgets_the_braces_still_sorts_by_year() {
+    let answer = MODEL_EXAMPLE.replace("{year}", "year/month");
+    let rule = read_model_rule(&answer, &roots()).unwrap();
+    assert!(matches!(rule.then, Action::SuggestMove(to) if to.path == "Invoices/{year}/{month}"));
+}

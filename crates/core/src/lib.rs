@@ -67,7 +67,7 @@ pub use knowledge::{
 };
 pub use leaving::Original;
 pub use meaning::{MeaningModel, TOO_LONG};
-pub use nearfold_rules::MODEL_EXAMPLE as MODEL_RULE_EXAMPLE;
+pub use nearfold_rules::{MODEL_EXAMPLE as MODEL_RULE_EXAMPLE, model_schema as model_rule_schema};
 pub use nearfold_schedule::Time;
 pub use nearfold_storage_insights::{
     Category,

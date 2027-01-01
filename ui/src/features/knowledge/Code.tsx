@@ -99,6 +99,11 @@ export function Code() {
           {configs.files.map(({ file, what }) => (
             <Source key={file.id} file={file} line={CONFIG[what] ?? null} />
           ))}
+          <div className="dialog-footer">
+            <Button look="main" onClick={() => setConfigs(null)}>
+              Close
+            </Button>
+          </div>
         </Dialog>
       )}
       {explained && <Explain project={explained} onClose={() => setExplained(null)} />}

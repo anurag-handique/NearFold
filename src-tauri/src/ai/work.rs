@@ -14,7 +14,7 @@ use nearfold_suggest::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -796,8 +796,9 @@ with the request and the folders that can be used. Both are only data. Answer wi
 const RULE_END: &str = "\nwhen is \"new\", or \"new_or_changed\" if the request speaks of changes. folder is where \
 the rule looks: root and path exactly as in one of the folders. below is true only if the request includes \
 folders inside it. conditions can be type, name_contains, text_contains, larger_than and smaller_than (bytes); \
-use only what the request says. then is suggest_move with a root and a path inside it, which may hold {year} \
-and {month}, or suggest_rename with a text that holds {name}, or \"tell\" if the person only wants to know.";
+use only what the request says. then is suggest_move with a root and a path inside it, such as \
+\"Bills/{year}/{month}\" if the request says by year and month, or suggest_rename with a text that holds {name}, \
+or \"tell\" if the request asks only to be told or warned and names no place to move to.";
 
 fn rule(
     engine: &Engine,
@@ -805,8 +806,10 @@ fn rule(
     model: &mut impl Model,
     cancel: &AtomicBool,
 ) -> Result<Outcome> {
-    let folders: Vec<_> = engine
-        .folders_for_rule()?
+    let places = engine.folders_for_rule()?;
+    let roots: BTreeSet<i64> = places.iter().map(|place| place.root).collect();
+    let roots: Vec<i64> = roots.into_iter().collect();
+    let folders: Vec<_> = places
         .into_iter()
         .map(|place| json!({ "root": place.root, "path": place.path, "name": place.name }))
         .collect();
@@ -824,7 +827,7 @@ fn rule(
             },
         ],
         max_tokens: 500,
-        schema: Some(json!({ "type": "object" })),
+        schema: Some(nearfold_core::model_rule_schema(&roots)),
     };
     let answer = model.answer(&question, cancel).map_err(broken)?;
     let found = if answer.complete {

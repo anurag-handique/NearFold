@@ -42,6 +42,11 @@ export function Facts({ file, onClose }: { file: FileRow; onClose(): void }) {
           </>
         )}
       </div>
+      <div className="dialog-footer">
+        <Button look="main" onClick={onClose}>
+          Close
+        </Button>
+      </div>
     </Dialog>
   );
 }

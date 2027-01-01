@@ -1312,6 +1312,15 @@ td .note {
   width: 36%;
 }
 
+/* Two links in the last column, and a little less room for the reason. */
+.list-versions th:nth-child(4) {
+  width: 28%;
+}
+
+.list-versions th:nth-child(5) {
+  width: 12rem;
+}
+
 .compare {
   width: 100%;
   border-collapse: collapse;

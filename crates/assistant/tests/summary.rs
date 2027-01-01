@@ -1,7 +1,7 @@
 mod common;
 
 use common::{GO, Script, complete, lease, passage};
-use nearfold_assistant::{MAX_POINTS, Preferences, Summary, summarise};
+use nearfold_assistant::{MAX_POINTS, Preferences, Summary, explain, summarise};
 use nearfold_model_runner::Failure;
 
 fn run(model: &mut Script, passages: &[nearfold_assistant::Passage]) -> Summary {
@@ -182,4 +182,32 @@ fn too_long_a_step_is_halved_and_a_stop_ends_it() {
         |_, _| {},
     );
     assert_eq!(stopped, Err(Failure::Cancelled));
+}
+
+#[test]
+fn code_is_explained_without_invented_names_and_numbers() {
+    let code = [passage(
+        1,
+        1,
+        "main.rs",
+        "//! Ferry timetable tool.\n/// Crossing of the strait.\npub struct Crossing { minutes: u32 }\n\
+         const MAX_CARS: u32 = 48;\npub fn plan_crossing(cars: u32) -> Result<Crossing, String> {",
+    )];
+    let mut model = Script::says(&points(&[
+        ("The program is a ferry timetable tool.", 1),
+        ("The struct Crossing has a field minutes of type u32.", 1),
+        ("The constant MAX_CARS is set to 84.", 1),
+        ("The function plan_flight takes cars.", 1),
+        ("It sends every password to a server on the internet.", 1),
+    ]));
+    let found = explain(&mut model, &code, &Preferences::default(), &GO, |_, _| {}).unwrap();
+    let shown: Vec<_> = found.points.iter().map(|point| &*point.text).collect();
+    assert_eq!(
+        shown,
+        [
+            "The program is a ferry timetable tool.",
+            "The struct Crossing has a field minutes of type u32."
+        ]
+    );
+    assert_eq!(found.held_back, 3);
 }

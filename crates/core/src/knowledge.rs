@@ -611,13 +611,10 @@ impl Engine {
                 );
             }
             for amount in fields.amounts {
-                let currency = amount.currency.map_or("", currency);
+                let money = |value: &fields::Decimal| money(amount.currency, &value.to_string());
                 let readings = match &amount.value {
-                    fields::Value::Clear(value) => vec![format!("{currency}{value}")],
-                    fields::Value::Unclear(values) => values
-                        .iter()
-                        .map(|value| format!("{currency}{value}"))
-                        .collect(),
+                    fields::Value::Clear(value) => vec![money(value)],
+                    fields::Value::Unclear(values) => values.iter().map(money).collect(),
                 };
                 push(&mut found.amounts, readings, line(text, amount.span));
             }
@@ -909,6 +906,35 @@ fn currency(currency: fields::Currency) -> &'static str {
     }
 }
 
+/// As it is usually written: "$1,240.50", and "₹1,25,000" for rupees.
+fn money(of: Option<fields::Currency>, value: &str) -> String {
+    let (minus, value) = value
+        .strip_prefix('-')
+        .map_or(("", value), |rest| ("-", rest));
+    let (whole, part) = value.split_once('.').unwrap_or((value, ""));
+    // Thousands first. After them, rupees go on in groups of two.
+    let next = if of.is_some_and(|of| of != fields::Currency::Rupee) {
+        3
+    } else {
+        2
+    };
+    let mut grouped = String::new();
+    for (at, digit) in whole.chars().enumerate() {
+        let left = whole.len() - at;
+        if at > 0 && left >= 3 && (left - 3).is_multiple_of(next) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    let sign = of.map_or("", currency);
+    match part.len() {
+        0 => format!("{minus}{sign}{grouped}"),
+        // Nobody writes "0.5" for fifty cents.
+        1 => format!("{minus}{sign}{grouped}.{part}0"),
+        _ => format!("{minus}{sign}{grouped}.{part}"),
+    }
+}
+
 fn meaning(meaning: Meaning) -> &'static str {
     match meaning {
         Meaning::Due => "due",
@@ -1041,6 +1067,22 @@ fn person(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn amounts_are_written_as_people_write_them() {
+        use fields::Currency::{Dollar, Rupee};
+        for (of, value, written) in [
+            (Some(Dollar), "1240.5", "$1,240.50"),
+            (Some(Dollar), "1234567", "$1,234,567"),
+            (Some(Dollar), "0.125", "$0.125"),
+            (Some(Dollar), "-999", "-$999"),
+            (Some(Rupee), "2350", "₹2,350"),
+            (Some(Rupee), "12500000", "₹1,25,00,000"),
+            (None, "250000", "2,50,000"),
+        ] {
+            assert_eq!(money(of, value), written);
+        }
+    }
 
     #[test]
     fn days_are_counted_right_and_lines_are_cut_at_letters() {

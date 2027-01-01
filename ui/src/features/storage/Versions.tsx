@@ -122,7 +122,7 @@ function Group({ group, onCompare, onApart }: GroupProps & { group: VersionGroup
           {noted(note, names)}
         </p>
       ))}
-      <table className="list list-similar">
+      <table className="list list-similar list-versions">
         <thead>
           <tr>
             <th scope="col">File</th>

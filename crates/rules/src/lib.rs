@@ -13,7 +13,7 @@ mod set;
 mod words;
 
 pub use check::{Problem, check, is_part as is_name};
-pub use model::{MODEL_EXAMPLE, Refused, read_model_rule};
+pub use model::{MODEL_EXAMPLE, Refused, model_schema, read_model_rule};
 pub use run::{Blocked, Facts, File, Happened, Outcome, Preview, Proposal, Proposed, preview};
 pub use set::{Entry, NotTurnedOn, RuleSet};
 pub use words::{Doubt, describe, doubts};

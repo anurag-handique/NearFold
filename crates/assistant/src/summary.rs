@@ -1,9 +1,9 @@
 //! Key points of a file or a folder, each with its source (AI-05).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::AtomicBool;
 
-use nearfold_answer_check::{Outcome, Request, check};
+use nearfold_answer_check::{Outcome, Reason, Request, check};
 use nearfold_model_runner::{Failure, Message, Question, Role};
 use serde::Deserialize;
 use serde_json::json;
@@ -67,8 +67,8 @@ pub fn summarise(
     points_in(model, passages, preferences, About::Text, cancel, progress)
 }
 
-/// Says what the code in the passages is for and what its parts do (DEV-03). The same steps and checks as
-/// [`summarise`]: what the code and its comments do not say themselves is left out. Nothing is run.
+/// Says what the code in the passages is for and what its parts do (DEV-03). The same steps as [`summarise`]. A
+/// point is left out if it has a name or a number that the code does not have. Nothing is run.
 ///
 /// # Errors
 ///
@@ -271,13 +271,74 @@ fn points_of<'a>(
                 cited: &[point.source],
                 passages: &given,
             });
-            let supported = passage.filter(|_| outcome == Outcome::Supported);
+            let supported = passage.filter(|passage| match (about, outcome) {
+                (_, Outcome::Supported) => true,
+                // The check is made for sentences of documents. Code says the same in other words.
+                (About::Code, Outcome::NotEnough(reason)) => {
+                    !matches!(reason, Reason::Link | Reason::OnlyInOrder | Reason::TooLong)
+                        && describes(&text, passage)
+                }
+                _ => false,
+            });
             text.chars()
                 .any(char::is_alphanumeric)
                 .then_some((text, supported))
         })
         .collect();
     Ok((found, step.len()))
+}
+
+/// Whether every name and number of a sentence about code is in that code, and half of its other words too. A list
+/// of names passes, and so does a sentence that retells a comment. An invented name or number does not.
+fn describes(text: &str, passage: &Passage) -> bool {
+    let code = format!("{} {}", passage.title, passage.text);
+    let known: HashSet<&str> = code.split(|c: char| !is_in_name(c)).collect();
+    let small: HashSet<String> = text::words(&code).map(|(_, word)| word).collect();
+    let (mut words, mut found) = (0, 0);
+    for (at, word) in text
+        .split(|c: char| !is_in_name(c))
+        .filter(|word| !word.is_empty())
+        .enumerate()
+    {
+        let is_name = word.contains(|c: char| c == '_' || c.is_numeric())
+            || word
+                .chars()
+                .skip(usize::from(at == 0))
+                .any(char::is_uppercase);
+        if is_name {
+            if !known.contains(word) {
+                return false;
+            }
+            found += 1;
+            words += 1;
+        } else if word.chars().count() > 3 && !CODE_WORDS.contains(&word) {
+            words += 1;
+            found += usize::from(small.contains(&word.to_lowercase()));
+        }
+    }
+    found > 0 && found * 2 >= words
+}
+
+/// Words for the parts of a program, which the code itself writes as `fn`, `def` or not at all.
+const CODE_WORDS: [&str; 14] = [
+    "function",
+    "functions",
+    "method",
+    "class",
+    "struct",
+    "enum",
+    "type",
+    "field",
+    "fields",
+    "constant",
+    "program",
+    "module",
+    "returns",
+    "takes",
+];
+
+fn is_in_name(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
 }
 
 fn prompt(step: &[Passage], preferences: &Preferences, about: About) -> Question {
