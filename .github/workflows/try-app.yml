@@ -10,7 +10,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,6 +43,30 @@ jobs:
         run: |
           node e2e/start-windows.mjs
           node e2e/suite.mjs 'C:\nf\NF-Test' "$RUNNER_TEMP/results"
+      - name: Close it, open it again
+        if: always()
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          taskkill //IM nearfold.exe //F; sleep 3
+          node e2e/start-windows.mjs
+          node e2e/restart.mjs
+      - name: Use the AI with the real models
+        if: always()
+        shell: bash
+        timeout-minutes: 75
+        env:
+          PYTHONUTF8: 1
+        run: |
+          cp e2e/meeting.wav '/c/nf/NF-Test/Media/team meeting.wav'
+          node e2e/rescan.mjs
+          node e2e/suite-ai.mjs 'C:\nf\NF-Test' "$RUNNER_TEMP/results" || true
+          python e2e/answers.py "$RUNNER_TEMP/results/answers.json"
+      - name: The smaller things
+        if: always()
+        shell: bash
+        timeout-minutes: 8
+        run: node e2e/suite-more.mjs 'C:\nf\NF-Test' "$RUNNER_TEMP/results"
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

@@ -1,0 +1,1 @@
+import { connect } from "./system.mjs"; const ui = await connect(); for (const r of await ui.invoke("list_roots")) await ui.invoke("start_scan", { rootId: r.id }); await ui.idle(180); process.exit(0);
