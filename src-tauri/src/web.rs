@@ -4,14 +4,15 @@
 
 use std::path::Path;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2Environment,
-    ICoreWebView2EnvironmentOptions,
+    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2Controller, ICoreWebView2Environment,
+    ICoreWebView2EnvironmentOptions, ICoreWebView2Settings3, ICoreWebView2Settings4,
+    ICoreWebView2Settings5, ICoreWebView2Settings6,
 };
 use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
 use windows::Win32::Foundation::{E_POINTER, E_UNEXPECTED};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{HSTRING, Interface, PCWSTR};
 
 /// The first line is what Tauri passes by itself. The others are Chromium's switches. Microsoft promises none
 /// of them for ever, so `scripts/network/check.mjs` has to be run again for each release.
@@ -58,6 +59,33 @@ pub fn environment(data: &Path) -> webview2_com::Result<ICoreWebView2Environment
     receive
         .try_recv()
         .map_err(|_| webview2_com::Error::WindowsError(E_UNEXPECTED.into()))
+}
+
+/// Switches off what a browser does by itself and a program should not: reload, print, find and zoom keys,
+/// zoom by pinching, back and forward by swiping, and remembering what was typed into boxes. The app's own
+/// keys and the editing keys still arrive. Each is tried by itself, because an old component lacks some.
+pub fn settle(controller: &ICoreWebView2Controller) {
+    // SAFETY: plain calls on the window's own component, on the thread that made it.
+    unsafe {
+        let Ok(settings) = controller.CoreWebView2().and_then(|view| view.Settings()) else {
+            return;
+        };
+        let _ = settings.SetIsZoomControlEnabled(false);
+        let _ = settings.SetIsStatusBarEnabled(false);
+        if let Ok(settings) = settings.cast::<ICoreWebView2Settings3>() {
+            let _ = settings.SetAreBrowserAcceleratorKeysEnabled(false);
+        }
+        if let Ok(settings) = settings.cast::<ICoreWebView2Settings4>() {
+            let _ = settings.SetIsGeneralAutofillEnabled(false);
+            let _ = settings.SetIsPasswordAutosaveEnabled(false);
+        }
+        if let Ok(settings) = settings.cast::<ICoreWebView2Settings5>() {
+            let _ = settings.SetIsPinchZoomEnabled(false);
+        }
+        if let Ok(settings) = settings.cast::<ICoreWebView2Settings6>() {
+            let _ = settings.SetIsSwipeNavigationEnabled(false);
+        }
+    }
 }
 
 /// Without WebView2 there is no window that could explain it.
