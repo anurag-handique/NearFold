@@ -306,11 +306,24 @@ export type AiModel = {
   partial: number;
 };
 
+/** "waiting" is until another model has been checked. */
+export type AddingModel = {
+  id: string;
+  name: string;
+  file: string;
+  stage: "downloading" | "copying" | "waiting" | "checking";
+  done: number;
+  total: number;
+};
+
+export type ModelProblem = { id: string; name: string; text: string };
+
 export type AiStatus = {
   models: AiModel[];
-  adding: { name: string; stage: "downloading" | "copying" | "checking"; done: number; total: number } | null;
-  /** Why the last file was not added. */
-  problem: string | null;
+  /** What is being downloaded or copied now, the oldest first. Several can run side by side. */
+  adding: AddingModel[];
+  /** Why models were not added. At most one for each, until it is tried again. */
+  problems: ModelProblem[];
   /** Where Nearfold keeps the models. */
   folder: string;
 };

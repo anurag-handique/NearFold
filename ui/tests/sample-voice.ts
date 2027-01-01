@@ -41,8 +41,8 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
     });
     this.voice = {
       models: [model("whisper-base-en", "Whisper base", "en", 160_626_066), model("indicconformer-hi", "IndicConformer Hindi", "hi", 197_663_198)],
-      adding: null,
-      problem: null,
+      adding: [],
+      problems: [],
     };
   }
   #check() {
@@ -76,13 +76,15 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
     this.transcribing = { ...this.transcribing, now: null };
   };
   downloadVoiceModel = async (modelId: string) => {
-    if (this.voice) this.voice = { ...this.voice, adding: { id: modelId, done: 40_000_000, total: 160_626_066 } };
+    const model = this.voice?.models.find(({ id }) => id === modelId);
+    if (!this.voice || !model) return;
+    const now = { id: modelId, name: model.name, file: `${modelId}.onnx`, done: 40_000_000, total: model.size };
+    this.voice = { ...this.voice, adding: [...this.voice.adding, now] };
   };
-  cancelVoiceDownload = async () => {
-    const id = this.voice?.adding?.id;
+  cancelVoiceDownload = async (id: string) => {
     if (this.voice) {
       const models = this.voice.models.map((model) => (model.id === id ? { ...model, partial: 40_000_000 } : model));
-      this.voice = { ...this.voice, adding: null, models };
+      this.voice = { ...this.voice, adding: this.voice.adding.filter((each) => each.id !== id), models };
     }
   };
   removeVoiceModel = async (modelId: string) => {

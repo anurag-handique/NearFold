@@ -153,8 +153,9 @@ export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
   chooseModel(): Promise<ChosenModel | null>;
   /** Copies the chosen file in the background; `getAiStatus` says how far it is. */
   addModel(chosenId: number): Promise<void>;
-  cancelAddingModel(): Promise<void>;
-  /** Uses the network. Downloads one model of the list in the background, or goes on with it. */
+  /** Stops one of them. What a download has so far is kept. */
+  cancelAddingModel(modelId: string): Promise<void>;
+  /** Uses the network. Downloads one model of the list in the background, or goes on with it. Several can run at once. */
   downloadModel(modelId: string): Promise<void>;
   discardDownload(modelId: string): Promise<void>;
   /** Deletes Nearfold's own copy, never the file it came from. */
@@ -283,7 +284,7 @@ export const tauriCore: Core = {
   getAiStatus: () => invoke("get_ai_status"),
   chooseModel: () => invoke("choose_model"),
   addModel: (chosenId) => invoke("add_model", { chosenId }),
-  cancelAddingModel: () => invoke("cancel_adding_model"),
+  cancelAddingModel: (modelId) => invoke("cancel_adding_model", { modelId }),
   downloadModel: (modelId) => invoke("download_model", { modelId }),
   discardDownload: (modelId) => invoke("discard_download", { modelId }),
   removeModel: (modelId) => invoke("remove_model", { modelId, confirm: true }),
@@ -374,7 +375,7 @@ export const tauriCore: Core = {
   stopVoice: () => invoke("stop_voice"),
   readAloud: (text) => invoke("read_aloud", { text }),
   downloadVoiceModel: (modelId) => invoke("download_voice_model", { modelId }),
-  cancelVoiceDownload: () => invoke("cancel_voice_download"),
+  cancelVoiceDownload: (modelId) => invoke("cancel_voice_download", { modelId }),
   removeVoiceModel: (modelId) => invoke("remove_voice_model", { modelId, confirm: true }),
   transcribeFile: (fileId, language) => invoke("transcribe_file", { fileId, language }),
   getTranscribing: () => invoke("get_transcribing"),

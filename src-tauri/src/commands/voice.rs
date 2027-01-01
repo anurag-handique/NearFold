@@ -1,6 +1,7 @@
 //! Requests by voice. The window never gets the sound, only what was said.
 
 use super::App;
+use crate::ai::Ai;
 use crate::voice::{Files, Said, Transcribing, Voice, VoiceStatus};
 use nearfold_core::{Error, ErrorCode, Recording, Result, Spoken};
 use std::sync::Arc;
@@ -50,14 +51,18 @@ pub fn read_aloud(app: State<'_, App>, voice: Held<'_>, text: String) -> Result<
 
 /// Only the person starts this, for one model of the list.
 #[command(async)]
-pub fn download_voice_model(voice: Held<'_>, model_id: String) -> Result<()> {
-    voice.download(&model_id)
+pub fn download_voice_model(
+    voice: Held<'_>,
+    ai: State<'_, Arc<Ai>>,
+    model_id: String,
+) -> Result<()> {
+    voice.download(&model_id, ai.to_come())
 }
 
 /// What has arrived is kept, to go on later.
 #[command(async)]
-pub fn cancel_voice_download(voice: Held<'_>) -> Result<()> {
-    voice.cancel_download()
+pub fn cancel_voice_download(voice: Held<'_>, model_id: String) -> Result<()> {
+    voice.cancel_download(&model_id)
 }
 
 /// Deletes Nearfold's copy of the model, or what a stopped download left.

@@ -62,11 +62,12 @@ export function Privacy() {
               <Line
                 title={`${PRODUCT_NAME} features that use the network`}
                 detail="No account and no tracking"
-              >
-                <strong>
-                  {[...status.networkFeatures, asks ? "Update check at each start" : "Update check, only when you press Check now", ...(ai ? ["Model download, only when you press Download"] : [])].join(". ")}
-                </strong>
-              </Line>
+              />
+              {status.networkFeatures.map((name) => (
+                <Line key={name} title={name} />
+              ))}
+              <Line title="Update check">{asks ? "At each start" : "Only when you press Check now"}</Line>
+              {ai && <Line title="Model download">Only when you press Download</Line>}
               {ai && (
                 <Line
                   title="AI models"

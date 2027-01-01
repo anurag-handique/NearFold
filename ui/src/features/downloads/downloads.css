@@ -1,0 +1,81 @@
+.downloads {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 11rem;
+}
+
+.downloads-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 24rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+}
+
+.downloads-button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* The bar cuts off what is outside it. */
+.downloads-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.downloads-button .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.downloads-button .progress {
+  flex: none;
+  width: 5rem;
+}
+
+.downloads-percent {
+  flex: none;
+  min-width: 2rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.downloads-list {
+  position: fixed;
+  z-index: 19;
+  right: 0.875rem;
+  bottom: 2.25rem;
+  width: min(26rem, calc(100vw - 1.75rem));
+  max-height: calc(100vh - 6rem);
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font-size: var(--size-body);
+  white-space: normal;
+}
+
+.downloads-list li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.downloads-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.downloads-list li:last-child {
+  padding-bottom: 0;
+}
+
+.downloads-list .progress,
+.downloads-list li > p {
+  grid-column: 1 / -1;
+}

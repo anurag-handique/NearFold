@@ -1,5 +1,5 @@
 import { toAppError, type Core } from "../bridge/core";
-import type { AiStatus, AppError, MeaningSummary, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
+import type { AiStatus, AppError, MeaningSummary, ModelProblem, RebuildResult, Root, ScanJob, Settings, TextSummary } from "../bridge/types";
 import type { VaultView } from "../bridge/vault";
 import type { Transcribing, VoiceStatus } from "../bridge/voice";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
@@ -155,8 +155,8 @@ export class Store {
         organise: loose !== null,
       });
       this.#watch();
-      if (ai?.adding) void this.attempt(() => this.#readAi());
-      if (voice?.adding) void this.attempt(() => this.#readVoice());
+      if (ai?.adding.length) void this.attempt(() => this.#readAi());
+      if (voice?.adding.length) void this.attempt(() => this.#readVoice());
       if (transcribing?.now) void this.attempt(() => this.#readTranscribing());
       this.#afterRebuild();
     } catch (problem) {
@@ -314,9 +314,9 @@ export class Store {
     });
   }
 
-  async cancelAddingModel(): Promise<void> {
+  async cancelAddingModel(modelId: string): Promise<void> {
     await this.attempt(async () => {
-      await this.core.cancelAddingModel();
+      await this.core.cancelAddingModel(modelId);
       await this.#readAi();
     });
   }
@@ -331,17 +331,30 @@ export class Store {
 
   async #readAi(): Promise<void> {
     clearTimeout(this.#aiTimer);
-    const wasAdding = Boolean(this.#state.ai?.adding);
     const ai = await this.core.getAiStatus();
+    const before = this.#state.ai?.adding ?? [];
     this.#set({ ai });
-    if (ai?.adding) {
-      this.#aiTimer = setTimeout(() => void this.attempt(() => this.#readAi()), POLL_MS);
-    } else if (wasAdding) {
+    clearTimeout(this.#aiTimer);
+    if (ai?.adding.length) this.#aiTimer = setTimeout(() => void this.attempt(() => this.#readAi()), POLL_MS);
+    if (ai && this.#tellEnded(before, ai)) {
       // A new model for search starts a job by itself.
       this.#putJobs((await this.core.listScanJobs()).items);
       await this.#readRoots();
       this.#watch();
     }
+  }
+
+  /** Says what became of the models that were being added. The person may be on another screen. Returns whether one was added. */
+  #tellEnded(
+    before: readonly { id: string; name: string }[],
+    now: { adding: readonly { id: string }[]; models: readonly { id: string; here: boolean }[]; problems: readonly ModelProblem[] },
+  ): boolean {
+    const ended = before.filter(({ id }) => !now.adding.some((each) => each.id === id));
+    const added = ended.filter(({ id }) => now.models.some((model) => model.id === id && model.here));
+    const failed = now.problems.filter(({ id }) => ended.some((each) => each.id === id));
+    if (added.length > 0) this.notify("info", `${added.map(({ name }) => name).join(" and ")} ${added.length > 1 ? "were" : "was"} added.`);
+    for (const { name, text } of failed) this.notify("error", `${name} was not added. ${text}`);
+    return added.length > 0;
   }
 
   /** Shows the progress of a job that was started elsewhere. */
@@ -435,6 +448,7 @@ export class Store {
   /** Stops asking for progress. The scan itself carries on. */
   stop(): void {
     clearTimeout(this.#aiTimer);
+    clearTimeout(this.#voiceTimer);
     clearTimeout(this.#timer);
   }
 
@@ -482,9 +496,9 @@ export class Store {
     await this.#readVoice();
   }
 
-  async cancelVoiceDownload(): Promise<void> {
+  async cancelVoiceDownload(modelId: string): Promise<void> {
     await this.attempt(async () => {
-      await this.core.cancelVoiceDownload();
+      await this.core.cancelVoiceDownload(modelId);
       await this.#readVoice();
     });
   }
@@ -500,8 +514,11 @@ export class Store {
   async #readVoice(): Promise<void> {
     clearTimeout(this.#voiceTimer);
     const voice = await this.core.getVoice();
+    const before = this.#state.voice?.adding ?? [];
     this.#set({ voice });
-    if (voice?.adding) this.#voiceTimer = setTimeout(() => void this.attempt(() => this.#readVoice()), POLL_MS);
+    clearTimeout(this.#voiceTimer);
+    if (voice) this.#tellEnded(before, voice);
+    if (voice?.adding.length) this.#voiceTimer = setTimeout(() => void this.attempt(() => this.#readVoice()), POLL_MS);
   }
 
   async transcribe(fileId: number, language: "en" | "hi"): Promise<void> {

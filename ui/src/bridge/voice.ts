@@ -1,3 +1,5 @@
+import type { ModelProblem } from "./types";
+
 export type VoiceModel = {
   id: string;
   name: string;
@@ -12,9 +14,10 @@ export type VoiceModel = {
 };
 export type VoiceStatus = {
   models: VoiceModel[];
-  adding: { id: string; done: number; total: number } | null;
-  /** Why the last download did not work. */
-  problem: string | null;
+  /** What is being downloaded now, the oldest first. `file` is the one of its files that is fetched now. */
+  adding: { id: string; name: string; file: string; done: number; total: number }[];
+  /** Why downloads did not work. At most one for each model, until it is tried again. */
+  problems: ModelProblem[];
 };
 /** `words` are those of the text to search for, without such as "show me the". */
 export type Said = { text: string; words: string };
@@ -41,7 +44,7 @@ export type VoiceCore = {
   readAloud(text: string): Promise<void>;
   downloadVoiceModel(modelId: string): Promise<void>;
   /** What has arrived is kept, to go on later. */
-  cancelVoiceDownload(): Promise<void>;
+  cancelVoiceDownload(modelId: string): Promise<void>;
   /** Also deletes what a stopped download left. */
   removeVoiceModel(modelId: string): Promise<void>;
   /** In the background. The transcript becomes text of the file, with the time of each part. */

@@ -5,6 +5,7 @@ import { Button, Line, Panel, Progress, Status, Switch } from "../../shared/cont
 import { formatCount, formatNumber, formatSize } from "../../shared/format";
 import { SETTINGS } from "../../shared/settings";
 import { Preferences } from "./Preferences";
+import { STAGES } from "../downloads/running";
 import { SettingLine } from "./Settings";
 
 /** Everything here is off until the person switches it on and gets a model file. */
@@ -94,18 +95,19 @@ function Models({ models }: { models: readonly AiModel[] }) {
       const chosen = await store.core.chooseModel();
       if (chosen) showDialog({ name: "addModel", chosen });
     });
-  const adding = ai?.adding;
   return (
     <section className="group">
       <div className="spread">
         <h2>Models</h2>
-        <Button look="link" disabled={Boolean(adding)} onClick={choose}>
+        <Button look="link" onClick={choose}>
           Add a file you already have…
         </Button>
       </div>
-      {ai?.problem && (
+      {ai && ai.problems.length > 0 && (
         <Panel>
-          <Line title={<Status tone="warning">The model was not added</Status>} detail={ai.problem} />
+          {ai.problems.map(({ id, name, text }) => (
+            <Line key={id} title={<Status tone="warning">{`${name} was not added`}</Status>} detail={text} />
+          ))}
         </Panel>
       )}
       {GROUPS.map(([purpose, title]) => (
@@ -125,24 +127,21 @@ function Models({ models }: { models: readonly AiModel[] }) {
   );
 }
 
-const STAGES = { downloading: "Downloading", copying: "Copying", checking: "Checking" } as const;
-
 function Model({ model }: { model: AiModel }) {
   const { store, showDialog } = useApp();
   const { ai } = useAppState();
-  const now = ai?.adding?.name === model.name ? ai.adding : null;
-  const busy = Boolean(ai?.adding);
+  const now = ai?.adding.find(({ id }) => id === model.id);
   const stopped = !model.here && model.partial > 0;
   const about = `${formatSize(model.size)} · ${model.licence} · ${model.maker}`;
   let detail = about;
-  if (now) detail = `${STAGES[now.stage]}, ${formatSize(now.done)} of ${formatSize(now.total)}`;
+  if (now) detail = now.stage === "waiting" ? STAGES.waiting : `${STAGES[now.stage]}, ${formatSize(now.done)} of ${formatSize(now.total)}`;
   else if (stopped) detail = `${about} · ${formatSize(model.partial)} downloaded`;
   else if (!model.here && !model.site) detail = `${about} · add the file yourself: ${model.file}`;
   return (
     <>
       <Line title={model.name} detail={detail}>
         {now ? (
-          <Button small aria-label={`Stop ${model.name}`} onClick={() => void store.cancelAddingModel()}>
+          <Button small aria-label={`Stop ${model.name}`} onClick={() => void store.cancelAddingModel(model.id)}>
             {now.stage === "downloading" ? "Pause" : "Cancel"}
           </Button>
         ) : model.broken ? (
@@ -155,7 +154,6 @@ function Model({ model }: { model: AiModel }) {
             small
             look="main"
             icon={Download}
-            disabled={busy}
             aria-label={`${stopped ? "Resume" : "Download"} ${model.name}`}
             onClick={() => showDialog({ name: "downloadModel", model })}
           >
@@ -166,7 +164,6 @@ function Model({ model }: { model: AiModel }) {
         {!now && stopped && (
           <Button
             small
-            disabled={busy}
             aria-label={`Discard the download of ${model.name}`}
             onClick={() => void store.discardDownload(model.id)}
           >
@@ -179,7 +176,7 @@ function Model({ model }: { model: AiModel }) {
           </Button>
         )}
       </Line>
-      {now && <Progress label={`${STAGES[now.stage]} ${model.name}`} paused={false} share={now.done / now.total} />}
+      {now && <Progress label={`${STAGES[now.stage]} ${model.name}`} paused={now.stage === "waiting"} share={now.done / now.total} />}
     </>
   );
 }

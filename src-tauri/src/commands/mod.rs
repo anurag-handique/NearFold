@@ -651,8 +651,13 @@ pub fn add_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, chosen_id: i64) -> R
 /// Downloads one model of the list, only when the person asks for it after seeing its size, licence and site.
 /// The address is fixed in the program; the interface gives only the model's ID.
 #[command(async)]
-pub fn download_model(handle: AppHandle, ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> {
-    ai.download(&model_id, move || {
+pub fn download_model(
+    handle: AppHandle,
+    ai: State<'_, Arc<Ai>>,
+    voice: State<'_, Arc<Voice>>,
+    model_id: String,
+) -> Result<()> {
+    ai.download(&model_id, voice.to_come(), move || {
         if let Ok(engine) = handle.state::<App>().engine() {
             // Refused when search by meaning is switched off, which is fine.
             let _ = engine.with(|index| index.prepare_meaning_if_needed());
@@ -667,8 +672,8 @@ pub fn discard_download(ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> 
 }
 
 #[command(async)]
-pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>) -> Result<()> {
-    ai.cancel_adding()
+pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>, model_id: String) -> Result<()> {
+    ai.cancel_adding(&model_id)
 }
 
 /// Deletes Nearfold's own copy of a model. The interface asks first.

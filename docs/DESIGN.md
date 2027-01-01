@@ -55,6 +55,10 @@ changes. High-contrast mode in Windows still needs testing on a real PC.
 - A narrow navigation rail with icons and names, then the content, then a thin status bar. The rail lists
   only screens that work and can shrink to icons only.
 - The search box sits at the top left of the content, above the results, on every screen.
+- While a model is downloaded or copied, the right end of the status bar shows its file name, a bar and the percentage,
+  on every screen. Pressing it lists all downloads, each with Pause or Cancel.
+- The hand pointer is on everything that can be clicked, set once in `controls.css`.
+- In a line of a panel, the text keeps room for a few words. A control that does not fit beside it goes below it.
 - The smallest window is 960 by 600. Below 1,100 wide, the details pane becomes a panel that opens over
   the table.
 - Long folder paths are shortened in the middle, never at the end, and shown in full in the details pane.

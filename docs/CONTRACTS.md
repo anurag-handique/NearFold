@@ -68,10 +68,10 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `rebuild_index` | `confirm: true` | `RebuildResult` | Only for a damaged index; refused otherwise. Keeps the folders, skip rules and settings that can be read. The file list is not kept, so the folders must be scanned again |
 | `get_ai_status` | none | `AiStatus` or `null` | `null` when this version comes without the programs for AI; the interface then shows nothing about it, and the next twelve commands are refused |
 | `choose_model` | none | `ChosenModel` or `null` | Rust opens the system's file picker. Copies nothing yet. A file whose size is not that of a model on the list is refused |
-| `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` says how far it is, or why the file was refused |
-| `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match |
+| `add_model` | `chosenId` | nothing | Returns at once and copies in the background, checking the SHA-256. `get_ai_status` lists under `adding` how far each one is, and under `problems` why a file was refused |
+| `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match. Several can run at once, each model only once; they are checked one after the other |
 | `discard_download` | `modelId` | nothing | Deletes what a stopped download left |
-| `cancel_adding_model` | none | nothing | Also pauses a download; what arrived is kept |
+| `cancel_adding_model` | `modelId` | nothing | Stops that one only. Also pauses a download; what arrived is kept |
 | `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Nearfold's own copy, never the file it came from |
 | `get_meaning_summary` | none | `MeaningSummary` or `null` | How many documents can be found by meaning |
 | `prepare_meaning` | none | `ScanJob` | Makes the vectors for new and changed documents. Also happens by itself after documents were read. Needs `search.meaning` and a search model |
@@ -102,12 +102,12 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `read_vault_text` | `itemId` | `{ text, cut }` | Plain text, the first 1 MiB, in memory only. `text` is null for other files |
 | `save_vault_copy` | `itemId` | `string \| null` | Rust opens the folder picker. Not encrypted. Never replaces a file |
 | `remove_from_vault` | `itemId`, `confirm` | none | Deletes the encrypted copy for good |
-| `get_voice` | none | `VoiceStatus` or `null` | The speech models with their state, a download and any problem. Null in a build without voice |
+| `get_voice` | none | `VoiceStatus` or `null` | The speech models with their state, the downloads that run and any problems. Null in a build without voice |
 | `start_listening` | none | none | Opens the microphone, for at most 60 seconds. Refused while voice is off or without a model |
 | `finish_listening` | none | `{ text, words }` | Closes the microphone and turns the sound into text. `words` is what to search for. Starts nothing by itself |
 | `stop_voice` | none | none | Closes the microphone and drops the sound, or stops reading aloud |
 | `read_aloud` | `text` | none | With a voice of this PC. Only when that is switched on |
-| `download_voice_model`, `cancel_voice_download`, `remove_voice_model` | `id`; none; `id` | none | IDs from the shipped list only |
+| `download_voice_model`, `cancel_voice_download`, `remove_voice_model` | `id`; `id`; `id` | none | IDs from the shipped list only. Several downloads can run at once |
 | `transcribe_file` | `fileId`, `language` | none | Writes down what is said in a recording or video, one file after the other, at most 200 waiting. Needs the speech model of that language |
 | `get_transcribing` | none | `Transcribing` or `null` | The file at work and how far it is, those that wait, and how the last ones ended |
 | `cancel_transcript` | `fileId` | none | Stops it, or takes it out of the queue. An earlier transcript stays |

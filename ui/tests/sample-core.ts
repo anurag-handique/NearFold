@@ -1,6 +1,7 @@
 import type { Core } from "../src/bridge/core";
 import type {
   AiOutcome,
+  AiModel,
   AiStatus,
   AiTask,
   AiWork,
@@ -259,19 +260,21 @@ export class SampleCore extends SampleVoice implements Core {
         model("Qwen3.5 4B", "answers", 2_740_937_888, "Alibaba, packed by Unsloth", "Qwen3.5-4B-Q4_K_M.gguf"),
         model("nomic-embed-text-v2-moe", "search", 512_225_120, "Nomic AI", "nomic-embed-text-v2-moe.Q8_0.gguf"),
       ],
-      adding: null,
-      problem: null,
+      adding: [],
+      problems: [],
     };
   }
+  /** What one question for the status adds to each of them, as a part of the whole. */
+  addedShare = 0.5;
   /** The file that the next picker returns, by the name of its model. */
   pickedModel: string | null = "nomic-embed-text-v2-moe";
   getAiStatus = async () => {
-    const adding = this.ai?.adding;
-    if (this.ai && adding) {
-      adding.done += adding.total / 2;
-      if (adding.done > adding.total) {
-        for (const model of this.ai.models) if (model.name === adding.name) model.here = true;
-        this.ai.adding = null;
+    for (const adding of this.ai?.adding ?? []) {
+      adding.done += adding.total * this.addedShare;
+      if (this.ai && adding.done > adding.total) {
+        for (const model of this.ai.models) if (model.id === adding.id) model.here = true;
+        this.ai.adding = this.ai.adding.filter((each) => each !== adding);
+        // oxlint-disable-next-line no-await-in-loop -- there is only one search model
         if (this.settings["search.meaning"] === "on") await this.prepareMeaning();
       }
     }
@@ -285,22 +288,24 @@ export class SampleCore extends SampleVoice implements Core {
   };
   addModel = async () => {
     const model = this.ai?.models.find((each) => each.name === this.pickedModel);
-    if (this.ai && model) this.ai.adding = { name: model.name, stage: "copying", done: 0, total: model.size };
+    if (model) this.#adding(model, "copying", 0);
   };
   downloadModel = async (modelId: string) => {
     const model = this.ai?.models.find((each) => each.id === modelId);
-    if (this.ai && model)
-      this.ai.adding = { name: model.name, stage: "downloading", done: model.partial, total: model.size };
+    if (model) this.#adding(model, "downloading", model.partial);
   };
+  #adding({ id, name, file, size }: AiModel, stage: "copying" | "downloading", done: number) {
+    this.ai?.adding.push({ id, name, file, stage, done, total: size });
+  }
   discardDownload = async (modelId: string) => {
     for (const model of this.ai?.models ?? []) if (model.id === modelId) model.partial = 0;
   };
-  cancelAddingModel = async () => {
-    const adding = this.ai?.adding;
+  cancelAddingModel = async (modelId: string) => {
+    if (!this.ai) return;
+    const adding = this.ai.adding.find(({ id }) => id === modelId);
     // A stopped download keeps what arrived.
-    for (const model of this.ai?.models ?? [])
-      if (adding?.stage === "downloading" && model.name === adding.name) model.partial = adding.done;
-    if (this.ai) this.ai.adding = null;
+    for (const model of this.ai.models) if (adding?.stage === "downloading" && model.id === modelId) model.partial = adding.done;
+    this.ai.adding = this.ai.adding.filter((each) => each !== adding);
   };
   removeModel = async (modelId: string) => {
     for (const model of this.ai?.models ?? []) if (model.id === modelId) model.here = false;

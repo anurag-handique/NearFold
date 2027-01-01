@@ -21,6 +21,7 @@ import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
 import { JOB_NAMES, heldText } from "../features/scan-text";
+import { Downloads } from "../features/downloads/Downloads";
 import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
 import { openJobs } from "./store";
 
@@ -119,8 +120,9 @@ export function StatusBar({ children }: { children?: ReactNode }) {
       <span className="status-end">{children}</span>
       <span className="with-icon">
         <Lock className="icon" aria-hidden />
-        Index stored on this PC
+        <span className="cut">Index stored on this PC</span>
       </span>
+      <Downloads />
     </footer>
   );
 }

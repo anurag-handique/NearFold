@@ -37,6 +37,7 @@ The first build, for Windows and Linux. No download is offered yet: to try it, b
 - If you switch it on and add a model file yourself, search documents by meaning, and ask questions about them. The
   model runs on your computer without internet access. Each answer shows its sources and is held back when they do not
   support it, but it can still be wrong. A model is downloaded only when you press Download and agree, and everything else works without a model.
+  Several can be downloaded at once, and the bottom right of the window shows how far they are on every screen.
 - With a model, summarise a file or a folder, ask in one folder only, and say in your own words what to find, rename or
   move. Get suggested names, tags, folders and rules. Nothing changes until you approve it. This has not been tried with
   a real model yet.

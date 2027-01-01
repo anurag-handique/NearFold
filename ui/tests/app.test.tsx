@@ -1537,7 +1537,7 @@ test("a model file is added after the person saw what it is, and search by meani
   await user.click(button("Add a file you already have…"));
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("ai-models");
-  expect(core.ai?.adding).toBeNull();
+  expect(core.ai?.adding).toEqual([]);
   await user.click(button("Add model"));
   await screen.findByRole("progressbar", { name: "Copying nomic-embed-text-v2-moe" });
   await screen.findByText("1 of 1 document ready", undefined, { timeout: 5000 });
@@ -1566,12 +1566,74 @@ test("a model is downloaded only after the person agreed, and a stopped download
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("Hugging Face");
   expect(dialog.textContent).toContain("Apache-2.0");
-  expect(core.ai?.adding).toBeNull();
+  expect(core.ai?.adding).toEqual([]);
   await user.click(button("Download"));
   await user.click(await screen.findByRole("button", { name: "Stop Gemma 4 E2B" }));
   await user.click(await screen.findByRole("button", { name: "Resume Gemma 4 E2B" }));
   await user.click(button("Download"));
   await screen.findByText("Added", undefined, { timeout: 5000 });
+});
+
+test("several models are downloaded at once, and every screen shows how far they are", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  core.addVoice([]);
+  core.addedShare = 0.0001;
+  const user = await open(core);
+  expect(screen.queryByTitle(/^Downloading /)).toBeNull();
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  for (const name of ["Gemma 4 E2B", "Qwen3.5 4B"]) {
+    // oxlint-disable no-await-in-loop -- a person presses them one after the other
+    await user.click(button(`Download ${name}`));
+    await user.click(button("Download"));
+    await screen.findByRole("button", { name: `Stop ${name}` });
+    // oxlint-enable no-await-in-loop
+  }
+  await user.click(button("Voice"));
+  await user.click(button("Download Whisper base"));
+  await user.click(button("Download"));
+  await user.click(rail().getByRole("button", { name: "Overview" }));
+  const gemma = core.ai?.adding[0];
+  if (!gemma) throw new Error("nothing is downloaded");
+  gemma.done = gemma.total * 0.42;
+  const indicator = await screen.findByRole("button", { name: /gemma-4-E2B-it-qat-UD-Q4_K_XL\.gguf 42% \+2/ }, { timeout: 3000 });
+  await expectAccessible();
+  await user.click(indicator);
+  const list = within(screen.getByRole("region", { name: "Downloads" }));
+  expect(list.getAllByRole("progressbar")).toHaveLength(3);
+  await expectAccessible();
+  // One is paused and the others go on.
+  await user.click(list.getByRole("button", { name: "Pause Qwen3.5-4B-Q4_K_M.gguf" }));
+  await waitFor(() => expect(list.getAllByRole("progressbar")).toHaveLength(2));
+  await user.click(list.getByRole("button", { name: "Pause whisper-base-en.onnx" }));
+  expect(core.ai?.adding.map(({ name }) => name)).toEqual(["Gemma 4 E2B"]);
+  expect(core.voice?.adding).toEqual([]);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Downloads" })).toBeNull();
+  // The end of a download is told on any screen, and the indicator leaves.
+  gemma.done = gemma.total;
+  await screen.findByText("Gemma 4 E2B was added.", undefined, { timeout: 3000 });
+  expect(screen.queryByTitle(/\.gguf/)).toBeNull();
+});
+
+test("a download that failed says so on any screen, and can be tried again", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  core.giveAi();
+  core.addedShare = 0;
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  await user.click(button("Download Gemma 4 E2B"));
+  await user.click(button("Download"));
+  await screen.findByRole("button", { name: "Stop Gemma 4 E2B" });
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  if (core.ai) Object.assign(core.ai, { adding: [], problems: [{ id: "Gemma 4 E2B", name: "Gemma 4 E2B", text: "The download stopped." }] });
+  await screen.findByText("Gemma 4 E2B was not added. The download stopped.", undefined, { timeout: 3000 });
+  await user.click(rail().getByRole("button", { name: "Settings" }));
+  await user.click(button("AI"));
+  screen.getByText("Gemma 4 E2B was not added");
+  expect(button("Download Gemma 4 E2B").hasAttribute("disabled")).toBe(false);
 });
 
 function withQuestions(...models: string[]) {

@@ -54,17 +54,40 @@ struct Inner {
 
 #[derive(Default)]
 struct Adding {
-    job: Option<(&'static Model, u64, Arc<AtomicBool>)>,
-    problem: Option<String>,
+    /// The oldest first. At most one for each model.
+    jobs: Vec<Job>,
+    /// Why a download did not work. At most one for each model, until it is tried again.
+    problems: Vec<(&'static Model, String)>,
+}
+
+struct Job {
+    model: &'static Model,
+    /// The one of its files that is fetched now.
+    file: &'static str,
+    done: u64,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Adding {
+    fn has(&self, model: &Model) -> bool {
+        self.jobs.iter().any(|job| job.model == model)
+    }
+
+    /// Bytes that the running downloads still have to write.
+    fn to_come(&self) -> u64 {
+        let left = |job: &Job| job.model.size().saturating_sub(job.done);
+        self.jobs.iter().map(left).sum()
+    }
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceStatus {
     models: Vec<VoiceModel>,
-    adding: Option<AddingView>,
-    /// Why the last download did not work.
-    problem: Option<String>,
+    /// What is being downloaded now, the oldest first.
+    adding: Vec<AddingView>,
+    /// Why downloads did not work.
+    problems: Vec<ProblemView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -85,8 +108,18 @@ struct VoiceModel {
 #[serde(rename_all = "camelCase")]
 struct AddingView {
     id: &'static str,
+    name: &'static str,
+    file: &'static str,
     done: u64,
     total: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProblemView {
+    id: &'static str,
+    name: &'static str,
+    text: String,
 }
 
 /// What was said.
@@ -234,48 +267,66 @@ impl Voice {
     }
 
     /// Downloads one model of the list in the background, or goes on with a stopped download. Only the person
-    /// starts this.
-    pub fn download(&self, id: &str) -> Result<()> {
+    /// starts this, and several can run at the same time. `elsewhere` is what other downloads of the app still
+    /// have to write.
+    pub fn download(&self, id: &str, elsewhere: u64) -> Result<()> {
         let inner = self.inner()?;
         let model = listed(id)?;
-        let missing = model.size() - inner.partial(model);
         fs::create_dir_all(&inner.folder)
             .map_err(|_| unavailable("The model could not be written to this PC."))?;
         let free = nearfold_hardware::disk(&inner.folder).free;
-        if free.is_some_and(|free| free < missing + RESERVE) {
+        let mut adding = lock(&inner.adding);
+        if adding.has(model) {
+            return Err(unavailable("This model is being downloaded already."));
+        }
+        let done = inner.partial(model);
+        let needed = model.size() - done + adding.to_come() + elsewhere + RESERVE;
+        if free.is_some_and(|free| free < needed) {
             return Err(unavailable("There is not enough free disk space."));
         }
-        let mut adding = lock(&inner.adding);
-        if adding.job.is_some() {
-            return Err(unavailable("Another model is being added."));
-        }
         let cancel = Arc::new(AtomicBool::new(false));
-        adding.problem = None;
-        adding.job = Some((model, inner.partial(model), Arc::clone(&cancel)));
+        adding.problems.retain(|(other, _)| *other != model);
+        adding.jobs.push(Job {
+            model,
+            file: model.files.first().map_or("", |file| file.name),
+            done,
+            cancel: Arc::clone(&cancel),
+        });
         drop(adding);
         let inner = Arc::clone(inner);
         thread::spawn(move || {
             let result = inner.fetch(model, &cancel);
             let mut adding = lock(&inner.adding);
-            adding.job = None;
-            adding.problem = result.err().map(|error| error.message);
+            adding.jobs.retain(|job| job.model != model);
+            let problem = result.err().map(|error| (model, error.message));
+            adding.problems.extend(problem);
         });
         Ok(())
     }
 
-    pub fn cancel_download(&self) -> Result<()> {
-        if let Some((_, _, cancel)) = &lock(&self.inner()?.adding).job {
-            cancel.store(true, Ordering::Relaxed);
+    /// Stops one of them. What it has so far is kept.
+    pub fn cancel_download(&self, id: &str) -> Result<()> {
+        let model = listed(id)?;
+        for job in &lock(&self.inner()?.adding).jobs {
+            if job.model == model {
+                job.cancel.store(true, Ordering::Relaxed);
+            }
         }
         Ok(())
+    }
+
+    /// Bytes that downloads still have to write.
+    pub fn to_come(&self) -> u64 {
+        let inner = self.0.as_ref();
+        inner.map_or(0, |inner| lock(&inner.adding).to_come())
     }
 
     /// Deletes Nearfold's copy of a model, or what a stopped download left.
     pub fn remove(&self, id: &str) -> Result<()> {
         let inner = self.inner()?;
         let model = listed(id)?;
-        let adding = lock(&inner.adding);
-        if adding.job.as_ref().is_some_and(|(job, ..)| *job == model) {
+        let mut adding = lock(&inner.adding);
+        if adding.has(model) {
             return Err(unavailable("Stop the download first."));
         }
         if inner.transcriber.needs(model) {
@@ -283,6 +334,7 @@ impl Voice {
                 "A recording is being transcribed with this model. Stop that first.",
             ));
         }
+        adding.problems.retain(|(other, _)| *other != model);
         self.cancel();
         // The program keeps the files open.
         lock(&inner.seat).take_if(|(listener, _)| listener.model() == model);
@@ -366,12 +418,26 @@ impl Inner {
         });
         VoiceStatus {
             models: models.collect(),
-            adding: adding.job.as_ref().map(|(model, done, _)| AddingView {
-                id: model.id,
-                done: *done,
-                total: model.size(),
-            }),
-            problem: adding.problem.clone(),
+            adding: adding
+                .jobs
+                .iter()
+                .map(|job| AddingView {
+                    id: job.model.id,
+                    name: job.model.name,
+                    file: job.file,
+                    done: job.done,
+                    total: job.model.size(),
+                })
+                .collect(),
+            problems: adding
+                .problems
+                .iter()
+                .map(|(model, text)| ProblemView {
+                    id: model.id,
+                    name: model.name,
+                    text: text.clone(),
+                })
+                .collect(),
         }
     }
 
@@ -448,8 +514,9 @@ impl Inner {
                 let part = self.part(file);
                 let cancelled = || cancel.load(Ordering::Relaxed);
                 let fetched = download::fetch(&source, &part, file.size, &cancelled, &mut |done| {
-                    if let Some((_, all, _)) = &mut lock(&self.adding).job {
-                        *all = before + done;
+                    let mut adding = lock(&self.adding);
+                    if let Some(job) = adding.jobs.iter_mut().find(|job| job.model == model) {
+                        (job.file, job.done) = (file.name, before + done);
                     }
                 });
                 match fetched {
@@ -610,6 +677,32 @@ mod tests {
         assert!(!inner.is_here(model) && !to.exists());
         voice.remove(model.id).unwrap();
         assert!(voice.remove("../data").is_err());
+    }
+
+    #[test]
+    fn several_downloads_run_side_by_side_and_each_is_stopped_alone() {
+        let folder = tempfile::tempdir().unwrap();
+        let voice = with_voice(folder.path());
+        let inner = voice.0.as_ref().unwrap();
+        let [one, other] = MODELS else {
+            panic!("the list has two models")
+        };
+        let cancels = [one, other].map(|model| {
+            let cancel = Arc::new(AtomicBool::new(false));
+            lock(&inner.adding).jobs.push(Job {
+                model,
+                file: model.files[0].name,
+                done: 10,
+                cancel: Arc::clone(&cancel),
+            });
+            cancel
+        });
+        assert_eq!(voice.to_come(), one.size() + other.size() - 20);
+        assert_eq!(voice.status().unwrap().adding.len(), 2);
+        voice.cancel_download(other.id).unwrap();
+        assert!(!cancels[0].load(Ordering::Relaxed) && cancels[1].load(Ordering::Relaxed));
+        assert!(voice.download(one.id, 0).is_err() && voice.remove(one.id).is_err());
+        assert!(voice.cancel_download("../data").is_err());
     }
 
     #[test]

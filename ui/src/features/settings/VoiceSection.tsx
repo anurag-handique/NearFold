@@ -50,9 +50,11 @@ export function VoiceSection() {
       </section>
       <section className="group">
         <h2>Speech models</h2>
-        {voice.problem && (
+        {voice.problems.length > 0 && (
           <Panel>
-            <Line title={<Status tone="warning">The model was not added</Status>} detail={voice.problem} />
+            {voice.problems.map(({ id, name, text }) => (
+              <Line key={id} title={<Status tone="warning">{`${name} was not added`}</Status>} detail={text} />
+            ))}
           </Panel>
         )}
         <Panel>
@@ -70,8 +72,7 @@ const LANGUAGES = { en: "English", hi: "Hindi" } as const;
 function Model({ model }: { model: VoiceModel }) {
   const { store, showDialog } = useApp();
   const { voice } = useAppState();
-  const now = voice?.adding?.id === model.id ? voice.adding : null;
-  const busy = Boolean(voice?.adding);
+  const now = voice?.adding.find(({ id }) => id === model.id);
   const stopped = !model.here && model.partial > 0;
   let detail = `${LANGUAGES[model.language]} · ${formatSize(model.size)} · ${model.licence} · ${model.maker}`;
   if (now) detail = `Downloading, ${formatSize(now.done)} of ${formatSize(now.total)}`;
@@ -80,7 +81,7 @@ function Model({ model }: { model: VoiceModel }) {
     <>
       <Line title={model.name} detail={detail}>
         {now && (
-          <Button small aria-label={`Pause ${model.name}`} onClick={() => void store.cancelVoiceDownload()}>
+          <Button small aria-label={`Pause ${model.name}`} onClick={() => void store.cancelVoiceDownload(model.id)}>
             Pause
           </Button>
         )}
@@ -90,7 +91,6 @@ function Model({ model }: { model: VoiceModel }) {
             small
             look="main"
             icon={Download}
-            disabled={busy}
             aria-label={`${stopped ? "Resume" : "Download"} ${model.name}`}
             onClick={() => showDialog({ name: "downloadVoice", model })}
           >
@@ -98,7 +98,7 @@ function Model({ model }: { model: VoiceModel }) {
           </Button>
         )}
         {!now && (model.here || stopped) && (
-          <Button small disabled={busy} aria-label={`Remove ${model.name}`} onClick={() => showDialog({ name: "removeVoice", model })}>
+          <Button small aria-label={`Remove ${model.name}`} onClick={() => showDialog({ name: "removeVoice", model })}>
             Remove…
           </Button>
         )}
