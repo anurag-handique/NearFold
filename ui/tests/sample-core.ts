@@ -389,6 +389,7 @@ export class SampleCore extends SampleVoice implements Core {
       state: "searching",
       model: "Gemma 4 E2B",
       about: false,
+      general: false,
       statements: [],
       sources: [],
       why: null,

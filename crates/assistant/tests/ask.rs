@@ -15,13 +15,14 @@ fn run(model: &mut Script) -> Reply {
 fn why(reply: &Reply) -> Why {
     match reply {
         Reply::NotEnough { why, .. } => *why,
-        Reply::Answer(_) => panic!("there is an answer"),
+        Reply::Answer(_) | Reply::General(_) => panic!("there is an answer"),
     }
 }
 
 fn answer(reply: Reply) -> Answer {
     match reply {
         Reply::Answer(answer) => answer,
+        Reply::General(_) => panic!("not from the documents"),
         Reply::NotEnough { why, .. } => panic!("{why:?}"),
     }
 }
@@ -138,11 +139,88 @@ fn the_closest_files_are_named_once() {
     assert!(!closest[1].quote.contains("nonsense"));
 }
 
+fn asked(question: &str, model: &mut Script) -> Reply {
+    ask(model, question, &lease(), &Preferences::default(), &GO).unwrap()
+}
+
 #[test]
-fn without_passages_the_model_is_not_asked() {
-    let mut model = Script::default();
-    let reply = ask(&mut model, QUESTION, &[], &Preferences::default(), &GO).unwrap();
-    assert_eq!(why(&reply), Why::NothingFound);
+fn a_question_about_the_person_never_gets_general_knowledge() {
+    // The model is not asked at all.
+    for question in [
+        "How much is my rent?",
+        "मेरा किराया कितना है?",
+        "meri EMI kitni hai",
+    ] {
+        let mut model = Script::default();
+        let reply = ask(&mut model, question, &[], &Preferences::default(), &GO).unwrap();
+        assert_eq!(why(&reply), Why::NothingFound, "{question}");
+        assert!(model.prompts.is_empty());
+    }
+}
+
+#[test]
+fn general_knowledge_is_marked_and_sees_no_document() {
+    let mut model = Script::new([complete(r#"{"answer":"Paris.","known":true}"#)]);
+    let reply = ask(
+        &mut model,
+        "What is the capital of France?",
+        &[],
+        &Preferences::default(),
+        &GO,
+    );
+    assert_eq!(reply.unwrap(), Reply::General("Paris.".into()));
+    assert!(!model.user(0).contains("[1]"));
+
+    // After the documents did not have it.
+    let mut model = Script::new([
+        complete(r#"{"answer":"","sources":[],"found":false}"#),
+        complete(r#"{"answer":"A triangle has three sides.","known":true}"#),
+    ]);
+    let reply = asked("How many sides has a triangle?", &mut model);
+    assert!(matches!(reply, Reply::General(_)));
+    assert!(!model.user(model.prompts.len() - 1).contains("lease"));
+}
+
+#[test]
+fn a_doubtful_general_answer_is_not_shown() {
+    for reply in [
+        r#"{"answer":"Perhaps Paris.","known":false}"#,
+        r#"{"answer":"","known":true}"#,
+        r#"{"answer":"See https://x.invalid","known":true}"#,
+        "Paris.",
+    ] {
+        let mut model = Script::new([complete(reply)]);
+        let shown = ask(
+            &mut model,
+            "What is the capital of France?",
+            &[],
+            &Preferences::default(),
+            &GO,
+        );
+        assert_eq!(why(&shown.unwrap()), Why::DoNotKnow, "{reply}");
+    }
+}
+
+#[test]
+fn what_changes_from_day_to_day_is_not_guessed() {
+    for question in [
+        "What is the weather today?",
+        "Who is the president of India?",
+        "aaj ka mausam kaisa hai",
+    ] {
+        let mut model = Script::default();
+        let reply = ask(&mut model, question, &[], &Preferences::default(), &GO).unwrap();
+        assert_eq!(why(&reply), Why::NeedsCurrent, "{question}");
+    }
+}
+
+#[test]
+fn what_the_documents_speak_of_stays_with_them() {
+    // The documents speak of the lease and its renewal, but not of this. The model is asked once, and not again
+    // from its own knowledge.
+    let mut model = Script::new([complete(r#"{"answer":"","sources":[],"found":false}"#)]);
+    let reply = asked("What is the fee to renew the office lease?", &mut model);
+    assert_eq!(why(&reply), Why::NotInPassages);
 }
 
 #[test]

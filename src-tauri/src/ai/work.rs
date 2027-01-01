@@ -794,9 +794,42 @@ fn request(
         Proposal::Move { files, folder } => Outcome::Changes {
             plan: engine.plan_into(&files, folder)?,
         },
+        // A question that fits no action is still a question.
+        Proposal::Nothing(assistant::Refused::NoTool) if is_question(text) => Outcome::Ask {
+            question: text.trim().to_owned(),
+        },
         Proposal::Nothing(why) => Outcome::Nothing { why: why.code() },
     };
     Ok((outcome, None))
+}
+
+/// Whether the words ask something, also without the mark that speech leaves out.
+fn is_question(text: &str) -> bool {
+    const FIRST: &[&str] = &[
+        "what",
+        "who",
+        "why",
+        "how",
+        "when",
+        "where",
+        "which",
+        "is",
+        "are",
+        "does",
+        "did",
+        "क्या",
+        "कौन",
+        "कब",
+        "कहाँ",
+        "क्यों",
+        "कैसे",
+        "कितना",
+        "कितने",
+        "कितनी",
+    ];
+    let text = text.trim();
+    let first = text.split_whitespace().next().unwrap_or("").to_lowercase();
+    text.ends_with('?') || FIRST.contains(&first.as_str())
 }
 
 const RULE: &str = "You write one rule for sorting files from the words of a person. The user message is JSON \

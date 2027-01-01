@@ -14,7 +14,7 @@ const MOST_LETTERS = 1000;
 const WORKING: Partial<Record<Question["state"], string>> = {
   searching: "Looking for passages in your documents…",
   starting: "Opening the model. This takes a while the first time…",
-  answering: "Writing an answer and checking it against your documents…",
+  answering: "Writing an answer…",
 };
 
 /** Why there is no answer, in words. Every other reason means that the check held the answer back. */
@@ -22,6 +22,8 @@ const REASONS: Record<string, string> = {
   nothing_found: "No document that was read has words or a meaning close to your question.",
   not_in_passages: "The closest passages do not say it.",
   cut_off: "The answer became too long. Ask about one thing at a time.",
+  needs_current: "News, weather, prices, dates and other things that change need the internet, and Nearfold does not use it for questions.",
+  unknown: "The model on this PC is not sure, so it does not guess. Try other words, or ask about something in your files.",
 };
 const HELD_BACK = "The model wrote something that these documents do not clearly support, so it is not shown.";
 
@@ -172,7 +174,7 @@ function Questions({ head, first, spoken, aloud: said }: { head: ReactNode; firs
       >
         <textarea
           aria-label="Your question"
-          placeholder="Ask one thing about your documents"
+          placeholder="Ask one thing: about your documents, or a general question"
           rows={2}
           maxLength={MOST_LETTERS}
           value={text}
@@ -208,17 +210,26 @@ function Questions({ head, first, spoken, aloud: said }: { head: ReactNode; firs
       {!asked && !problem && (
         <p className="muted">
           For example “How much notice do I have to give for the flat?” or “What can you do?” Answers can be wrong, so each
-          one from your documents comes with the sentences it is based on. Questions and answers are forgotten when Nearfold closes.
+          one from your documents comes with the sentences it is based on, and a general one says that it is not from your files. Questions and answers are forgotten when Nearfold closes.
         </p>
       )}
     </div>
   );
 }
 
+/** What is said when there is no answer. */
+function noAnswer({ why }: Question): string {
+  if (why === "needs_current") return "I work offline, so I can’t check that.";
+  if (why === "unknown") return "I couldn’t find this in your documents, and I don’t know it well enough to say.";
+  return "Your documents do not hold enough to answer this.";
+}
+
 /** What is read aloud. The sources stay on the screen. */
-function spokenAnswer({ state, statements }: Question): string {
-  if (state === "answered") return statements.map(({ text }) => text).join(" ");
-  return "There is no clear answer in your documents.";
+function spokenAnswer(asked: Question): string {
+  if (asked.state === "failed") return asked.problem ?? "";
+  if (asked.state !== "answered") return noAnswer(asked);
+  const said = asked.statements.map(({ text }) => text).join(" ");
+  return asked.general ? `Not from your files, and it may be wrong. ${said}` : said;
 }
 
 function Result({ asked, onDrop }: { asked: Question; onDrop(): void }) {
@@ -241,7 +252,8 @@ function Result({ asked, onDrop }: { asked: Question; onDrop(): void }) {
           </>
         )}
         {asked.state === "answered" && asked.about && <p className="answer">{asked.statements.map(({ text }) => text).join("\n\n")}</p>}
-        {asked.state === "answered" && !asked.about && <Answered asked={asked} />}
+        {asked.state === "answered" && asked.general && <General asked={asked} />}
+        {asked.state === "answered" && !asked.about && !asked.general && <Answered asked={asked} />}
         {asked.state === "notEnough" && <NotEnough asked={asked} />}
         {asked.state === "failed" && (
           <Message icon={TriangleAlert} tone="warning" title="There is no answer" text={asked.problem ?? ""} />
@@ -276,10 +288,23 @@ function Answered({ asked }: { asked: Question }) {
   );
 }
 
+/** What the model knows by itself. It must never look like an answer from the files. */
+function General({ asked }: { asked: Question }) {
+  return (
+    <>
+      <p className="small">
+        <strong>Not from your files.</strong>
+        {` General knowledge of ${asked.model ?? "the model"} on this PC. Nothing has checked it, and it can be wrong.`}
+      </p>
+      <p className="answer">{asked.statements.map(({ text }) => text).join(" ")}</p>
+    </>
+  );
+}
+
 function NotEnough({ asked }: { asked: Question }) {
   return (
     <>
-      <p className="answer">Your documents do not hold enough to answer this.</p>
+      <p className="answer">{noAnswer(asked)}</p>
       <p className="muted">{REASONS[asked.why ?? ""] ?? HELD_BACK}</p>
       {asked.closest.length > 0 && (
         <>

@@ -343,4 +343,12 @@ Chosen while building, 1 January 2027. Nothing was bought.
 - **Question:** Who answers "what can you do?" and "who built you?", when answers come only from the person's documents?
 - **Options:** Let the model answer from what it knows; give the model a page about Nearfold; fixed texts in the app.
 - **Chosen:** Fixed texts, on 1 January 2027, after Anurag asked for such answers by typing and by voice. A small model makes things up about itself. A fixed text is true, is there at once, and works without a model. It has to be kept true by hand.
-- **Not done:** General knowledge, such as "what is the capital of France?". A small model is often wrong and there is no source to check it against, which the rule "never present an uncertain result as fact" does not allow.
+- **General knowledge** was left out at first. See D-32.
+
+## D-32 General knowledge in Ask (AI-03)
+
+- **Question:** What does Ask say when the documents do not answer?
+- **Chosen:** By Anurag on 1 January 2027: basic general knowledge too, marked "Not from your files" and as possibly wrong, and otherwise a message that fits the case.
+- **How:** The documents come first. The model is then asked without any document, and only shows what it says it is sure of. It is not asked about the person's own things (my, our, mera), about device codes such as E4, about what a found passage speaks of, or about things that change (news, weather, prices, office holders, today).
+- **Risk:** Nothing checks such an answer. The rules are word lists. Where the document is in another language than the question, only the model's "not sure" stands in the way.
+

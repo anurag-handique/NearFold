@@ -126,6 +126,7 @@ fn main() {
                     .collect();
                 println!("  shown");
             }
+            Reply::General(text) => println!("  general: {text}"),
             Reply::NotEnough { why, .. } => println!("  held back: {}", why.code()),
         }
         answers.push(scored);

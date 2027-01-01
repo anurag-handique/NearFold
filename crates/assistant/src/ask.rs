@@ -7,6 +7,7 @@ use nearfold_model_runner::{Failure, Message, Question, Role};
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::general::{self, Kept};
 use crate::pick::{is_common, pick, plain_question};
 use crate::preferences::Preferences;
 use crate::{Error, Model, Passage, Place, Source, read_question, text};
@@ -15,6 +16,9 @@ use crate::{Error, Model, Passage, Place, Source, read_question, text};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reply {
     Answer(Answer),
+    /// The documents do not answer it, and the model says that it knows it by itself. Nothing checked this, so the app
+    /// must say that it is not from the files and may be wrong. Plain text.
+    General(String),
     /// The app must say that the files do not hold enough to answer. It may offer the files that came closest.
     NotEnough {
         why: Why,
@@ -61,6 +65,10 @@ pub enum Why {
     CutOff,
     /// The model did not keep to the form of a reply.
     Unreadable,
+    /// Not in the documents, and about what changes from day to day.
+    NeedsCurrent,
+    /// Not in the documents, and the model does not know it either.
+    DoNotKnow,
     /// The passages do not support the answer.
     Unsupported(Reason),
 }
@@ -74,6 +82,8 @@ impl Why {
             Self::NotInPassages => "not_in_passages",
             Self::CutOff => "cut_off",
             Self::Unreadable => "unreadable",
+            Self::NeedsCurrent => "needs_current",
+            Self::DoNotKnow => "unknown",
             Self::Unsupported(reason) => reason.code(),
         }
     }
@@ -84,7 +94,8 @@ impl Why {
 /// Blocks for as long as the model takes, so call it from a background thread. The model is asked again only if its
 /// prompt was too long, then with fewer passages, or if an answer was held back for its wording, then once without
 /// the person's preferences and with the request to keep to the words of the passages. The same check decides about
-/// the second answer.
+/// the second answer. A question that the documents do not answer, and that is not about them or the person, is then
+/// asked without them, as general knowledge.
 ///
 /// # Errors
 ///
@@ -100,9 +111,9 @@ pub fn ask(
     let mut passages = pick(&question, found);
     let mut preferences = preferences.clone();
     let mut again = false;
-    loop {
+    let held = loop {
         if passages.is_empty() {
-            return Ok(not_enough(Why::NothingFound, &question, &passages));
+            break Held::from(Why::NothingFound);
         }
         let answer = match model.answer(&prompt(&question, &passages, &preferences, again), cancel)
         {
@@ -123,13 +134,25 @@ pub fn ask(
                 preferences = preferences.plain();
                 again = true;
             }
-            Err(held) => {
-                // What the model pointed at comes first: it is often right, and could only not be checked.
-                passages.sort_by_key(|passage| !held.cited.contains(&passage.id));
-                let about = format!("{question} {}", held.answer);
-                return Ok(not_enough(held.why, &about, &passages));
-            }
+            Err(held) => break held,
         }
+    };
+    // What was not found in the documents may be something that anybody can know.
+    match general::kept(&question, &passages) {
+        Some(Kept::ForDocuments) => {
+            // What the model pointed at comes first: it is often right, and could only not be checked.
+            passages.sort_by_key(|passage| !held.cited.contains(&passage.id));
+            let about = format!("{question} {}", held.answer);
+            Ok(not_enough(held.why, &about, &passages))
+        }
+        // No file comes close, so none is named.
+        Some(Kept::Changing) => Ok(not_enough(Why::NeedsCurrent, &question, &[])),
+        None => Ok(
+            match general::answer(model, &question, &preferences, cancel)? {
+                Some(answer) => Reply::General(answer),
+                None => not_enough(Why::DoNotKnow, &question, &[]),
+            },
+        ),
     }
 }
 
