@@ -129,7 +129,11 @@ pub fn check_root(path: &Path, volume: Option<&str>) -> std::result::Result<Path
         std::io::ErrorKind::PermissionDenied => "permission_denied",
         _ => "root_unavailable",
     })?;
-    let found = platform::volume_id(&canonical).map_err(|_| "root_unavailable")?;
+    // Windows refuses this for a folder that may not be listed.
+    let found = platform::volume_id(&canonical).map_err(|error| match error.kind() {
+        std::io::ErrorKind::PermissionDenied => "permission_denied",
+        _ => "root_unavailable",
+    })?;
     if path_key(&canonical) == path_key(path) && (volume.is_none() || volume == found.as_deref()) {
         Ok(canonical)
     } else {

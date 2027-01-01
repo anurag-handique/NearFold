@@ -85,6 +85,9 @@ AppImage (78.8 MiB) opened in extract-and-run mode, because the container has no
 The packages also hold `nearfold-extract-worker` and `nearfold-extract-pdf`, which read documents. The tests above
 were made before they were added.
 
+Tried again on 31 December 2026, in the same kind of container, with the reading programs inside: see
+[untested/13-linux.md](untested/13-linux.md).
+
 **The AppImage's libraries.** It carries WebKitGTK, GTK and other system libraries, several under the LGPL.
 `scripts/appimage.mjs` puts their licences, versions and the place of their source inside, as
 `licences/LINUX-LIBRARIES.txt`, and stops if one is unknown (D-27). The DEB does not carry them. Build it on the

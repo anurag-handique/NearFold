@@ -191,7 +191,7 @@ function FirstScan({ onDone }: { onDone(): void }) {
   // Reading the text of the same files afterwards does not count them again.
   const checked = jobs.filter(({ kind }) => kind === "scan").reduce((total, each) => total + each.filesSeen, 0);
   const working = job !== undefined;
-  const ended = notice?.kind === "error" ? notice.text : ENDED[jobs[0]?.state ?? "failed"];
+  const ended = notice?.kind === "error" ? notice.text : ENDED[jobs.find((each) => each.state === "failed")?.state ?? jobs[0]?.state ?? "failed"];
   return (
     <StepPage
       mark="small"

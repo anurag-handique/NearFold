@@ -18,7 +18,7 @@ the app only when it works, so early versions show fewer sections than the desig
 
 | Mode | Choices | Default |
 |---|---|---|
-| Theme | Match Windows, Light, Dark | Match Windows |
+| Theme | Match the system, Light, Dark | Match the system |
 | Performance | Eco, Balanced, Performance | Balanced |
 | Row spacing | Comfortable, Compact | Comfortable |
 | Navigation | Icons and names, icons only | Icons and names |
@@ -36,20 +36,20 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Remember window size and position | On, off | On | 1b | `general.rememberWindow` |
 | Double-click a result | Open, show in folder | Open | 1b | `general.doubleClick` |
 | Show file extensions | On, off | On | 1b | `general.showExtensions` |
-| Dates and sizes | Same as Windows, fixed formats | Same as Windows | 1b | `general.formats` |
+| Dates and sizes | Same as the system, fixed formats | Same as the system | 1b | `general.formats` |
 | App language | English, others when translated | English | When a second language exists | `general.language` |
 
 ## Appearance
 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
-| Theme | Match Windows, Light, Dark | Match Windows | 1b | `appearance.theme` |
+| Theme | Match the system, Light, Dark | Match the system | 1b | `appearance.theme` |
 | Accent colour | Fold blue, Pine, Clay, Graphite | Fold blue | 1b | `appearance.accent` |
 | Row spacing | Comfortable, Compact | Comfortable | 1b | `appearance.density` |
 | Text size | 100, 115, 130, 150% | 100% | 1b | `appearance.textSize` |
 | Details pane | On, off | On | 1b | `appearance.detailsPane` |
 | Navigation | Icons and names, icons only | Icons and names | 1b | `appearance.sidebar` |
-| Reduce motion | Same as Windows, on | Same as Windows | 1b | `appearance.reduceMotion` |
+| Reduce motion | Same as the system, on | Same as the system | 1b | `appearance.reduceMotion` |
 
 ## Search
 

@@ -125,29 +125,72 @@ fn a_missing_root_keeps_its_entries_and_says_why() {
     assert!(setup.find("").iter().all(|row| !row.missing));
 }
 
-#[cfg(windows)]
+/// Takes away the right to list a folder, and gives it back even if the test fails.
+struct Denied(std::path::PathBuf);
+
+impl Denied {
+    #[cfg(windows)]
+    fn set(path: &std::path::Path, deny: bool) {
+        let user = std::env::var("USERNAME").unwrap();
+        let arguments = if deny {
+            ["/deny".to_owned(), format!("{user}:(RD)")]
+        } else {
+            ["/remove:d".to_owned(), user]
+        };
+        let result = std::process::Command::new("icacls")
+            .arg(path)
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+    }
+
+    #[cfg(unix)]
+    fn set(path: &std::path::Path, deny: bool) {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if deny { 0o000 } else { 0o755 };
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// `None` when the right cannot be taken away, as for root.
+    fn new(path: std::path::PathBuf) -> Option<Self> {
+        Self::set(&path, true);
+        let denied = Self(path);
+        fs::read_dir(&denied.0).is_err().then_some(denied)
+    }
+}
+
+impl Drop for Denied {
+    fn drop(&mut self) {
+        Self::set(&self.0, false);
+    }
+}
+
+#[test]
+fn an_unreadable_root_is_not_reported_as_scanned() {
+    let setup = Setup::new();
+    setup.write("kept.txt", "x");
+    let root = setup.add();
+    setup.scan(&root);
+    let before = indexed(&setup.engine);
+    let Some(denied) = Denied::new(setup.files.clone()) else {
+        return;
+    };
+
+    let job = setup.scan(&root);
+    assert_eq!(job.state, JobState::Failed);
+    assert_eq!(setup.reasons(&job)[0].0, "permission_denied");
+    assert_eq!(indexed(&setup.engine), before);
+    let status = |setup: &Setup| setup.engine.with(|index| index.list_roots()).unwrap()[0].status;
+    assert_eq!(status(&setup), RootStatus::Unavailable);
+
+    drop(denied);
+    assert_eq!(setup.scan(&root).state, JobState::Completed);
+    assert_eq!(status(&setup), RootStatus::Ready);
+}
+
 #[test]
 fn an_unreadable_folder_keeps_its_entries_and_stops_nothing() {
-    use std::process::Command;
-
-    /// Takes away the right to list a folder, and gives it back even if the test fails.
-    struct Denied(std::path::PathBuf, String);
-    impl Denied {
-        fn icacls(&self, arguments: &[&str]) {
-            let result = Command::new("icacls")
-                .arg(&self.0)
-                .args(arguments)
-                .output()
-                .unwrap();
-            assert!(result.status.success(), "{result:?}");
-        }
-    }
-    impl Drop for Denied {
-        fn drop(&mut self) {
-            self.icacls(&["/remove:d", &self.1]);
-        }
-    }
-
     let setup = Setup::new();
     setup.write("closed/deep/kept.txt", "x");
     setup.write("closed/also kept.txt", "x");
@@ -155,10 +198,9 @@ fn an_unreadable_folder_keeps_its_entries_and_stops_nothing() {
     let root = setup.add();
     setup.scan(&root);
 
-    let user = std::env::var("USERNAME").unwrap();
-    let denied = Denied(setup.files.join("closed"), user.clone());
-    denied.icacls(&["/deny", &format!("{user}:(RD)")]);
-    assert!(fs::read_dir(setup.files.join("closed")).is_err());
+    let Some(denied) = Denied::new(setup.files.join("closed")) else {
+        return;
+    };
     fs::remove_file(setup.files.join("gone.txt")).unwrap();
     setup.write("new.txt", "x");
 

@@ -46,7 +46,7 @@ export function folderDetail(root: Root, formats: Formats, bytes?: number): stri
 }
 
 const REASONS: Record<string, [reason: string, advice: string]> = {
-  permission_denied: ["Windows denied access", "Check the folder permissions"],
+  permission_denied: ["Access was denied", "Check the folder permissions"],
   in_use: ["Open in another program", "Close it, then scan again"],
   link_skipped: ["Links are not followed", "Add the real folder instead"],
   cloud_only: ["Stored only in the cloud", "Left alone so that nothing is downloaded"],
