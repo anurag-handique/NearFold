@@ -1,6 +1,6 @@
 # Profile, password and Windows Hello: not tested yet
 
-Features: APP-05, ADV-05 (D-30). Settings, Profile and lock. Windows Hello could not be tried on the build machines, which
+Features: APP-05, ADV-05 (D-31). Settings, Profile and lock. Windows Hello could not be tried on the build machines, which
 have none.
 
 - [ ] Start with an index from before. The profile and the password are asked for once, and not at the next start.

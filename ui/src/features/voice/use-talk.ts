@@ -11,6 +11,7 @@ export type Talk =
   | { step: "opening" | "listening"; by: By }
   | { step: "working" }
   | { step: "found"; said: Said; text: string }
+  | { step: "about"; said: Said; text: string }
   | { step: "problem"; text: string };
 
 /** Voice is offered when it is switched on and has a model for the chosen language. */
@@ -44,6 +45,12 @@ export function useTalk(blocked: boolean) {
 
   const use = useCallback(
     async (said: Said, mine: number) => {
+      // Needs no model, so it is answered right here.
+      if (said.about !== null) {
+        show({ step: "about", said, text: said.about });
+        if (reads) void store.core.readAloud(said.about.replaceAll("• ", "")).catch(() => undefined);
+        return;
+      }
       if (helps) {
         show(null);
         openAsk(said.text);

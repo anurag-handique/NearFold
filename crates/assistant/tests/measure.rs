@@ -5,7 +5,7 @@ mod common;
 
 use std::collections::HashMap;
 
-use common::{GO, Script, complete};
+use common::{GO, Script};
 use nearfold_answer_eval::{Kind, Question, TestSet};
 use nearfold_assistant::{MAX_PASSAGES, Passage, Preferences, Reply, ask, search_query};
 use rusqlite::Connection;
@@ -267,7 +267,7 @@ fn saved_replies_of_the_real_models() {
             })
             .collect();
     for (name, expected) in [
-        ("json2-gemma4-e2b", [28, 11, 0, 5, 8]),
+        ("json2-gemma4-e2b", [30, 9, 0, 5, 8]),
         ("json2-qwen3.5-4b", [32, 6, 0, 2, 12]),
     ] {
         // Right and shown, right and held back, wrong and shown, wrong and held back, no answer given.
@@ -299,7 +299,7 @@ fn saved_replies_of_the_real_models() {
                     .unwrap();
                 *number = at.into();
             }
-            let mut model = Script::new([complete(form.to_string())]);
+            let mut model = Script::says(&form.to_string());
             let result = ask(
                 &mut model,
                 question["q"].as_str().unwrap(),

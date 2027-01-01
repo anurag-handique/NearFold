@@ -94,6 +94,7 @@ export function Requests({ head, spoken, onAsk }: RequestsProps) {
         </p>
       )}
       {result?.kind === "summary" && work && <SummaryView summary={result} model={work.model} />}
+      {result?.kind === "about" && <p className="answer">{result.text}</p>}
       {result?.kind === "nothing" && <p>{NOTHING[result.why] ?? NO_FIT}</p>}
       {!work && !problem && (
         <p className="muted">

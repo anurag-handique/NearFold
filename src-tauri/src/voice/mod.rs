@@ -137,6 +137,14 @@ pub struct Said {
     text: String,
     /// The words of it to search for, without such as "show me the".
     words: String,
+    /// The answer, when it was a question about Nearfold itself.
+    pub about: Option<String>,
+}
+
+impl Said {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
 }
 
 /// Leaves out what was said.
@@ -609,6 +617,7 @@ fn said(text: &str) -> Result<Said> {
             words
         },
         text,
+        about: None,
     })
 }
 

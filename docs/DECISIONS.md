@@ -193,7 +193,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence of Supertonic 3:** OpenRAIL-M allows commercial use and forbids some uses. The dialog says so before the download.
 - **Evidence:** `research/voice/README.md`. Nobody has listened to it in the app yet.
 
-## D-30 Profile, password and Windows Hello (ADV-05, APP-05)
+## D-31 Profile, password and Windows Hello (ADV-05, APP-05)
 
 Asked for by Anurag on 1 January 2027; the details were chosen while building.
 
@@ -228,7 +228,7 @@ Asked for by Anurag on 1 January 2027; the details were chosen while building.
 Chosen while building, 1 January 2027, within what D-17 says. Anurag asked for the vault now, before the public release.
 
 - **Place:** The person picks a folder and the vault gets a new one inside it. In the app's own data folder the uninstaller or "Delete index" could have taken it along.
-- **Lock screen** (changed by D-30): It uses the vault's password and exists only with a vault, as D-17 says. It is called a lock screen everywhere, and says that it encrypts nothing. The program refuses every command while it is on, not only the window.
+- **Lock screen** (changed by D-31): It uses the vault's password and exists only with a vault, as D-17 says. It is called a lock screen everywhere, and says that it encrypts nothing. The program refuses every command while it is on, not only the window.
 - **Locking by itself:** After 10 minutes without a key or mouse movement in Nearfold; 5, 30, 60 and never can be chosen. Work that is running is finished first.
 - **Deleting an original:** For good, not to the Recycle Bin, because the point is that it is gone. The dialog says so and names places where other copies can be. Its text, tags, notes and names leave the index too, also from the unused parts of the database.
 - **What stays:** The record of moved files (`changes.db`) can still hold the old name of a file that the organiser moved. "Delete index" removes it.
@@ -334,3 +334,10 @@ Chosen while building, 1 January 2027. Nothing was bought.
 
 - **What signing does not do:** Windows shows its warning for new files until enough people have installed them, with every one of these. Only the Microsoft Store avoids it.
 - Sources: [Microsoft on signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [SignPath's terms](https://signpath.org/terms), [Certum's shop](https://shop.certum.eu/open-source-code-signing-on-simplysign.html).
+
+## D-30 Questions about Nearfold itself (AI-03)
+
+- **Question:** Who answers "what can you do?" and "who built you?", when answers come only from the person's documents?
+- **Options:** Let the model answer from what it knows; give the model a page about Nearfold; fixed texts in the app.
+- **Chosen:** Fixed texts, on 1 January 2027, after Anurag asked for such answers by typing and by voice. A small model makes things up about itself. A fixed text is true, is there at once, and works without a model. It has to be kept true by hand.
+- **Not done:** General knowledge, such as "what is the capital of France?". A small model is often wrong and there is no source to check it against, which the rule "never present an uncertain result as fact" does not allow.
