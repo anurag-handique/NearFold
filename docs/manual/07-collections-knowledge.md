@@ -27,3 +27,7 @@ wrong, so check the line.
 | **Code** | Your code projects, and search in definitions and comments |
 
 A wrongly found name cannot be corrected yet.
+
+![Organisations found in documents](images/knowledge.png)
+
+![The timeline](images/timeline.png)

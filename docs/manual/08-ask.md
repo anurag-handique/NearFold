@@ -4,6 +4,9 @@ AI runs on your PC. **No model comes with Nearfold.** Answers can be wrong. **Ch
 
 ## Switch it on
 
+![Ask, before it is switched on](images/ask-off.png)
+
+
 1. **Settings > AI**. Switch on **Ask questions about my files**.
 2. Under **Models**, press **Download** beside a model for answers, or **Add a file you already have…**.
    The dialog shows size, licence and site before anything starts. It needs a file of 2.6 GB or more and
@@ -12,6 +15,9 @@ AI runs on your PC. **No model comes with Nearfold.** Answers can be wrong. **Ch
    search model. Preparing your documents can take hours the first time.
 
 You can pause and resume a download. Nearfold refuses any model file that is not the tested one.
+
+![Settings, AI: nothing is downloaded until you press Download](images/settings-ai.png)
+
 
 ## Use it
 

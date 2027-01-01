@@ -6,6 +6,9 @@ On the Files screen, choose **Inside files** beside the search box, then type wo
 "quotation marks" to find the words next to each other. Each result shows the place, such as a page, and
 the text around the match.
 
+![Searching inside files: each result shows its page](images/search-inside.png)
+
+
 Nearfold reads PDF, Word, Excel and PowerPoint (old and new formats), text, Markdown, CSV and code files.
 Other files, such as OpenDocument and RTF, are found by name only. Files that usually hold passwords or
 keys, such as `.env`, are left out on purpose. Protected, damaged and very large files are listed under

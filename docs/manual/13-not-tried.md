@@ -1,7 +1,6 @@
 # What is not tried yet
 
-As of 1 January 2027. The detailed list is in [docs/untested](../untested/README.md). Keep this page short and
-remove a line when it has been tried.
+As of 1 January 2027. The people who build Nearfold keep the detailed list with the source code.
 
 **Tried on Windows by the owner:** the main parts of scanning, search, the details pane and the organiser.
 

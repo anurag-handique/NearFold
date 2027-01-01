@@ -18,10 +18,19 @@ No download is offered yet. The installer is built from the source code (see the
 ## First start
 
 1. A short welcome shows what Nearfold does.
+
+    ![The welcome screen](images/welcome.png)
+
 2. **Choose your folders.** Press **Add folders**. Nearfold opens only the folders you add.
+
+    ![Choosing the folders Nearfold may read](images/choose-folders.png)
+
 3. Press **Start**. Nearfold builds its index, a list of your files that stays on this PC.
 4. While it works, you can set a **profile** (name, optional date of birth, picture) and a **password**.
-   Press **Not now** to skip either.
+    Press **Not now** to skip either.
+
+    ![Setting a password while the index is built](images/password.png)
+
 5. Press **Go to Overview**. You can search before the scan has finished.
 
 If you set a password, Nearfold shows a **recovery key** once. Write it on paper and keep it away from the
@@ -41,5 +50,8 @@ Open **Settings > Folders and scans**.
 The bar on the left opens **Overview**, **Files**, **Ask**, **Storage**, **Organise**, **Activity**,
 **Privacy**, **Collections**, **Knowledge** and **Settings**.
 
-**Overview** shows whether your folders are up to date, what uses space, dates coming up in your documents,
-suggestions and recent files. **Scan now** looks for changes.
+**Overview** shows whether your folders are up to date and what uses space, with **Coming up** (dates in your
+documents), **Worth a look** (suggestions) and **Recent files**. **Scan now** looks for changes.
+
+![The Overview](images/overview.png)
+

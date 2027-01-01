@@ -3,6 +3,9 @@
 Select a file on the Files screen. The **details pane** shows its type, size, dates, folder, tags, note and a
 preview of its text. **Ctrl+I** shows or hides it.
 
+![Names and dates of a lease, each with its line](images/names-and-dates.png)
+
+
 Depending on the file and on what you switched on, the pane offers:
 
 | Button | What it does |
@@ -21,6 +24,9 @@ document.
 
 About tables: when a table of a PDF may be wrong, Nearfold says so. Compare it with the PDF. Tables that are
 only a picture are not found.
+
+![A table of a Word file, ready to export as CSV](images/tables.png)
+
 
 ## Tags, collections and notes
 

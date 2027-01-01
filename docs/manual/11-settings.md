@@ -17,6 +17,13 @@ Open **Settings** with **Ctrl+,**.
 | **Shortcuts** | Every shortcut, and changing them |
 | **About** | Version, licences, updates |
 
+![Folders and scans](images/settings-folders.png)
+
+![Performance](images/settings-performance.png)
+
+![Appearance](images/settings-appearance.png)
+
+
 ## Shortcuts
 
 | Keys | Action |

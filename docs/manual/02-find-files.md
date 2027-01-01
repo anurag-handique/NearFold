@@ -5,6 +5,9 @@
 Press **Ctrl+K** and type part of a file or folder name. The Files screen lists the matches.
 Press the down arrow to move into the list.
 
+![The Files screen: the list, the filters and the details pane](images/files.png)
+
+
 ## Narrow the list
 
 Use **Filter by**:
@@ -23,6 +26,9 @@ Use **Filter by**:
 - Right-click for **Open**, **Show in folder**, **Copy path**, **Tags, collections and note…** and **Details**.
 
 Programs, scripts and files of an unclear type are never opened. They are shown in their folder.
+
+![The menu of a file](images/file-menu.png)
+
 
 ## Save a search
 
@@ -52,3 +58,9 @@ earlier scans noticed: moved, renamed or no longer listed, and how sure it is.
 By default Nearfold skips system, program and cache folders, hidden files, and folders such as
 `node_modules` and `.git`. Change this in **Settings > Folders and scans > What to skip**. Links to other
 folders are never followed. Files stored only in the cloud are listed by name and never downloaded.
+
+## Quick actions
+
+Press **Ctrl+Shift+K** and type to find any command.
+
+![Quick actions](images/quick-actions.png)

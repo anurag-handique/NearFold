@@ -21,6 +21,8 @@ Parts of it have not been tried by hand: see [What is not tried yet](13-not-trie
 12. [Problems and answers](12-problems.md)
 13. [What is not tried yet](13-not-tried.md)
 
+The whole manual is also a PDF: [Nearfold-User-Manual.pdf](Nearfold-User-Manual.pdf).
+
 Words in **bold** are the words you see on the screen.
 
 To change this manual, read [EDITING.md](EDITING.md).

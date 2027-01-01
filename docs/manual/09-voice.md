@@ -10,6 +10,9 @@ Speak what you would type, in English or Hindi. The sound stays on your PC and i
 4. For spoken answers, switch on **Read answers aloud**. You can download more natural voices: one for
    English (about 360 MB) and one for Hindi (about 145 MB, with rules of use shown before download).
 
+![Settings, Voice](images/settings-voice.png)
+
+
 ## Use it
 
 Hold **Ctrl+Space**, speak, and let go. Or press **Talk** at the bottom of the window, then **Stop**.

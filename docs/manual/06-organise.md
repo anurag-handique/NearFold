@@ -10,6 +10,9 @@ overwrites. **Try it first on copies.**
 3. Tick or untick files. A file whose name is taken is unticked and would get a new name.
 4. Press **Move … files**.
 
+![The plan: nothing has moved yet](images/organise-plan.png)
+
+
 Only the loose files of that folder are sorted, into folders inside it. Programs, shortcuts, code and
 unknown types stay. A long list is cut; run it again for the rest.
 

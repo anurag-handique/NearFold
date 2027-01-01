@@ -16,3 +16,9 @@ Open **Storage**. **Nearfold deletes nothing here.** Open the folder and decide 
 
 Large, old or unused does not mean safe to delete. Sizes are file sizes added up, so the space on the drive
 can differ. **Similar** and **Versions** compare only documents with at least 30 words.
+
+![The space map](images/space-map.png)
+
+![Exact copies](images/duplicates.png)
+
+![Likely versions of two documents](images/versions.png)

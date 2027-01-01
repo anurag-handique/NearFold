@@ -8,6 +8,9 @@ Your files, names and contents are never sent anywhere. The network is used only
 The index is in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold` on Windows. **It is not encrypted.**
 Anyone who can use your Windows account can read it. The **Privacy** screen shows what is stored.
 
+![The Privacy screen](images/privacy.png)
+
+
 ## App lock (optional)
 
 **Settings > Profile and lock > Set a password…** makes Nearfold ask for it at each start and after a time
@@ -22,12 +25,15 @@ The vault is a folder with **encrypted copies** of files you choose. The encrypt
 by anyone outside the project.** Use copies of files you can afford to lose until you trust it.
 
 1. **Privacy > Make a vault…**. The password needs at least 12 characters.
+
+    ![Making a vault](images/make-vault.png)
+
 2. Write down the recovery key and type two parts of it back. **If you lose both password and recovery key,
-   the files are gone.** Nobody can reset them.
+    the files are gone.** Nobody can reset them.
 3. Add a file with **Put in the vault…** in its details.
 4. Nearfold then asks whether to delete the original. **Delete the original** removes it for good, not to
-   the Recycle Bin. **Keep the original** is the safe choice. Other copies may exist in backups or cloud
-   folders.
+    the Recycle Bin. **Keep the original** is the safe choice. Other copies may exist in backups or cloud
+    folders.
 
 To get a file back, unlock the vault and choose **Save a copy…**. The copy is not encrypted.
 The vault also locks by itself. It cannot protect a PC that harmful software already controls.

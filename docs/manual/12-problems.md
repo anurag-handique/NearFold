@@ -28,3 +28,5 @@ files in the vault cannot be recovered.
 **Something else went wrong.**
 **Activity > Alerts** lists folders that cannot be reached and work that stopped early. **Export log** saves
 the activity list to a file. Check it for names you do not want to share before you send it.
+
+![Activity lists what was scanned and what was skipped, with the reason](images/activity.png)
