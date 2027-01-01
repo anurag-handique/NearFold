@@ -84,10 +84,18 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `code_map` | none | `CodeMap` | Projects in the approved folders, from names in the index |
 | `code_configs` | `project?` | `ConfigFile[]` | Settings files of one project, by its folder, or of all. At most 500 |
 | `search_code` | `text`, `what`, `project?`, `cursor?` | `Page<CodeHit>` | Definitions or comments, 50 at a time |
-| `get_lock` | none | `{ locked, on }` | Whether the window is locked. With `unlock_app` the only command that works then; `main` refuses the others with `LOCKED` |
+| `get_lock` | none | `{ locked, on, hello, sharesPassword, who }` | Whether the window is locked, and the name and picture to show then. With `unlock_app` and `unlock_with_hello` the only command that works while locked; `main` refuses the others with `LOCKED` |
 | `unlock_app` | `kind`, `secret` | none | `kind` is `password` or `recovery` |
 | `lock_app` | none | none | Locks the vault too |
-| `set_app_lock` | `on` | none | Only with an open vault |
+| `unlock_with_hello` | none | none | Windows asks for a face, a fingerprint or its PIN. Only when `set_hello` allowed it |
+| `set_app_password` | `old: { kind, secret } \| null`, `password` | `string` | Turns the lock on or changes its password. Returns a new recovery key, once. `old` is needed while a lock is on. 8 letters or more |
+| `remove_app_password` | `kind`, `secret` | none | Turns the lock off |
+| `get_hello` | none | `"ready" \| "notSetUp" \| "none"` | What this PC can do. Always `none` on Linux |
+| `set_hello` | `on` | none | Windows checks the person before it is switched on |
+| `get_profile` | none | `Profile \| null` | `{ name, birthDate, picture, finished }`. Null before the first steps |
+| `save_profile` | `name`, `birthDate`, `picture` | `Profile` | `picture` is `{ kind: "icon", name }`, `{ kind: "photo", jpeg }` (base64, at most 300,000 letters) or null |
+| `finish_setup` | none | `Profile` | The first steps are not shown again |
+| `choose_picture` | none | bytes | Rust opens the file picker and returns a JPG, PNG or WebP of at most 25 MB, or nothing when cancelled. The window makes it small |
 | `still_here` | none | none | Someone uses the window. At most every 20 seconds |
 | `get_vault` | none | `VaultView` | State, files while it is open, and progress |
 | `create_vault` | `password` | `string \| null` | Rust opens the folder picker. Returns the recovery key, once. Null when cancelled |

@@ -89,6 +89,13 @@ pub fn opens(header: &[u8], secret: Secret<'_>) -> Result<()> {
     Header::from_bytes(header)?.open(secret).map(drop)
 }
 
+/// A header that belongs to no vault, for a lock screen with its own password: [`opens`] checks the two secrets against
+/// it. Also returns the recovery key, which is kept nowhere. The key inside protects nothing and is dropped.
+pub fn new_lock(password: &str, cost: Cost) -> Result<(Vec<u8>, Zeroizing<String>)> {
+    let (header, _, shown) = Header::with_least(password, keys::MIN_LOCK_PASSWORD, cost)?;
+    Ok((header.to_bytes(), shown))
+}
+
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)

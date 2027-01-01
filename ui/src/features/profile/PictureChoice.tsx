@@ -1,0 +1,62 @@
+import { ImagePlus } from "lucide-react";
+import { useId, useState } from "react";
+import { useApp } from "../../app/context";
+import { toAppError } from "../../bridge/core";
+import type { Picture } from "../../bridge/profile";
+import { Button } from "../../shared/controls";
+import { Avatar, ICONS } from "./Avatar";
+import { shrink } from "./photo";
+
+type PictureChoiceProps = { name: string; value: Picture | null; onChange(picture: Picture | null): void };
+
+/** The first letter, a photo from this PC, or one of the ready-made pictures. */
+export function PictureChoice({ name, value, onChange }: PictureChoiceProps) {
+  const { store } = useApp();
+  const group = useId();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pick = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const bytes = await store.core.choosePicture();
+      if (bytes.byteLength > 0) {
+        const jpeg = await shrink(bytes).catch(() => null);
+        if (jpeg) onChange({ kind: "photo", jpeg });
+        else setProblem("That picture could not be read. Choose another.");
+      }
+    } catch (error) {
+      setProblem(toAppError(error).message);
+    }
+    setBusy(false);
+  };
+
+  const choices: (readonly [label: string, picture: Picture | null])[] = [
+    ["First letter of your name", null],
+    ...(value?.kind === "photo" ? [["Your photo", value] as const] : []),
+    ...ICONS.map(([icon, label]) => [label, { kind: "icon", name: icon }] as const),
+  ];
+  const same = (picture: Picture | null) =>
+    picture?.kind === value?.kind && (picture?.kind !== "icon" || (value?.kind === "icon" && value.name === picture.name));
+  return (
+    <div className="picture-choice">
+      <div className="pictures" role="radiogroup" aria-label="Picture">
+        {choices.map(([label, picture]) => (
+          <label key={label} title={label}>
+            <input type="radio" name={group} aria-label={label} checked={same(picture)} onChange={() => onChange(picture)} />
+            <Avatar who={{ name, picture }} />
+          </label>
+        ))}
+      </div>
+      <Button small icon={ImagePlus} disabled={busy} onClick={() => void pick()}>
+        Choose a photo…
+      </Button>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}

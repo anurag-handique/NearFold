@@ -1,21 +1,22 @@
 import { Folder, Lock, Pause, Plus, Search, Shield, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanJob } from "../../bridge/types";
 import { useApp, useAppState, useKeys } from "../../app/context";
 import { openJobs } from "../../app/store";
 import { Button, Line, Panel, Progress } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
-import { Mark } from "../../shared/Mark";
 import { PRODUCT_NAME } from "../../shared/product";
+import { Setup } from "../profile/Setup";
+import { StepPage } from "./StepPage";
 
-type Step = "welcome" | "start" | "folders" | "scanning";
+type Step = "welcome" | "profile" | "start" | "folders" | "scanning";
 
 /** Shown once, before the first scan. */
 export function Onboarding({ onDone }: { onDone(): void }) {
   const [step, setStep] = useState<Step>("welcome");
   const { store } = useApp();
-  const { roots } = useAppState();
+  const { roots, profile } = useAppState();
 
   const startScan = () => {
     void store.setSetting("general.welcomeDone", "on");
@@ -25,7 +26,9 @@ export function Onboarding({ onDone }: { onDone(): void }) {
 
   switch (step) {
     case "welcome":
-      return <Welcome onNext={() => setStep("start")} />;
+      return <Welcome onNext={() => setStep(profile?.finished ? "start" : "profile")} />;
+    case "profile":
+      return <Setup onBack={() => setStep("welcome")} onDone={() => setStep("start")} />;
     case "start":
       return <GetStarted onBack={() => setStep("welcome")} onNext={() => setStep("folders")} />;
     case "folders":
@@ -33,26 +36,6 @@ export function Onboarding({ onDone }: { onDone(): void }) {
     case "scanning":
       return <FirstScan onDone={onDone} />;
   }
-}
-
-type StepProps = { title: string; intro: string; mark?: "large" | "small"; children: ReactNode };
-
-function StepPage({ title, intro, mark, children }: StepProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  // A new step is a new page, so a screen reader starts at its title.
-  useEffect(() => heading.current?.focus(), []);
-  return (
-    <main className={mark === "large" ? "step step-welcome" : "step"}>
-      <div className="step-content">
-        {mark && <Mark />}
-        <h1 ref={heading} tabIndex={-1}>
-          {title}
-        </h1>
-        <p className="step-intro muted">{intro}</p>
-        {children}
-      </div>
-    </main>
-  );
 }
 
 function Welcome({ onNext }: { onNext(): void }) {

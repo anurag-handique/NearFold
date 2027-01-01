@@ -1,4 +1,4 @@
-# Vault and lock screen: not tested yet
+# Vault: not tested yet
 
 Feature: ADV-05. Privacy, Vault. **Use copies or made-up files only**: nobody outside the project has reviewed the
 encryption yet, and deleting an original is for good.
@@ -11,7 +11,6 @@ encryption yet, and deleting an original is for good.
 - [ ] Lock and unlock, with the password and with the recovery key. A wrong one is refused.
 - [ ] Unlocking takes an acceptable time on the slowest PC you have.
 - [ ] Wait until it locks by itself, also after the PC slept.
-- [ ] "Lock Nearfold too": after a restart nothing is shown before the password. No notification appears while it is locked.
 - [ ] A vault on a memory stick: take it out while the vault is open, put it back, unlock again.
 - [ ] End Nearfold in the Task Manager while a large file goes in, and while a copy is saved. Everything is whole afterwards.
 - [ ] Uninstall Nearfold with "delete app data". The vault folder is still there and opens after a new installation.

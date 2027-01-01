@@ -1,3 +1,5 @@
+import type { Who } from "./profile";
+
 export type VaultItem = {
   id: string;
   name: string;
@@ -21,6 +23,9 @@ export type VaultView = {
   /** 0 is never. */
   idleMinutes: number;
   appLock: boolean;
+  /** The lock of the window still opens with this vault's password, as in earlier versions. */
+  sharesPassword: boolean;
+  appHello: boolean;
 };
 export type SecretKind = "password" | "recovery";
 export type AddReport = {
@@ -29,13 +34,24 @@ export type AddReport = {
   cancelled: boolean;
 };
 
-/** The encrypted vault and the lock of the window. While Nearfold is locked, only the first two work. Part of `Core`. */
+/** "notSetUp" means that Windows could do it, but the person has not set it up there. */
+export type Hello = "ready" | "notSetUp" | "none";
+
+/** The encrypted vault and the lock of the window. While Nearfold is locked, only the first three work. Part of `Core`. */
 export type VaultCore = {
-  getLock(): Promise<{ locked: boolean; on: boolean }>;
+  /** `who` is there only while it is locked. */
+  getLock(): Promise<{ locked: boolean; on: boolean; hello: boolean; sharesPassword: boolean; who: Who | null }>;
   unlockApp(kind: SecretKind, secret: string): Promise<void>;
+  /** Windows asks for a face, a fingerprint or its PIN, and answers yes or no. */
+  unlockWithHello(): Promise<void>;
   /** Locks the vault too. */
   lockApp(): Promise<void>;
-  setAppLock(on: boolean): Promise<void>;
+  /** Turns the lock on or changes its password, which needs what opens it now. Returns a new recovery key, to show once. */
+  setAppPassword(old: { kind: SecretKind; secret: string } | null, password: string): Promise<string>;
+  removeAppPassword(kind: SecretKind, secret: string): Promise<void>;
+  getHello(): Promise<Hello>;
+  /** Windows checks the person before it is switched on. */
+  setHello(on: boolean): Promise<void>;
   /** Someone is using the window, so it does not lock by itself yet. */
   stillHere(): Promise<void>;
   getVault(): Promise<VaultView>;

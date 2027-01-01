@@ -7,10 +7,9 @@ import { Button, Progress } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { Confirm } from "../dialogs/Confirm";
 import { useAnswer } from "../use-answer";
+import { KeyGroups, useNewPassword } from "./NewPassword";
 import { SecretField, SecretForm } from "./SecretForm";
 import "./vault.css";
-
-const MIN_PASSWORD = 12;
 
 export function VaultDialog({ step, onClose }: { step: VaultStep; onClose(): void }) {
   const { store } = useApp();
@@ -76,24 +75,9 @@ function Unlock({ onDone, onCancel }: { onDone(): void; onCancel(): void }) {
   );
 }
 
-function useNewPassword() {
-  const [first, setFirst] = useState("");
-  const [again, setAgain] = useState("");
-  const long = [...first].length >= MIN_PASSWORD;
-  const fields = (focus: boolean) => (
-    <>
-      <SecretField isNew focus={focus} label={`New password, ${MIN_PASSWORD} letters or more`} value={first} onChange={setFirst} />
-      <SecretField isNew label="The same password again" value={again} onChange={setAgain} />
-      {again !== "" && first !== again && <p className="small muted">The two are not the same yet.</p>}
-      {first !== "" && !long && <p className="small muted">Several words are easier to remember than a short, difficult password.</p>}
-    </>
-  );
-  return { password: first, ready: long && first === again, fields };
-}
-
 function Make({ onClose }: { onClose(): void }) {
   const { store } = useApp();
-  const { password, ready, fields } = useNewPassword();
+  const { password, ready, fields } = useNewPassword(12);
   const [key, setKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -169,14 +153,7 @@ function RecoveryKey({ shown, onClose }: { shown: string; onClose(): void }) {
           It opens the vault when you forget the password, so keep it on paper and away from this PC. It is shown only now. The vault takes no files until
           you have typed two parts of it back.
         </p>
-        <ol className="recovery-key" aria-label="Recovery key">
-          {groups.map((group, at) => (
-            <li key={`${at + 1} ${group}`}>
-              <span className="small muted">{at + 1}</span>
-              {group}
-            </li>
-          ))}
-        </ol>
+        <KeyGroups shown={shown} />
         <div className="dialog-footer">
           <Button look="main" onClick={() => setWritten(true)}>
             I have written it down
@@ -241,7 +218,7 @@ function NewKey({ onClose }: { onClose(): void }) {
 
 function ChangePassword({ onClose }: { onClose(): void }) {
   const { store } = useApp();
-  const { password, ready, fields } = useNewPassword();
+  const { password, ready, fields } = useNewPassword(12);
   return (
     <Dialog title="Change the password" onClose={onClose}>
       <p className="muted">Copies of the vault folder that you made before still open with the old password.</p>

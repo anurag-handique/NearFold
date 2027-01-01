@@ -193,6 +193,18 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 - **Licence of Supertonic 3:** OpenRAIL-M allows commercial use and forbids some uses. The dialog says so before the download.
 - **Evidence:** `research/voice/README.md`. Nobody has listened to it in the app yet.
 
+## D-31 Profile, password and Windows Hello (ADV-05, APP-05)
+
+Asked for by Anurag on 1 January 2027; the details were chosen while building.
+
+- **When:** After Welcome come a name, an optional date of birth and a picture, then a password. Somebody who used an earlier version is asked once at the next start.
+- **Password:** At least 8 letters, and "Not now" is possible. It has nothing to do with the vault any more, which keeps its own of 12 letters. This changes the part of D-20 about the lock screen.
+- **Recovery key:** Every new password comes with a new one, shown once. Nobody else can reset the lock.
+- **Still no encryption:** The lock keeps people out of the window, and every place that offers it says so. Encrypting the index is D-12.
+- **Windows Hello:** Through `UserConsentVerifier`, for a face, a fingerprint or the PIN of Windows. It is off until the person switches it on and Windows has checked them. The password always works too. Linux has none for now.
+- **Pictures:** A photo from the PC, 16 ready-made ones drawn with the icons the app has already, or the first letter of the name.
+- **Date of birth:** Only used to wish a happy birthday, so it is optional.
+
 ## Sources
 
 - [File Pilot, the existing app](https://filepilot.tech/)
@@ -216,7 +228,7 @@ When one is settled, record the choice and date here and in the workbook. Licenc
 Chosen while building, 1 January 2027, within what D-17 says. Anurag asked for the vault now, before the public release.
 
 - **Place:** The person picks a folder and the vault gets a new one inside it. In the app's own data folder the uninstaller or "Delete index" could have taken it along.
-- **Lock screen:** It uses the vault's password and exists only with a vault, as D-17 says. It is called a lock screen everywhere, and says that it encrypts nothing. The program refuses every command while it is on, not only the window.
+- **Lock screen** (changed by D-31): It uses the vault's password and exists only with a vault, as D-17 says. It is called a lock screen everywhere, and says that it encrypts nothing. The program refuses every command while it is on, not only the window.
 - **Locking by itself:** After 10 minutes without a key or mouse movement in Nearfold; 5, 30, 60 and never can be chosen. Work that is running is finished first.
 - **Deleting an original:** For good, not to the Recycle Bin, because the point is that it is gone. The dialog says so and names places where other copies can be. Its text, tags, notes and names leave the index too, also from the unused parts of the database.
 - **What stays:** The record of moved files (`changes.db`) can still hold the old name of a file that the organiser moved. "Delete index" removes it.

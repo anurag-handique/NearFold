@@ -1,7 +1,7 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
 // Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import,
-// ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
+// ?setup for the profile and password, which ?new shows too, with &hello for Windows Hello, ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
 // documents whose text can be searched, ?ai for AI models and a question, with &nothing for no answer or &about for a question about Nearfold, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
@@ -62,6 +62,8 @@ if (options.has("downloads") && core.ai) {
     await core.downloadModel(model.id);
   }
 }
+if (options.has("new") || options.has("setup")) core.profile = null;
+if (options.has("hello")) core.hello = "ready";
 if (options.has("vault")) {
   core.vault = {
     ...core.vault,
@@ -73,6 +75,7 @@ if (options.has("vault")) {
       { id: "b", name: "Lease.txt", from: "D:\\Documents\\Home\\Lease.txt", size: 4096, addedMs: 0, there: true },
     ],
     appLock: true,
+    appHello: options.has("hello"),
   };
   if (options.has("locked")) core.appLocked = true;
 }

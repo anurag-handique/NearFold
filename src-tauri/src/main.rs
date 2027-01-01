@@ -5,6 +5,8 @@ mod ai;
 mod commands;
 mod documents;
 mod hardware;
+mod hello;
+mod profile;
 mod vault;
 mod voice;
 #[cfg(windows)]
@@ -152,7 +154,15 @@ fn main() {
             commands::vault::get_lock,
             commands::vault::unlock_app,
             commands::vault::lock_app,
-            commands::vault::set_app_lock,
+            commands::vault::set_app_password,
+            commands::vault::remove_app_password,
+            commands::vault::get_hello,
+            commands::vault::set_hello,
+            commands::vault::unlock_with_hello,
+            commands::profile::get_profile,
+            commands::profile::save_profile,
+            commands::profile::finish_setup,
+            commands::profile::choose_picture,
             commands::vault::still_here,
             commands::vault::get_vault,
             commands::vault::create_vault,
@@ -227,6 +237,7 @@ fn main() {
             let vaults = vault::Vaults::new(&data);
             vaults.watch();
             app.manage(vaults);
+            app.manage(profile::Profiles::new(&data));
 
             let place = window::saved_place(app.handle());
             let mut config = app.config().app.windows[0].clone();
@@ -278,7 +289,7 @@ fn main() {
 
 type Handler = Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync>;
 
-/// While Nearfold is locked, the window gets nothing from any command but the two that belong to the lock.
+/// While Nearfold is locked, the window gets nothing from any command but the three that belong to the lock.
 fn unless_locked(handler: Handler) -> Handler {
     Box::new(move |invoke| {
         let vaults = invoke
@@ -347,7 +358,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 164);
+        assert_eq!(permissions.len(), 172);
         assert!(capability.get("remote").is_none());
     }
 

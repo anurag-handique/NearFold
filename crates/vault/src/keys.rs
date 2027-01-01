@@ -7,6 +7,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 /// Letters of a password at least. No rules about symbols: length is what counts.
 pub const MIN_PASSWORD: usize = 12;
+/// The lock screen encrypts no files, and is typed far more often.
+pub const MIN_LOCK_PASSWORD: usize = 8;
 const MAX_PASSWORD: usize = 1024;
 
 pub const KEY: usize = 32;
@@ -80,8 +82,8 @@ pub fn new_key() -> Result<Key> {
     Ok(Zeroizing::new(random()?))
 }
 
-pub fn check_password(password: &str) -> Result<()> {
-    if password.chars().count() < MIN_PASSWORD || password.len() > MAX_PASSWORD {
+pub fn check_password(password: &str, least: usize) -> Result<()> {
+    if password.chars().count() < least || password.len() > MAX_PASSWORD {
         return Err(Problem::WeakPassword);
     }
     Ok(())
@@ -101,6 +103,16 @@ pub struct Header {
 impl Header {
     /// A new vault's header, its key, and the recovery key to show once.
     pub fn new(password: &str, cost: Cost) -> Result<(Self, Key, Zeroizing<String>)> {
+        Self::with_least(password, MIN_PASSWORD, cost)
+    }
+
+    /// The same for a password of at least so many letters.
+    pub fn with_least(
+        password: &str,
+        least: usize,
+        cost: Cost,
+    ) -> Result<(Self, Key, Zeroizing<String>)> {
+        check_password(password, least)?;
         let mut header = Self {
             vault: random()?,
             number: 0,
@@ -110,13 +122,17 @@ impl Header {
             recovery: [0; SLOT],
         };
         let key = new_key()?;
-        header.set_password(&key, password)?;
+        header.seal_password(&key, password)?;
         let shown = header.set_recovery(&key)?;
         Ok((header, key, shown))
     }
 
     pub fn set_password(&mut self, key: &Key, password: &str) -> Result<()> {
-        check_password(password)?;
+        check_password(password, MIN_PASSWORD)?;
+        self.seal_password(key, password)
+    }
+
+    fn seal_password(&mut self, key: &Key, password: &str) -> Result<()> {
         self.salt = random()?;
         let outer = self.password_key(password)?;
         self.password = self.close(&outer, key, b"password")?;

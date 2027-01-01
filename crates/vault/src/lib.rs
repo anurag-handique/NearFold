@@ -12,8 +12,8 @@ mod keys;
 mod seal;
 mod vault;
 
-pub use keys::{Cost, MIN_PASSWORD, Secret};
-pub use vault::{Item, Vault, is_vault, opens};
+pub use keys::{Cost, MIN_LOCK_PASSWORD, MIN_PASSWORD, Secret};
+pub use vault::{Item, Vault, is_vault, new_lock, opens};
 
 use std::{fmt, io};
 
@@ -22,7 +22,7 @@ use std::{fmt, io};
 pub enum Problem {
     /// Neither the password nor the recovery key, or somebody changed the header.
     WrongSecret,
-    /// Shorter than [`MIN_PASSWORD`] letters, or far too long.
+    /// Shorter than [`MIN_PASSWORD`] letters, or [`MIN_LOCK_PASSWORD`] for a lock screen, or far too long.
     WeakPassword,
     NotAVault,
     /// Made by a newer version of Nearfold.

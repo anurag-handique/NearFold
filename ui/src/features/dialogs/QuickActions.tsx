@@ -11,6 +11,7 @@ import {
   HardDrive,
   LayoutDashboard,
   Lightbulb,
+  Lock,
   MessageCircleQuestionMark,
   Pause,
   Play,
@@ -34,7 +35,7 @@ type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
 /** Everything the app can do right now, found by typing. */
 export function QuickActions({ onClose }: { onClose(): void }) {
   const { store, go, openStorage, showDialog } = useApp();
-  const { roots, jobs, ai } = useAppState();
+  const { roots, jobs, ai, vault } = useAppState();
   const { show } = useKeys();
   const theme = useSetting("appearance.theme");
   const dark = useTheme() === "dark";
@@ -69,6 +70,15 @@ export function QuickActions({ onClose }: { onClose(): void }) {
       label: dark ? "Switch to light theme" : "Switch to dark theme",
       icon: SunMoon,
       run: () => theme.set(dark ? "light" : "dark"),
+    },
+    vault?.appLock === true && {
+      label: "Lock Nearfold",
+      icon: Lock,
+      run: () =>
+        void store.attempt(async () => {
+          await store.core.lockApp();
+          store.reload();
+        }),
     },
     { label: "Export my data", icon: FileDown, run: () => showDialog({ name: "exportData" }) },
     { label: "Add a folder", icon: FolderPlus, run: addFolder },

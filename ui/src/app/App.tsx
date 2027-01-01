@@ -13,6 +13,7 @@ import { Overview } from "../features/overview/Overview";
 import { Locked } from "../features/privacy/Locked";
 import { useLockWatch } from "../features/privacy/use-lock-watch";
 import { Privacy } from "../features/privacy/Privacy";
+import { Setup } from "../features/profile/Setup";
 import { Settings } from "../features/settings/Settings";
 import { Storage } from "../features/storage/Storage";
 import { Talk } from "../features/voice/Talk";
@@ -34,7 +35,7 @@ import {
   type ActivityView,
   type StorageView,
 } from "./context";
-import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
+import { NoticeBar, ProfileButton, Rail, SearchBox, StatusBar } from "./Frame";
 import { SHORTCUTS, screenFor } from "./shortcuts";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
@@ -136,6 +137,8 @@ function Ready({ store }: { store: Store }) {
     return settingValue(settings, "general.welcomeDone") !== "on" && roots.length === 0;
   });
   const [welcome, setWelcome] = useState(isNew);
+  // Somebody who used an earlier version has not been asked yet.
+  const [setup, setSetup] = useState(() => !store.getState().profile?.finished);
   const [screen, setScreen] = useState(() => firstScreen(store.getState()));
   const [section, setSection] = useState<SettingsSection>("general");
   const [storageView, setStorageView] = useState<StorageView>("types");
@@ -205,9 +208,15 @@ function Ready({ store }: { store: Store }) {
         <FirstRun
           onDone={(next) => {
             setWelcome(false);
+            setSetup(false);
             app.go(next);
           }}
         />
+      ) : setup ? (
+        <>
+          <Setup onDone={() => setSetup(false)} />
+          <NoticeBar />
+        </>
       ) : (
         <Frame
           screen={screen}
@@ -323,6 +332,7 @@ function Frame({ screen, search, recent, onSearch, overlay, onOverlay, dialogOpe
           }}
           onDown={() => table.current?.focus()}
         />
+        <ProfileButton />
       </div>
       <main className="content">
         {screen === "overview" && <Overview />}
