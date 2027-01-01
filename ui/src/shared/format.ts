@@ -61,16 +61,6 @@ export function formatShortMonth(month: number, formats: Formats): string {
   return shortMonths[formats].format(Date.UTC(2024, month - 1));
 }
 
-const dayFormats = {
-  system: new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }),
-  fixed: new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }),
-};
-
-/** "3 Dec". */
-export function formatDay(ms: number, formats: Formats): string {
-  return dayFormats[formats].format(ms);
-}
-
 /** A change, with its sign in front of `text`, which is the amount without one. */
 export const signed = (value: number, text: string) => (value === 0 ? text : `${value > 0 ? "+" : "−"}${text}`);
 export const signedSize = (bytes: number) => signed(bytes, formatSize(Math.abs(bytes)));

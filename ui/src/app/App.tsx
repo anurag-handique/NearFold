@@ -7,6 +7,7 @@ import { Dialogs } from "../features/dialogs/Dialogs";
 import { Files } from "../features/files/Files";
 import { Knowledge } from "../features/knowledge/Knowledge";
 import { NEW_SEARCH, type FileSearch } from "../features/files/query";
+import { FormerPlaces } from "../features/recent/FormerPlaces";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { Organise } from "../features/organise/Organise";
 import { Overview } from "../features/overview/Overview";
@@ -68,7 +69,7 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -83,7 +84,7 @@ function Loading({ store }: { store: Store }) {
 
 function LockedPage({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -98,7 +99,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -145,12 +146,16 @@ function Ready({ store }: { store: Store }) {
   const [middle, setMiddle] = useState<GraphPoint | null>(null);
   const [overlay, setOverlay] = useState(false);
   const [recent, setRecent] = useState(false);
+  /** Files shows where files went, also after a visit to another screen. */
+  const [former, setFormer] = useState(false);
+  const [reminders, setReminders] = useState(false);
   const [spoken, setSpoken] = useState<Spoken | null>(null);
   const spokenCount = useRef(0);
   const app = useMemo<AppContext>(() => {
     const go = (next: Screen) => {
       setSpoken(null);
       setRecent(false);
+      setReminders(false);
       setScreen(next);
       void store.setSetting("general.lastScreen", next);
     };
@@ -174,18 +179,29 @@ function Ready({ store }: { store: Store }) {
         showDialog(null);
         go("knowledge");
       },
-      openAsk: (request) => {
+      openAsk: (request, aloud) => {
         go("ask");
         spokenCount.current += 1;
-        setSpoken({ request, number: spokenCount.current });
+        setSpoken({ request, aloud, number: spokenCount.current });
+      },
+      openFormer: (name) => {
+        if (name) void store.look(name);
+        go("files");
+        setFormer(true);
       },
       openRecent: () => {
         setSearch(NEW_SEARCH);
+        setFormer(false);
         go("files");
         setRecent(true);
       },
+      openReminders: () => {
+        go("knowledge");
+        setReminders(true);
+      },
       openSearch: (next) => {
         setSearch({ ...NEW_SEARCH, ...next });
+        setFormer(false);
         go("files");
       },
       showDialog,
@@ -213,13 +229,18 @@ function Ready({ store }: { store: Store }) {
           screen={screen}
           search={search}
           recent={recent}
-          onSearch={(change) => setSearch((before) => ({ ...before, ...change }))}
+          former={former}
+          onFormerClose={() => setFormer(false)}
+          onSearch={(change) => {
+            setFormer(false);
+            setSearch((before) => ({ ...before, ...change }));
+          }}
           overlay={overlay}
           onOverlay={setOverlay}
           dialogOpen={dialog !== null}
         >
           {screen === "ask" && <Ask spoken={spoken} />}
-          {screen === "knowledge" && <Knowledge middle={middle} onMiddle={setMiddle} />}
+          {screen === "knowledge" && <Knowledge reminders={reminders} middle={middle} onMiddle={setMiddle} />}
           {screen === "settings" && <Settings section={section} onSection={setSection} />}
           {screen === "storage" && <Storage view={storageView} onView={setStorageView} />}
           {screen === "activity" && <Activity view={activityView} onView={setActivityView} />}
@@ -260,6 +281,9 @@ type FrameProps = {
   search: FileSearch;
   /** Files starts with the recent ones. */
   recent: boolean;
+  /** Files shows where files went. */
+  former: boolean;
+  onFormerClose(): void;
   onSearch(change: Partial<FileSearch>): void;
   overlay: boolean;
   onOverlay(open: boolean): void;
@@ -268,8 +292,9 @@ type FrameProps = {
   children: ReactNode;
 };
 
-function Frame({ screen, search, recent, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
+function Frame({ screen, search, recent, former, onFormerClose, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
   const { store, go, showDialog } = useApp();
+  const { roots } = useAppState();
   const searchBox = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const pane = useSetting("appearance.detailsPane");
@@ -326,7 +351,8 @@ function Frame({ screen, search, recent, onSearch, overlay, onOverlay, dialogOpe
       </div>
       <main className="content">
         {screen === "overview" && <Overview />}
-        {screen === "files" && (
+        {screen === "files" && former && roots.length > 0 && <FormerPlaces onClose={onFormerClose} />}
+        {screen === "files" && !(former && roots.length > 0) && (
           <Files search={search} recent={recent} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
         )}
         {screen === "organise" && <Organise />}

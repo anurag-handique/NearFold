@@ -117,13 +117,33 @@ export function StatusBar({ children }: { children?: ReactNode }) {
       ) : (
         last > 0 && <span>Last scan {formatWhen(last, formats)}</span>
       )}
+      <LookingFor />
       <span className="status-end">{children}</span>
       <span className="with-icon">
         <Lock className="icon" aria-hidden />
-        <span className="cut">Index stored on this PC</span>
+        <span className="cut">Your data stays on this PC</span>
       </span>
       <Downloads />
     </footer>
+  );
+}
+
+/** A search for a file that went away, while it runs and until its answer was seen. It leads back to the page. */
+function LookingFor() {
+  const { openFormer } = useApp();
+  const { looking } = useAppState();
+  if (!looking || looking.seen) return null;
+  const { text, state, places } = looking;
+  const words = {
+    looking: `Looking for “${text}”…`,
+    done: places.length ? `${formatCount(places.length, "old place")} noticed for “${text}”` : `Nothing noticed about “${text}”`,
+    failed: `Could not look for “${text}”`,
+  }[state];
+  return (
+    <button type="button" className="status-look" title="Open Where did my file go?" onClick={() => openFormer()}>
+      <Search className="icon" aria-hidden />
+      <span className="cut">{words}</span>
+    </button>
   );
 }
 

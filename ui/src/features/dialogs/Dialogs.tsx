@@ -12,6 +12,7 @@ import { Grouping } from "../collections/Grouping";
 import { Extract } from "../documents/Extract";
 import { Facts } from "../knowledge/Facts";
 import { Tables } from "../documents/Tables";
+import { LicenceNotice, PrivacyNotice } from "../onboarding/Legal";
 import { Licences } from "../settings/About";
 import { Transcribe } from "../files/Transcribe";
 import { VaultDialog } from "../privacy/VaultDialogs";
@@ -72,6 +73,10 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
       return <Transcribe file={dialog.file} onClose={close} />;
     case "licences":
       return <Licences onClose={close} />;
+    case "privacyNotice":
+      return <PrivacyNotice onClose={close} />;
+    case "licenceNotice":
+      return <LicenceNotice onClose={close} />;
     case "facts":
       return <Facts file={dialog.file} onClose={close} />;
     case "suggest":
@@ -129,13 +134,17 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
 }
 
 function RemoveFolder({ root, onClose }: { root: Root; onClose(): void }) {
-  const { store } = useApp();
+  const { store, go } = useApp();
   return (
     <Confirm
       title={`Remove ${root.displayPath}?`}
       text="Nearfold forgets this folder and its index, with the tags, bookmarks and notes of its files. No file on your drive is changed."
       action="Remove folder"
-      run={() => store.removeFolder(root.id)}
+      run={async () => {
+        await store.removeFolder(root.id);
+        // Without folders there is only one thing to do, and it is there.
+        if (store.getState().roots.length === 0) go("overview");
+      }}
       onClose={onClose}
     />
   );

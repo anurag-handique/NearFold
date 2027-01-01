@@ -11,7 +11,7 @@ use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Task, WorkView};
 use crate::hardware::ThisPc;
 use crate::voice::Voice;
 use nearfold_core::{
-    ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
+    AddedRoots, ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
     DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, ExportChoices,
     FileDates, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
     MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result, Root,
@@ -37,23 +37,27 @@ impl App {
 // `async` keeps this work off the window's own thread, so the window never freezes.
 
 /// Opens the system's folder picker here, so the interface never handles a path it could change.
+/// Several folders can be selected in it.
 #[command(async)]
-pub fn add_root(app: State<'_, App>, window: WebviewWindow) -> Result<Option<Root>> {
+pub fn add_roots(app: State<'_, App>, window: WebviewWindow) -> Result<Option<AddedRoots>> {
     let engine = app.engine()?;
     if let Some(only) = crate::trial_folder(crate::MADE_UP_FILES) {
-        return engine.with(|index| index.add_root(&only)).map(Some);
+        return engine.with(|index| index.add_roots(&[only])).map(Some);
     }
     let picked = window
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Choose a folder to search")
-        .blocking_pick_folder();
+        .set_title("Choose folders to search")
+        .blocking_pick_folders();
     let Some(picked) = picked else {
         return Ok(None);
     };
-    let path = on_this_pc(picked)?;
-    engine.with(|index| index.add_root(&path)).map(Some)
+    let paths = picked
+        .into_iter()
+        .map(on_this_pc)
+        .collect::<Result<Vec<_>>>()?;
+    engine.with(|index| index.add_roots(&paths)).map(Some)
 }
 
 fn on_this_pc(picked: FilePath) -> Result<PathBuf> {

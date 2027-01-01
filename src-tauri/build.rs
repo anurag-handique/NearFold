@@ -1,7 +1,7 @@
 fn main() {
     // Naming the commands makes each one refused unless capabilities/main.json allows it.
     let commands = tauri_build::AppManifest::new().commands(&[
-        "add_root",
+        "add_roots",
         "list_roots",
         "remove_root",
         "start_scan",

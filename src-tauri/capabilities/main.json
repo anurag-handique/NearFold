@@ -6,7 +6,7 @@
     "main"
   ],
   "permissions": [
-    "allow-add-root",
+    "allow-add-roots",
     "allow-list-roots",
     "allow-remove-root",
     "allow-start-scan",

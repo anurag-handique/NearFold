@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AddedRoots,
   AiStatus,
   AiTask,
   AiWork,
@@ -75,7 +76,8 @@ export type AboutCore = {
 };
 
 export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
-  addRoot(): Promise<Root | null>;
+  /** Opens the system's folder picker, where several can be selected. Null when cancelled. */
+  addRoots(): Promise<AddedRoots | null>;
   listRoots(): Promise<Root[]>;
   removeRoot(rootId: number): Promise<void>;
   listExclusions(): Promise<Exclusion[]>;
@@ -223,7 +225,7 @@ export type Core = AboutCore & DocumentsCore & VaultCore & VoiceCore & {
 
 /** The one place in the interface that calls Tauri. */
 export const tauriCore: Core = {
-  addRoot: () => invoke("add_root"),
+  addRoots: () => invoke("add_roots"),
   listRoots: () => invoke("list_roots"),
   removeRoot: (rootId) => invoke("remove_root", { rootId }),
   listExclusions: () => invoke("list_exclusions"),

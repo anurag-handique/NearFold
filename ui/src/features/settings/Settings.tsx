@@ -1,11 +1,11 @@
-import { Info, Bell, Bot, FolderSync, Gauge, Keyboard, Mic, Plus, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
+import { Bell, Bot, Folder, FolderSync, Gauge, Info, Keyboard, Mic, Search, Settings as Cog, Shield, SunMoon, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
-import { Button, Line, Panel, Segments, Select, Switch } from "../../shared/controls";
+import { Button, Line, Panel, Segments, Select, Switch, Status } from "../../shared/controls";
 import { formatCount, formatNumber } from "../../shared/format";
 import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
-import { folderDetail } from "../scan-text";
+import { folderDetail, folderStatus } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 import { RecentPrivacy } from "../recent/RecentPrivacy";
 import { About } from "./About";
@@ -343,7 +343,7 @@ function SearchSection() {
 
 function FoldersAndScans() {
   const { showDialog } = useApp();
-  const { roots } = useAppState();
+  const { roots, jobs } = useAppState();
   const formats = useFormats();
   const addFolder = useAddFolder();
   const watching = useWatching();
@@ -352,8 +352,8 @@ function FoldersAndScans() {
       <section className="group">
         <div className="spread">
           <h2>Folders</h2>
-          <Button small icon={Plus} onClick={addFolder}>
-            Add folder
+          <Button small icon={Folder} onClick={addFolder}>
+            Add folders
           </Button>
         </div>
         <Panel>
@@ -364,6 +364,7 @@ function FoldersAndScans() {
               title={<span className="path">{root.displayPath}</span>}
               detail={`${folderDetail(root, formats)}${root.watched ? `. ${watching.get(root.id) ?? "Watched for changes"}` : ""}`}
             >
+              <Status tone={folderStatus(root, jobs).tone}>{folderStatus(root, jobs).text}</Status>
               <Button
                 look="link"
                 aria-label={`Manage ${root.displayPath}`}
