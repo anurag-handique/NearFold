@@ -44,6 +44,7 @@ The app is then `target/release/nearfold.exe`. Use copies or made-up files.
 | [Voice](21-voice.md) | 11 |
 | [RAR files](22-rar.md) | 6 |
 | [Transcripts](23-transcripts.md) | 7 |
+| [Browser habits switched off](24-browser-habits.md) | 6 |
 
 ## Merged on 31 December 2026 without a trial build
 
