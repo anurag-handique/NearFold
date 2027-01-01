@@ -5,6 +5,8 @@
 //! question -> search_query -> the app searches its index -> ask -> model -> answer-check -> Reply
 //! ```
 //!
+//! A question that the documents do not answer may get general knowledge from the model, marked as such.
+//!
 //! Questions about Nearfold itself get a fixed text from [`about`](about()), without a model and without passages.
 //!
 //! This crate reads no file, opens no connection and changes nothing. It gets passages that the app has already
@@ -21,6 +23,7 @@
 
 mod about;
 mod ask;
+mod general;
 mod pick;
 mod preferences;
 mod summary;

@@ -571,13 +571,15 @@ impl Topic {
                 • answer questions from your documents and show the source\n\
                 • summarise a file or a folder\n\
                 • find exact copies, large files and old files\n\
+                • answer simple general questions, marked as not from your files
                 • suggest names and folders for files, and move them after you approve\n\
                 • listen to you, and read answers aloud\n\
                 Everything stays on this PC."
                 .into(),
             Self::Limits => "I can’t change what is inside a file, delete files when asked, run programs or look things \
-                up on the internet. I answer only from your documents, so I don’t answer general knowledge questions. \
-                I don’t remember earlier questions."
+                up on the internet. I can’t check news, weather, prices or \
+                other things that change. General answers are not checked and may be wrong. I don’t remember earlier \
+                questions."
                 .into(),
             Self::Who => "I’m Nearfold, an app that finds, explains and sorts the files on this PC.".into(),
             Self::Maker => "Nearfold was built by Anurag Handique, with other contributors. It is open source.".into(),
@@ -608,8 +610,9 @@ impl Topic {
                 newer version."
                 .into(),
             Self::Version => format!("This is Nearfold {}.", facts.version).into(),
-            Self::Trust => "I can be wrong. Each answer comes from your documents and is compared with them, and I show \
-                the sentences behind it. Read them before you rely on an answer."
+            Self::Trust => "I can be wrong. An answer from your documents is compared with \
+                them, and I show the sentences behind it. A general answer is marked as not from your files and is not \
+                checked."
                 .into(),
             Self::Languages => "I answer questions in English and Hindi. The question and the document must be in the \
                 same language."
@@ -628,6 +631,7 @@ impl Topic {
                 • नाम से फ़ाइलें ढूँढ सकता हूँ, और उनके अंदर का टेक्स्ट खोज सकता हूँ\n\
                 • आपके दस्तावेज़ों से सवालों के जवाब दे सकता हूँ, स्रोत के साथ\n\
                 • फ़ाइल या फ़ोल्डर का सारांश बना सकता हूँ\n\
+                • आम सवालों के छोटे जवाब दे सकता हूँ, जो आपकी फ़ाइलों से नहीं होते\n\
                 • एक जैसी, बड़ी और पुरानी फ़ाइलें ढूँढ सकता हूँ\n\
                 • फ़ाइलों के लिए नाम और फ़ोल्डर सुझा सकता हूँ, और आपकी मंज़ूरी के बाद उन्हें ले जा सकता हूँ\n\
                 सब कुछ इसी कंप्यूटर पर रहता है।"
@@ -635,7 +639,7 @@ impl Topic {
             Self::Who => "मैं Nearfold हूँ, एक ऐप जो इस कंप्यूटर की फ़ाइलें ढूँढता, समझाता और व्यवस्थित करता है।".into(),
             Self::Maker => "Nearfold को Anurag Handique ने दूसरे योगदानकर्ताओं के साथ बनाया है। यह ओपन सोर्स है।".into(),
             Self::Limits => "मैं फ़ाइल के अंदर कुछ नहीं बदल सकता, कहने पर फ़ाइलें नहीं हटाता, और इंटरनेट पर कुछ नहीं खोजता। \
-                मैं सिर्फ़ आपके दस्तावेज़ों से जवाब देता हूँ।"
+                आम जानकारी के जवाबों की जाँच नहीं होती, वे गलत हो सकते हैं।"
                 .into(),
             Self::Edit => "नहीं, मैं फ़ाइल के अंदर कुछ नहीं बदल सकता। मैं नया नाम या दूसरा फ़ोल्डर सुझा सकता हूँ। आपकी मंज़ूरी के \
                 बिना कुछ नहीं बदलता।"

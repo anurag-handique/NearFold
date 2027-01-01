@@ -24,6 +24,16 @@ is there at once and cannot be made up. The app asks `about` first, for typed an
 - It reads English, Hindi, and Hindi in English letters, and forgives slips in long words. Hindi letters get a Hindi answer
   for the main subjects and an English one for the others. No Hindi speaker has checked them.
 
+## General knowledge
+
+If the documents give no answer, `ask` asks the model once more without them, and returns `Reply::General`. The app
+must mark it "not from your files" and "may be wrong". `src/general.rs` says which questions never get one: about the
+person's own things, about device codes, about what a found passage speaks of, and about what changes from day to day
+(`Why::NeedsCurrent`). If the model says it is not sure, the reply is `Why::DoNotKnow`.
+
+With the real Gemma 4 E2B on 1 January 2027, 11 general questions in English and Hindi with no documents were answered
+rightly, and 5 that nobody can answer were refused.
+
 ## Asking
 
 ```rust

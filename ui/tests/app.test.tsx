@@ -1777,6 +1777,22 @@ test("a question about Nearfold gets its answer alone, without sources", async (
   await expectAccessible();
 });
 
+test("general knowledge is marked as not from the files, and what cannot be answered is said kindly", async () => {
+  const { core } = withQuestions("Gemma 4 E2B");
+  core.settings["assistant.on"] = "on";
+  core.reply = { state: "answered", general: true, statements: [{ text: "Paris.", sources: [] }] };
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "Capital of France?{Enter}");
+  await screen.findByText("Paris.", undefined, { timeout: 3000 });
+  screen.getByText("Not from your files.");
+  expect(screen.queryByText("From your documents")).toBeNull();
+  await expectAccessible();
+  core.reply = { state: "notEnough", why: "needs_current" };
+  await user.click(button("Get answer"));
+  await screen.findByText("I work offline, so I can’t check that.", undefined, { timeout: 3000 });
+});
+
 test("asking needs a model for answers, not one for search", async () => {
   const { core } = withQuestions("nomic-embed-text-v2-moe");
   core.settings["assistant.on"] = "on";

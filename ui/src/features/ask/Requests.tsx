@@ -87,7 +87,7 @@ export function Requests({ head, spoken, onAsk }: RequestsProps) {
       )}
       {result?.kind === "ask" && (
         <p>
-          {"This is a question about what your documents say. "}
+          {"This is a question. "}
           <Button look="main" onClick={() => onAsk(result.question)}>
             Go to questions
           </Button>
