@@ -30,7 +30,8 @@ while ($true) {
     if ($seen[$p.Id]) { continue }
     $seen[$p.Id] = $true
     $handle = $p.Handle
-    Start-Sleep -Milliseconds 300
+    # Until it has loaded its language data and is at work on the picture.
+    while (-not $p.HasExited -and $p.WorkingSet64 -lt ([int]$env:HOLDS * 1MB)) { Start-Sleep -Milliseconds 2; $p.Refresh() }
     $mb = [int]($p.WorkingSet64 / 1MB)
     $thread = [N.K]::CreateRemoteThread($handle, 0, 0, [IntPtr]16, 0, 0, 0)
     $null = $p.WaitForExit(30000)
@@ -45,10 +46,11 @@ while ($true) {
 struct Injector(Child);
 
 impl Injector {
-    fn start(target: &str) -> Self {
+    fn start(target: &str, holds: u32) -> Self {
         let mut child = Command::new("pwsh")
             .args(["-NoProfile", "-Command", INJECT])
             .env("TARGET", target)
+            .env("HOLDS", holds.to_string())
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -141,7 +143,7 @@ fn real_tesseract_leaves_no_report() {
 
     println!("real Tesseract, crashed by a bad address:");
     {
-        let _injector = Injector::start("nearfold-tesseract");
+        let _injector = Injector::start("nearfold-tesseract", 40);
         let (result, pages) = read_with(&worker, &scan, &options);
         assert_eq!(result, Ok(4));
         for page in &pages {
@@ -161,7 +163,7 @@ fn real_tesseract_leaves_no_report() {
     let control = folder.path().join("nearfold-control-ocr.exe");
     fs::copy(&source, &control).unwrap();
     {
-        let _injector = Injector::start("nearfold-control-ocr");
+        let _injector = Injector::start("nearfold-control-ocr", 0);
         let mut child = Command::new(&control)
             .args(["stdin", "stdout", "--tessdata-dir"])
             .arg(&data)
@@ -171,7 +173,10 @@ fn real_tesseract_leaves_no_report() {
             .creation_flags(CREATE_DEFAULT_ERROR_MODE)
             .spawn()
             .unwrap();
+        // Held open, so that it waits for its picture and does not end by itself. `wait` would close it.
+        let stdin = child.stdin.take();
         assert!(!child.wait().unwrap().success());
+        drop(stdin);
     }
 
     // The control crashed last, so when its dump is there, earlier ones would be too.
