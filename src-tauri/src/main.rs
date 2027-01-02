@@ -7,13 +7,15 @@ mod documents;
 mod hardware;
 mod hello;
 mod profile;
+mod share;
 mod vault;
 mod voice;
 #[cfg(windows)]
 mod web;
 mod window;
 
-use nearfold_core::{Engine, Parts, SystemFolders};
+use neofile_core::{Engine, Parts, SystemFolders};
+use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Manager, RunEvent, Url, WebviewWindowBuilder};
@@ -39,6 +41,8 @@ fn main() {
             commands::get_file,
             commands::open_file,
             commands::reveal_file,
+            commands::can_share,
+            commands::share_text,
             commands::list_similar,
             commands::compare_files,
             commands::list_empty_folders,
@@ -65,6 +69,7 @@ fn main() {
             commands::read_documents,
             commands::list_archive,
             commands::count_files,
+            commands::close_names,
             commands::list_saved_searches,
             commands::save_search,
             commands::rename_saved_search,
@@ -182,6 +187,8 @@ fn main() {
             commands::vault::remove_from_vault,
             commands::voice::get_voice,
             commands::voice::start_listening,
+            commands::voice::voice_level,
+            commands::voice::hear_so_far,
             commands::voice::finish_listening,
             commands::voice::stop_voice,
             commands::voice::read_aloud,
@@ -200,7 +207,7 @@ fn main() {
             // The local folder, not the roaming one: Windows may copy roaming data to other PCs.
             let data = match trial_folder("index") {
                 Some(data) => data,
-                None => app.path().app_local_data_dir()?,
+                None => data_folder(app.path().app_local_data_dir()?),
             };
             let handle = app.handle().clone();
             let ai = Arc::new(ai::Ai::beside(
@@ -222,9 +229,9 @@ fn main() {
                         )
                     }),
                     meaning: ai.meaning(),
-                    look: Some(Arc::new(nearfold_core::surroundings)),
+                    look: Some(Arc::new(neofile_core::surroundings)),
                     only: trial_folder(MADE_UP_FILES),
-                    idle: Some(Arc::new(nearfold_core::idle_seconds)),
+                    idle: Some(Arc::new(neofile_core::idle_seconds)),
                     ..Parts::default()
                 },
             )));
@@ -241,6 +248,8 @@ fn main() {
 
             let place = window::saved_place(app.handle());
             let mut config = app.config().app.windows[0].clone();
+            // On Windows the interface draws the title bar.
+            config.decorations = !cfg!(windows);
             if let Some(place) = place {
                 let scale = window::scale_at(app.handle(), place);
                 config = window::at_place(&config, place, scale);
@@ -256,9 +265,9 @@ fn main() {
             };
             let window = window
                 .title(if cfg!(feature = "organise-trial") {
-                    "Nearfold, organiser test"
+                    "Neofile, organiser test"
                 } else {
-                    nearfold_core::PRODUCT_NAME
+                    neofile_core::PRODUCT_NAME
                 })
                 .on_navigation(|url| is_app_page(url, tauri::is_dev()))
                 // Hidden until it is in place, so that it does not jump.
@@ -275,7 +284,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("Nearfold could not start")
+        .expect("Neofile could not start")
         .run(|app, event| {
             // The process ends without dropping anything, so the queue is told here.
             if let RunEvent::Exit = event
@@ -289,7 +298,7 @@ fn main() {
 
 type Handler = Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync>;
 
-/// While Nearfold is locked, the window gets nothing from any command but the three that belong to the lock.
+/// While Neofile is locked, the window gets nothing from any command but the three that belong to the lock.
 fn unless_locked(handler: Handler) -> Handler {
     Box::new(move |invoke| {
         let vaults = invoke
@@ -303,6 +312,20 @@ fn unless_locked(handler: Handler) -> Handler {
         }
         handler(invoke)
     })
+}
+
+/// Until 2 January 2027 the app was called Nearfold, and its folder too. What is in it comes along once. If another
+/// program holds it, such as that older version, it is used where it is and moved at a later start.
+fn data_folder(usual: PathBuf) -> PathBuf {
+    let name = usual.file_name().unwrap_or_default().to_string_lossy();
+    let former = usual.with_file_name(name.replace(".neofile", ".nearfold"));
+    if usual.exists() || !former.join("index.db").is_file() {
+        return usual;
+    }
+    match fs::rename(&former, &usual) {
+        Ok(()) => usual,
+        Err(_) => former,
+    }
 }
 
 const MADE_UP_FILES: &str = "Made-up files";
@@ -329,6 +352,24 @@ fn is_app_page(url: &Url, dev: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_app_kept_under_its_former_name_comes_along() {
+        let local = tempfile::tempdir().unwrap();
+        let [former, usual] =
+            ["io.test.nearfold", "io.test.neofile"].map(|name| local.path().join(name));
+        assert_eq!(data_folder(usual.clone()), usual);
+        fs::create_dir(&former).unwrap();
+        fs::write(former.join("index.db"), "kept").unwrap();
+        assert_eq!(data_folder(usual.clone()), usual);
+        assert_eq!(fs::read_to_string(usual.join("index.db")).unwrap(), "kept");
+        assert!(!former.exists());
+        // An older version that is opened again makes its folder anew. It never takes the place of the newer one.
+        fs::create_dir(&former).unwrap();
+        fs::write(former.join("index.db"), "other").unwrap();
+        assert_eq!(data_folder(usual.clone()), usual);
+        assert_eq!(fs::read_to_string(usual.join("index.db")).unwrap(), "kept");
+    }
     use serde_json::Value;
 
     fn config() -> Value {
@@ -341,7 +382,7 @@ mod tests {
 
     #[test]
     fn product_name_matches_the_config() {
-        assert_eq!(config()["productName"], nearfold_core::PRODUCT_NAME);
+        assert_eq!(config()["productName"], neofile_core::PRODUCT_NAME);
     }
 
     #[test]
@@ -350,15 +391,32 @@ mod tests {
             serde_json::from_str(include_str!("../capabilities/main.json")).unwrap();
         let build = include_str!("../build.rs");
         let permissions = capability["permissions"].as_array().unwrap();
-        for permission in permissions {
-            // Plugin and system permissions contain a colon, such as "fs:default".
-            let command = permission.as_str().unwrap().strip_prefix("allow-").unwrap();
+        // What the title bar needs, which the interface draws. None of these reaches a file.
+        let (window, own): (Vec<_>, Vec<_>) = permissions
+            .iter()
+            .map(|permission| permission.as_str().unwrap())
+            .partition(|permission| permission.starts_with("core:window:"));
+        let title_bar = [
+            "minimize",
+            "toggle-maximize",
+            "close",
+            "is-maximized",
+            "start-dragging",
+            "internal-toggle-maximize",
+        ];
+        assert_eq!(
+            window,
+            title_bar.map(|name| format!("core:window:allow-{name}"))
+        );
+        for permission in &own {
+            // Plugin and other system permissions contain a colon, such as "fs:default".
+            let command = permission.strip_prefix("allow-").unwrap();
             assert!(
                 build.contains(&format!("\"{}\"", command.replace('-', "_"))),
                 "{command}"
             );
         }
-        assert_eq!(permissions.len(), 172);
+        assert_eq!(own.len(), 177);
         assert!(capability.get("remote").is_none());
     }
 

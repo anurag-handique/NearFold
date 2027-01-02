@@ -24,12 +24,14 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
 | `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
 | `reveal_file` | `fileId` | nothing | The same checks, but for every type. Selects the file in Explorer; on Linux it only opens the folder |
+| `can_share` | none | boolean | Whether the system has a share panel. Only Windows |
+| `share_text` | `text` | nothing | Opens the share panel of Windows for a text of the chat. Not while Neofile is locked, and at most 100,000 bytes. What the person does there is not known |
 | `list_similar` | `cursor` | `Page<SimilarGroup>` | From the text in the index; needs "Search inside documents". Took 2.1 s for 50,000 documents on the test PC, without holding the index |
 | `compare_files` | `fileId`, `otherId` | `Comparison` | Text only. `NOT_FOUND` when the text of one is not in the index. At most 2,000 rows |
 | `list_empty_folders` | `cursor` | `Page<EmptyFolder>` | Looks at the disk, for about 2 seconds at most, so a page can be short and still have a next one. A folder counts only when nothing at all is in it |
 | `reveal_folder` | `folderId` | nothing | Checked on the disk like a file |
 | `get_settings`, `set_setting` | known key and value | `Settings` | Keys and choices are listed in [SETTINGS.md](SETTINGS.md). Unknown keys and values are refused |
-| `export_settings` | `withRules` | `true`, or `false` when cancelled | Rust opens the system's save dialog, which asks before a file is replaced. Only a `.json` file outside Nearfold's own folder. Approved folders are never in the file; skip rules that apply everywhere are, only when `withRules` is true |
+| `export_settings` | `withRules` | `true`, or `false` when cancelled | Rust opens the system's save dialog, which asks before a file is replaced. Only a `.json` file outside Neofile's own folder. Approved folders are never in the file; skip rules that apply everywhere are, only when `withRules` is true |
 | `choose_import` | none | `ImportPreview` or `null` | Rust opens the system's dialog and reads at most 256 KiB. Every part is checked, and one wrong part refuses the whole file. Changes nothing |
 | `apply_import` | `importId`, `allowWeaker` | `Settings` | All in one transaction. Works once for each preview. Never adds a folder and never removes a skip rule. Changes marked `weaker` are left out unless `allowWeaker` is true |
 | `reset_settings` | `confirm: true` | `Settings` | Every choice goes back to its default. Folders, skip rules and the index stay |
@@ -45,6 +47,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `search_contents` | `SearchQuery` | `Page<ContentHit>` | One row for each place inside a document, best match first; `sort` and `descending` do not apply. Words may stand anywhere in the same passage, a "phrase in quotation marks" must match as it is, and the last word may be unfinished from three letters on |
 | `get_text_summary` | none | `TextSummary` or `null` | `null` when the programs that read documents are not there. The interface then shows nothing about document text |
 | `read_text` | `fileId`, `text`, `at?`, `backwards` | `TextPage` | The stored text from the passage `at` on, or before it, with matches of `text` marked. The file is not opened |
+| `close_names` | `SearchQuery` | `FileRow[]` | Files with nearly this name, the best first: spoken ("06 tables dot md"), misspelt or written in another way. Reads every name, so only for a search that found nothing |
 | `count_files` | `SearchQuery` | number | How many files `search_files` would find |
 | `list_saved_searches` | none | `SavedSearch[]` | By name |
 | `save_search` | `name`, `SavedChoices` | number | The new ID. `INVALID_INPUT` when the name is taken or empty |
@@ -73,11 +76,11 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `download_model` | `modelId` | nothing | Uses the network. Only for a model on the list, from its fixed address. Returns at once; goes on with a stopped download. Checked like an added file, and deleted if it does not match. Several can run at once, each model only once; they are checked one after the other |
 | `discard_download` | `modelId` | nothing | Deletes what a stopped download left |
 | `cancel_adding_model` | `modelId` | nothing | Stops that one only. Also pauses a download; what arrived is kept |
-| `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Nearfold's own copy, never the file it came from |
+| `remove_model` | `modelId`, `confirm: true` | nothing | Deletes Neofile's own copy, never the file it came from |
 | `get_meaning_summary` | none | `MeaningSummary` or `null` | How many documents can be found by meaning |
 | `prepare_meaning` | none | `ScanJob` | Makes the vectors for new and changed documents. Also happens by itself after documents were read. Needs `search.meaning` and a search model |
-| `search_meaning` | `SearchQuery` | `Page<ContentHit>` | The closest places first, one page only. Passages below a likeness of 0.3 are left out. The filters work as in `search_contents` |
-| `ask_question` | `question`, `rootId?` | `Question` | In one approved folder, or in all. Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
+| `search_meaning` | `SearchQuery` | `Page<ContentHit>` | The closest places first, one page only. Passages below a likeness of 0.33, or of 0.85 of the best one, are left out, and the same text is listed once. The filters work as in `search_contents` |
+| `ask_question` | `question`, `rootId?`, `fileId?`, `plain?` | `Question` | In one approved folder, in all, or about the one file that the person chose. If it is something to do, `act` says what (`change`, `open`, `show`, `summarise`) and nothing is looked up; `plain` skips the check for a change. Looking for a file by name gives `files` to choose from. Returns at once and forgets the question before. `NOT_ALLOWED` while `assistant.on` is off |
 | `get_question` | none | `Question` or `null` | The last question and how far it is. An answer is in it only after `answer-check` supported every statement |
 | `drop_question` | none | nothing | Stops the work on it and forgets it |
 | `knowledge_graph` | `middle: GraphPoint` | `GraphView` | What is around a file, name, date, tag or collection, in two steps and at most 18 boxes. Every connection has its line, or is a tag or collection. Empty when the middle is gone |
@@ -113,6 +116,8 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `remove_from_vault` | `itemId`, `confirm` | none | Deletes the encrypted copy for good |
 | `get_voice` | none | `VoiceStatus` or `null` | The speech models and the voices with their state, the downloads that run and any problems. Null in a build without voice |
 | `start_listening` | none | none | Opens the microphone, for at most 60 seconds. Refused while voice is off or without a model |
+| `voice_level` | none | 0 to 100 | How loud the microphone is now, to draw a wave. 0 when it is closed |
+| `hear_so_far` | none | text | What was said up to now, to show it while the person speaks. The microphone stays open. Empty when there is nothing yet |
 | `finish_listening` | none | `{ text, words }` | Closes the microphone and turns the sound into text. `words` is what to search for. Starts nothing by itself |
 | `stop_voice` | none | none | Closes the microphone and drops the sound, or stops reading aloud |
 | `read_aloud` | `text` | none | With the downloaded voice for its language, or else one of this PC. Only when that is switched on |
@@ -124,7 +129,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `read_licences` | none | `string` | The licences of all parts, at most 16 MiB |
 | `check_for_update` | `pressed` | `{ newer: string \| null }` | Asks GitHub for the newest version. With `pressed` false it needs `privacy.updateCheck`. Downloads nothing |
 | `open_releases` | none | none | Opens our page of versions in the browser. The address is fixed |
-| `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never" |
+| `start_ai_work` | `AiTask` | `AiWork` | Other work for the model: suggest a name and tags, suggest folders, summarise, explain code, a request, a rule. Returns at once and forgets the work before. `NOT_ALLOWED` while `assistant.on` is off, and for suggestions also while `assistant.suggestChanges` is "never". A `request` may bring `aboutId`, the file that “it” means, and `fileIds` and `folderId`, what the person chose after the result `which` |
 | `get_ai_work` | none | `AiWork` or `null` | How far it is, and its result. A result changes nothing |
 | `drop_ai_work` | none | nothing | Stops it and forgets it |
 | `rename_suggested_folder` | `workId`, `folder`, `name` | `AiWork` | Another name for a suggested folder, and a new plan |
@@ -147,7 +152,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `turn_rule_on` | `ruleId`, `previewId` | nothing | Refused without a complete preview of exactly this rule |
 | `get_rule_suggestions` | `rootId` | `RuleSuggestions` | New files that a rule matches. Its plan is approved with `approve_moves` |
 | `dismiss_rule_files` | `fileIds` | nothing | Rules speak of these files again only when they change |
-| `get_recent_files` | none | `RecentFiles` | Files opened from Nearfold, changed or new, by day. Without private folders |
+| `get_recent_files` | none | `RecentFiles` | Files opened from Neofile, changed or new, by day. Without private folders |
 | `forget_opened_files` | none | nothing | Clears the record of opened files |
 | `list_private_folders`, `add_private_folder`, `remove_private_folder` | none, none, `folderId` | `PrivateFolder[]`, `boolean`, nothing | Adding opens the system's folder dialog in Rust, so no path comes from the interface |
 | `cancel_export` | none | nothing | Stops the export that runs, if there is one |
@@ -201,7 +206,8 @@ Settings are a map of key to text, and `set_setting` returns the whole map. Swit
 `off`. The map holds only what works in this version, and the interface hides the rest. Rust itself applies
 `general.rememberWindow`, `performance.mode`, `performance.memoryLimit`, `search.includeOffline`, `scan.skipSystem`, `scan.skipHidden` and
 `privacy.redactLogs`; the others are kept for the interface. `general.welcomeDone`,
-`general.askHintDone`, `general.fileDetails` and `general.lastScreen` are remembered and not shown.
+`general.askHintDone`, `general.fileDetails`, `general.lastScreen`, and the widths `appearance.railWidth` and
+`appearance.detailsWidth` ("auto", or pixels at a text size of 100%) are remembered and not shown.
 
 ## Progress
 
@@ -421,7 +427,7 @@ type ErrorCode =
   `stopped`, or one of the reasons above.
 - `missing` means that the folder or its drive could not be reached at the last scan. Files found to
   be deleted are left out of results.
-- `INDEX_TOO_NEW` means a newer version of Nearfold made the index, or the vault. It is not changed.
+- `INDEX_TOO_NEW` means a newer version of Neofile made the index, or the vault. It is not changed.
 - `LOCKED` means the window is locked. The interface then shows only the lock.
 
 `message` is plain text for the person. It must not contain file contents or a stack trace.
@@ -429,7 +435,7 @@ type ErrorCode =
 ## The AI programs
 
 The app never opens a model and has no connection to one. `src-tauri/src/ai.rs` asks `crates/model-runner`, which
-starts `nearfold-model-host`; that locks itself down and starts `llama-server` inside. Both must be next to the app
+starts `neofile-model-host`; that locks itself down and starts `llama-server` inside. Both must be next to the app
 (`llama-server` in the folder `llama`); without them the feature is hidden. A model gets the question and passages
 from the index, never a file or a path. File names go to it only for a suggested name and for a request in the person's
 own words, and folder names also for a rule. Its answer is text: it cannot start a command. The types `AiStatus`, `ChosenModel`,
@@ -449,7 +455,7 @@ and never logged. A model that is not used is closed after 5 minutes.
 ## The document worker
 
 The core never parses a document. It asks a `DocumentReader` (`crates/core/src/texts.rs`), which the app supplies in
-`src-tauri/src/documents.rs`: that starts `nearfold-extract-worker`, which in turn starts `nearfold-extract-pdf` for
+`src-tauri/src/documents.rs`: that starts `neofile-extract-worker`, which in turn starts `neofile-extract-pdf` for
 a PDF. Both programs must be next to the app; without them the feature is hidden. The core checks and opens the
 file, and only the open file and its type go to the worker, never its name or path. The messages are in
 `crates/protocol`. Limits, a crash or a hang cost only the document that caused them.

@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     Category, ErrorCode, ExportChoices, GroupKind, ReportFormat, SpaceLevel, SuggestionKind,
 };
 use std::fs;
@@ -46,7 +46,7 @@ fn the_space_map_opens_from_types_to_folders_to_files() {
     assert_eq!(map(SpaceLevel::Type(Category::Videos)).items.len(), 2);
 
     // The numbers go to the interface and back again, as they are written there.
-    let open = |map: &nearfold_core::SpaceMap, place: usize| -> SpaceLevel {
+    let open = |map: &neofile_core::SpaceMap, place: usize| -> SpaceLevel {
         serde_json::from_value(serde_json::to_value(map.items[place].target).unwrap()).unwrap()
     };
     let folders = map(SpaceLevel::Folders);
@@ -274,7 +274,7 @@ fn a_report_lists_the_files_and_notes_of_a_collection() {
     let (path, missing) = report("a.pdf", true, true, ReportFormat::Pdf).unwrap();
     assert!(fs::read(path).unwrap().starts_with(b"%PDF-") && missing == 0);
 
-    let code = |result: nearfold_core::Result<_>| result.unwrap_err().code;
+    let code = |result: neofile_core::Result<_>| result.unwrap_err().code;
     let wrong = report("a.txt", true, true, ReportFormat::Word);
     assert_eq!(code(wrong), ErrorCode::NotAllowed);
     let nothing = report("b.md", false, false, ReportFormat::Markdown);

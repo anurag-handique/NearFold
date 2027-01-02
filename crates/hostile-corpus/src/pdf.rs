@@ -351,8 +351,8 @@ pub fn add(files: &mut Vec<HostileFile>) {
                 1,
                 "<< /Type /Catalog /Pages 2 0 R /OpenAction 6 0 R /AA << /WC 7 0 R >> >>",
             )
-            .with(6, "<< /S /JavaScript /JS (var nearfold = 1;) >>")
-            .with(7, "<< /S /URI /URI (http://nearfold.invalid/closed) >>")
+            .with(6, "<< /S /JavaScript /JS (var neofile = 1;) >>")
+            .with(7, "<< /S /URI /URI (http://neofile.invalid/closed) >>")
             .finish(),
         "Asks to run a harmless line of JavaScript when opened, and to visit an address that cannot \
          exist when closed.",

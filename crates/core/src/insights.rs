@@ -1,14 +1,14 @@
-//! Joins `nearfold-storage-insights` to the index: the space map, the storage history and suggestions. All of
+//! Joins `neofile-storage-insights` to the index: the space map, the storage history and suggestions. All of
 //! it only reads the index; the history has a small file of its own beside it.
 
 use crate::error::{Error, ErrorCode, Result};
 use crate::platform;
 use crate::rebuild;
 use crate::types::{FolderGrowth, Page, StorageHistory, StorageMonth, SuggestionEntry};
-use nearfold_storage_insights as storage;
-use nearfold_storage_insights::cleanup::{self, Kind, Suggestion};
-use nearfold_storage_insights::history::History;
-use nearfold_storage_insights::map::{self, Level, SpaceMap};
+use neofile_storage_insights as storage;
+use neofile_storage_insights::cleanup::{self, Kind, Suggestion};
+use neofile_storage_insights::history::History;
+use neofile_storage_insights::map::{self, Level, SpaceMap};
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -44,11 +44,12 @@ fn about_history(error: storage::Error) -> Error {
     }
 }
 
-pub fn space_map(index: &Connection, level: Level) -> Result<SpaceMap> {
+pub fn space_map(index: &Connection, level: Level, skip: usize) -> Result<SpaceMap> {
     let (width, height) = MAP;
-    Ok(map::space_map(
+    Ok(map::space_map_from(
         index,
         level,
+        skip,
         width,
         height,
         BOXES,

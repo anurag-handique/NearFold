@@ -17,7 +17,7 @@ export function Alerts({ alerts }: { alerts: readonly Alert[] }) {
     );
   }
   const when = (job: ScanJob) =>
-    `${capitalise(formatWhen(job.startedMs, formats))}. ${job.state === "failed" ? "It ended with a problem." : "Nearfold closed before it ended."}`;
+    `${capitalise(formatWhen(job.startedMs, formats))}. ${job.state === "failed" ? "It ended with a problem." : "Neofile closed before it ended."}`;
   return (
     <Panel>
       {alerts.map((alert) => {

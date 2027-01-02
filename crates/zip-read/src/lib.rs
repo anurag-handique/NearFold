@@ -2,7 +2,7 @@
 //! items to a folder that the person approved (ARC-03).
 //!
 //! Every ZIP is treated as hostile:
-//! - [`list_zip`](nearfold_extract_office::list_zip) checks it first, and refuses overlapping items,
+//! - [`list_zip`](neofile_extract_office::list_zip) checks it first, and refuses overlapping items,
 //!   too many items and suspicious compression.
 //! - A ZIP inside a ZIP is never opened, so the depth is always one.
 //! - Sizes are counted while unpacking. An item that holds more or less than it claims is refused.
@@ -26,7 +26,7 @@ mod guard;
 
 /// The names that the shared file above expects.
 mod types {
-    pub use nearfold_extract_office::{Limits, Reason};
+    pub use neofile_extract_office::{Limits, Reason};
 }
 
 pub use platform::Mark;

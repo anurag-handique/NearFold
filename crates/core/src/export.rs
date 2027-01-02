@@ -1,12 +1,12 @@
-//! Joins `nearfold-export` and `nearfold-reports` to the index: files that the person asks for, at a place that
+//! Joins `neofile-export` and `neofile-reports` to the index: files that the person asks for, at a place that
 //! they chose in the system's dialog.
 
 use crate::error::{Error, ErrorCode, Result};
 use crate::organise;
 use crate::platform;
 use crate::types::{ExportChoices, ReportFormat};
-use nearfold_export::{self as export, Choices, Overwrite};
-use nearfold_reports::{self as reports, Format, Include};
+use neofile_export::{self as export, Choices, Overwrite};
+use neofile_reports::{self as reports, Format, Include};
 use rusqlite::{Connection, InterruptHandle};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

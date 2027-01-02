@@ -71,7 +71,7 @@ export function Checks() {
         <Button disabled={lines.length >= 50} onClick={() => setLines([...lines, blank()])}>
           Add a line
         </Button>
-        <Button look="main" disabled={busy || wanted.length === 0} onClick={() => void run()}>
+        <Button look="main" busy={busy} disabled={busy || wanted.length === 0} onClick={() => void run()}>
           Check
         </Button>
       </div>

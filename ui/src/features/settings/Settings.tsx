@@ -427,7 +427,7 @@ function Performance() {
   return (
     <>
       <fieldset className="group modes">
-        <legend>How hard Nearfold works in the background</legend>
+        <legend>How hard Neofile works in the background</legend>
         {choices.map(([choice, label]) => (
           <label key={choice}>
             <input
@@ -526,7 +526,7 @@ function Notifications() {
             control="switch"
           />
         </Panel>
-        <p className="small muted">Only while Nearfold is open and you are using another window.</p>
+        <p className="small muted">Only while Neofile is open and you are using another window.</p>
       </section>
       <section className="group">
         <h2>Privacy</h2>

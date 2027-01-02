@@ -1,6 +1,6 @@
 #![allow(dead_code)] // Each test file uses its own part of this.
 
-use nearfold_extract_office::{Kind, Limits, Part, Reason, Summary, extract};
+use neofile_extract_office::{Kind, Limits, Part, Reason, Summary, extract};
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};

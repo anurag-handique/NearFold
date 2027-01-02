@@ -7,7 +7,7 @@ import { Avatar } from "./Avatar";
 import { PictureChoice } from "./PictureChoice";
 import { BirthDate, LONGEST_NAME } from "./fields";
 
-/** In Settings: who uses Nearfold, and what opens it. */
+/** In Settings: who uses Neofile, and what opens it. */
 export function ProfileSection() {
   const { profile } = useAppState();
   return (

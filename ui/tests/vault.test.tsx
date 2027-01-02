@@ -30,7 +30,7 @@ async function expectAccessible() {
 }
 
 function makeOpen(core: SampleCore) {
-  core.vault = { ...core.vault, state: "open", folder: "D:\\Safe\\Nearfold vault", confirmed: true };
+  core.vault = { ...core.vault, state: "open", folder: "D:\\Safe\\Neofile vault", confirmed: true };
 }
 
 test("a vault is made, and takes files only after the recovery key was typed back", async () => {
@@ -133,7 +133,7 @@ test("a locked window shows nothing but the lock", async () => {
   await user.click(button("I have written it down"));
   await expectAccessible();
   await user.click(button("Lock now"));
-  await screen.findByRole("heading", { name: "Nearfold is locked" });
+  await screen.findByRole("heading", { name: "Neofile is locked" });
   await screen.findByText("Asha");
   expect(screen.queryByRole("button", { name: "Use Windows Hello" })).toBeNull();
   expect(screen.queryByRole("navigation")).toBeNull();
@@ -145,7 +145,38 @@ test("a locked window shows nothing but the lock", async () => {
   await screen.findByRole("navigation", { name: "Screens" });
 });
 
-test("it is noticed when Nearfold locked itself", async () => {
+test("a spinner takes the place of the password until the app is open", async () => {
+  const core = sample();
+  core.vault = { ...core.vault, appLock: true };
+  core.appLocked = true;
+  const roots = core.listRoots.bind(core);
+  const waiting: (() => void)[] = [];
+  const slow = new Promise<void>((resolve) => {
+    waiting.push(resolve);
+  });
+  core.listRoots = async () => {
+    // oxlint-disable-next-line no-throw-literal -- commands fail with a plain object
+    if (core.appLocked) throw { code: "LOCKED", message: "Neofile is locked." };
+    await slow;
+    return roots();
+  };
+  const user = await open(core);
+  const field = await screen.findByLabelText("Password");
+  core.unlockApp = () => {
+    core.appLocked = false;
+    return Promise.resolve();
+  };
+  await user.type(field, "eight 88{Enter}");
+  await screen.findByText("Opening Neofile…");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  screen.getByText("Opening Neofile…");
+  expect(screen.queryByText("Opening the index")).toBeNull();
+  await expectAccessible();
+  for (const go of waiting) go();
+  await screen.findByRole("navigation", { name: "Screens" });
+});
+
+test("it is noticed when Neofile locked itself", async () => {
   const core = sample();
   makeOpen(core);
   core.vault.appLock = true;
@@ -154,12 +185,12 @@ test("it is noticed when Nearfold locked itself", async () => {
   await screen.findByRole("navigation", { name: "Screens" });
   await core.lockApp();
   await store.checkLock();
-  await screen.findByRole("heading", { name: "Nearfold is locked" });
+  await screen.findByRole("heading", { name: "Neofile is locked" });
 });
 
 test("a vault whose drive is away can be forgotten or found again", async () => {
   const core = sample();
-  core.vault = { ...core.vault, state: "missing", folder: "E:\\Nearfold vault" };
+  core.vault = { ...core.vault, state: "missing", folder: "E:\\Neofile vault" };
   const user = await open(core);
   await user.click(button("Privacy"));
   await user.click(vault().getByRole("button", { name: "Choose its folder…" }));

@@ -33,7 +33,7 @@ export function Similar({ onCompare }: { onCompare(pair: Pair): void }) {
           title="Find similar documents"
           text={
             texts
-              ? "Nearfold compares the text of your documents. It has to read them first. A copy of the text is kept in the index on this PC."
+              ? "Neofile compares the text of your documents. It has to read them first. A copy of the text is kept in the index on this PC."
               : "This version can’t read the text of documents, so it can’t compare them."
           }
         >
@@ -66,7 +66,11 @@ export function Similar({ onCompare }: { onCompare(pair: Pair): void }) {
         {`Likely related documents, by their text. Check before relying on them: the newest is not always the right one.${unfinished}`}
       </p>
       {/* A changed list starts at its first page again. */}
-      <Groups key={JSON.stringify(answer.items.map(({ file, others }) => [file.id, others.length]))} first={answer} onCompare={onCompare} />
+      <Groups
+        key={JSON.stringify(answer.items.map(({ file, others }) => [file.id, others.length]))}
+        first={answer}
+        onCompare={onCompare}
+      />
     </>
   );
 }
@@ -100,7 +104,11 @@ function Groups({ first, onCompare }: GroupsProps) {
 function Group({ group, onCompare }: { group: SimilarGroup; onCompare(pair: Pair): void }) {
   const formats = useFormats();
   const rows = [{ file: group.file, why: "The oldest of these", other: false }].concat(
-    group.others.map((other) => ({ file: other.file, why: reason(other), other: true })),
+    group.others.map((other) => ({
+      file: other.file,
+      why: reason(other),
+      other: true,
+    })),
   );
   return (
     <Panel title={`Likely related to ${group.file.name}`}>

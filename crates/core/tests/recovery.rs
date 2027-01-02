@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SavedChoices, SystemFolders};
+use neofile_core::{Engine, ErrorCode, ExclusionKind, JobState, SavedChoices, SystemFolders};
 use rusqlite::Connection;
 use std::fs;
 use std::path::Path;
@@ -75,7 +75,7 @@ fn a_rebuilt_index_keeps_folders_rules_and_settings() {
         files: folder,
     };
     let (kept_rules, kept_settings) = index(&setup);
-    let plain = |rules: &[nearfold_core::Exclusion]| -> Vec<_> {
+    let plain = |rules: &[neofile_core::Exclusion]| -> Vec<_> {
         rules
             .iter()
             .map(|rule| (rule.root_id, rule.kind, rule.pattern.clone()))
@@ -174,7 +174,7 @@ fn damage_met_while_working_is_reported_from_then_on() {
 fn stop_after(worker: &str, folder: &Path, wait: Duration) {
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args([worker, "--exact", "--ignored", "--nocapture"])
-        .env("NEARFOLD_WORKER", folder)
+        .env("NEOFILE_WORKER", folder)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -195,7 +195,7 @@ fn stop_after(worker: &str, folder: &Path, wait: Duration) {
 }
 
 fn worker_folder() -> Option<std::path::PathBuf> {
-    std::env::var_os("NEARFOLD_WORKER").map(Into::into)
+    std::env::var_os("NEOFILE_WORKER").map(Into::into)
 }
 
 fn begin(folder: &Path) {

@@ -12,12 +12,22 @@ import { Setup as ProfileSetup } from "../profile/Setup";
 import { FolderIcon } from "./pictures";
 import { Setup } from "./Setup";
 import { Tour } from "./Tour";
+import { AskIcon } from "../../shared/ask-icon";
 
-type Step = "welcome" | "start" | "folders" | "profile" | "scanning";
+export type Step = "welcome" | "start" | "folders" | "profile" | "scanning";
 
-/** Shown once. The profile is asked for while the first scan runs. */
-export function Onboarding({ onDone }: { onDone(): void }) {
-  const [step, setStep] = useState<Step>("welcome");
+/**
+ * Whether the first run asks for folders. Hidden for now: folders are added on the Overview, where the first run ends.
+ * When true, the folder choice and the first scan come back. The tests of those pages set it.
+ */
+export const firstRun = { folders: false };
+
+/**
+ * Shown once. With the folder choice, the profile is asked for while the first scan runs. `again` and `from` are for
+ * development: one asks for the profile even if there is one, the other starts at a later page.
+ */
+export function Onboarding({ again, from = "welcome", onDone }: { again: boolean; from?: Step; onDone(): void }) {
+  const [step, setStep] = useState<Step>(from);
   // Going back shows the page as it was left, not its animation from the start.
   const [cameBack, setCameBack] = useState(false);
   const { store } = useApp();
@@ -28,21 +38,26 @@ export function Onboarding({ onDone }: { onDone(): void }) {
     setStep(next);
   };
 
-  const startScan = () => {
+  const last = firstRun.folders ? () => setStep("scanning") : onDone;
+  const toProfile = () => {
     void store.setSetting("general.welcomeDone", "on");
+    if (profile?.finished && !again) last();
+    else setStep("profile");
+  };
+  const startScan = () => {
     void store.scan(roots.map((root) => root.id));
-    setStep(profile?.finished ? "scanning" : "profile");
+    toProfile();
   };
 
   switch (step) {
     case "welcome":
       return <Tour seen={cameBack} onNext={() => go("start")} />;
     case "start":
-      return <Setup from={cameBack ? 2 : 0} onBack={() => go("welcome", true)} onNext={() => go("folders")} />;
+      return <Setup from={cameBack ? 2 : 0} onBack={() => go("welcome", true)} onNext={firstRun.folders ? () => go("folders") : toProfile} nextName={firstRun.folders ? "Choose folders" : "Continue"} />;
     case "folders":
       return <ChooseFolders onBack={() => go("start", true)} onStart={startScan} />;
     case "profile":
-      return <ProfileSetup onDone={() => setStep("scanning")} />;
+      return <ProfileSetup onDone={last} />;
     case "scanning":
       return <FirstScan onDone={onDone} />;
   }
@@ -64,6 +79,11 @@ export function Promises() {
   return (
     <Panel>
       <Line icon={Search} title="Unified search" detail="Documents, spreadsheets, presentations, photos and code in one place" />
+      <Line
+        icon={AskIcon}
+        title="AI assistant"
+        detail="Ask questions, summarise documents and organise files in plain language"
+      />
       <Line icon={SlidersHorizontal} title="Precise filters" detail="Refine results by type, size, date and folder" />
       <Line
         icon={ShieldCheck}

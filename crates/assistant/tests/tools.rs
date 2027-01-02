@@ -1,7 +1,7 @@
 mod common;
 
 use common::{GO, Script};
-use nearfold_assistant::{Changes, Listed, NameProblem, Proposal, Refused, propose};
+use neofile_assistant::{Changes, Listed, NameProblem, Proposal, Refused, propose};
 
 fn listed(names: &[&str]) -> Vec<Listed> {
     (100..)
@@ -168,8 +168,66 @@ fn a_question_is_answered_and_not_only_searched() {
 #[test]
 fn the_words_of_an_order_are_not_looked_for_in_names() {
     assert_eq!(
-        nearfold_assistant::name_words("rename Budget 2027.xlsx to House budget"),
+        neofile_assistant::name_words("rename Budget 2027.xlsx to House budget"),
         ["budget", "2027", "xlsx", "house"]
     );
-    assert_eq!(nearfold_assistant::name_words("rename"), ["rename"]);
+    assert_eq!(neofile_assistant::name_words("rename"), ["rename"]);
+}
+
+#[test]
+fn a_clear_request_needs_no_model() {
+    let files = listed(&["Lease 2026.pdf", "Boiler manual.pdf", "Boiler invoice.pdf"]);
+    let quick = |request| neofile_assistant::quick(request, &files);
+    let words = |words: &[&str]| words.iter().map(|&word| word.to_owned()).collect();
+    let find = |list: &[&str]| Some(Proposal::FindFiles { words: words(list) });
+    assert_eq!(quick("find the lease"), find(&["lease"]));
+    assert_eq!(
+        quick("Can you please open my boiler manual?"),
+        find(&["boiler", "manual"])
+    );
+    assert_eq!(
+        quick("find me the file that name is 06 tables.md"),
+        find(&["06", "tables", "md"])
+    );
+    assert_eq!(
+        quick("search for holiday photos"),
+        find(&["holiday", "photos"])
+    );
+    assert_eq!(
+        quick("find documents mentioning insurance"),
+        Some(Proposal::FindText {
+            words: words(&["insurance"])
+        })
+    );
+    assert_eq!(
+        quick("summarise the lease"),
+        Some(Proposal::Summarise {
+            files: vec![files[0].id]
+        })
+    );
+    assert_eq!(
+        quick("give me a short overview of the lease"),
+        Some(Proposal::Summarise {
+            files: vec![files[0].id]
+        })
+    );
+    assert_eq!(
+        quick("Could you write a summary of the lease?"),
+        Some(Proposal::Summarise {
+            files: vec![files[0].id]
+        })
+    );
+    // Unclear, more than one thing, or a change: the model reads it, and a change is still only proposed.
+    for request in [
+        "summarise the boiler",
+        "show me the total",
+        "find the lease and rename it to Flat",
+        "rename the lease to Flat",
+        "find out how much the lease is",
+        "How much is the rent?",
+        "find",
+        "",
+    ] {
+        assert_eq!(quick(request), None, "{request}");
+    }
 }

@@ -19,6 +19,7 @@ import { Mark } from "../../shared/Mark";
 import { PRODUCT_NAME } from "../../shared/product";
 import { IN, MOVE, Motion, OUT, POP, useStandsStill } from "./motion";
 import "./onboarding.css";
+import { AskIcon } from "../../shared/ask-icon";
 
 /** The same colours as in the charts: a type of file keeps its colour. */
 const TILES = {
@@ -107,7 +108,7 @@ function playFolders(motion: Motion) {
   motion.move(pointer, [{ ...over(2), opacity: 1 }, { transform: "translate(500px,330px)", opacity: 0 }], 4300, 600, OUT, "forwards");
 }
 
-function IndexPicture() {
+function IndexPicture({ ai }: { ai: boolean }) {
   return (
     <>
       {FLYING.map((kind, index) => (
@@ -125,11 +126,11 @@ function IndexPicture() {
           <i />
         </div>
         <div className="setup-private">
-          <Lock className="icon" />
-          <div>
-            <b>Private by design</b>
-            <p className="small muted">Your files and index stay on this PC. Nothing is uploaded.</p>
-          </div>
+          <b>
+            <Lock className="icon" />
+            Private by design
+          </b>
+          <p className="small muted">{`Your files, ${ai ? "index and AI" : "and index"} stay on this PC. Nothing is uploaded.`}</p>
         </div>
       </div>
     </>
@@ -172,27 +173,44 @@ function playIndex(motion: Motion) {
   motion.rise(".setup-private", 5000, 420, 8);
 }
 
+const WORDS = "electricity bill";
+const QUESTION = "When is my electricity bill due?";
 const LINES = [88, 70, 0, 100, 92, 78, 95, 60];
 
-function FindPicture() {
+function Results({ of }: { of: readonly (typeof FOUND)[number][] }) {
+  return of.map(([kind, name, where]) => (
+    <div key={name} className="setup-result">
+      <Tile kind={kind} />
+      <div>
+        <b>{name}</b>
+        <p className="small muted">{where}</p>
+      </div>
+    </div>
+  ));
+}
+
+/** With AI a question and its answer, else a search. The files are examples. */
+function FindPicture({ ai }: { ai: boolean }) {
   return (
     <>
       <div className="setup-search">
-        <Search className="icon" />
-        <span className="pic-typed">electricity bill</span>
+        {ai ? <AskIcon className="icon" /> : <Search className="icon" />}
+        <span className="pic-typed">{ai ? QUESTION : WORDS}</span>
         <i />
       </div>
       <div className="setup-found">
-        <div className="setup-picked" />
-        {FOUND.map(([kind, name, where]) => (
-          <div key={name} className="setup-result">
-            <Tile kind={kind} />
-            <div>
-              <b>{name}</b>
-              <p className="small muted">{where}</p>
-            </div>
+        {ai && (
+          <div className="setup-answer">
+            <p>
+              Your electricity bill is due on <b>28&nbsp;January</b>.
+            </p>
+            <p className="small muted">Answered on this PC, from 2 sources</p>
           </div>
-        ))}
+        )}
+        <div className="setup-results">
+          <div className="setup-picked" />
+          <Results of={ai ? FOUND.slice(0, 2) : FOUND} />
+        </div>
       </div>
       <div className="pic-page setup-page">
         <small>Page 1</small>
@@ -202,7 +220,7 @@ function FindPicture() {
           ) : (
             <p key="found">
               <s />
-              Electricity bill
+              {ai ? "Due on 28 January" : "Electricity bill"}
             </p>
           ),
         )}
@@ -213,16 +231,19 @@ function FindPicture() {
 
 function playFind(motion: Motion) {
   motion.rise(".setup-search", 60, 480, -16);
-  motion.write(".pic-typed", 600, 1100, 16);
-  const width = motion.all(".pic-typed")[0]?.offsetWidth ?? 0;
-  motion.move(".setup-search i", [{ transform: `translateX(${-width}px)` }, { transform: "none" }], 600, 1100, "steps(16)");
-  motion.all(".setup-result").forEach((result, index) => motion.rise(result, 1750 + index * 80, 560, 26));
+  const typed = motion.all(".pic-typed")[0];
+  const letters = typed?.textContent.length ?? 0;
+  motion.write(".pic-typed", 600, 1100, letters);
+  const width = typed?.offsetWidth ?? 0;
+  motion.move(".setup-search i", [{ transform: `translateX(${-width}px)` }, { transform: "none" }], 600, 1100, `steps(${letters})`);
+  motion.rise(".setup-answer", 1750, 560, 26);
+  motion.all(".setup-result").forEach((result, index) => motion.rise(result, (motion.all(".setup-answer").length ? 2250 : 1750) + index * 80, 560, 26));
   motion.move(".setup-picked", [{ opacity: 0, transform: "scaleX(.9)" }, { opacity: 1, transform: "none" }], 2900, 260);
   motion.move(".pic-page", [{ opacity: 0, transform: "translate(60px,24px) scale(.94)" }, { opacity: 1, transform: "none" }], 3050, 640, IN);
   motion.grow(".pic-page s", 3650, 520);
 }
 
-const steps = (search: string, texts: boolean) => [
+const steps = (search: string, texts: boolean, ai: boolean) => [
   {
     title: "Choose your folders",
     detail: `Add the places your everyday life is in: documents, bills, work and photos. ${PRODUCT_NAME} opens nothing outside them.`,
@@ -230,13 +251,15 @@ const steps = (search: string, texts: boolean) => [
   },
   {
     title: "Build your private index",
-    detail: `${PRODUCT_NAME} reads your files and keeps the index on this PC. Carry on working, and pause whenever you like.`,
-    picture: <IndexPicture />,
+    detail: `${PRODUCT_NAME} reads your files and keeps the index on this PC. ${ai ? "Search and AI both work from it. " : ""}Carry on working, and pause whenever you like.`,
+    picture: <IndexPicture ai={ai} />,
   },
   {
-    title: "Find what you need",
-    detail: `Press ${search} and type what you remember, such as “electricity bill”. ${PRODUCT_NAME} shows the file${texts ? " and the page it is on" : ""}.`,
-    picture: <FindPicture />,
+    title: ai ? "Search, or just ask" : "Find what you need",
+    detail: ai
+      ? `Press ${search} to search for what you remember, or ask a question in plain language. ${PRODUCT_NAME} answers from your documents and shows its sources.`
+      : `Press ${search} and type what you remember, such as “electricity bill”. ${PRODUCT_NAME} shows the file${texts ? " and the page it is on" : ""}.`,
+    picture: <FindPicture ai={ai} />,
   },
 ];
 
@@ -249,12 +272,15 @@ const PLAYS = [
 const LAST = PLAYS.length - 1;
 
 /** Get started: the three steps, each with a moving picture. They play once by themselves, until the person takes over. */
-export function Setup({ from, onBack, onNext }: { from: number; onBack(): void; onNext(): void }) {
+export function Setup({ from, nextName, onBack, onNext }: { from: number; nextName: string; onBack(): void; onNext(): void }) {
   const { show } = useKeys();
-  const { texts } = useAppState();
-  const list = steps(show("search"), texts !== null);
+  const { texts, ai } = useAppState();
+  const list = steps(show("search"), texts !== null, ai !== null && texts !== null);
   const [index, setIndex] = useState(from);
   const still = useStandsStill();
+  /** The last step gets its tick when its picture has ended. The others get theirs when the next one starts. */
+  const [played, setPlayed] = useState(false);
+  const ended = index === LAST && (played || still);
   const held = useRef(from > 0);
   const page = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -268,7 +294,8 @@ export function Setup({ from, onBack, onNext }: { from: number; onBack(): void; 
     play(motion);
     motion.move(".setup-step-shown circle", [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], 0, length, "linear");
     const timer = setTimeout(() => {
-      if (!held.current && index < LAST) setIndex(index + 1);
+      if (index === LAST) setPlayed(true);
+      else if (!held.current) setIndex(index + 1);
     }, length);
     return () => {
       clearTimeout(timer);
@@ -278,6 +305,7 @@ export function Setup({ from, onBack, onNext }: { from: number; onBack(): void; 
 
   const go = (step: number) => {
     held.current = true;
+    setPlayed(false);
     if (step < 0) onBack();
     else if (step > LAST) onNext();
     else setIndex(step);
@@ -292,16 +320,20 @@ export function Setup({ from, onBack, onNext }: { from: number; onBack(): void; 
         <p className="setup-intro muted">You can change every choice later in Settings.</p>
         <ol>
           {list.map(({ title, detail }, step) => (
-            <li key={title} className={step === index ? "setup-step-shown" : step < index ? "setup-step-done" : undefined}>
+            <li key={title} aria-current={step === index ? "step" : undefined} className={step === index ? "setup-step-shown" : step < index ? "setup-step-done" : undefined}>
               <span className="setup-number" aria-hidden="true">
-                <svg viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="16.5" pathLength="100" />
-                </svg>
-                {step < index ? <Check /> : <b>{step + 1}</b>}
+                {step < index || (step === index && ended) ? (
+                  <Check />
+                ) : (
+                  <>
+                    <svg viewBox="0 0 36 36">
+                      <circle cx="18" cy="18" r="16.5" pathLength="100" />
+                    </svg>
+                    <b>{step + 1}</b>
+                  </>
+                )}
               </span>
-              <button type="button" aria-current={step === index ? "step" : undefined} onClick={() => go(step)}>
-                {title}
-              </button>
+              <h2>{title}</h2>
               <div className="setup-detail">
                 <p className="muted">{detail}</p>
               </div>
@@ -315,7 +347,7 @@ export function Setup({ from, onBack, onNext }: { from: number; onBack(): void; 
       <div className="setup-footer">
         <Button onClick={() => go(index - 1)}>Back</Button>
         <Button look="main" onClick={() => go(index + 1)}>
-          {index === LAST ? "Choose folders" : "Continue"}
+          {index === LAST ? nextName : "Continue"}
         </Button>
       </div>
     </main>

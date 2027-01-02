@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-reports"
+name = "neofile-reports"
 description = "Writes a report about chosen files as Markdown, Word or PDF, with the sources of every point. No AI model and no interface dependency."
 version.workspace = true
 edition.workspace = true
@@ -14,7 +14,7 @@ flate2 = "1.2.0"
 harfrust = "0.16.2"
 # Writes PDF pages. Its own text shaping is left out, because the package for it is no longer maintained.
 krilla = { version = "0.8.2", default-features = false }
-nearfold-export = { path = "../export" }
+neofile-export = { path = "../export" }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 unicode-linebreak = "0.1.5"
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }

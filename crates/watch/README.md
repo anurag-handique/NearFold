@@ -26,7 +26,7 @@ The usual package, `notify`, is not used: its CC0 licence is not on our list. Wi
 
 ### For the connection
 
-- `Ignore` must hold Nearfold's own data folder and the skip rules. Without the first, each scan could cause the next.
+- `Ignore` must hold Neofile's own data folder and the skip rules. Without the first, each scan could cause the next.
 - Loop: `due`, start a scan for each, `finished` when it ends (also when it could not start), then
   `bell().wait(next())`. Call `Bell::ring` when a scan ends.
 - Call `watch` again when a skip rule changes.

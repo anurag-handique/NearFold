@@ -1,4 +1,4 @@
-//! A test set for Nearfold's AI answers, and a scorer for them (QLT-04).
+//! A test set for Neofile's AI answers, and a scorer for them (QLT-04).
 //!
 //! **For tests only.** Use it as a dev-dependency, never as a dependency of anything that ships.
 //! `tests/never_ships.rs` fails if a crate of the workspace breaks that rule.
@@ -10,7 +10,7 @@
 //! The scorer uses fixed rules and no AI model, so the same answers always get the same score:
 //!
 //! ```
-//! use nearfold_answer_eval::{Answer, Citation, TestSet, Verdict, score};
+//! use neofile_answer_eval::{Answer, Citation, TestSet, Verdict, score};
 //!
 //! let set = TestSet::load();
 //! let answer = Answer {

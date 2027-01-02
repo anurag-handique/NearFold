@@ -7,7 +7,7 @@ Try in the Windows installer. Automated tests cover the page's part only, not th
 - [ ] Alt+Left, a mouse's back button and a two-finger swipe do not go back.
 - [ ] Right-click shows a menu only on files and in text boxes.
 - [ ] A text box offers no list of earlier entries, and has no red underlines.
-- [ ] Ctrl+C, Ctrl+V, Ctrl+A, Ctrl+Z, Alt+F4 and Nearfold's own shortcuts still work.
+- [ ] Ctrl+C, Ctrl+V, Ctrl+A, Ctrl+Z, Alt+F4 and Neofile's own shortcuts still work.
 
 ## What happened
 

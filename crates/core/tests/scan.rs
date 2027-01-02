@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, JobState, RootStatus};
+use neofile_core::{ErrorCode, JobState, RootStatus};
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -206,7 +206,7 @@ fn a_paused_scan_is_still_paused_after_a_restart() {
 fn a_folder_is_scanned_once_at_a_time_and_unknown_ids_are_refused() {
     let setup = Setup::with_corpus(1000);
     let root = setup.add();
-    let code = |result: nearfold_core::Result<_>| result.map(|_: ()| ()).unwrap_err().code;
+    let code = |result: neofile_core::Result<_>| result.map(|_: ()| ()).unwrap_err().code;
     setup
         .engine
         .with(|index| {

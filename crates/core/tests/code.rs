@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     CodeHit, CodeSearch, DocumentReader, Engine, JobKind, JobState, Parts, Passage, Place,
     PlaceKind, SystemFolders, TextOf,
 };

@@ -1,5 +1,5 @@
 // Fetches the program that runs AI models, llama.cpp, for the Windows installer: the official build, and only the
-// parts that Nearfold starts. Also builds the program that locks it down. No AI model is fetched or included.
+// parts that Neofile starts. Also builds the program that locks it down. No AI model is fetched or included.
 // Nothing is downloaded when the app runs; this is for whoever builds the installer.
 // Usage: node scripts/llama.mjs [folder of the app's program]
 import { execFileSync, spawnSync } from "node:child_process";
@@ -46,9 +46,9 @@ for (const name of readdirSync(unpacked).filter((file) => PARTS.test(file))) cop
 copyRuntime(llama);
 
 const env = { ...process.env, PATH: `${process.env.PATH ?? process.env.Path}${delimiter}${join(homedir(), ".cargo", "bin")}` };
-const cargo = ["build", "--release", "--locked", "-p", "nearfold-model-runner", "--bins"];
+const cargo = ["build", "--release", "--locked", "-p", "neofile-model-runner", "--bins"];
 const { status } = spawnSync("cargo", cargo, { env, stdio: "inherit" });
 if (status !== 0) process.exit(status ?? 1);
 const system = /host: (.+)/.exec(execFileSync("rustc", ["-vV"], { env, encoding: "utf8" }))[1].trim();
-const host = join(process.env.CARGO_TARGET_DIR ?? "target", "release", "nearfold-model-host.exe");
-copyFileSync(host, join(to, folder ? "nearfold-model-host.exe" : `nearfold-model-host-${system}.exe`));
+const host = join(process.env.CARGO_TARGET_DIR ?? "target", "release", "neofile-model-host.exe");
+copyFileSync(host, join(to, folder ? "neofile-model-host.exe" : `neofile-model-host-${system}.exe`));

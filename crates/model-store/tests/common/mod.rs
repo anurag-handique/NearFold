@@ -3,7 +3,7 @@
 // Each test program uses only a part of this.
 #![allow(dead_code)]
 
-use nearfold_model_store::{Checksum, Error, Imported, Preview, Store};
+use neofile_model_store::{Checksum, Error, Imported, Preview, Store};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;

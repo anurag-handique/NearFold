@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The skip rules. Always put Nearfold's own data folder in `folders`: a scan writes there, so without it
+/// The skip rules. Always put Neofile's own data folder in `folders`: a scan writes there, so without it
 /// every scan could lead to the next one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ignore {

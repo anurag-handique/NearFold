@@ -29,13 +29,13 @@ use crate::transfer::{self, Import};
 use crate::types::{
     AddedRoots, AutomaticStatus, Comparison, ContentHit, CopyRow, DuplicateGroup, DuplicateSummary,
     Exclusion, FileDates, FileDetails, FileGroup, FileRow, FileRules, FormerPlace, FoundText,
-    GroupFile, GroupKind, ImportPreview, JobKind, JobState, LooseFolder, MeaningSummary, Page,
-    PrivacyStatus, PrivateFolder, RecentFiles, RefusedRoot, Root, RootStatus, RuleChoices,
+    GroupFile, GroupKind, ImportPreview, JobKind, JobState, KnownWord, LooseFolder, MeaningSummary,
+    Page, PrivacyStatus, PrivateFolder, RecentFiles, RefusedRoot, Root, RootStatus, RuleChoices,
     RuleFolder, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy,
-    StorageHistory, SuggestionEntry, TextPage, TextSummary, WindowPlace,
+    StorageHistory, SuggestionEntry, TextPage, TextSummary, WindowPlace, Within,
 };
-use nearfold_storage_insights::cleanup::{Kind as SuggestionKind, Suggestion};
-use nearfold_storage_insights::map::{Level as SpaceLevel, SpaceMap};
+use neofile_storage_insights::cleanup::{Kind as SuggestionKind, Suggestion};
+use neofile_storage_insights::map::{Level as SpaceLevel, SpaceMap};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -54,7 +54,7 @@ pub struct Index {
 }
 
 impl Index {
-    /// `data` is Nearfold's own folder and must exist.
+    /// `data` is Neofile's own folder and must exist.
     pub(crate) fn open(
         data: &Path,
         system: SystemFolders,
@@ -77,6 +77,7 @@ impl Index {
         log.set_redact(settings::is_on(&main, settings::REDACT_LOGS)?);
         let reader = db::connect(&path)?;
         search::prepare(&reader)?;
+        search::prepare_words(&reader)?;
         log.write(Event::Opened);
         let pace = Pace::new(settings::limits(&main)?, parts.look.clone());
         let queue = Queue::open(
@@ -156,7 +157,7 @@ impl Index {
             policy::check_only(&approved, shared.only.as_deref())?;
             if approved.to_str().is_none() {
                 return Err(Error::invalid(
-                    "That folder's name has characters Nearfold cannot use.",
+                    "That folder's name has characters Neofile cannot use.",
                 ));
             }
             let path = platform::display_path(&approved);
@@ -178,7 +179,7 @@ impl Index {
         self.list_roots()?
             .into_iter()
             .find(|root| root.id == id)
-            .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Nearfold."))
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Neofile."))
     }
 
     pub fn list_roots(&self) -> Result<Vec<Root>> {
@@ -217,10 +218,10 @@ impl Index {
                 ErrorCode::AlreadyRunning,
                 match active.kind {
                     JobKind::Scan => "This folder is being scanned. Cancel the scan first.",
-                    JobKind::Copies => "Nearfold is finding copies. Cancel that first.",
-                    JobKind::Texts => "Nearfold is reading documents. Cancel that first.",
+                    JobKind::Copies => "Neofile is finding copies. Cancel that first.",
+                    JobKind::Texts => "Neofile is reading documents. Cancel that first.",
                     JobKind::Meaning => {
-                        "Nearfold is preparing search by meaning. Cancel that first."
+                        "Neofile is preparing search by meaning. Cancel that first."
                     }
                     JobKind::Moves => {
                         "Files in this folder are being moved. Wait until that has finished."
@@ -242,7 +243,7 @@ impl Index {
             if transaction.execute("DELETE FROM scan_roots WHERE id = ?1", [id])? == 0 {
                 return Err(Error::new(
                     ErrorCode::NotFound,
-                    "That folder is not in Nearfold.",
+                    "That folder is not in Neofile.",
                 ));
             }
             transaction.commit()?;
@@ -331,17 +332,17 @@ impl Index {
             return Err(Error::invalid("Choose how long to pause."));
         }
         self.change_pause(|record, time| {
-            nearfold_schedule::pause(record, time, minutes.map(|minutes| i64::from(minutes) * 60));
+            neofile_schedule::pause(record, time, minutes.map(|minutes| i64::from(minutes) * 60));
         })
     }
 
     pub fn resume_automatic(&self) -> Result<()> {
-        self.change_pause(|record, _| nearfold_schedule::resume(record))
+        self.change_pause(|record, _| neofile_schedule::resume(record))
     }
 
     fn change_pause(
         &self,
-        change: impl Fn(&mut nearfold_schedule::Record, nearfold_schedule::Time),
+        change: impl Fn(&mut neofile_schedule::Record, neofile_schedule::Time),
     ) -> Result<()> {
         let automatic = &self.queue.shared.automatic;
         self.change(|connection| {
@@ -410,7 +411,7 @@ impl Index {
         self.change(|connection| file_rules::turn_off(connection, id))
     }
 
-    pub(crate) fn turn_rule_on(&self, id: i64, preview: &nearfold_rules::Preview) -> Result<()> {
+    pub(crate) fn turn_rule_on(&self, id: i64, preview: &neofile_rules::Preview) -> Result<()> {
         self.change(|connection| file_rules::turn_on(connection, id, preview))
     }
 
@@ -474,7 +475,7 @@ impl Index {
         self.queue.shared.meaning.clone().ok_or_else(|| {
             Error::new(
                 ErrorCode::NotFound,
-                "This version of Nearfold cannot search by meaning.",
+                "This version of Neofile cannot search by meaning.",
             )
         })
     }
@@ -504,18 +505,34 @@ impl Index {
         meaning::search(&lock(&self.reader), model, wanted, query)
     }
 
+    /// The same words, with those that no document has replaced by what was probably meant.
+    pub fn corrected(&self, words: &[String]) -> Result<Vec<String>> {
+        let meant = texts::probably_meant(&lock(&self.reader), words)?;
+        Ok(words
+            .iter()
+            .map(|word| {
+                let found = meant.iter().find(|(other, _)| other == word);
+                found
+                    .and_then(|(_, meant)| meant.first())
+                    .unwrap_or(word)
+                    .clone()
+            })
+            .collect())
+    }
+
+    /// The words of a question, with how much each says and what was probably meant: "recepit" finds nothing.
+    pub fn known_words(&self, words: &[String]) -> Result<Vec<KnownWord>> {
+        texts::known_words(&lock(&self.reader), words)
+    }
+
     pub(crate) fn text_for_question(
         &self,
         expression: Option<&str>,
         by_meaning: Option<(&dyn MeaningModel, &[f32])>,
-        root: Option<i64>,
+        within: &Within,
         limit: usize,
     ) -> Result<Vec<FoundText>> {
-        let query = SearchQuery {
-            root_id: root,
-            ..SearchQuery::default()
-        };
-        meaning::for_question(&lock(&self.reader), expression, by_meaning, &query, limit)
+        meaning::for_question(&lock(&self.reader), expression, by_meaning, within, limit)
     }
 
     pub(crate) fn documents(&self) -> Option<&Arc<dyn DocumentReader>> {
@@ -527,7 +544,7 @@ impl Index {
             Some(_) => Ok(()),
             None => Err(Error::new(
                 ErrorCode::NotFound,
-                "This version of Nearfold does not read documents.",
+                "This version of Neofile does not read documents.",
             )),
         }
     }
@@ -564,7 +581,7 @@ impl Index {
             .ok_or_else(|| {
                 Error::new(
                     ErrorCode::NotFound,
-                    "That folder is not in Nearfold any more. Add it again first.",
+                    "That folder is not in Neofile any more. Add it again first.",
                 )
             })?;
         policy::check_only(
@@ -675,9 +692,29 @@ impl Index {
         Ok(details)
     }
 
+    /// Files with nearly this name, for a search that finds nothing.
+    pub fn close_names(&self, query: &SearchQuery) -> Result<Vec<FileRow>> {
+        search::close_names(&lock(&self.reader), query)
+    }
+
     /// How many files a search finds.
     pub fn count_files(&self, query: &SearchQuery) -> Result<i64> {
         search::count(&lock(&self.reader), query)
+    }
+
+    /// How many files a search finds, and how much space they use.
+    pub fn measure_files(&self, query: &SearchQuery) -> Result<(i64, i64)> {
+        search::measure(&lock(&self.reader), query)
+    }
+
+    /// The day and the time on this computer: weekday from Sunday as 0, year, month, day, hour and minute.
+    pub fn local_now(&self) -> Result<[i64; 6]> {
+        search::local_now(&lock(&self.reader))
+    }
+
+    /// The first and the last millisecond of a time, for a [`SearchQuery`].
+    pub fn between(&self, days: crate::types::Days) -> Result<(Option<i64>, Option<i64>)> {
+        search::between(&lock(&self.reader), days)
     }
 
     pub fn list_saved_searches(&self) -> Result<Vec<SavedSearch>> {
@@ -782,7 +819,12 @@ impl Index {
 
     /// One level of the space map.
     pub fn space_map(&self, level: SpaceLevel) -> Result<SpaceMap> {
-        insights::space_map(&self.own_reader()?, level)
+        insights::space_map(&self.own_reader()?, level, 0)
+    }
+
+    /// The same level without its `skip` largest, which is what its box for the rest holds.
+    pub fn space_map_from(&self, level: SpaceLevel, skip: usize) -> Result<SpaceMap> {
+        insights::space_map(&self.own_reader()?, level, skip)
     }
 
     /// What may be worth a look. Nothing here changes a file.
@@ -913,7 +955,7 @@ impl Index {
                 // The first scan comes at the next time, not at once.
                 let time = self.queue.shared.automatic.time(&transaction)?;
                 automatic::change_record(&transaction, |record| {
-                    nearfold_schedule::switched_on(&schedule, record, time);
+                    neofile_schedule::switched_on(&schedule, record, time);
                 })?;
             }
             // Switched off means that nothing of it is kept.

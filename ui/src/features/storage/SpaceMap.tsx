@@ -8,7 +8,8 @@ import { formatCount, formatSize } from "../../shared/format";
 import { useAnswer } from "../use-answer";
 import { Unreadable } from "./Storage";
 
-type Place = { level: SpaceLevel; label: string };
+/** `skip`: how many of the largest are left out, which shows what was in "Everything else". */
+type Place = { level: SpaceLevel; label: string; skip: number };
 
 const STARTS = [
   ["types", "By type"],
@@ -19,10 +20,10 @@ const LOOKS = [
   ["table", "Table"],
 ] as const;
 const WIDTH = 220;
-const HEAT = ["Under 25%", "25% to 50%", "50% to 75%", "75% or more"];
 
 const oldShare = ({ bytes, oldBytes }: SpaceItem) => (bytes > 0 ? Math.floor((oldBytes / bytes) * 100) : 0);
-const heat = (item: SpaceItem) => `heat-${Math.min(3, Math.floor(oldShare(item) / 25))}`;
+/** Each box has a colour of its own, so that neighbours are told apart. What stands for the rest is grey. */
+const tint = (item: SpaceItem, at: number) => (item.target.kind === "rest" ? "tint-rest" : `tint-${(at % 7) + 1}`);
 const inWords = (item: SpaceItem) =>
   `${item.label}, ${formatSize(item.bytes)}, ${formatCount(item.files, "file")}, ${oldShare(item)}% not changed for a year`;
 
@@ -35,9 +36,16 @@ export function SpaceMap() {
   const place = inside.at(-1);
   const level = place?.level ?? { kind: start };
 
+  /** How many boxes of their own the level on screen has. */
+  const [shown, setShown] = useState(0);
   const open = ({ target, label }: SpaceItem) => {
     if (target.kind === "file") void store.attempt(() => store.core.revealFile(target.value));
-    else if (target.kind !== "rest") setInside([...inside, { level: target, label }]);
+    else if (target.kind !== "rest") setInside([...inside, { level: target, label, skip: 0 }]);
+    else {
+      // The rest is the same level again, after the boxes that are already shown.
+      const skip = (place?.skip ?? 0) + shown;
+      setInside([...inside, { level, label, skip }]);
+    }
   };
   const back = () => setInside(inside.slice(0, -1));
 
@@ -60,8 +68,10 @@ export function SpaceMap() {
         <Segments label="Show as" value={look} choices={LOOKS} onChange={setLook} />
       </div>
       <Level
-        key={JSON.stringify(level)}
+        key={JSON.stringify([level, place?.skip])}
         level={level}
+        skip={place?.skip ?? 0}
+        onShown={setShown}
         entered={inside.length > 0}
         table={look === "table"}
         onOpen={open}
@@ -73,6 +83,8 @@ export function SpaceMap() {
 
 type LevelProps = {
   level: SpaceLevel;
+  skip: number;
+  onShown(boxes: number): void;
   /** The box that was pressed is gone, so the first one here gets the focus. */
   entered: boolean;
   table: boolean;
@@ -80,11 +92,13 @@ type LevelProps = {
   onBack: (() => void) | undefined;
 };
 
-function Level({ level, entered, table, onOpen, onBack }: LevelProps) {
+function Level({ level, skip, onShown, entered, table, onOpen, onBack }: LevelProps) {
   // The level is the key of this component, so it never changes.
   const [fixed] = useState(level);
-  const ask = useMemo(() => (core: Core) => core.getSpaceMap(fixed), [fixed]);
+  const ask = useMemo(() => (core: Core) => core.getSpaceMap(fixed, skip), [fixed, skip]);
   const { answer, problem, retry } = useAnswer(ask);
+  const boxes = answer?.items.filter(({ target }) => target.kind !== "rest").length ?? 0;
+  useEffect(() => onShown(boxes), [boxes, onShown]);
   if (problem) return <Unreadable problem={problem} onRetry={retry} />;
   if (!answer) return <p className="muted">Adding up sizes…</p>;
   if (answer.items.length === 0) {
@@ -109,15 +123,17 @@ function Level({ level, entered, table, onOpen, onBack }: LevelProps) {
   );
 }
 
-type BoxesProps = Pick<LevelProps, "entered" | "onOpen" | "onBack"> & { answer: Answer };
+type BoxesProps = Pick<LevelProps, "entered" | "onOpen" | "onBack"> & {
+  answer: Answer;
+};
 
 function Boxes({ answer, entered, onOpen, onBack }: BoxesProps) {
   const map = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  // What stands for the rest is always the last one, so the buttons have the numbers from 0 to `last`.
   const items = answer.items.filter((item) => item.rect);
+  const hasRest = answer.items.some(({ target }) => target.kind === "rest");
   const buttons = () => [...(map.current?.querySelectorAll("button") ?? [])];
-  const last = items.filter(({ target }) => target.kind !== "rest").length - 1;
+  const last = items.length - 1;
   const current = Math.min(at, last);
 
   useEffect(() => {
@@ -159,18 +175,11 @@ function Boxes({ answer, entered, onOpen, onBack }: BoxesProps) {
               <span className="cut small">{formatSize(item.bytes)}</span>
             </span>
           );
-          if (target.kind === "rest") {
-            return (
-              <div key="rest" className={heat(item)} style={style} title={inWords(item)}>
-                {text}
-              </div>
-            );
-          }
           return (
             <button
-              key={`${target.kind} ${target.value}`}
+              key={target.kind === "rest" ? "rest" : `${target.kind} ${target.value}`}
               type="button"
-              className={heat(item)}
+              className={tint(item, mine)}
               style={style}
               title={inWords(item)}
               aria-label={target.kind === "file" ? `Show in folder: ${inWords(item)}` : inWords(item)}
@@ -183,14 +192,9 @@ function Boxes({ answer, entered, onOpen, onBack }: BoxesProps) {
           );
         })}
       </div>
-      <p className="legend small muted">
-        Not changed for a year:
-        {HEAT.map((words, index) => (
-          <span key={words}>
-            <i className={`heat-${index}`} aria-hidden />
-            {words}
-          </span>
-        ))}
+      <p className="small muted">
+        Small boxes are drawn larger than they are, so that they can be named. The sizes written are the true ones.
+        {hasRest && " “Everything else” can be drawn smaller: choose it to see what is in it."}
       </p>
     </>
   );
@@ -217,18 +221,16 @@ function Table({ answer, onOpen }: { answer: Answer; onOpen(item: SpaceItem): vo
         {answer.items.map((item) => (
           <tr key={JSON.stringify(item.target)}>
             <td>
-              {item.target.kind === "rest" ? (
-                <span className="cell-name">{item.label}</span>
-              ) : (
-                <button
-                  type="button"
-                  className="cell-name"
-                  title={item.target.kind === "file" ? `Show ${item.label} in folder` : item.label}
-                  onClick={() => onOpen(item)}
-                >
-                  <span className="cut">{item.label}</span>
-                </button>
-              )}
+              {/* The name inside is the label. */}
+              {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label */}
+              <button
+                type="button"
+                className="cell-name"
+                title={item.target.kind === "file" ? `Show ${item.label} in folder` : item.label}
+                onClick={() => onOpen(item)}
+              >
+                <span className="cut">{item.label}</span>
+              </button>
             </td>
             <td className="end">{formatSize(item.bytes)}</td>
             <td className="end">{formatCount(item.files, "file")}</td>

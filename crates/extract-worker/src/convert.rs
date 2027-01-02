@@ -1,14 +1,14 @@
 //! Between the words of the two reading crates and those of the messages.
 
-use nearfold_extract_office as office;
-use nearfold_extract_pdf as pdf;
-use nearfold_extract_worker::protocol::{
+use neofile_extract_office as office;
+use neofile_extract_pdf as pdf;
+use neofile_extract_worker::protocol::{
     Audio, Failure, Kind, Limits, Media, Modified, Name, NoteKind, Ocr, PageProblem, PdfLimits,
     Place, Table, TableDoubt, TablePlace, Video, ZipEntry,
 };
-use nearfold_media_info as media;
-use nearfold_tables as tables;
-use nearfold_zip_read as zip;
+use neofile_media_info as media;
+use neofile_tables as tables;
+use neofile_zip_read as zip;
 
 pub fn office_kind(kind: Kind) -> Option<office::Kind> {
     Some(match kind {

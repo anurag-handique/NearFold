@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-storage-insights"
+name = "neofile-storage-insights"
 description = "Treemap, storage history and cleanup suggestions from the index. It only reads and suggests: it opens, moves and deletes no file. No interface dependency."
 version.workspace = true
 edition.workspace = true

@@ -13,8 +13,8 @@ and names each source. A point without a source, or with a source that is gone, 
 1. A command such as `export_report(groupId, includeFiles, includeNotes, format)`. Rust opens the system's save
    dialog; the interface never sends a path.
 2. `from_group(&reader, group, &include, now_ns)` or `from_files(...)`, then
-   `save(&report, format, &path, &data_folder, overwrite)`. Overwrite works as for `nearfold-export`.
-3. When AI-05 is connected, turn each key point of `nearfold-assistant` into a `Point` with the passage numbers
+   `save(&report, format, &path, &data_folder, overwrite)`. Overwrite works as for `neofile-export`.
+3. When AI-05 is connected, turn each key point of `neofile-assistant` into a `Point` with the passage numbers
    it came from, and leave `points` empty until then. The dialog must not offer "Summary with sources" before
    there is one.
 

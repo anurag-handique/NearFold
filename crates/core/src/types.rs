@@ -1,7 +1,7 @@
 //! The shapes sent to the interface. Kept in step with docs/CONTRACTS.md and ui/src/bridge.
 
 use crate::policy::ExclusionKind;
-use nearfold_storage_insights::Category;
+use neofile_storage_insights::Category;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -232,6 +232,8 @@ pub enum Sort {
 pub struct SearchQuery {
     pub text: String,
     pub root_id: Option<i64>,
+    /// Inside any of these folders, at any depth. Everywhere if there is none.
+    pub folder_ids: Vec<i64>,
     /// Lower or upper case, without the dot.
     pub extensions: Vec<String>,
     pub min_size: Option<i64>,
@@ -242,6 +244,20 @@ pub struct SearchQuery {
     pub descending: bool,
     pub cursor: Option<String>,
     pub limit: Option<u32>,
+}
+
+/// When files were last changed, by the days of this computer's own time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Days {
+    /// The past days. 1 is today alone.
+    Past(u32),
+    Yesterday,
+    ThisMonth,
+    LastMonth,
+    ThisYear,
+    LastYear,
+    /// The first and the last year.
+    Years(Option<i32>, Option<i32>),
 }
 
 /// Counted back from the day of the search.
@@ -285,7 +301,7 @@ pub struct SavedSearch {
     pub id: i64,
     pub name: String,
     pub search: SavedChoices,
-    /// It was limited to a folder that is no longer in Nearfold.
+    /// It was limited to a folder that is no longer in Neofile.
     pub folder_gone: bool,
 }
 
@@ -310,7 +326,7 @@ pub struct PrivacyStatus {
     pub index_bytes: u64,
     pub log_path: String,
     pub encrypted: bool,
-    /// Parts of Nearfold itself that use the network. WebView2 is not covered by this.
+    /// Parts of Neofile itself that use the network. WebView2 is not covered by this.
     pub network_features: Vec<String>,
 }
 
@@ -392,6 +408,18 @@ pub struct Comparison {
     pub cut: bool,
     /// Some of the text of one of them was not read.
     pub partial: bool,
+    /// The index has no text for one of them, so nothing could be compared.
+    pub unread: bool,
+}
+
+/// What does not count as a difference. Line ends, blank lines and spaces around a line never do.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CompareOptions {
+    pub ignore_space: bool,
+    pub ignore_case: bool,
+    /// For HTML and JSX: the order of the attributes inside a tag.
+    pub ignore_attribute_order: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -926,6 +954,8 @@ pub struct MeaningSummary {
 /// Text from a document that may answer a question. It never goes to the interface as it is.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FoundText {
+    /// Its own number. Two texts can begin in the same passage.
+    pub piece: i64,
     /// The passage it begins in.
     pub id: i64,
     pub file: FileRow,
@@ -933,6 +963,28 @@ pub struct FoundText {
     /// The heading of the document, or else the name of the file.
     pub title: String,
     pub text: String,
+    /// How close it is in meaning to what was asked, at most 1, and 0 if it is too far away to count. `None` if it was
+    /// not compared.
+    pub similarity: Option<f32>,
+}
+
+/// Where text for a question may come from. Nothing chosen means everywhere.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Within {
+    pub root_id: Option<i64>,
+    pub file_id: Option<i64>,
+    /// In small letters, without the dot.
+    pub extensions: Vec<String>,
+}
+
+/// A word of a question, as the documents know it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KnownWord {
+    pub word: String,
+    /// How much it says. A word that stands in every document says next to nothing.
+    pub weight: f32,
+    /// What was probably meant, if no document has the word.
+    pub meant: Vec<String>,
 }
 
 /// The storage history. Every number was measured at the end of a scan.
@@ -1005,14 +1057,14 @@ pub enum ReportFormat {
 
 impl ReportFormat {
     pub fn extension(self) -> &'static str {
-        nearfold_reports::Format::from(self).extension()
+        neofile_reports::Format::from(self).extension()
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RecentKind {
-    /// From Nearfold.
+    /// From Neofile.
     Opened,
     Added,
     Changed,
@@ -1055,7 +1107,7 @@ pub struct RecentGroup {
 #[serde(rename_all = "camelCase")]
 pub struct RecentFiles {
     pub groups: Vec<RecentGroup>,
-    /// Opened at least twice from Nearfold.
+    /// Opened at least twice from Neofile.
     pub often: Vec<RecentFile>,
     pub remembers_opened: bool,
     /// Only the newest files were looked at, so the numbers can be too low.

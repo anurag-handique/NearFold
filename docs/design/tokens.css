@@ -1,4 +1,4 @@
-/* Nearfold design tokens. The one place where colours, sizes and type are defined.
+/* Neofile design tokens. The one place where colours, sizes and type are defined.
    Copy to ui/src/shared/tokens.css when the interface is started. */
 
 :root {
@@ -19,6 +19,10 @@
   --accent-hover: #234f78;
   --accent-pressed: #1b3f61;
   --accent-soft: #e1ebf5;
+  /* What has white on it: main buttons, switches, ticks. Dark mode needs a deeper colour for it than for links. */
+  --accent-fill: var(--accent);
+  --accent-fill-hover: var(--accent-hover);
+  --accent-fill-pressed: var(--accent-pressed);
   --on-accent: #ffffff;
   --success: #2c6a3d;
   --warning: #825200;
@@ -79,7 +83,9 @@
   --accent-hover: #a5caec;
   --accent-pressed: #bdd8f1;
   --accent-soft: #263b50;
-  --on-accent: #10243a;
+  --accent-fill: #377ab8;
+  --accent-fill-hover: #326fa8;
+  --accent-fill-pressed: #2d6396;
   --success: #86c795;
   --warning: #e0b060;
   --danger: #f09a92;
@@ -111,7 +117,9 @@
   --accent-hover: #a1d5c5;
   --accent-pressed: #b9e0d4;
   --accent-soft: #323e3e;
-  --on-accent: #182421;
+  --accent-fill: #368371;
+  --accent-fill-hover: #317767;
+  --accent-fill-pressed: #2c6a5c;
 }
 [data-accent="clay"] {
   --accent: #8f4a2b;
@@ -124,7 +132,9 @@
   --accent-hover: #ebbba2;
   --accent-pressed: #f0cdba;
   --accent-soft: #403a37;
-  --on-accent: #291e18;
+  --accent-fill: #b65e37;
+  --accent-fill-hover: #a65632;
+  --accent-fill-pressed: #944d2d;
 }
 [data-accent="graphite"] {
   --accent: #3d4650;
@@ -137,7 +147,9 @@
   --accent-hover: #d0d6dc;
   --accent-pressed: #dce0e5;
   --accent-soft: #3b3f42;
-  --on-accent: #232426;
+  --accent-fill: #69788a;
+  --accent-fill-hover: #5f6d7d;
+  --accent-fill-pressed: #55616f;
 }
 
 @media (prefers-reduced-motion: reduce) {

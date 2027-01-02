@@ -1,7 +1,7 @@
 //! Scans that start by themselves, recent files, former places and file rules.
 
 use super::{App, on_this_pc, organiser};
-use nearfold_core::{
+use neofile_core::{
     AutomaticStatus, FileRules, FormerPlace, PrivateFolder, RecentFiles, Result, Root, RuleChoices,
     RuleFolder, RulePreview, RuleSuggestions,
 };
@@ -98,7 +98,7 @@ pub fn dismiss_rule_files(app: State<'_, App>, file_ids: Vec<i64>) -> Result<()>
     organiser(&app)?.with(|index| index.dismiss_rule_files(&file_ids))
 }
 
-/// Clears the record of files that were opened from Nearfold.
+/// Clears the record of files that were opened from Neofile.
 #[command(async)]
 pub fn forget_opened_files(app: State<'_, App>) -> Result<()> {
     app.engine()?.with(|index| index.forget_opened_files())

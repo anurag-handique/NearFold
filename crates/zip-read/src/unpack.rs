@@ -4,7 +4,7 @@ use crate::guard::Guard;
 use crate::item::{Broken, Items, Next, list};
 use crate::platform::Mark;
 use crate::types::{Limits, Reason};
-use nearfold_extract_office::ZipEntry;
+use neofile_extract_office::ZipEntry;
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::fs::{self, File};
@@ -76,7 +76,7 @@ pub enum Problem {
 /// One chosen item.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Planned {
-    /// Position in the list of [`list_zip`](nearfold_extract_office::list_zip), from 0.
+    /// Position in the list of [`list_zip`](neofile_extract_office::list_zip), from 0.
     pub number: usize,
     /// Where it goes, below the folder, with `/` in between. Empty when the name is unsafe.
     pub path: String,
@@ -116,7 +116,7 @@ pub fn plan(
     plan_listed(entries, folder, limits.bytes, cancelled, chosen)
 }
 
-/// The same for a list that was already made by [`list_zip`](nearfold_extract_office::list_zip), perhaps in
+/// The same for a list that was already made by [`list_zip`](neofile_extract_office::list_zip), perhaps in
 /// another process. `most` is how many bytes may be written.
 pub fn plan_listed(
     entries: Vec<ZipEntry>,

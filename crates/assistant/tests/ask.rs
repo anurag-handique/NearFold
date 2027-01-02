@@ -1,9 +1,9 @@
 mod common;
 
 use common::{GO, Script, complete, lease, passage};
-use nearfold_answer_check::Reason;
-use nearfold_assistant::{Answer, Error, Preferences, Reply, Style, Why, ask};
-use nearfold_model_runner::Failure;
+use neofile_answer_check::Reason;
+use neofile_assistant::{Answer, Error, Preferences, Reply, Style, Why, ask};
+use neofile_model_runner::Failure;
 
 const QUESTION: &str = "When does the office lease renew, and how much notice is needed?";
 const GOOD: &str = r#"{"answer":"The lease renews on 1 April 2026 for another twelve months. Either side can stop the renewal by giving 90 days' written notice.","sources":[2,1],"found":true}"#;
@@ -15,14 +15,13 @@ fn run(model: &mut Script) -> Reply {
 fn why(reply: &Reply) -> Why {
     match reply {
         Reply::NotEnough { why, .. } => *why,
-        Reply::Answer(_) | Reply::General(_) => panic!("there is an answer"),
+        Reply::Answer(_) => panic!("there is an answer"),
     }
 }
 
 fn answer(reply: Reply) -> Answer {
     match reply {
         Reply::Answer(answer) => answer,
-        Reply::General(_) => panic!("not from the documents"),
         Reply::NotEnough { why, .. } => panic!("{why:?}"),
     }
 }
@@ -144,83 +143,19 @@ fn asked(question: &str, model: &mut Script) -> Reply {
 }
 
 #[test]
-fn a_question_about_the_person_never_gets_general_knowledge() {
+fn nothing_is_answered_without_the_files() {
     // The model is not asked at all.
-    for question in [
-        "How much is my rent?",
-        "मेरा किराया कितना है?",
-        "meri EMI kitni hai",
-    ] {
+    for question in ["How much is my rent?", "What is the capital of France?"] {
         let mut model = Script::default();
         let reply = ask(&mut model, question, &[], &Preferences::default(), &GO).unwrap();
         assert_eq!(why(&reply), Why::NothingFound, "{question}");
         assert!(model.prompts.is_empty());
     }
-}
-
-#[test]
-fn general_knowledge_is_marked_and_sees_no_document() {
-    let mut model = Script::new([complete(r#"{"answer":"Paris.","known":true}"#)]);
-    let reply = ask(
-        &mut model,
-        "What is the capital of France?",
-        &[],
-        &Preferences::default(),
-        &GO,
-    );
-    assert_eq!(reply.unwrap(), Reply::General("Paris.".into()));
-    assert!(!model.user(0).contains("[1]"));
-
-    // After the documents did not have it.
-    let mut model = Script::new([
-        complete(r#"{"answer":"","sources":[],"found":false}"#),
-        complete(r#"{"answer":"A triangle has three sides.","known":true}"#),
-    ]);
-    let reply = asked("How many sides has a triangle?", &mut model);
-    assert!(matches!(reply, Reply::General(_)));
-    assert!(!model.user(model.prompts.len() - 1).contains("lease"));
-}
-
-#[test]
-fn a_doubtful_general_answer_is_not_shown() {
-    for reply in [
-        r#"{"answer":"Perhaps Paris.","known":false}"#,
-        r#"{"answer":"","known":true}"#,
-        r#"{"answer":"See https://x.invalid","known":true}"#,
-        "Paris.",
-    ] {
-        let mut model = Script::new([complete(reply)]);
-        let shown = ask(
-            &mut model,
-            "What is the capital of France?",
-            &[],
-            &Preferences::default(),
-            &GO,
-        );
-        assert_eq!(why(&shown.unwrap()), Why::DoNotKnow, "{reply}");
-    }
-}
-
-#[test]
-fn what_changes_from_day_to_day_is_not_guessed() {
-    for question in [
-        "What is the weather today?",
-        "Who is the president of India?",
-        "aaj ka mausam kaisa hai",
-    ] {
-        let mut model = Script::default();
-        let reply = ask(&mut model, question, &[], &Preferences::default(), &GO).unwrap();
-        assert_eq!(why(&reply), Why::NeedsCurrent, "{question}");
-    }
-}
-
-#[test]
-fn what_the_documents_speak_of_stays_with_them() {
-    // The documents speak of the lease and its renewal, but not of this. The model is asked once, and not again
-    // from its own knowledge.
+    // Nor after the documents did not have it.
     let mut model = Script::new([complete(r#"{"answer":"","sources":[],"found":false}"#)]);
-    let reply = asked("What is the fee to renew the office lease?", &mut model);
+    let reply = asked("How many sides has a triangle?", &mut model);
     assert_eq!(why(&reply), Why::NotInPassages);
+    assert_eq!(model.prompts.len(), 1);
 }
 
 #[test]
@@ -271,7 +206,7 @@ fn the_prompt_is_the_measured_one() {
         &mut model,
         "Which text?",
         &found,
-        &Preferences::default(),
+        &Preferences::new(Style::Normal, "").unwrap(),
         &GO,
     )
     .unwrap();

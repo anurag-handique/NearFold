@@ -23,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0013_knowledge.sql"),
     include_str!("../../migrations/0014_watching.sql"),
     include_str!("../../migrations/0015_code.sql"),
+    include_str!("../../migrations/0016_pieces.sql"),
 ];
 
 /// "NFLD": marks the file as ours, so another program's database is never modified.
@@ -60,13 +61,13 @@ fn open_with(path: &Path, migrations: &[&str]) -> Result<Connection> {
     if application != APPLICATION_ID && (application != 0 || version != 0 || tables != 0) {
         return Err(Error::new(
             ErrorCode::IndexDamaged,
-            "The index file was not made by Nearfold, so it was left unchanged.",
+            "The index file was not made by Neofile, so it was left unchanged.",
         ));
     }
     if version > migrations.len() {
         return Err(Error::new(
             ErrorCode::IndexTooNew,
-            "The index was made by a newer version of Nearfold, so it was left unchanged. Install \
+            "The index was made by a newer version of Neofile, so it was left unchanged. Install \
              the newer version to use it.",
         ));
     }
@@ -172,7 +173,7 @@ mod tests {
         assert_eq!(contents, "off");
     }
 
-    /// The first people to try Nearfold have version 4.
+    /// The first people to try Neofile have version 4.
     #[test]
     fn a_version_4_index_keeps_everything_in_it() {
         let temp = tempfile::tempdir().unwrap();

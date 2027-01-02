@@ -1,5 +1,6 @@
 /* Overview. An open page without boxes: space and thin lines keep the parts apart.
-   The rows look at the room they have, not at the window, so that large text folds them too. */
+   The rows look at the room they have, not at the window, so that large text folds them too.
+   Gaps: 8 inside a group, 16 between groups of one part, 24 between parts. */
 
 .content:has(> .overview) {
   padding-top: var(--space-3);
@@ -23,7 +24,7 @@
 .overview-head {
   position: relative;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-4);
 }
 
 .overview-head > div:first-child {
@@ -33,7 +34,7 @@
 
 .health {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .health > .icon {
@@ -49,8 +50,10 @@
   color: var(--warning);
 }
 
+/* No taller than the words, or the page would move by the border of "Cancel" when a scan starts and ends. */
 .health .button {
   min-height: 0;
+  border-block: 0;
 }
 
 .space-total {
@@ -77,7 +80,7 @@
   overflow: hidden;
   gap: 2px;
   height: 1.25rem;
-  margin: var(--space-3) 0 var(--space-4);
+  margin: var(--space-4) 0;
   border-radius: 3px;
 }
 
@@ -159,19 +162,87 @@
 }
 
 /* Like a step of Welcome, inside the app, so that Settings and the vault stay in reach. */
+.content:has(> .stage) {
+  position: relative;
+  padding: 0;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  min-height: 100%;
+  overflow: hidden;
+}
+
+.stage-picture {
+  position: absolute;
+  inset: 0;
+}
+
+.stage-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .overview-start {
+  position: relative;
   display: grid;
   align-content: safe center;
-  width: min(37.5rem, 100%);
-  min-height: 100%;
+  width: min(37.5rem, 100% - 2.5rem);
+  padding-block: var(--space-4);
   margin-inline: auto;
 }
 
-.overview-start > h1 + p {
+.overview-brand {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  font: 600 1.75rem / 2.25rem var(--font-display);
+}
+
+.stage-mark {
+  display: grid;
+  height: clamp(3.25rem, 10.5vh, 6rem);
+  aspect-ratio: 1;
+  place-items: center;
+}
+
+.stage-mark .mark {
+  width: 60%;
+  height: 60%;
+}
+
+.stage-mark[data-drawn] .mark,
+.stage[data-waits] .mark {
+  visibility: hidden;
+}
+
+/* The name comes when the mark has unfolded. */
+.stage .overview-brand > span {
+  transition: opacity 600ms 1300ms;
+}
+
+.stage[data-waits] .overview-brand > span {
+  opacity: 0;
+  transition: none;
+}
+
+.stage-words {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.stage-words > h1,
+.stage-words > h1 + p {
+  text-align: center;
+}
+
+.stage-words > h1 + p {
   margin-top: calc(-1 * var(--space-2));
 }
 
-.overview-start > .button {
+.stage-words > .button {
   justify-self: end;
 }
 
@@ -191,6 +262,16 @@
   position: absolute;
   inset: auto 0 -0.875rem;
   height: 3px;
+}
+
+/* With its figure at the end, the row is placed and the bar fills what is left of it. */
+.overview-head .progress-row {
+  position: absolute;
+  inset: auto 0 -0.875rem;
+}
+
+.overview-head .progress-row > .progress {
+  position: static;
 }
 
 /* "Pause", "Resume" and "Scan now" take the same room, so that the button beside them stays where it is. */
@@ -251,14 +332,211 @@
   font-size: var(--size-body);
 }
 
-.ask-box {
+/* The place to ask, and beside it the rings. Without room for both, the rings go below. */
+.overview-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+}
+
+/* The Ask bar takes all the room the rings leave, so that there is no hole between them. */
+.overview-ask > :not(.pies) {
+  flex: 1 1 18rem;
+}
+
+.overview-ask .ask-line {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+}
+
+/* The same box as on the Ask page, on one line. */
+.overview-ask .ask-box {
+  height: 2.25rem;
+  padding: 0 0.25rem 0 var(--space-3);
+  border-radius: 1.125rem;
+  background: var(--surface);
+}
+
+/* A word, inset evenly from the end of the box and rounded as the box is. */
+.ask-send {
+  height: 1.625rem;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: 1rem;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+}
+
+.ask-send:hover {
+  background: var(--accent-fill-hover);
+}
+
+.overview-ask .ask-box:focus-within {
+  border-color: var(--accent);
+}
+
+/* The ready questions: small separate ones, close under the box, starting at its left edge. */
+.overview-ask .ask-about {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.ask-idea {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.ask-idea .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.ask-idea:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* Never squeezed: the Ask bar gives way first, and the rings go under it when there is no room. */
+.pies {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: var(--space-4);
+}
+
+/* A line between neighbours, with the same room on both sides of it. */
+.pie {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 2.75rem;
-  padding: 0 0.375rem 0 var(--space-3);
+  min-height: 6rem;
+  padding-inline-start: var(--space-4);
+  border-inline-start: 1px solid var(--border);
+}
+
+.pie h2 {
+  margin-bottom: var(--space-1);
+  font-size: var(--size-body);
+}
+
+/* The titles start on one line, however long each list is. */
+.pie > div {
+  align-self: flex-start;
+  padding-top: var(--space-2);
+}
+
+.pie svg {
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+}
+
+.pie circle {
+  fill: none;
+  stroke-width: 6;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.pie text {
+  fill: var(--text);
+  text-anchor: middle;
+}
+
+.pie .pie-total {
+  font-size: 8.5px;
+  font-weight: 600;
+}
+
+.pie .pie-unit {
+  fill: var(--text-muted);
+  font-size: 5.5px;
+}
+
+.pie ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: var(--size-caption);
+  white-space: nowrap;
+}
+
+.pie li {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(5.5rem, 1fr) 2.25rem;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: 1.125rem;
+}
+
+.pie li i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  forced-color-adjust: none;
+}
+
+.pie li span {
+  color: var(--text-muted);
+}
+
+.pie li b {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The place to ask, as wide as a question and not as the window, and beside it what can be done without words. */
+.ask-line {
+  display: grid;
+  grid-template-columns: minmax(0, 40rem) auto;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+}
+
+.ask-line > * {
+  grid-column: 1;
+}
+
+.ask-line > .buttons {
+  grid-area: 1 / 2;
+}
+
+@container (max-width: 52rem) {
+  .ask-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ask-line > .buttons {
+    grid-area: auto;
+    margin-top: var(--space-2);
+  }
+}
+
+.ask-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 2.25rem;
+  padding: 0 0.25rem 0 0.625rem;
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius);
 }
 
 .ask-box:focus-within {
@@ -285,7 +563,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 var(--space-4);
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
 }
 
 /* Motion shows a change: numbers that move glide, and what is under the pointer fades in. */

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nearfold profile page options</title>
-<meta name="claude:search" content="Four live design options for Nearfold's first-run profile, password and recovery key pages. Switch between them, type in the fields and click through the three steps. Made-up data.">
+<title>Neofile profile page options</title>
+<meta name="claude:search" content="Four live design options for Neofile's first-run profile, password and recovery key pages. Switch between them, type in the fields and click through the three steps. Made-up data.">
 <style>
-/* Nearfold design tokens. The one place where colours, sizes and type are defined.
+/* Neofile design tokens. The one place where colours, sizes and type are defined.
    Copy to ui/src/shared/tokens.css when the interface is started. */
 
 :root {
@@ -261,19 +261,19 @@ const hello = `<label class="hello">${IC["fingerprint-pattern"]}<span>Open with 
 
 const WORDS = [
   ["Set up your profile", "It stays on this PC and is sent nowhere.", "You can change it later in Settings."],
-  ["Protect it with a password", "Nearfold then asks for it at every start, to keep other people out.", "The password locks this window. It does not encrypt the index or your files."],
-  ["Write down your recovery key", "It opens Nearfold when you forget the password.", "Keep it on paper, away from this PC. It is shown only now."],
+  ["Protect it with a password", "Neofile then asks for it at every start, to keep other people out.", "The password locks this window. It does not encrypt the index or your files."],
+  ["Write down your recovery key", "It opens Neofile when you forget the password.", "Keep it on paper, away from this PC. It is shown only now."],
 ];
 const actions = () => [
   `<button class="btn main" data-go="1" id="next" ${data.name.trim() ? "" : "disabled"}>Continue</button><button class="btn quiet" data-go="1">Not now</button>`,
-  `<button class="btn" data-go="0">Back</button><button class="btn main" data-go="2" id="next" disabled>Set password</button><button class="btn quiet" data-done="Skipped. Nearfold opens without a password.">Not now</button>`,
+  `<button class="btn" data-go="0">Back</button><button class="btn main" data-go="2" id="next" disabled>Set password</button><button class="btn quiet" data-done="Skipped. Neofile opens without a password.">Not now</button>`,
   `<button class="btn main" data-done="Done. The Overview opens next.">I have written it down</button>`,
 ][page];
 
 function left() {
   const [title, text, note] = WORDS[page];
   const steps = option === 2 ? `<ol class="steps">${PAGES.map((p, i) => `<li class="${i === page ? "now" : i < page ? "done" : ""}"><span class="n">${i < page ? IC.check : i + 1}</span>${p}</li>`).join("")}</ol>` : "";
-  return `<section class="side"><div class="brand">${MARK}Nearfold</div>
+  return `<section class="side"><div class="brand">${MARK}Neofile</div>
     <div class="words"><h1>${title}</h1><p>${text}</p><p class="note">${note}</p>${steps}</div>
     <div class="actions">${actions()}<p class="done-note" role="status">${done}</p></div>
     <div class="index"><div><b>Building your index</b><span>3,412 files checked</span></div><div class="track" role="progressbar" aria-label="Building your index"><i></i></div></div></section>`;
@@ -286,7 +286,7 @@ function right() {
       `${face("big")}<b style="font:600 20px var(--font-display)">${data.name.trim() ? esc(data.name) : "Your name"}</b>${passwords}`,
       `<span class="label">Your recovery key</span>${keyList.replace('class="key"', 'class="key" style="grid-template-columns:repeat(2,auto)"')}${hello}`,
     ][page];
-    return `<div class="blue"><div class="lockwin"><div class="title">${MARK}Nearfold</div><div class="lockbody">${body}</div></div></div>`;
+    return `<div class="blue"><div class="lockwin"><div class="title">${MARK}Neofile</div><div class="lockbody">${body}</div></div></div>`;
   }
   if (option === 1) {
     const body = [

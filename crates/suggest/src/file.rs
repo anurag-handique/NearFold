@@ -3,8 +3,8 @@
 use crate::kinds::{Category, Kind};
 use crate::words::{self, Word, find_phrase, same, words};
 use crate::{Problem, names, parse, question};
-use nearfold_fields::{Limits, Span, When};
-use nearfold_model_runner::{Answer, Question};
+use neofile_fields::{Limits, Span, When};
+use neofile_model_runner::{Answer, Question};
 use serde::Deserialize;
 use serde_json::json;
 use std::fmt;
@@ -44,7 +44,7 @@ gives none. Never guess.\n\
 pub struct File<'a> {
     /// Its name with the ending, without a folder.
     pub name: &'a str,
-    /// The text that Nearfold read from it. Only the first [`MAX_SHOWN_BYTES`] are used.
+    /// The text that Neofile read from it. Only the first [`MAX_SHOWN_BYTES`] are used.
     pub text: &'a str,
 }
 
@@ -337,10 +337,10 @@ fn find_date(asked: &str, text: &str, known: &[Word]) -> Option<(FileDate, Span)
         }
         When::DayOfYear { .. } => false,
     };
-    let fields = nearfold_fields::find(text, &Limits::default(), &|| false).unwrap_or_default();
+    let fields = neofile_fields::find(text, &Limits::default(), &|| false).unwrap_or_default();
     let written = fields.dates.iter().find(|one| match &one.value {
-        nearfold_fields::Value::Clear(when) => fits(when),
-        nearfold_fields::Value::Unclear(all) => all.iter().all(&fits),
+        neofile_fields::Value::Clear(when) => fits(when),
+        neofile_fields::Value::Unclear(all) => all.iter().all(&fits),
     });
     if let Some(written) = written {
         return Some((date, written.span));

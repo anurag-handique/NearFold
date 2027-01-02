@@ -7,7 +7,7 @@ export type VoiceModel = {
   maker: string;
   licence: string;
   size: number;
-  /** Its files are in Nearfold's folder. */
+  /** Its files are in Neofile's folder. */
   here: boolean;
   /** Bytes of a download that stopped before the end. */
   partial: number;
@@ -23,7 +23,7 @@ export type VoiceStatus = {
   problems: ModelProblem[];
 };
 /** `words` are those of the text to search for, without such as "show me the". */
-export type Said = { text: string; words: string; /** The answer, if it was a question about Nearfold itself. */ about: string | null };
+export type Said = { text: string; words: string; /** The answer, if it was a question about Neofile itself. */ about: string | null };
 
 /** Recordings and videos whose speech is written down, one after the other. */
 export type Transcribing = {
@@ -40,6 +40,10 @@ export type VoiceCore = {
   /** Opens the microphone. It closes by itself after a minute. */
   startListening(): Promise<void>;
   /** Closes the microphone and returns what was said. */
+  /** How loud it is now, from 0 to 100. */
+  voiceLevel(): Promise<number>;
+  /** What was said up to now. The microphone stays open. */
+  hearSoFar(): Promise<string>;
   finishListening(): Promise<Said>;
   /** Closes the microphone, forgets what was said, and stops reading aloud. */
   stopVoice(): Promise<void>;

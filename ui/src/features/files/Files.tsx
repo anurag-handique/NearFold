@@ -11,12 +11,17 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
 import { useNarrow } from "../../app/appearance";
+import { useSayFound } from "../../app/found";
 import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
-import type { FileRow, Sort } from "../../bridge/types";
-import { Button, Message } from "../../shared/controls";
+import { DetailsSplitter } from "../../app/panel-sizes";
+import type { Core } from "../../bridge/core";
+import type { FileRow, SearchQuery, Sort } from "../../bridge/types";
+import { Button, Message, Panel } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
 import { Menu } from "../../shared/Menu";
+import { Place } from "../ask/Ask";
 import { Recent } from "../recent/Recent";
+import { useAnswer } from "../use-answer";
 import { useAddFolder } from "../use-add-folder";
 import { Archive } from "./Archive";
 import { Details } from "./Details";
@@ -74,6 +79,9 @@ export function Files(props: FilesProps) {
   return texts && props.search.inside ? <Inside {...list} /> : <Names {...list} />;
 }
 
+/** Names that are offered when nothing matches. */
+const CLOSE = 8;
+
 export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void; onRecent(): void };
 
 function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: ListProps) {
@@ -86,6 +94,16 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
   const { show } = useKeys();
   const query = useMemo(() => toQuery(search, sort), [search, sort]);
   const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchFiles);
+  // A long list is only partly loaded, so the whole number is asked for on its own.
+  const askTotal = useCallback(
+    (core: Core) => (more && text.trim() ? core.countFiles({ ...query, text }) : Promise.resolve(null)),
+    [more, query, text],
+  );
+  const { answer: total } = useAnswer(askTotal, true);
+  const count = more ? total : (rows?.length ?? null);
+  useSayFound(
+    rows && text.trim() && count !== null ? `${formatCount(count, "result")} found for “${text.trim()}”` : "",
+  );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ file: FileRow; at: { left: number; top: number } } | null>(null);
 
@@ -128,7 +146,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
         ) : rows === null ? (
           slow && <Placeholder />
         ) : rows.length === 0 ? (
-          <NoResults text={text} search={search} onChange={onChange} />
+          <NoResults text={text} query={query} search={search} onChange={onChange} />
         ) : (
           <FileTable
             ref={tableRef}
@@ -147,6 +165,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
           />
         )}
       </div>
+      {showPane && <DetailsSplitter />}
       {showPane && selected && (
         <Details
           key={selected.id}
@@ -184,7 +203,10 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
   );
 }
 
-function NoResults({ text, search, onChange }: { text: string } & Pick<ListProps, "search" | "onChange">) {
+/** Nothing has this name. What is nearly it, or sounds like it, is offered instead. */
+function NoResults({ text, query, search, onChange }: { text: string; query: SearchQuery } & Pick<ListProps, "search" | "onChange">) {
+  const askClose = useCallback((core: Core) => (text.trim() ? core.closeNames({ ...query, limit: CLOSE }) : Promise.resolve([])), [query, text]);
+  const { answer: close } = useAnswer(askClose, true);
   const { openFormer } = useApp();
   const { jobs } = useAppState();
   const filtered = hasFilters(search);
@@ -195,6 +217,19 @@ function NoResults({ text, search, onChange }: { text: string } & Pick<ListProps
     : text.trim()
       ? "Check the spelling or try fewer letters."
       : "Files appear here once a scan has found them.";
+  if (close && close.length > 0) {
+    return (
+      <div className="close-names">
+        <h2>{close.length === 1 ? "Did you mean this file?" : "Did you mean one of these?"}</h2>
+        <p className="muted">{`No name has exactly “${text.trim()}”.`}</p>
+        <Panel>
+          {close.map((file) => (
+            <Place key={file.id} file={file} place={file.displayFolder} />
+          ))}
+        </Panel>
+      </div>
+    );
+  }
   return (
     <Message icon={FileSearchIcon} title={title} text={scanning ? `${advice} A scan is still running.` : advice}>
       {filtered && <Button onClick={() => onChange(NO_FILTERS)}>Clear filters</Button>}

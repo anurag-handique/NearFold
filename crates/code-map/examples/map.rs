@@ -4,7 +4,7 @@
 //!
 //! Reads files only. Links are not followed.
 
-use nearfold_code_map::{Limits, Role, group, outline};
+use neofile_code_map::{Limits, Role, group, outline};
 use std::fs;
 use std::path::{Path, PathBuf};
 

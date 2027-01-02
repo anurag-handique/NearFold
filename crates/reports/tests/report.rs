@@ -1,6 +1,6 @@
 //! A made-up index with the real tables. No file named in it exists.
 
-use nearfold_reports::{
+use neofile_reports::{
     Error, Format, Include, Overwrite, Point, from_files, from_group, render, save,
 };
 use rusqlite::Connection;
@@ -18,7 +18,7 @@ fn index() -> Connection {
              INSERT INTO files (id, dir_id, name, size, modified_ns, added_scan) VALUES
                  (1, 1, 'lease <draft>.pdf', 2048, 0, 1),
                  (2, 1, 'costs.xlsx', 10, NULL, 1);
-             INSERT INTO documents VALUES (1, NULL, 0, 1);
+             INSERT INTO documents (file_id, problem, partial, reader) VALUES (1, NULL, 0, 1);
              INSERT INTO passages (id, file_id, kind, number, text) VALUES
                  (7, 1, 'page', 3, 'The notice period
 is two months & a day.');
@@ -133,7 +133,7 @@ fn saving_asks_before_it_replaces() {
     run(Overwrite::Refuse).unwrap();
     assert!(matches!(
         run(Overwrite::Refuse),
-        Err(Error::Save(nearfold_export::Error::Exists))
+        Err(Error::Save(neofile_export::Error::Exists))
     ));
     run(Overwrite::Replace).unwrap();
     assert!(save(&report, Format::Word, &target, &data, Overwrite::Replace).is_err());

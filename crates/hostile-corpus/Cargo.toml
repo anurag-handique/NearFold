@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-hostile-corpus"
+name = "neofile-hostile-corpus"
 description = "Generates small, harmless files that are hard to read safely. For tests only; never shipped with the app."
 version.workspace = true
 edition.workspace = true

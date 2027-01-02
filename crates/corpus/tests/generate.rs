@@ -1,4 +1,4 @@
-use nearfold_corpus::{MAX_FILES, MIN_FILES, generate};
+use neofile_corpus::{MAX_FILES, MIN_FILES, generate};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

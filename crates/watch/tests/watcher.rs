@@ -1,6 +1,6 @@
 //! The timing, with a source and a clock of our own.
 
-use nearfold_watch::*;
+use neofile_watch::*;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

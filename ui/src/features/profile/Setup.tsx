@@ -22,8 +22,8 @@ const STEPS = [
 ] as const;
 
 /**
- * Who uses Nearfold, and a password if they want one. Shown once: while the first scan runs, or to somebody who used an
- * earlier version.
+ * Who uses Neofile, and a password if they want one. Shown once: in the first run, or to somebody who used an earlier
+ * version.
  */
 export function Setup({ onDone }: { onDone(): void }) {
   const { store } = useApp();
@@ -149,7 +149,7 @@ function IndexProgress() {
 type PasswordProps = { onBack(): void; onSkip(): void; onMade(key: string): void };
 
 function Password({ onBack, onSkip, onMade }: PasswordProps) {
-  const { ready, fields, submit } = useFirstPassword(onMade);
+  const { ready, busy, fields, submit } = useFirstPassword(onMade);
   return (
     <Page
       step="password"
@@ -160,7 +160,7 @@ function Password({ onBack, onSkip, onMade }: PasswordProps) {
       actions={
         <>
           <Button onClick={onBack}>Back</Button>
-          <Button type="submit" look="main" disabled={!ready}>
+          <Button type="submit" look="main" busy={busy} disabled={!ready}>
             Set password
           </Button>
           <Button look="link" onClick={onSkip}>

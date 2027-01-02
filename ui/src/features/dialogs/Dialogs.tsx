@@ -1,5 +1,5 @@
 import { useApp, useAppState, type DialogName } from "../../app/context";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AiModel, ChosenModel, ImportPreview, Root } from "../../bridge/types";
 import type { VoiceModel } from "../../bridge/voice";
 import { Button, Line, Panel, Switch } from "../../shared/controls";
@@ -26,8 +26,13 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
   const { showDialog } = useApp();
   const { roots } = useAppState();
   const close = () => showDialog(null);
+  const root = dialog && "rootId" in dialog ? roots.find((each) => each.id === dialog.rootId) : undefined;
+  // A dialog about a folder that has gone is closed, not only hidden: a folder added later can be given the same number.
+  const gone = dialog !== null && "rootId" in dialog && !root;
+  useEffect(() => {
+    if (gone) showDialog(null);
+  }, [gone, showDialog]);
   if (!dialog) return null;
-  const root = "rootId" in dialog ? roots.find((each) => each.id === dialog.rootId) : undefined;
   switch (dialog.name) {
     case "actions":
       return <QuickActions onClose={close} />;
@@ -110,7 +115,7 @@ function ManageFolder({ root, onClose }: { root: Root; onClose(): void }) {
       <Panel>
         <Line
           title="Watch for changes"
-          detail="Scans this folder by itself soon after something in it changes, while Nearfold is open."
+          detail="Scans this folder by itself soon after something in it changes, while Neofile is open."
         >
           <Switch label="Watch for changes" value={root.watched ? "on" : "off"} onChange={(next) => void store.setWatched(root.id, next === "on")} />
         </Line>
@@ -141,7 +146,7 @@ function RemoveFolder({ root, onClose }: { root: Root; onClose(): void }) {
   return (
     <Confirm
       title={`Remove ${root.displayPath}?`}
-      text="Nearfold forgets this folder and its index, with the tags, bookmarks and notes of its files. No file on your drive is changed."
+      text="Neofile forgets this folder and its index, with the tags, bookmarks and notes of its files. No file on your drive is changed."
       action="Remove folder"
       run={async () => {
         await store.removeFolder(root.id);
@@ -158,7 +163,7 @@ function RebuildIndex({ onClose }: { onClose(): void }) {
   return (
     <Confirm
       title="Rebuild the index?"
-      text="Your files are not affected. Nearfold keeps the folders, skip rules, settings, saved searches, tags, collections, bookmarks and notes that can still be read, then scans your folders again."
+      text="Your files are not affected. Neofile keeps the folders, skip rules, settings, saved searches, tags, collections, bookmarks and notes that can still be read, then scans your folders again."
       action="Rebuild index"
       look="main"
       run={() => store.rebuildIndex()}
@@ -271,7 +276,7 @@ function AddModel({ chosen, onClose }: { chosen: ChosenModel; onClose(): void })
   return (
     <Confirm
       title={`Add ${name}?`}
-      text="Nearfold copies the file to its own folder and checks that it is exactly the one that was tested. Your file stays where it is."
+      text="Neofile copies the file to its own folder and checks that it is exactly the one that was tested. Your file stays where it is."
       action="Add model"
       look="main"
       run={() => store.addModel(id)}
@@ -296,7 +301,7 @@ function DownloadModel({ model, onClose }: { model: AiModel; onClose(): void }) 
   return (
     <Confirm
       title={`Download ${model.name}?`}
-      text={`This uses the network. Nearfold asks ${model.site} for this one file and sends nothing about you or your files. The file is used only if it is exactly the one that was tested. You can stop and go on later.`}
+      text={`This uses the network. Neofile asks ${model.site} for this one file and sends nothing about you or your files. The file is used only if it is exactly the one that was tested. You can stop and go on later.`}
       action="Download"
       look="main"
       run={() => store.downloadModel(model.id)}
@@ -320,7 +325,7 @@ function RemoveModel({ model, onClose }: { model: AiModel; onClose(): void }) {
   return (
     <Confirm
       title={`Remove ${model.name}?`}
-      text={`Deletes Nearfold’s own copy, ${formatSize(model.size)}. A file you added it from stays. ${
+      text={`Deletes Neofile’s own copy, ${formatSize(model.size)}. A file you added it from stays. ${
         model.purpose === "search" ? "Search by meaning" : "Asking questions"
       } needs a model to work.`}
       action="Remove model"
@@ -335,7 +340,7 @@ function DownloadVoice({ model, onClose }: { model: VoiceModel; onClose(): void 
   return (
     <Confirm
       title={`Download ${model.name}?`}
-      text="This uses the network. Nearfold asks Hugging Face for the files of this one model and sends nothing about you or your files. They are used only if they are exactly the ones that were tested. You can stop and go on later."
+      text="This uses the network. Neofile asks Hugging Face for the files of this one model and sends nothing about you or your files. They are used only if they are exactly the ones that were tested. You can stop and go on later."
       action="Download"
       look="main"
       run={() => store.downloadVoiceModel(model.id)}
@@ -363,7 +368,7 @@ function RemoveVoice({ model, onClose }: { model: VoiceModel; onClose(): void })
   return (
     <Confirm
       title={`Remove ${model.name}?`}
-      text={`Deletes ${formatSize(model.here ? model.size : model.partial)} from Nearfold’s folder. You can download it again.`}
+      text={`Deletes ${formatSize(model.here ? model.size : model.partial)} from Neofile’s folder. You can download it again.`}
       action="Remove model"
       run={() => store.removeVoiceModel(model.id)}
       onClose={onClose}

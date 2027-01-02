@@ -1,18 +1,18 @@
 // The interface in a browser with made-up files: `npm run dev:ui`, then open /dev/.
-// Add ?new for the first run, ?files=100000 for a long list, ?offline for a missing drive,
+// Add ?new for the first run, ?empty for no folders, ?files=100000 for a long list, ?offline for a missing drive,
 // ?copies for a finished check for copies, ?organise for moving files, ?import for a file with settings to import,
 // ?setup for the profile and password, which ?new shows too, with &hello for Windows Hello, ?voice for talking, ?vault for a vault, with &locked for the lock screen, or ?texts for
-// documents whose text can be searched, ?ai for AI models and a question, with &nothing for no answer or &about for a question about Nearfold, &general for general knowledge, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
+// documents whose text can be searched, ?ai for AI models and a question, with &nothing for no answer or &about for a question about Neofile, &general for general knowledge, with &downloads for two models on their way, ?storage for a storage history and suggestions, ?graph for the graph and code, or ?library for tags, collections, saved searches and similar files.
 import { start } from "../src/app/start";
 import { SampleCore, fail } from "../tests/sample-core";
 
 /** A part of what the app says about itself. */
-const ABOUT = "I work with the files in the folders you add. I can:\n• find files by name, and search the text inside them\n• answer questions from your documents and show the source\nEverything stays on this PC.";
+const ABOUT = "I work with the files in the folders you add. Here is what I can do:\n1. Find files: by name, or by the text inside them\n2. Answer questions: from your documents, with the source\n3. Summarise: a file or a whole folder\n4. Clean up: find exact copies, large files and old files\n5. Keep track: your newest file of a kind, and dates that come up\n6. Organise: suggest names and folders, and move files after you approve\n7. Talk: listen to you, and read answers aloud\nEverything stays on this PC.";
 
 const options = new URLSearchParams(location.search);
 const files = Number(options.get("files") ?? 400);
 const core = new SampleCore({
-  folders: options.has("new") ? [] : ["D:\\Documents", "C:\\Users\\Asha\\Downloads", "E:\\Backup"],
+  folders: options.has("new") || options.has("empty") ? [] : ["D:\\Documents", "C:\\Users\\Asha\\Downloads", "E:\\Backup"],
   files,
   speed: Number(options.get("speed") ?? files / 40),
 });
@@ -27,7 +27,28 @@ if (options.has("texts")) {
   core.write("notes.md", "Ask Harbour Print about the late payment before Friday.");
   core.write("Site-plan-A1.pdf", "Payment stages follow the site plan: foundations, walls, roof.");
 }
-if (options.has("ai")) {
+// Code files, for how the text of them is shown.
+if (options.has("code")) {
+  const samples = {
+    "settings.xml":
+      '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by the app.\n     Change it in Settings. -->\n<settings version="3">\n\t<language id="en">English</language>\n\t<window width="1280" height="800" />\n\t<folders>\n\t\t<folder path="D:\\Documents" watch="true" />\n\t</folders>\n</settings>\n',
+    "index.html":
+      '<!doctype html>\n<html lang="en">\n  <head>\n    <title>Harbour Print</title>\n    <link rel="stylesheet" href="site.css">\n  </head>\n  <body>\n    <h1 class="title">Brochures, folded</h1>\n    <p>Call us before <b>Friday</b>.</p>\n  </body>\n</html>\n',
+    "report.py":
+      '"""Adds up the invoices."""\nimport csv\n\n\ndef total(path: str) -> float:\n    # Empty amounts count as nothing.\n    with open(path) as file:\n        return sum(float(row["amount"] or 0) for row in csv.DictReader(file))\n\n\nif __name__ == "__main__":\n    print(total("invoices.csv"))\n',
+    "package.json":
+      '{"name":"harbour","version":"1.4.0","private":true,"scripts":{"build":"vite build","test":"vitest run"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"description":"All of this file is on one line, as tools often write it, and it is longer than the pane is wide."}',
+  };
+  Object.entries(samples).forEach(([name, text], index) => {
+    Object.assign(core.files[index] ?? {}, { name, extension: name.split(".")[1] });
+    core.write(name, text);
+  });
+}
+if (options.has("ai") && (options.has("new") || options.has("empty"))) {
+  // For the first run and the start page: the AI programs are there, and no model yet.
+  core.documents = new Map();
+  core.giveAi();
+} else if (options.has("ai")) {
   core.giveAi("Gemma 4 E2B", "nomic-embed-text-v2-moe");
   core.write("Invoice-0412-Harbour-Print.pdf", "Payment is due within thirty days of the date above.");
   core.write("notes.md", "Ask Harbour Print about the late payment before Friday.");
@@ -36,9 +57,7 @@ if (options.has("ai")) {
   core.meanings.set("deadline", "payment");
   const file = core.files.find(({ name }) => name === "Invoice-0412-Harbour-Print.pdf");
   const place = { kind: "page", number: 1, label: null, confidence: null, inside: null } as const;
-  if (options.has("general")) {
-    core.reply = { state: "answered", general: true, statements: [{ text: "Paris.", sources: [] }] };
-  } else if (options.has("about")) {
+  if (options.has("about")) {
     core.reply = { state: "answered", about: true, model: null, statements: [{ text: ABOUT, sources: [] }] };
   } else if (file) {
     core.reply = options.has("nothing")
@@ -50,9 +69,34 @@ if (options.has("ai")) {
         };
   }
 }
+if (options.has("move")) {
+  // Several files fit, then there is a plan. Needs ?ai.
+  core.organise = true;
+  core.settings["assistant.suggestChanges"] = "ask";
+  const envs = core.files.slice(0, 3).map((file) => ({ ...file, name: ".env", extension: "" }));
+  core.reply = {
+    state: "answered",
+    statements: [{ text: "I found 3 files for “.env”. Which one do you want to work with?", sources: [] }],
+    files: envs.map((file) => ({ file, day: null, meaning: null, line: "" })),
+  };
+  core.outcome = (task) => {
+    const fits = core.files.slice(0, 3).map((file) => ({ ...file, name: ".env" }));
+    if (task.kind !== "request" || (!task.fileIds && !task.aboutId)) return { kind: "which", files: fits, folders: [], more: false };
+    const item = { number: 0, name: ".env", folder: "Website", newFolder: "Website/ENV", newName: ".env", renamed: false, problem: null };
+    return { kind: "changes", plan: core.makePlan("D:\\Documents", [item]), newFolder: "ENV", needed: true };
+  };
+}
 if (options.has("voice")) {
   core.addVoice();
   core.settings["voice.on"] = "on";
+  // Somebody seems to speak: the sound goes up and down, and a word comes every third of a second.
+  const words = "Find the electricity bill from October and tell me how much it was".split(" ");
+  let said = 0;
+  core.voiceLevel = async () => (core.microphone === "open" ? Math.round(Math.abs(Math.sin(Date.now() / 230) * Math.sin(Date.now() / 710)) * 90) : 0);
+  core.hearSoFar = async () => {
+    said = said < words.length ? said + 1 : said;
+    return words.slice(0, said).join(" ") + (said < words.length ? "…" : "");
+  };
   if (options.has("about")) core.heard = { text: "What can you do?", words: "What can you do?", about: ABOUT };
 }
 if (options.has("downloads") && core.ai) {
@@ -65,12 +109,13 @@ if (options.has("downloads") && core.ai) {
   }
 }
 if (options.has("new") || options.has("setup")) core.profile = null;
+if (options.has("empty")) core.settings["general.welcomeDone"] = "on";
 if (options.has("hello")) core.hello = "ready";
 if (options.has("vault")) {
   core.vault = {
     ...core.vault,
     state: "open",
-    folder: "D:\\Safe\\Nearfold vault",
+    folder: "D:\\Safe\\Neofile vault",
     confirmed: true,
     items: [
       { id: "a", name: "Passport scan.pdf", from: "D:\\Documents\\Passport scan.pdf", size: 1_840_000, addedMs: 0, there: true },
@@ -189,4 +234,6 @@ for (const [option, answer] of [
   const name = options.get(option);
   if (name && typeof Reflect.get(core, name) === "function") Reflect.set(core, name, answer);
 }
+// ?titlebar shows the title bar of the Windows app.
+if (options.has("titlebar")) Object.assign(globalThis, { isTauri: true });
 start(core);

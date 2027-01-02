@@ -229,7 +229,7 @@ export class Store {
   async #askForUpdate(): Promise<void> {
     try {
       const { newer } = await this.core.checkForUpdate(false);
-      if (newer) this.notify("info", `Nearfold ${newer} is there. You get it in Settings, under About.`);
+      if (newer) this.notify("info", `Neofile ${newer} is there. You get it in Settings, under About.`);
     } catch {
       // The person can ask in Settings, and is told there why it did not work.
     }

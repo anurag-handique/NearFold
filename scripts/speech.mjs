@@ -1,5 +1,5 @@
 // Fetches what turns speech into text and text into speech, sherpa-onnx with ONNX Runtime, and the small model that finds speech in a
-// recording: the official files, and only the parts that Nearfold loads. Also builds the program that locks them
+// recording: the official files, and only the parts that Neofile loads. Also builds the program that locks them
 // down. No model that understands speech and no voice is fetched or included.
 // Nothing is downloaded when the app runs; this is for whoever builds it.
 // Usage: node scripts/speech.mjs [folder of the app's program]
@@ -59,8 +59,8 @@ copyFileSync(join(work, FINDER), join(speech, FINDER));
 if (windows) copyRuntime(speech);
 
 const env = { ...process.env, PATH: `${process.env.PATH ?? process.env.Path}${delimiter}${join(homedir(), ".cargo", "bin")}` };
-const { status } = spawnSync("cargo", ["build", "--release", "--locked", "-p", "nearfold-speech", "--bins"], { env, stdio: "inherit" });
+const { status } = spawnSync("cargo", ["build", "--release", "--locked", "-p", "neofile-speech", "--bins"], { env, stdio: "inherit" });
 if (status !== 0) process.exit(status ?? 1);
 const system = /host: (.+)/.exec(execFileSync("rustc", ["-vV"], { env, encoding: "utf8" }))[1].trim();
-const host = join(process.env.CARGO_TARGET_DIR ?? "target", "release", `nearfold-speech-host${end}`);
-copyFileSync(host, join(to, folder ? `nearfold-speech-host${end}` : `nearfold-speech-host-${system}${end}`));
+const host = join(process.env.CARGO_TARGET_DIR ?? "target", "release", `neofile-speech-host${end}`);
+copyFileSync(host, join(to, folder ? `neofile-speech-host${end}` : `neofile-speech-host-${system}${end}`));

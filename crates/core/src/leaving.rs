@@ -51,7 +51,7 @@ fn why(problem: &str) -> Error {
         ),
         "cloud_only" => (
             ErrorCode::NotAllowed,
-            "The file is only in the cloud. Nearfold does not download it.",
+            "The file is only in the cloud. Neofile does not download it.",
         ),
         "permission_denied" => (
             ErrorCode::PermissionDenied,
@@ -121,7 +121,7 @@ impl Engine {
         self.with(|index| index.forget_file(id))
     }
 
-    /// Leaves a folder out of every scan, when it is inside one that Nearfold may read. The rule gets the folder's
+    /// Leaves a folder out of every scan, when it is inside one that Neofile may read. The rule gets the folder's
     /// one true path, because Windows also knows folders by short names, which no scan ever meets.
     pub fn leave_out(&self, folder: &Path) -> Result<()> {
         let folder = std::fs::canonicalize(folder)?;

@@ -5,7 +5,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-const NAME: &str = "nearfold-answer-eval";
+const NAME: &str = "neofile-answer-eval";
 
 /// Asks Cargo what every crate of the workspace depends on. This reads the manifests and builds nothing.
 #[test]
@@ -26,7 +26,7 @@ fn no_crate_uses_this_one_outside_its_tests() {
     let packages = metadata["packages"].as_array().unwrap();
     assert!(packages.iter().any(|package| package["name"] == NAME));
     assert!(
-        packages.iter().any(|package| package["name"] == "nearfold"),
+        packages.iter().any(|package| package["name"] == "neofile"),
         "the app is not in the list"
     );
 

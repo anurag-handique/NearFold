@@ -37,7 +37,7 @@ export function Knowledge({ reminders, middle, onMiddle }: KnowledgeProps) {
       </div>
       {!texts || !on ? (
         <Panel>
-          <Message icon={FileText} title="Find names and dates" text="Nearfold has to read your documents first. A copy of the text is kept in the index on this PC.">
+          <Message icon={FileText} title="Find names and dates" text="Neofile has to read your documents first. A copy of the text is kept in the index on this PC.">
             {texts && (
               <Button look="main" onClick={() => void store.setContents(true)}>
                 Read my documents

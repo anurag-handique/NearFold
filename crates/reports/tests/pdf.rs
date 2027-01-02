@@ -1,6 +1,6 @@
 //! Reports as PDF, read back with the PDF reader of the app.
 
-use nearfold_reports::{
+use neofile_reports::{
     Format, Note, Report, ReportFile, Source, SourcedPoint, render, unprintable,
 };
 use pdf_oxide::PdfDocument;
@@ -8,7 +8,7 @@ use std::time::Instant;
 
 fn pages(report: &Report) -> Vec<String> {
     let bytes = render(report, Format::Pdf).unwrap();
-    if let Ok(folder) = std::env::var("NEARFOLD_KEEP_PDF") {
+    if let Ok(folder) = std::env::var("NEOFILE_KEEP_PDF") {
         let name = std::thread::current().name().unwrap().replace("::", "-");
         std::fs::write(format!("{folder}/{name}.pdf"), &bytes).unwrap();
     }

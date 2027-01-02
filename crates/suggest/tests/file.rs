@@ -1,7 +1,7 @@
 //! AI-07 with made-up documents and made-up model answers. No model runs here.
 
-use nearfold_model_runner::{Answer, Role};
-use nearfold_suggest::{
+use neofile_model_runner::{Answer, Role};
+use neofile_suggest::{
     Category, Confidence, File, MAX_SHOWN_BYTES, Problem, Suggestion, file_question,
     read_file_answer,
 };

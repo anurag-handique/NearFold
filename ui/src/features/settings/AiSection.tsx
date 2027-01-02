@@ -120,7 +120,7 @@ function Models({ models }: { models: readonly AiModel[] }) {
         </Panel>
       ))}
       <p className="small muted">
-        Nearfold uses the network only when you press Download here. Every file is compared with the tested one before
+        Neofile uses the network only when you press Download here. Every file is compared with the tested one before
         use, and any other file is refused, because a model file can be made to do harm.
       </p>
     </section>

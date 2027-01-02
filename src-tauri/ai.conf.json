@@ -2,11 +2,11 @@
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
     "externalBin": [
-      "../target/readers/nearfold-extract-worker",
-      "../target/readers/nearfold-extract-pdf",
-      "../target/readers/nearfold-tesseract",
-      "../target/readers/nearfold-model-host",
-      "../target/readers/nearfold-speech-host"
+      "../target/readers/neofile-extract-worker",
+      "../target/readers/neofile-extract-pdf",
+      "../target/readers/neofile-tesseract",
+      "../target/readers/neofile-model-host",
+      "../target/readers/neofile-speech-host"
     ],
     "resources": { "../target/readers/llama/": "llama/", "../target/readers/speech/": "speech/" }
   }

@@ -2619,22 +2619,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold"
+name = "neofile"
 version = "0.1.0"
 dependencies = [
  "cpal",
- "nearfold-assistant",
- "nearfold-core",
- "nearfold-extract-worker",
- "nearfold-hardware",
- "nearfold-hostile-corpus",
- "nearfold-model-download",
- "nearfold-model-runner",
- "nearfold-model-store",
- "nearfold-speech",
- "nearfold-suggest",
- "nearfold-tables",
- "nearfold-vault",
+ "neofile-assistant",
+ "neofile-core",
+ "neofile-extract-worker",
+ "neofile-hardware",
+ "neofile-hostile-corpus",
+ "neofile-model-download",
+ "neofile-model-runner",
+ "neofile-model-store",
+ "neofile-speech",
+ "neofile-suggest",
+ "neofile-tables",
+ "neofile-vault",
  "serde",
  "serde_json",
  "tauri",
@@ -2648,15 +2648,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-answer-check"
+name = "neofile-answer-check"
 version = "0.1.0"
 dependencies = [
- "nearfold-answer-eval",
+ "neofile-answer-eval",
  "serde_json",
 ]
 
 [[package]]
-name = "nearfold-answer-eval"
+name = "neofile-answer-eval"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -2664,44 +2664,48 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-assistant"
+name = "neofile-assistant"
 version = "0.1.0"
 dependencies = [
- "nearfold-answer-check",
- "nearfold-answer-eval",
- "nearfold-model-runner",
+ "neofile-answer-check",
+ "neofile-answer-eval",
+ "neofile-extract-office",
+ "neofile-model-runner",
+ "neofile-pieces",
  "rusqlite",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "nearfold-code-map"
+name = "neofile-code-map"
 version = "0.1.0"
 
 [[package]]
-name = "nearfold-core"
+name = "neofile-core"
 version = "0.1.0"
 dependencies = [
  "blake3",
  "crossbeam-channel",
  "infer",
- "nearfold-code-map",
- "nearfold-corpus",
- "nearfold-export",
- "nearfold-extract-office",
- "nearfold-fields",
- "nearfold-knowledge",
- "nearfold-recent",
- "nearfold-reports",
- "nearfold-rules",
- "nearfold-schedule",
- "nearfold-storage-insights",
- "nearfold-tables",
- "nearfold-vector-search",
- "nearfold-versions",
- "nearfold-watch",
- "nearfold-zip-read",
+ "neofile-code-map",
+ "neofile-corpus",
+ "neofile-export",
+ "neofile-extract-office",
+ "neofile-fields",
+ "neofile-knowledge",
+ "neofile-name-match",
+ "neofile-pieces",
+ "neofile-recent",
+ "neofile-reports",
+ "neofile-rules",
+ "neofile-schedule",
+ "neofile-storage-insights",
+ "neofile-tables",
+ "neofile-vector-search",
+ "neofile-versions",
+ "neofile-watch",
+ "neofile-zip-read",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2711,14 +2715,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-corpus"
+name = "neofile-corpus"
 version = "0.1.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
-name = "nearfold-export"
+name = "neofile-export"
 version = "0.1.0"
 dependencies = [
  "flate2",
@@ -2729,7 +2733,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-extract-office"
+name = "neofile-extract-office"
 version = "0.1.0"
 dependencies = [
  "chardetng",
@@ -2741,7 +2745,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-extract-pdf"
+name = "neofile-extract-pdf"
 version = "0.1.0"
 dependencies = [
  "cap",
@@ -2756,16 +2760,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-extract-worker"
+name = "neofile-extract-worker"
 version = "0.1.0"
 dependencies = [
  "cap",
- "nearfold-extract-office",
- "nearfold-extract-pdf",
- "nearfold-media-info",
- "nearfold-protocol",
- "nearfold-tables",
- "nearfold-zip-read",
+ "neofile-extract-office",
+ "neofile-extract-pdf",
+ "neofile-media-info",
+ "neofile-protocol",
+ "neofile-tables",
+ "neofile-zip-read",
  "rustix",
  "tempfile",
  "windows-sys 0.101.0",
@@ -2773,11 +2777,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-fields"
+name = "neofile-fields"
 version = "0.1.0"
 
 [[package]]
-name = "nearfold-hardware"
+name = "neofile-hardware"
 version = "0.1.0"
 dependencies = [
  "rustix",
@@ -2786,7 +2790,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-hostile-corpus"
+name = "neofile-hostile-corpus"
 version = "0.1.0"
 dependencies = [
  "flate2",
@@ -2794,21 +2798,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-knowledge"
+name = "neofile-knowledge"
 version = "0.1.0"
 dependencies = [
- "nearfold-fields",
+ "neofile-fields",
 ]
 
 [[package]]
-name = "nearfold-media-info"
+name = "neofile-media-info"
 version = "0.1.0"
 dependencies = [
- "nearfold-hostile-corpus",
+ "neofile-hostile-corpus",
 ]
 
 [[package]]
-name = "nearfold-model-download"
+name = "neofile-model-download"
 version = "0.1.0"
 dependencies = [
  "tempfile",
@@ -2816,13 +2820,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-model-runner"
+name = "neofile-model-runner"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.4",
  "landlock",
  "libc",
- "nearfold-model-runner",
+ "neofile-model-runner",
  "rustix",
  "seccompiler",
  "serde",
@@ -2833,10 +2837,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-model-store"
+name = "neofile-model-store"
 version = "0.1.0"
 dependencies = [
- "nearfold-hardware",
+ "neofile-hardware",
  "rustix",
  "serde",
  "serde_json",
@@ -2845,7 +2849,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-protocol"
+name = "neofile-name-match"
+version = "0.1.0"
+
+[[package]]
+name = "neofile-pieces"
+version = "0.1.0"
+
+[[package]]
+name = "neofile-protocol"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
@@ -2854,20 +2866,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-recent"
+name = "neofile-recent"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
-name = "nearfold-reports"
+name = "neofile-reports"
 version = "0.1.0"
 dependencies = [
  "flate2",
  "harfrust",
  "krilla",
- "nearfold-export",
+ "neofile-export",
  "pdf_oxide",
  "quick-xml 0.43.0",
  "rusqlite",
@@ -2877,7 +2889,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-rules"
+name = "neofile-rules"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -2885,7 +2897,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-schedule"
+name = "neofile-schedule"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -2893,11 +2905,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-speech"
+name = "neofile-speech"
 version = "0.1.0"
 dependencies = [
  "libloading",
- "nearfold-model-runner",
+ "neofile-model-runner",
+ "neofile-name-match",
  "ropus",
  "serde",
  "serde_json",
@@ -2907,7 +2920,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-storage-insights"
+name = "neofile-storage-insights"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
@@ -2916,27 +2929,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-suggest"
+name = "neofile-suggest"
 version = "0.1.0"
 dependencies = [
- "nearfold-fields",
- "nearfold-model-runner",
+ "neofile-fields",
+ "neofile-model-runner",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "nearfold-tables"
+name = "neofile-tables"
 version = "0.1.0"
 dependencies = [
- "nearfold-extract-office",
- "nearfold-hostile-corpus",
+ "neofile-extract-office",
+ "neofile-hostile-corpus",
  "quick-xml 0.43.0",
  "zip",
 ]
 
 [[package]]
-name = "nearfold-vault"
+name = "neofile-vault"
 version = "0.1.0"
 dependencies = [
  "aead-stream",
@@ -2951,7 +2964,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-vector-search"
+name = "neofile-vector-search"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
@@ -2960,14 +2973,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-versions"
+name = "neofile-versions"
 version = "0.1.0"
 
 [[package]]
-name = "nearfold-watch"
+name = "neofile-watch"
 version = "0.1.0"
 dependencies = [
- "nearfold-core",
+ "neofile-core",
  "rusqlite",
  "rustix",
  "tempfile",
@@ -2975,11 +2988,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nearfold-zip-read"
+name = "neofile-zip-read"
 version = "0.1.0"
 dependencies = [
- "nearfold-extract-office",
- "nearfold-hostile-corpus",
+ "neofile-extract-office",
+ "neofile-hostile-corpus",
  "tempfile",
  "zip",
 ]

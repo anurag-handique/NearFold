@@ -4,8 +4,8 @@
 use super::{Inner, lock, speaker};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
-use nearfold_speech::words::{is_devanagari, is_hindi};
-use nearfold_speech::{Failure, Model, VOICES};
+use neofile_speech::words::{is_devanagari, is_hindi};
+use neofile_speech::{Failure, Model, VOICES};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -69,6 +69,19 @@ pub fn say(inner: &Arc<Inner>, text: &str) {
             thread::sleep(LAST);
         }
     });
+}
+
+/// Opens the voice while the person still speaks, because the answer is read aloud. A failure is told when it reads.
+pub fn prepare(inner: &Arc<Inner>, language: &str) {
+    let found = VOICES
+        .iter()
+        .find(|voice| voice.language == language && inner.is_here(voice));
+    if let Some(voice) = found {
+        let inner = Arc::clone(inner);
+        thread::spawn(move || {
+            let _ = inner.talk(voice, |talker| talker.start(&AtomicBool::new(false)));
+        });
+    }
 }
 
 /// Ends everything that is read now. Returns what ends the next text.

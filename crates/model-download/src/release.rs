@@ -1,4 +1,4 @@
-//! Asks GitHub which version of Nearfold is the newest. Only when the person asked, or switched that on.
+//! Asks GitHub which version of Neofile is the newest. Only when the person asked, or switched that on.
 //!
 //! One address is asked, the same for everybody, and it answers with the address of the newest version.
 //! Nothing says which version is running here. Nothing is downloaded.
@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(found, Ok(Some("0.12.3".into())));
         // Nothing about this version, this PC or the person.
         assert!(!asked.contains(env!("CARGO_PKG_VERSION")), "{asked}");
-        assert!(!asked.contains("cookie") && !asked.contains("nearfold"));
+        assert!(!asked.contains("cookie") && !asked.contains("neofile"));
         assert_eq!(answer("302 Found", RELEASES).0, Ok(None));
     }
 

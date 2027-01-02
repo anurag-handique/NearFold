@@ -1,4 +1,4 @@
-// Registers sqlite-vec with the same bundled SQLite Nearfold uses, then runs one search.
+// Registers sqlite-vec with the same bundled SQLite Neofile uses, then runs one search.
 use rusqlite::{ffi::sqlite3_auto_extension, Connection};
 fn main() {
     unsafe { sqlite3_auto_extension(Some(std::mem::transmute(sqlite_vec::sqlite3_vec_init as *const ()))); }

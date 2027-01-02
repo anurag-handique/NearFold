@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, SearchQuery, Sort};
+use neofile_core::{ErrorCode, SearchQuery, Sort};
 use std::fs;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -335,4 +335,80 @@ fn short_words_give_the_same_first_page_as_the_general_search() {
             assert_eq!(ask(&quick), ask(&general), "{text} {limit}");
         }
     }
+}
+
+#[test]
+fn words_in_the_name_come_before_words_in_the_folder() {
+    let setup = scanned(&[
+        "budget/report/a photo.jpg",
+        "work/report on the new budget.txt",
+        "work/annual_budget_report.txt",
+        "work/Budget Report 2024.txt",
+        "work/budget-report.txt",
+        "budget/b report.txt",
+    ]);
+    let names = |text: &str| -> Vec<String> {
+        let rows = setup.find(text);
+        rows.into_iter().map(|row| row.name).collect()
+    };
+    assert_eq!(
+        names("budget report"),
+        [
+            "budget-report.txt",
+            "Budget Report 2024.txt",
+            "annual_budget_report.txt",
+            "report on the new budget.txt",
+            "b report.txt",
+            "a photo.jpg",
+        ]
+    );
+}
+
+#[test]
+fn the_beginning_of_a_word_comes_before_its_middle() {
+    let setup = scanned(&[
+        "airplane.txt",
+        "HousePlan.txt",
+        "old plan.txt",
+        "x/Résumé.txt",
+    ]);
+    let names: Vec<String> = setup.find("plan").into_iter().map(|row| row.name).collect();
+    assert_eq!(names, ["HousePlan.txt", "old plan.txt", "airplane.txt"]);
+    assert_eq!(setup.names("resume"), ["Résumé.txt"]);
+}
+
+#[test]
+fn a_path_finds_its_file_and_no_other() {
+    let setup = scanned(&[
+        "app/main.rs",
+        "tool/main.rs",
+        "my app/src/main.rs",
+        "app/domain.rs",
+        "app/main.rs.bak",
+    ]);
+    let folders = |text: &str| -> Vec<(String, String)> {
+        let rows = setup.find(text);
+        let end = |folder: &str| folder.rsplit(['/', '\\']).next().unwrap().to_owned();
+        rows.into_iter()
+            .map(|row| (end(&row.display_folder), row.name))
+            .collect()
+    };
+    let own = |folder: &str, name: &str| (folder.to_owned(), name.to_owned());
+    for text in ["app/main.rs", "APP\\Main.rs"] {
+        assert_eq!(
+            folders(text),
+            [own("app", "main.rs"), own("app", "main.rs.bak")]
+        );
+    }
+    // Pasted whole, with a space in it, as the file manager gives it.
+    let whole = setup.files.join("my app").join("src").join("main.rs");
+    assert_eq!(
+        folders(&whole.display().to_string()),
+        [own("src", "main.rs")]
+    );
+    assert_eq!(
+        folders(&format!("\"{}\"", whole.display())),
+        [own("src", "main.rs")]
+    );
+    assert!(folders("other/main.rs").is_empty());
 }

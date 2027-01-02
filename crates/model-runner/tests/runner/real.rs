@@ -2,7 +2,7 @@
 //! answers mean nothing, so this tests the program and not the model.
 
 use crate::{GO, host, question, trust};
-use nearfold_model_runner::{Failure, Limits, Programs, Runner};
+use neofile_model_runner::{Failure, Limits, Programs, Runner};
 use std::env;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 pub fn test() {
     let path = |name| env::var_os(name).map(PathBuf::from);
-    let (Some(server), Some(model)) = (path("NEARFOLD_LLAMA_SERVER"), path("NEARFOLD_TINY_MODEL"))
+    let (Some(server), Some(model)) = (path("NEOFILE_LLAMA_SERVER"), path("NEOFILE_TINY_MODEL"))
     else {
-        println!("     skipped: NEARFOLD_LLAMA_SERVER and NEARFOLD_TINY_MODEL are not set");
+        println!("     skipped: NEOFILE_LLAMA_SERVER and NEOFILE_TINY_MODEL are not set");
         return;
     };
     let programs = Programs {

@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, JobState, Root, RuleAction, RuleChoices, RuleSuggestions, SortBy};
+use neofile_core::{ErrorCode, JobState, Root, RuleAction, RuleChoices, RuleSuggestions, SortBy};
 use std::fs;
 
 fn start() -> (Setup, Root) {

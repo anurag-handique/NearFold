@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-fields"
+name = "neofile-fields"
 description = "Finds dates, amounts and organisations in document text, with their exact places. Fixed rules, no AI model. No interface dependency."
 version.workspace = true
 edition.workspace = true

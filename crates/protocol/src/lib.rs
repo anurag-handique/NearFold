@@ -1,4 +1,4 @@
-//! Messages between Nearfold and the document worker: one JSON object per line, over the worker's
+//! Messages between Neofile and the document worker: one JSON object per line, over the worker's
 //! standard input and output, as outlined in docs/CONTRACTS.md.
 //!
 //! ```text

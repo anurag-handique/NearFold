@@ -1,7 +1,7 @@
 //! An open file that the worker inherits from the app by accident.
 #![allow(unsafe_code)] // Windows only.
 
-use nearfold_extract_worker::platform::close_inherited_files;
+use neofile_extract_worker::platform::close_inherited_files;
 use std::fs::File;
 use std::{env, fs};
 

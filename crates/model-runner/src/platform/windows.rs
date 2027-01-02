@@ -59,7 +59,7 @@ use windows_sys::Win32::System::Threading::{
 };
 
 /// The name of the AppContainer. Windows keeps a profile under it for each user.
-const CONTAINER: &str = "Nearfold.ModelRunner";
+const CONTAINER: &str = "Neofile.ModelRunner";
 /// All that a new process gets to know, in the order that Windows wants. It cannot start a program in
 /// an AppContainer without the first, which it changes to a folder of the AppContainer.
 const ENVIRONMENT: [&str; 2] = ["LOCALAPPDATA", "SystemRoot"];

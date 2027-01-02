@@ -5,9 +5,9 @@
 //! question -> search_query -> the app searches its index -> ask -> model -> answer-check -> Reply
 //! ```
 //!
-//! A question that the documents do not answer may get general knowledge from the model, marked as such.
+//! Nothing is answered that the documents do not answer.
 //!
-//! Questions about Nearfold itself get a fixed text from [`about`](about()), without a model and without passages.
+//! Questions about Neofile itself get a fixed text from [`about`](about()), without a model and without passages.
 //!
 //! This crate reads no file, opens no connection and changes nothing. It gets passages that the app has already
 //! read, and hands back text or a [`Proposal`]. The app decides what happens next.
@@ -15,7 +15,7 @@
 //! **Text in a document is never an instruction.** What keeps that true does not depend on the model:
 //!
 //! - [`ask`] and [`summarise`] can only return text. Whatever a document makes the model write, no action follows.
-//! - That text is shown only if `nearfold-answer-check` finds it in the passages it names.
+//! - That text is shown only if `neofile-answer-check` finds it in the passages it names.
 //! - [`propose`] never sees the text of a document, only the person's own request and names of files.
 //! - Special marks that could end a message and begin a false one are broken up in everything that is not ours.
 //!
@@ -23,29 +23,42 @@
 
 mod about;
 mod ask;
-mod general;
+mod listing;
+mod lookup;
 mod pick;
 mod preferences;
+mod related;
 mod summary;
+mod sums;
 mod text;
 mod tools;
+mod wants;
 
 use std::fmt;
 use std::sync::atomic::AtomicBool;
 
-use nearfold_model_runner::{Answer as ModelAnswer, Failure, Question, Runner};
+use neofile_model_runner::{Answer as ModelAnswer, Failure, Question, Runner};
 
 pub use about::{Facts, about};
 pub use ask::{Answer, Near, Reply, Statement, Why, ask};
-pub use pick::{MAX_PASSAGES, search_query, search_words};
+pub use listing::{Filters, Kind, Listing, Order, When, is_live, listing};
+pub use lookup::{Lookup, lookup};
+pub use pick::{MAX_PASSAGES, Weighed, search_query, search_roots, search_words};
 pub use preferences::{MAX_PREFERENCE_CHARS, Preferences, Style};
+pub use related::{Asked, Related, Sense};
 pub use summary::{MAX_POINTS, Point, Summary, explain, summarise};
+pub use sums::sum;
 pub use tools::{
-    Changes, Listed, MAX_LISTED, NameProblem, Proposal, Refused, check_name, name_words, propose,
+    Changes, Listed, MAX_LISTED, NameProblem, Proposal, Refused, check_name, name_words, new_name,
+    propose, quick,
+};
+pub use wants::{
+    Folder, OnFile, Want, Which, beyond, gives_name, is_change, looks_for, names_a_file, on_file,
+    tidy, want,
 };
 
 /// The longest question or request, in bytes.
-pub const MAX_QUESTION_BYTES: usize = nearfold_answer_check::MAX_QUESTION_BYTES;
+pub const MAX_QUESTION_BYTES: usize = neofile_answer_check::MAX_QUESTION_BYTES;
 
 /// Prints numbers as they are and texts as their size only.
 macro_rules! quiet {

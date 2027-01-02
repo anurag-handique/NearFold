@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-vault"
+name = "neofile-vault"
 description = "Encrypted copies of chosen files, readable only with a password or a recovery key. No interface dependency."
 version.workspace = true
 edition.workspace = true

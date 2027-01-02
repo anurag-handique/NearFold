@@ -415,7 +415,7 @@ pub(crate) fn write(report: &Report) -> io::Result<Vec<u8>> {
     document.set_metadata(
         Metadata::new()
             .title(printable(&report.title))
-            .creator("Nearfold".into()),
+            .creator("Neofile".into()),
     );
     let mut sheet = Sheet {
         document: &mut document,

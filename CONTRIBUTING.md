@@ -1,6 +1,6 @@
-# Contributing to Nearfold
+# Contributing to Neofile
 
-Thank you for helping. Nearfold is an early build: [docs/FEATURES.md](docs/FEATURES.md) lists what is done and
+Thank you for helping. Neofile is an early build: [docs/FEATURES.md](docs/FEATURES.md) lists what is done and
 what is open, and [docs/PLAN.md](docs/PLAN.md) says where it is going.
 
 For a security problem, do not open an issue. Follow [SECURITY.md](SECURITY.md).
@@ -28,12 +28,12 @@ Then:
 
 ```
 git clone https://github.com/anurag-handique/NearFold.git
-cd NearFold
+cd Neofile
 npm ci
 npm run build
 ```
 
-The first build takes some minutes. The program is `target/release/nearfold`, with `.exe` on Windows.
+The first build takes some minutes. The program is `target/release/neofile`, with `.exe` on Windows.
 
 ## While you work
 
@@ -42,11 +42,11 @@ The first build takes some minutes. The program is `target/release/nearfold`, wi
 | Run the app and reload on changes | `npm run dev` |
 | Work on the interface in a browser, with made-up files | `npm run dev:ui`, then open `http://localhost:5173/dev/` |
 | Let the app read text inside documents | `node scripts/readers.mjs target/debug` for `npm run dev`, or `target/release` after `npm run build` |
-| Test one Rust package | `cargo test --locked -p nearfold-core` |
+| Test one Rust package | `cargo test --locked -p neofile-core` |
 | Test the interface | `npm run test:ui` |
-| Make test folders | `cargo run --release -p nearfold-corpus -- --files 1000 --out <new or empty folder>` |
+| Make test folders | `cargo run --release -p neofile-corpus -- --files 1000 --out <new or empty folder>` |
 
-The app's own Rust package, `nearfold`, includes the built interface, so run `npm run build:ui` before you test
+The app's own Rust package, `neofile`, includes the built interface, so run `npm run build:ui` before you test
 or lint it by itself.
 
 Use generated or openly licensed files in tests. Never commit anyone's real documents, file names or paths.
@@ -90,6 +90,6 @@ release build on `main`.
 
 ## Licence of your work
 
-Nearfold is under the MIT or the Apache-2.0 licence, at the user's choice. Unless you state otherwise,
+Neofile is under the MIT or the Apache-2.0 licence, at the user's choice. Unless you state otherwise,
 any contribution you intentionally submit for inclusion, as defined in the Apache-2.0 licence, is licensed
 under both, without additional terms or conditions.

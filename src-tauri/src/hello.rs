@@ -1,7 +1,7 @@
-//! Windows Hello: a face, a fingerprint or the PIN of Windows. Windows asks and answers yes or no. Nearfold sees
+//! Windows Hello: a face, a fingerprint or the PIN of Windows. Windows asks and answers yes or no. Neofile sees
 //! nothing of the face or finger, and stores nothing about it. Other systems have none.
 
-use nearfold_core::Result;
+use neofile_core::Result;
 use serde::Serialize;
 use tauri::WebviewWindow;
 
@@ -29,7 +29,7 @@ pub fn verify(window: &WebviewWindow, message: &str) -> Result<()> {
 #[allow(unsafe_code)]
 mod platform {
     use super::Hello;
-    use nearfold_core::{Error, ErrorCode, Result};
+    use neofile_core::{Error, ErrorCode, Result};
     use tauri::WebviewWindow;
     use windows::Security::Credentials::UI::{
         UserConsentVerificationResult as Answer, UserConsentVerifier,
@@ -85,7 +85,7 @@ mod platform {
 #[cfg(not(windows))]
 mod platform {
     use super::Hello;
-    use nearfold_core::{Error, ErrorCode, Result};
+    use neofile_core::{Error, ErrorCode, Result};
     use tauri::WebviewWindow;
 
     pub fn state() -> Hello {

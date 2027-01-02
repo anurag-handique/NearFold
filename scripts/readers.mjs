@@ -8,7 +8,7 @@ import { delimiter, join } from "node:path";
 
 const [folder] = process.argv.slice(2);
 const env = { ...process.env, PATH: `${process.env.PATH ?? process.env.Path}${delimiter}${join(homedir(), ".cargo", "bin")}` };
-const cargo = ["build", "--release", "--locked", "-p", "nearfold-extract-worker", "-p", "nearfold-extract-pdf", "--bins"];
+const cargo = ["build", "--release", "--locked", "-p", "neofile-extract-worker", "-p", "neofile-extract-pdf", "--bins"];
 const { status } = spawnSync("cargo", cargo, { env, stdio: "inherit" });
 if (status !== 0) process.exit(status ?? 1);
 
@@ -18,6 +18,6 @@ const end = process.platform === "win32" ? ".exe" : "";
 const system = /host: (.+)/.exec(execFileSync("rustc", ["-vV"], { env, encoding: "utf8" }))[1].trim();
 const to = folder ?? "target/readers";
 mkdirSync(to, { recursive: true });
-for (const name of ["nearfold-extract-worker", "nearfold-extract-pdf"]) {
+for (const name of ["neofile-extract-worker", "neofile-extract-pdf"]) {
   copyFileSync(join(target, "release", name + end), join(to, folder ? name + end : `${name}-${system}${end}`));
 }

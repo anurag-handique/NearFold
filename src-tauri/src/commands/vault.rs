@@ -5,7 +5,7 @@ use crate::hello::{self, Hello};
 use crate::profile::{Profiles, Who};
 use crate::vault::{AddReport, LockView, SecretKind, VaultText, VaultView, Vaults};
 use crate::voice::Voice;
-use nearfold_core::{Error, ErrorCode, Result};
+use neofile_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,7 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 
 type Held<'a> = State<'a, Arc<Vaults>>;
 
-/// The commands that work while Nearfold is locked. Everything else is refused in one place, in `main`.
+/// The commands that work while Neofile is locked. Everything else is refused in one place, in `main`.
 pub const WHILE_LOCKED: [&str; 3] = ["get_lock", "unlock_app", "unlock_with_hello"];
 
 fn pick(window: &WebviewWindow, title: &str) -> Result<Option<PathBuf>> {
@@ -85,7 +85,7 @@ pub fn remove_app_password(vaults: Held<'_>, kind: SecretKind, secret: String) -
     vaults.remove_app_password(kind, &secret)
 }
 
-/// Whether this PC can check a face, a fingerprint or a PIN for Nearfold.
+/// Whether this PC can check a face, a fingerprint or a PIN for Neofile.
 #[command(async)]
 pub fn get_hello() -> Hello {
     hello::state()
@@ -94,14 +94,14 @@ pub fn get_hello() -> Hello {
 #[command(async)]
 pub fn set_hello(vaults: Held<'_>, window: WebviewWindow, on: bool) -> Result<()> {
     if on {
-        hello::verify(&window, "Use Windows Hello to open Nearfold")?;
+        hello::verify(&window, "Use Windows Hello to open Neofile")?;
     }
     vaults.set_hello(on)
 }
 
 #[command(async)]
 pub fn unlock_with_hello(vaults: Held<'_>, window: WebviewWindow) -> Result<()> {
-    vaults.unlock_with(|| hello::verify(&window, "Open Nearfold"))
+    vaults.unlock_with(|| hello::verify(&window, "Open Neofile"))
 }
 
 /// The window says that someone is using it.

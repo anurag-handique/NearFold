@@ -184,7 +184,7 @@ pub enum Kind {
 }
 
 /// Programs, installers, shortcuts, code and unknown types are left out, because other files may depend on
-/// their name or place. The organiser of `nearfold-core` follows the same list.
+/// their name or place. The organiser of `neofile-core` follows the same list.
 const KINDS: &[(Kind, &str, &[&str])] = &[
     (
         Kind::Documents,

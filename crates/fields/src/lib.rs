@@ -38,20 +38,20 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             time: Duration::from_secs(10),
-            // As much text as Nearfold stores for one document.
+            // As much text as Neofile stores for one document.
             text_bytes: 8 << 20,
             values: 20_000,
         }
     }
 }
 
-/// Why a text was not read. The codes are the ones of `nearfold-protocol`.
+/// Why a text was not read. The codes are the ones of `neofile-protocol`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     TooLarge,
     TimedOut,
     Cancelled,
-    /// A mistake in Nearfold.
+    /// A mistake in Neofile.
     Internal,
 }
 

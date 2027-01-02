@@ -1,7 +1,7 @@
 //! `.xls`: a list of small records, one for each cell.
 
 use super::{Bytes, Ole, latin1, utf16};
-use crate::excel::{Book, Format, Shared, add_cell, built_in_format, format_of};
+use crate::excel::{Book, Cells, Format, Shared, add_cell, built_in_format, format_of};
 use crate::guard::{Result, Source};
 use crate::out::{Out, short};
 use crate::types::{Limits, Place, Reason};
@@ -241,7 +241,7 @@ fn rows(
     let mut line = Line {
         place: Place::SheetRow { sheet, row: 0 },
         row: 0,
-        text: String::new(),
+        text: Cells::default(),
         book,
     };
     let first = record(stream, start)?;
@@ -334,13 +334,13 @@ fn error_name(code: u8) -> &'static str {
 struct Line<'b> {
     place: Place,
     row: u64,
-    text: String,
+    text: Cells,
     book: &'b Book,
 }
 
 impl Line<'_> {
     fn flush(&mut self, out: &mut Out<'_>) -> Result<()> {
-        out.part(&self.place, &self.text)?;
+        out.part(&self.place, &self.text.text)?;
         self.text.clear();
         Ok(())
     }
@@ -384,6 +384,7 @@ impl Line<'_> {
             format,
             self.book,
             &self.place,
+            usize::from(data.u16(2)?),
             &mut self.text,
             out,
         )

@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_extract_pdf::{Failure, Limits, Options, Problem, extract};
+use neofile_extract_pdf::{Failure, Limits, Options, Problem, extract};
 use std::fs::{self, File};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,7 +32,7 @@ fn files_that_are_not_pdfs_are_refused() {
 fn a_worker_or_tesseract_that_is_missing_or_relative_is_refused() {
     let file = File::open(fixture("text.pdf")).unwrap();
     let missing = fixture("no-such-program");
-    for worker in [Path::new("nearfold-extract-pdf"), &missing] {
+    for worker in [Path::new("neofile-extract-pdf"), &missing] {
         let result = extract(
             worker,
             &file,
@@ -294,7 +294,7 @@ fn damaged_files_always_end() {
 #[cfg(unix)]
 mod tesseract {
     use super::*;
-    use nearfold_extract_pdf::Ocr;
+    use neofile_extract_pdf::Ocr;
     use std::os::unix::fs::PermissionsExt;
 
     fn options(folder: &Path, script: &str, ocr_time: Duration) -> Options {

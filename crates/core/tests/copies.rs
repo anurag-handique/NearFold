@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     CopyRow, DuplicateGroup, DuplicateSummary, ErrorCode, JobKind, JobState, ScanJob,
 };
 use std::collections::BTreeMap;
@@ -242,7 +242,7 @@ fn it_pauses_cancels_and_goes_on_after_a_restart() {
     }
     let root = setup.add();
     setup.scan(&root);
-    let index = |action: &dyn Fn(&nearfold_core::Index) -> nearfold_core::Result<ScanJob>| {
+    let index = |action: &dyn Fn(&neofile_core::Index) -> neofile_core::Result<ScanJob>| {
         setup.engine.with(action).unwrap()
     };
     let job = index(&|index| index.find_duplicates());

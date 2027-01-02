@@ -25,7 +25,7 @@ pub enum Problem {
     /// Shorter than [`MIN_PASSWORD`] letters, or [`MIN_LOCK_PASSWORD`] for a lock screen, or far too long.
     WeakPassword,
     NotAVault,
-    /// Made by a newer version of Nearfold.
+    /// Made by a newer version of Neofile.
     TooNew,
     /// Changed, cut short or swapped.
     Damaged,

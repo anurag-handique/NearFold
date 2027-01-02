@@ -70,7 +70,7 @@ export type AutomaticStatus = {
 
 export type RecentFile = {
   file: FileRow;
-  /** "opened" means from Nearfold. */
+  /** "opened" means from Neofile. */
   kind: "opened" | "added" | "changed";
   atMs: number;
 };
@@ -140,7 +140,7 @@ export type SavedSearch = {
   id: number;
   name: string;
   search: SavedChoices;
-  /** It was limited to a folder that is no longer in Nearfold. */
+  /** It was limited to a folder that is no longer in Neofile. */
   folderGone: boolean;
 };
 
@@ -178,6 +178,8 @@ export type CompareRow = {
   skipped: number;
 };
 
+export type CompareOptions = { ignoreSpace: boolean; ignoreCase: boolean; ignoreAttributeOrder: boolean };
+
 export type Comparison = {
   left: FileRow;
   right: FileRow;
@@ -185,6 +187,8 @@ export type Comparison = {
   rows: CompareRow[];
   cut: boolean;
   partial: boolean;
+  /** The index has no text for one of them, so nothing could be compared. */
+  unread: boolean;
 };
 
 export type EmptyFolder = { id: number; displayPath: string };
@@ -327,7 +331,7 @@ export type AiStatus = {
   adding: AddingModel[];
   /** Why models were not added. At most one for each, until it is tried again. */
   problems: ModelProblem[];
-  /** Where Nearfold keeps the models. */
+  /** Where Neofile keeps the models. */
   folder: string;
 };
 
@@ -349,10 +353,10 @@ export type Question = {
   question: string;
   state: "searching" | "starting" | "answering" | "answered" | "notEnough" | "failed";
   model: string | null;
-  /** About Nearfold itself: a fixed text of the app, without sources. */
+  /** About Neofile itself: a fixed text of the app, without sources. */
   about: boolean;
-  /** General knowledge of the model: not from the files, not checked, may be wrong. */
-  general: boolean;
+  /** Something to do and no question: a change of files, or one step with the chosen file. Nothing was looked up. */
+  act: "change" | "open" | "show" | "summarise" | null;
   /** Plain text. The numbers are those of the sources, at least one each. */
   statements: { text: string; sources: number[] }[];
   sources: { number: number; passageId: number; file: FileRow; place: Place; quote: string }[];
@@ -360,6 +364,8 @@ export type Question = {
   why: string | null;
   /** Where to look instead. */
   closest: { passageId: number; file: FileRow; place: Place; /** The document's own words, or empty. */ quote: string }[];
+  /** Files that answer it by themselves, found without a model. */
+  files: { file: FileRow; day: string | null; meaning: string | null; line: string }[];
   problem: string | null;
 };
 
@@ -370,7 +376,7 @@ export type AiTask =
   | { kind: "summariseFiles"; fileIds: number[] }
   | { kind: "summariseFolder"; folderId: number }
   | { kind: "explain"; folderId: number }
-  | { kind: "request"; text: string }
+  | { kind: "request"; text: string; /** The chosen file, meant by “it”. */ aboutId?: number; /** What the person chose when several fitted. */ fileIds?: number[]; folderId?: number | null }
   | { kind: "rule"; text: string };
 export type SuggestedFolder = { number: number; name: string; path: string; exists: boolean; files: number };
 export type AiOutcome =
@@ -409,7 +415,16 @@ export type AiOutcome =
   | { kind: "findFiles"; text: string }
   | { kind: "findText"; text: string }
   | { kind: "ask"; question: string }
-  | { kind: "changes"; plan: MovePlan }
+  | {
+      kind: "changes";
+      plan: MovePlan;
+      /** The folder that approval would make. */
+      newFolder: string | null;
+      /** Other files or programs may need one of these files where it is. */
+      needed: boolean;
+    }
+  /** Several fit, and the person chooses. One of the lists is empty. */
+  | { kind: "which"; files: FileRow[]; folders: { id: number; path: string }[]; more: boolean }
   | { kind: "rule"; rule: { choices: RuleChoices; text: string; doubts: string[] } }
   | { kind: "about"; text: string }
   | { kind: "nothing"; why: string };

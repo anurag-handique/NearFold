@@ -117,7 +117,7 @@ function Choose({ head, onPlan }: { head: ReactNode; onPlan(plan: MovePlan): voi
               onChange={setChosen}
             />
             <Segments label="Sort files" value={by} choices={CHOICES} onChange={(value) => setBy(value as SortBy)} />
-            <Button look="main" disabled={busy} onClick={() => void show(folder.id)}>
+            <Button look="main" busy={busy} disabled={busy} onClick={() => void show(folder.id)}>
               Show the plan
             </Button>
           </div>
@@ -166,7 +166,7 @@ export function Preview({ plan, title, note, before, extra, onCancel, onApprove 
       <div className="page">
         <h1>{`Organise ${name}`}</h1>
         <Panel>
-          <Message icon={FolderTree} title="Already organised" text="There is nothing to move. The files here are in a suitable folder, or are of a type that Nearfold leaves in place.">
+          <Message icon={FolderTree} title="Already organised" text="There is nothing to move. The files here are in a suitable folder, or are of a type that Neofile leaves in place.">
             <Button onClick={onCancel}>Back</Button>
           </Message>
         </Panel>
@@ -232,7 +232,7 @@ export function Preview({ plan, title, note, before, extra, onCancel, onApprove 
           <TriangleAlert className="icon" aria-hidden />
           <span>
             {left > 0 &&
-              `${formatCount(left, "file")} left out because the name is already taken there. Nearfold never overwrites. Tick a file to move it under the new name shown. `}
+              `${formatCount(left, "file")} left out because the name is already taken there. Neofile never overwrites. Tick a file to move it under the new name shown. `}
             {plan.more && `Only the first ${formatNumber(plan.items.length)} files are listed. Look again for the rest afterwards.`}
           </span>
         </p>
@@ -243,6 +243,7 @@ export function Preview({ plan, title, note, before, extra, onCancel, onApprove 
         <Button onClick={onCancel}>Cancel</Button>
         <Button
           look="main"
+          busy={busy}
           disabled={busy || chosen.size === 0}
           onClick={async () => {
             setBusy(true);

@@ -7,20 +7,22 @@
 use crate::db;
 use crate::error::{Error, ErrorCode, Result};
 use crate::jobs::Background;
+use crate::pieces;
 use crate::search::{self, Binds};
 use crate::settings;
-use crate::texts::{CANCELLED, NOT_AVAILABLE, read_place};
-use crate::types::{ContentHit, FoundText, MeaningSummary, Page, PlaceKind, SearchQuery, TextPart};
-use nearfold_vector_search::{self as vectors, MAX_RESULTS, Vectors};
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params_from_iter};
-use std::collections::HashMap;
+use crate::texts::{CANCELLED, NOT_AVAILABLE, place_of};
+use crate::types::{
+    ContentHit, FoundText, MeaningSummary, Page, Place, SearchQuery, TextPart, Within,
+};
+use neofile_vector_search::{self as vectors, MAX_RESULTS, Vectors};
+use rusqlite::{
+    Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params_from_iter,
+};
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Bytes of text in one part. Well below what a search model reads at once, in most languages.
-const PART: usize = 1000;
-/// Hindi and many other scripts need three bytes for a letter, and more pieces of words for each.
-const PART_LETTERS: usize = 700;
-/// Parts given to the model at once. Few, so that a search or a pause does not wait long.
+/// Pieces given to the model at once. Few, so that a search or a pause does not wait long.
 const AT_ONCE: usize = 4;
 /// Results of one search. Further down, the order says little.
 const RESULTS: usize = 50;
@@ -30,6 +32,8 @@ const SNIPPET: usize = 220;
 pub const TOO_LONG: &str = "too_long";
 /// A text is not split further than this.
 const SMALLEST: usize = 40;
+/// Of texts that are the same, this many are looked at, to find one that is not a scan.
+const COPIES: usize = 2;
 
 type Answer<T> = std::result::Result<T, &'static str>;
 
@@ -44,6 +48,11 @@ pub trait MeaningModel: Send + Sync {
     fn size(&self) -> usize;
     /// How alike a text and a search must be, from 0 to 1, to be worth showing.
     fn least(&self) -> f32;
+    /// The least similarity of a result in a list whose best one has this similarity. There is always something that
+    /// is closest, so a list needs more than [`least`](Self::least).
+    fn least_beside(&self, _best: f32) -> f32 {
+        self.least()
+    }
     /// A vector for each text, in the same order. [`TOO_LONG`] when one of them is longer than the model
     /// reads. Must stop soon after `cancel` is set.
     fn read(&self, texts: &[String], cancel: &AtomicBool) -> Answer<Vec<Vec<f32>>>;
@@ -79,28 +88,31 @@ pub fn register(connection: &Connection) -> Result<()> {
 
 /// Makes the tables for vectors if they are not there. Those of another model are thrown away.
 fn prepare(transaction: &Connection, name: &str, size: usize) -> Result<Vectors> {
-    match Vectors::open(transaction, name, size) {
-        Ok(known) => return Ok(known),
-        Err(vectors::Error::NotCreated) => {}
-        Err(vectors::Error::OtherModel) => forget_all(transaction)?,
+    let vectors = match Vectors::open(transaction, name, size) {
+        Ok(known) => known,
+        Err(error @ (vectors::Error::NotCreated | vectors::Error::OtherModel)) => {
+            if matches!(error, vectors::Error::OtherModel) {
+                forget_all(transaction)?;
+            }
+            Vectors::create(transaction, name, size).map_err(broken)?
+        }
         Err(error) => return Err(broken(error)),
-    }
-    let made = Vectors::create(transaction, name, size).map_err(broken)?;
-    // In the same change as whatever deletes the part, also when that is a deleted file or folder. SQLite can
-    // give the number of a deleted part to a new one.
+    };
+    // In the same change as whatever deletes the piece, also when that is a deleted file or folder. SQLite can
+    // give the number of a deleted piece to a new one.
     transaction.execute_batch(
-        "CREATE TRIGGER passage_parts_ad AFTER DELETE ON passage_parts BEGIN
+        "CREATE TRIGGER IF NOT EXISTS pieces_vector_ad AFTER DELETE ON pieces WHEN old.meaning BEGIN
              DELETE FROM passage_vectors WHERE rowid = old.id;
          END;",
     )?;
-    Ok(made)
+    Ok(vectors)
 }
 
 /// Removes every vector. The text stays.
 pub fn forget_all(transaction: &Connection) -> Result<()> {
     transaction.execute_batch(
-        "DROP TRIGGER IF EXISTS passage_parts_ad;
-         DELETE FROM passage_parts;",
+        "DROP TRIGGER IF EXISTS pieces_vector_ad;
+         UPDATE pieces SET meaning = 0 WHERE meaning;",
     )?;
     Vectors::remove_all(transaction).map_err(broken)
 }
@@ -111,11 +123,10 @@ fn is_wanted(connection: &Connection) -> Result<bool> {
         && settings::is_on(connection, settings::CONTENTS)?)
 }
 
-/// Documents whose text is not covered by parts to its end. The passages of a document are stored in one go,
-/// so their numbers follow each other and only grow.
+/// Documents with pieces that the model has not read, or that were not cut into pieces yet.
 const UNDONE: &str = "documents t WHERE t.problem IS NULL
-     AND (SELECT max(p.id) FROM passages p WHERE p.file_id = t.file_id)
-         > (SELECT ifnull(max(s.last), 0) FROM passage_parts s WHERE s.file_id = t.file_id)";
+     AND (EXISTS (SELECT 1 FROM pieces s WHERE s.file_id = t.file_id AND s.meaning = 0)
+         OR t.pieces = 0 AND EXISTS (SELECT 1 FROM passages p WHERE p.file_id = t.file_id))";
 
 /// Whether a job should make vectors now.
 pub fn anything_to_do(connection: &Connection, model: &dyn MeaningModel) -> Result<bool> {
@@ -169,95 +180,28 @@ pub fn summary(connection: &Connection, model: &dyn MeaningModel) -> Result<Mean
     })
 }
 
-/// Some neighbouring passages, or a piece of a long one.
+/// A piece that the model has not read yet.
 #[derive(Clone, PartialEq, Eq)]
 struct Part {
-    first: i64,
-    last: i64,
-    start: usize,
-    /// 0 for all of it.
-    length: usize,
+    id: i64,
+    heading: Option<String>,
     text: String,
 }
 
-/// Rows, lines and paragraphs are often a few words, which mean little alone. A page or a slide is a unit.
-fn may_join(kind: &str) -> bool {
-    !matches!(PlaceKind::parse(kind), PlaceKind::Page | PlaceKind::Slide)
-}
-
-fn fits(text: &str) -> bool {
-    text.len() <= PART || text.len() <= 3 * PART && text.chars().count() <= PART_LETTERS
-}
-
-/// Where the first part of a text ends: after a line, a sentence or a word if there is one near.
-fn cut(text: &str) -> usize {
-    if fits(text) {
-        return text.len();
-    }
-    let mut most = text.floor_char_boundary(3 * PART);
-    if let Some((at, _)) = text.char_indices().nth(PART_LETTERS) {
-        most = most.min(at.max(text.floor_char_boundary(PART)));
-    }
-    let piece = &text[..most];
-    let near = piece.ceil_char_boundary(most / 2);
-    let after = |found: Option<usize>| {
-        let at = near + found?;
-        Some(at + piece[at..].chars().next()?.len_utf8())
-    };
-    let late = &piece[near..];
-    after(late.rfind('\n'))
-        .or_else(|| after(late.rfind(['.', '।', '?', '!'])))
-        .or_else(|| after(late.rfind(char::is_whitespace)))
-        .unwrap_or(most)
-}
-
-/// The next parts of a document: at least `AT_ONCE` if there are that many, and never half of a passage.
 fn next_parts(connection: &Connection, file: i64) -> Result<Vec<Part>> {
-    let mut select = connection.prepare_cached(
-        "SELECT p.id, p.kind, p.text, p.inside FROM passages p
-         WHERE p.file_id = ?1
-             AND p.id > (SELECT ifnull(max(s.last), 0) FROM passage_parts s WHERE s.file_id = ?1)
-         ORDER BY p.id",
-    )?;
-    let mut rows = select.query([file])?;
-    let mut parts: Vec<Part> = Vec::new();
-    let mut open = false;
-    // In a ZIP, one part never holds text of two documents.
-    let mut document: Option<String> = None;
-    while let Some(row) = rows.next()? {
-        let id: i64 = row.get(0)?;
-        let joins = may_join(row.get_ref(1)?.as_str().unwrap_or_default());
-        let text: String = row.get(2)?;
-        let inside: Option<String> = row.get(3)?;
-        open &= inside == document;
-        document = inside;
-        if let Some(part) = parts.last_mut().filter(|_| open && joins)
-            && part.text.len() + 1 + text.len() <= PART
-        {
-            part.last = id;
-            part.text.push('\n');
-            part.text.push_str(&text);
-            continue;
-        }
-        if parts.len() >= AT_ONCE {
-            break;
-        }
-        open = joins && fits(&text);
-        let whole = fits(&text);
-        let mut start = 0;
-        while start < text.len() {
-            let length = cut(&text[start..]);
-            parts.push(Part {
-                first: id,
-                last: id,
-                start,
-                length: if whole { 0 } else { length },
-                text: text[start..start + length].to_owned(),
-            });
-            start += length;
-        }
-    }
-    Ok(parts)
+    Ok(connection
+        .prepare_cached(
+            "SELECT id, heading, text FROM pieces WHERE file_id = ?1 AND meaning = 0
+             ORDER BY id LIMIT ?2",
+        )?
+        .query_map((file, AT_ONCE as i64), |row| {
+            Ok(Part {
+                id: row.get(0)?,
+                heading: row.get(1)?,
+                text: row.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 /// What a document is about: its first line if that looks like a heading, or else the name of the file.
@@ -305,6 +249,9 @@ fn make_all(job: &Background, model: &dyn MeaningModel) -> Result<bool> {
     }
     prepare(&transaction, &name, model.size())?;
     transaction.commit()?;
+    if !pieces::add_missing(&connection, || job.control.may_continue())? {
+        return Ok(false);
+    }
 
     let files: Vec<(i64, String)> = connection
         .prepare(&format!(
@@ -341,29 +288,17 @@ fn make_all(job: &Background, model: &dyn MeaningModel) -> Result<bool> {
                 Err(vectors::Error::NotCreated | vectors::Error::OtherModel) => return Ok(false),
                 Err(error) => return Err(broken(error)),
             };
-            // Read again meanwhile, so the numbers of the passages may belong to other text.
+            // Read again meanwhile, so the numbers of the pieces may belong to other text.
             if next_parts(&transaction, file)? != parts {
                 continue;
             }
             for (part, vector) in parts.iter().zip(made) {
                 transaction
-                    .prepare_cached(
-                        "INSERT INTO passage_parts (file_id, first, last, start, length)
-                         VALUES (?1, ?2, ?3, ?4, ?5)",
-                    )?
-                    .execute((
-                        file,
-                        part.first,
-                        part.last,
-                        part.start as i64,
-                        part.length as i64,
-                    ))?;
-                if let Some(vector) = vector {
-                    let id = transaction.last_insert_rowid();
-                    vectors
-                        .put(&transaction, &[(id, vector)], &|| false)
-                        .map_err(broken)?;
-                }
+                    .prepare_cached("UPDATE pieces SET meaning = 1 WHERE id = ?1")?
+                    .execute([part.id])?;
+                vectors
+                    .put(&transaction, &[(part.id, vector)], &|| false)
+                    .map_err(broken)?;
                 let bytes = part.text.len() as i64;
                 control.bytes.fetch_add(bytes, Ordering::Relaxed);
             }
@@ -383,18 +318,18 @@ fn make_all(job: &Background, model: &dyn MeaningModel) -> Result<bool> {
     Ok(true)
 }
 
-/// `None` for a part without any letter or digit, which means nothing.
 fn read_parts(
     model: &dyn MeaningModel,
     title: &str,
     parts: &[Part],
     cancel: &AtomicBool,
-) -> Answer<Vec<Option<Vec<f32>>>> {
-    let meaningful = |part: &&Part| part.text.contains(char::is_alphanumeric);
+) -> Answer<Vec<Vec<f32>>> {
     let texts: Vec<String> = parts
         .iter()
-        .filter(meaningful)
-        .map(|part| format!("{title}\n{}", part.text))
+        .map(|part| match &part.heading {
+            Some(heading) if heading != title => format!("{title}\n{heading}\n{}", part.text),
+            _ => format!("{title}\n{}", part.text),
+        })
         .collect();
     let mut made = Vec::with_capacity(texts.len());
     for some in texts.chunks(AT_ONCE) {
@@ -411,11 +346,7 @@ fn read_parts(
     if made.len() != texts.len() || made.iter().any(|vector| vector.len() != model.size()) {
         return Err(NOT_AVAILABLE);
     }
-    let mut made = made.into_iter();
-    Ok(parts
-        .iter()
-        .map(|part| meaningful(&part).then(|| made.next()).flatten())
-        .collect())
+    Ok(made)
 }
 
 /// A text with many digits or rare letters can be too long for the model all the same. The middle between the
@@ -449,19 +380,14 @@ fn middle(first: &[f32], second: &[f32]) -> Vec<f32> {
     }
 }
 
-/// A part that was found.
-struct Found {
-    part: i64,
-    file: i64,
-}
-
-/// The closest parts that the filters let through. Empty as long as there are no vectors.
+/// The closest pieces that the filters let through, with how close they are. Empty as long as there are no vectors.
 fn closest(
     connection: &Connection,
     model: &dyn MeaningModel,
     wanted: &[f32],
     query: &SearchQuery,
-) -> Result<Vec<Found>> {
+    file: Option<i64>,
+) -> Result<Vec<(i64, f32)>> {
     let Some(name) = model.name() else {
         return Ok(Vec::new());
     };
@@ -473,60 +399,75 @@ fn closest(
         Err(vectors::Error::NotCreated | vectors::Error::OtherModel) => return Ok(Vec::new()),
         Err(error) => return Err(broken(error)),
     };
-    let hits = vectors
-        .search(connection, wanted, MAX_RESULTS, &|| false)
-        .map_err(broken)?;
-    let mut binds = Binds::default();
-    let conditions = search::filters(connection, query, &mut binds)?.join(" AND ");
-    let near: Vec<i64> = hits
-        .iter()
-        .filter(|hit| hit.similarity >= model.least())
-        .map(|hit| hit.id)
-        .collect();
-    let list = near
-        .iter()
-        .map(|id| binds.number(*id))
-        .collect::<Vec<_>>()
-        .join(",");
-    let files: HashMap<i64, i64> = connection
-        .prepare(&format!(
-            "SELECT s.id, s.file_id FROM passage_parts s JOIN files f ON f.id = s.file_id
-             WHERE s.id IN ({list}) AND {conditions}"
-        ))?
-        .query_map(params_from_iter(binds.0), |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(near
-        .into_iter()
-        .filter_map(|part| {
-            let file = *files.get(&part)?;
-            Some(Found { part, file })
-        })
-        .collect())
+    let near = |among: Option<&[i64]>| -> Result<Vec<(i64, f32)>> {
+        let hits = match among {
+            None => vectors.search(connection, wanted, MAX_RESULTS, &|| false),
+            Some(ids) => vectors.search_among(connection, wanted, ids, MAX_RESULTS, &|| false),
+        };
+        Ok(hits
+            .map_err(broken)?
+            .iter()
+            .filter(|hit| hit.similarity >= model.least())
+            .map(|hit| (hit.id, hit.similarity))
+            .collect())
+    };
+    let allowed = |ids: Option<&[(i64, f32)]>| -> Result<HashSet<i64>> {
+        let mut binds = Binds::default();
+        let mut conditions = conditions(connection, query, file, &mut binds)?;
+        if let Some(ids) = ids {
+            let list: Vec<String> = ids.iter().map(|(id, _)| binds.number(*id)).collect();
+            conditions += &format!(" AND s.id IN ({})", list.join(","));
+        }
+        Ok(connection
+            .prepare(&format!(
+                "SELECT s.id FROM pieces s JOIN files f ON f.id = s.file_id WHERE {conditions}"
+            ))?
+            .query_map(params_from_iter(binds.0), |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?)
+    };
+    let mut found = near(None)?;
+    let cut = found.len() == MAX_RESULTS;
+    let wanted = allowed(Some(&found))?;
+    found.retain(|(id, _)| wanted.contains(id));
+    if cut && found.len() < RESULTS {
+        // The places went to pieces outside of the chosen folder, so only those inside are compared.
+        let inside: Vec<i64> = allowed(None)?.into_iter().collect();
+        found = near(Some(&inside))?;
+    }
+    Ok(found)
 }
 
-/// The first passage of a part, and all of its text.
-fn text_of(connection: &Connection, part: i64) -> Result<(i64, String)> {
-    let (first, last, start, length): (i64, i64, i64, i64) = connection
-        .prepare_cached("SELECT first, last, start, length FROM passage_parts WHERE id = ?1")?
-        .query_row([part], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-        })?;
-    let texts: Vec<String> = connection
-        .prepare_cached("SELECT text FROM passages WHERE id BETWEEN ?1 AND ?2 ORDER BY id")?
-        .query_map((first, last), |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    let text = texts.join("\n");
-    if length == 0 {
-        return Ok((first, text));
-    }
-    let end = usize::try_from(start + length).unwrap_or(0);
-    let piece = usize::try_from(start)
-        .ok()
-        .and_then(|start| text.get(start..end))
-        .unwrap_or_default();
-    Ok((first, piece.to_owned()))
+/// A piece as it is in the index.
+struct Found {
+    piece: i64,
+    file: i64,
+    first: i64,
+    number: Option<i64>,
+    heading: Option<String>,
+    text: String,
+    /// It has a vector.
+    compared: bool,
+}
+
+const PIECE: &str =
+    "SELECT s.id, s.file_id, s.first, s.number, s.heading, s.text, s.meaning FROM pieces s";
+
+fn read_found(row: &Row<'_>) -> rusqlite::Result<Found> {
+    Ok(Found {
+        piece: row.get(0)?,
+        file: row.get(1)?,
+        first: row.get(2)?,
+        number: row.get(3)?,
+        heading: row.get(4)?,
+        text: row.get(5)?,
+        compared: row.get(6)?,
+    })
+}
+
+fn piece(connection: &Connection, id: i64) -> Result<Found> {
+    Ok(connection
+        .prepare_cached(&format!("{PIECE} WHERE s.id = ?1"))?
+        .query_row([id], read_found)?)
 }
 
 /// The vector for a search. The index is free meanwhile. `None` when there is nothing to look for.
@@ -558,23 +499,31 @@ pub fn search(
     search::check(query)?;
     let moment = connection.unchecked_transaction()?;
     let mut items = Vec::new();
-    for found in closest(&moment, model, wanted, query)?
+    let (mut seen, mut texts) = (HashSet::new(), HashSet::new());
+    let near = closest(&moment, model, wanted, query, None)?;
+    let least = near
+        .first()
+        .map_or(0.0, |(_, best)| model.least_beside(*best));
+    for (id, _) in near
         .into_iter()
-        .take(RESULTS)
+        .take_while(|(_, similarity)| *similarity >= least)
     {
-        let (id, text) = text_of(&moment, found.part)?;
+        let found = piece(&moment, id)?;
+        // A long passage is listed once, where it fits best, and so is a text that several files have.
+        if !seen.insert(found.first) || !texts.insert(letters(&found.text)) {
+            continue;
+        }
         items.push(ContentHit {
-            id,
+            id: found.first,
             file: moment
                 .prepare_cached(search::ONE_FILE)?
                 .query_row([found.file], search::read_row)?,
-            place: moment
-                .prepare_cached(
-                    "SELECT kind, number, label, confidence, inside FROM passages WHERE id = ?1",
-                )?
-                .query_row([id], |row| read_place(row, 0))?,
-            snippet: beginning(&text),
+            place: place_of(&moment, found.first, found.number)?,
+            snippet: beginning(&found.text),
         });
+        if items.len() == RESULTS {
+            break;
+        }
     }
     Ok(Page {
         items,
@@ -599,109 +548,170 @@ pub fn for_question(
     connection: &Connection,
     expression: Option<&str>,
     by_meaning: Option<(&dyn MeaningModel, &[f32])>,
-    query: &SearchQuery,
+    within: &Within,
     limit: usize,
 ) -> Result<Vec<FoundText>> {
+    let query = &SearchQuery {
+        root_id: within.root_id,
+        extensions: within.extensions.clone(),
+        ..SearchQuery::default()
+    };
+    search::check(query)?;
+    let file = within.file_id;
     let moment = connection.unchecked_transaction()?;
-    let mut found: Vec<(i64, i64, String)> = Vec::new();
+    let mut by_sense = Vec::new();
+    let mut similar = HashMap::new();
     if let Some((model, wanted)) = by_meaning {
-        for one in closest(&moment, model, wanted, query)?
-            .into_iter()
-            .take(limit)
-        {
-            let (first, text) = text_of(&moment, one.part)?;
-            found.push((first, one.file, text));
+        let near = closest(&moment, model, wanted, query, file)?;
+        for (id, _) in near.iter().take(limit) {
+            by_sense.push(piece(&moment, *id)?);
+        }
+        similar.extend(near);
+    }
+    let compared = !similar.is_empty();
+    let (mut by_words, mut uncut) = (Vec::new(), Vec::new());
+    if let Some(expression) = expression {
+        by_words = with_words(&moment, expression, query, file, limit)?;
+        // After an update, until every document was cut into pieces.
+        if pieces::any_without(&moment)? {
+            uncut = passages_with_words(&moment, expression, query, file, limit)?;
         }
     }
-    let mut by_words = Vec::new();
-    if let Some(expression) = expression {
-        let mut binds = Binds::default();
-        let wanted = binds.text(expression);
-        let conditions = search::filters(&moment, query, &mut binds)?.join(" AND ");
-        let take = binds.number(limit as i64);
-        by_words = moment
-            .prepare(&format!(
-                "WITH hits AS MATERIALIZED (
-                     SELECT rowid AS id, rank AS score FROM passages_fts WHERE passages_fts MATCH {wanted})
-                 SELECT p.id, p.file_id, p.text
-                 FROM hits h JOIN passages p ON p.id = h.id JOIN files f ON f.id = p.file_id
-                 WHERE {conditions} ORDER BY h.score, p.id LIMIT {take}"
-            ))?
-            .query_map(params_from_iter(binds.0), |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })?
-            .collect::<rusqlite::Result<Vec<(i64, i64, String)>>>()?;
-    }
     // One from each list in turn, so that neither way of searching can push the other out.
-    let mut merged: Vec<(i64, i64, String)> = Vec::new();
-    let (mut meaning, mut words) = (found.into_iter(), by_words.into_iter());
+    let mut merged: Vec<(Found, Place)> = Vec::new();
+    let mut known: HashMap<String, usize> = HashMap::new();
+    let mut lists = [by_words, by_sense, uncut].map(Vec::into_iter);
     loop {
-        let next = [words.next(), meaning.next()];
+        let next = lists.each_mut().map(Iterator::next);
         if next.iter().all(Option::is_none) {
             break;
         }
         for one in next.into_iter().flatten() {
-            // The same text from both ways of searching counts once, with the words around it.
-            let holds = |big: &(i64, i64, String), small: &(i64, i64, String)| {
-                big.1 == small.1 && big.2.contains(&small.2)
-            };
-            if merged.iter().any(|known| holds(known, &one)) {
-                continue;
-            }
-            if let Some(at) = merged.iter().position(|known| holds(&one, known)) {
-                merged.retain(|known| !holds(&one, known));
-                merged.insert(at, one);
-            } else {
-                merged.push(one);
+            let place = place_of(&moment, one.first, one.number)?;
+            // A copy takes no second place. Of a scan and a clear text, the clear one is kept.
+            let clear = |place: &Place| place.confidence.unwrap_or(100.0);
+            match known.entry(letters(&one.text)) {
+                Entry::Occupied(at) => {
+                    let other = &mut merged[*at.get()];
+                    if clear(&place) > clear(&other.1) {
+                        *other = (one, place);
+                    }
+                }
+                Entry::Vacant(at) => {
+                    at.insert(merged.len());
+                    merged.push((one, place));
+                }
             }
         }
     }
     merged
         .into_iter()
-        .map(|(id, file, text)| {
+        .map(|(one, place)| {
             let row = moment
                 .prepare_cached(search::ONE_FILE)?
-                .query_row([file], search::read_row)?;
+                .query_row([one.file], search::read_row)?;
+            let title = title(&moment, one.file, &row.name)?;
             Ok(FoundText {
-                id,
-                title: title(&moment, file, &row.name)?,
+                similarity: match similar.get(&one.piece) {
+                    Some(similarity) => Some(*similarity),
+                    None => (compared && one.compared).then_some(0.0),
+                },
+                piece: one.piece,
+                id: one.first,
+                title: match one.heading {
+                    Some(heading) if heading != title => format!("{title}: {heading}"),
+                    _ => title,
+                },
                 file: row,
-                place: moment
-                    .prepare_cached(
-                        "SELECT kind, number, label, confidence, inside FROM passages WHERE id = ?1",
-                    )?
-                    .query_row([id], |row| read_place(row, 0))?,
-                text,
+                place,
+                text: one.text,
             })
         })
         .collect()
 }
 
+/// What makes two texts the same, whatever their spaces, marks and capitals are.
+fn letters(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn conditions(
+    connection: &Connection,
+    query: &SearchQuery,
+    file: Option<i64>,
+    binds: &mut Binds,
+) -> Result<String> {
+    let mut all = search::filters(connection, query, binds)?;
+    if let Some(file) = file {
+        all.push(format!("f.id = {}", binds.number(file)));
+    }
+    Ok(all.join(" AND "))
+}
+
+/// Different pieces with words of the question, the best first.
+fn with_words(
+    connection: &Connection,
+    expression: &str,
+    query: &SearchQuery,
+    file: Option<i64>,
+    limit: usize,
+) -> Result<Vec<Found>> {
+    let mut binds = Binds::default();
+    let wanted = binds.text(expression);
+    let conditions = conditions(connection, query, file, &mut binds)?;
+    let mut select = connection.prepare(&format!(
+        "WITH hits AS MATERIALIZED (
+             SELECT rowid AS id, rank AS score FROM pieces_fts WHERE pieces_fts MATCH {wanted})
+         {PIECE} JOIN hits h ON h.id = s.id JOIN files f ON f.id = s.file_id
+         WHERE {conditions} ORDER BY h.score, s.id"
+    ))?;
+    let mut rows = select.query(params_from_iter(binds.0))?;
+    let (mut found, mut texts) = (Vec::new(), HashMap::new());
+    // Copies do not use up the places, but one of them can be easier to read.
+    while found.len() < limit
+        && let Some(row) = rows.next()?
+    {
+        let one = read_found(row)?;
+        let copies = texts.entry(letters(&one.text)).or_insert(0);
+        *copies += 1;
+        if *copies <= COPIES {
+            found.push(one);
+        }
+    }
+    Ok(found)
+}
+
+/// Whole passages of documents that have no pieces yet.
+fn passages_with_words(
+    connection: &Connection,
+    expression: &str,
+    query: &SearchQuery,
+    file: Option<i64>,
+    limit: usize,
+) -> Result<Vec<Found>> {
+    let mut binds = Binds::default();
+    let wanted = binds.text(expression);
+    let conditions = conditions(connection, query, file, &mut binds)?;
+    let take = binds.number(limit as i64);
+    Ok(connection
+        .prepare(&format!(
+            "WITH hits AS MATERIALIZED (
+                 SELECT rowid AS id, rank AS score FROM passages_fts WHERE passages_fts MATCH {wanted})
+             SELECT -p.id, p.file_id, p.id, p.number, NULL, p.text, 0
+             FROM hits h JOIN passages p ON p.id = h.id JOIN files f ON f.id = p.file_id
+             JOIN documents t ON t.file_id = p.file_id
+             WHERE {conditions} AND t.pieces = 0 ORDER BY h.score, p.id LIMIT {take}"
+        ))?
+        .query_map(params_from_iter(binds.0), read_found)?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn long_text_is_cut_at_the_end_of_a_line_a_sentence_or_a_word() {
-        assert_eq!(cut("short"), 5);
-        for end in ["\n", ". ", " "] {
-            let text = format!("{}{end}", "word".repeat(200)).repeat(4);
-            let first = &text[..cut(&text)];
-            assert!(first.trim_end().ends_with("word") || first.ends_with('.'));
-            assert!(first.len() <= 3 * PART);
-        }
-        // Without any place to cut, and with letters of three bytes.
-        for text in ["x".repeat(9000), "नमस्ते".repeat(900), "語".repeat(5000)] {
-            let (mut rest, mut pieces) = (text.as_str(), 0);
-            while !rest.is_empty() {
-                let at = cut(rest);
-                assert!(at > 0 && fits(&rest[..at]) || rest.len() == at);
-                rest = &rest[at..];
-                pieces += 1;
-            }
-            assert!(pieces > 1);
-        }
-    }
 
     #[test]
     fn the_middle_of_two_vectors_counts_both_the_same() {

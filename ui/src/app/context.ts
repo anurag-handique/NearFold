@@ -44,6 +44,9 @@ export type VaultStep =
   | { do: "add"; file: FileRow }
   | { do: "read" | "remove"; item: VaultItem };
 
+/** Pages that a person sees once, or only in some state. The development app can go to each of them. */
+export type DevPage = "welcome" | "start" | "profile" | "lock" | "empty" | "folders" | "scanning";
+
 export type AppContext = {
   store: Store;
   go(screen: Screen): void;
@@ -59,9 +62,13 @@ export type AppContext = {
   openSearch(search: { text: string; inside: boolean }): void;
   /** Shows Ask and starts on the request. Changes still need the person's approval. Only what was said aloud is answered aloud. */
   openAsk(request: string, aloud: boolean): void;
+  /** Shows Ask, where a folder is chosen to summarise. */
+  openSummary(): void;
   /** Shows what is connected to something. */
   openGraph(middle: GraphPoint): void;
   showDialog(dialog: DialogName | null): void;
+  /** Shows Welcome again. Only in development, never in a build. */
+  showPage?: (page: DevPage) => void;
 };
 
 export const AppContextValue = createContext<AppContext | null>(null);

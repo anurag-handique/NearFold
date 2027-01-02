@@ -1,7 +1,7 @@
 //! Reads files with the default limits and prints what happened, without printing any content unless
-//! `--text` is given: `cargo run --release -p nearfold-extract-office --example read -- [--text] <file>...`
+//! `--text` is given: `cargo run --release -p neofile-extract-office --example read -- [--text] <file>...`
 
-use nearfold_extract_office::{Kind, Limits, extract, list_zip};
+use neofile_extract_office::{Kind, Limits, extract, list_zip};
 use std::fs::File;
 use std::path::Path;
 use std::time::Instant;

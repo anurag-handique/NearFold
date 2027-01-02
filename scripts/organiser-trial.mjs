@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = process.env.CARGO_TARGET_DIR ?? join(root, "target");
 const folder = join(target, "organiser-trial");
 const files = join(folder, "Made-up files");
-const program = `nearfold${process.platform === "win32" ? ".exe" : ""}`;
+const program = `neofile${process.platform === "win32" ? ".exe" : ""}`;
 
 const FIXTURES = join(root, "crates/extract-pdf/tests/fixtures");
 /** Name, what is in it, and the day it was last changed. */

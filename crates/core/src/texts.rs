@@ -12,6 +12,7 @@ use crate::error::{Error, ErrorCode, Result};
 use crate::extract::Unpacked;
 use crate::jobs::Background;
 use crate::meaning;
+use crate::pieces;
 use crate::platform;
 use crate::policy::InsideRules;
 use crate::search::{self, Binds};
@@ -20,9 +21,10 @@ use crate::similar;
 use crate::tables::TablePart;
 use crate::transcript;
 use crate::types::{
-    ArchiveItem, ContentHit, DocumentText, Page, Passage, PassageRow, Place, PlaceKind,
+    ArchiveItem, ContentHit, DocumentText, KnownWord, Page, Passage, PassageRow, Place, PlaceKind,
     SearchQuery, TextPage, TextPart, TextSummary,
 };
+use neofile_name_match::Misspelt;
 use rusqlite::{
     Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params_from_iter,
 };
@@ -169,7 +171,10 @@ fn is_unread(row: &Row, reader: &dyn DocumentReader, photos: bool) -> rusqlite::
 }
 
 pub fn anything_to_read(connection: &Connection, reader: &dyn DocumentReader) -> Result<bool> {
-    if similar::any_without(connection)? || code::any_without(connection)? {
+    if similar::any_without(connection)?
+        || pieces::any_without(connection)?
+        || code::any_without(connection)?
+    {
         return Ok(true);
     }
     let photos = !settings::photo_languages(connection)?.is_empty();
@@ -209,7 +214,10 @@ fn read_all(job: &Background, reader: &dyn DocumentReader) -> Result<bool> {
         }
         // Changed on the way, so some documents may have to be read once more.
         if before == chosen()? {
-            // After reading, so that it does not hold up the search in text.
+            // After reading, so that they do not hold up the search in text.
+            if !pieces::add_missing(&connection, || job.control.may_continue())? {
+                return Ok(false);
+            }
             return code::add_missing(&connection, || job.control.may_continue());
         }
     }
@@ -270,7 +278,7 @@ fn read_listed(
         if found == Err(NOT_AVAILABLE) {
             return Err(Error::new(
                 ErrorCode::Unavailable,
-                "The part of Nearfold that reads documents could not start.",
+                "The part of Neofile that reads documents could not start.",
             ));
         }
         if let Err(reason) = found {
@@ -443,6 +451,7 @@ fn store(
         }
         similar::store(&transaction, file, &print)?;
         transcript::put_back(&transaction, file, transcript)?;
+        pieces::store(&transaction, file)?;
     }
     transaction.commit()?;
     Ok(true)
@@ -495,6 +504,7 @@ pub fn read_short_again(transaction: &Connection) -> Result<()> {
 /// Removes all document text. Much faster than row by row.
 pub fn forget_all(transaction: &Connection) -> Result<()> {
     meaning::forget_all(transaction)?;
+    pieces::forget_all(transaction)?;
     let trigger: String = transaction.query_row(
         "SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'passages_ad'",
         [],
@@ -571,10 +581,84 @@ pub fn expression(typed: &str) -> Result<Option<String>> {
     Ok((!text.is_empty()).then(|| text.join(" AND ")))
 }
 
+/// An expression of several words, as one phrase.
+fn together(expression: &str) -> Option<String> {
+    expression
+        .contains("\" AND \"")
+        .then(|| expression.replace("\" AND \"", " "))
+}
+
 const HIGHLIGHT: &str = "SELECT highlight(passages_fts, 0, char(2), char(3)) FROM passages_fts
      WHERE passages_fts MATCH ?1 AND rowid = ?2";
 
+/// How much each word of a question says, and what was probably meant by those that no document has.
+pub fn known_words(connection: &Connection, words: &[String]) -> Result<Vec<KnownWord>> {
+    let passages: i64 = connection
+        .prepare_cached("SELECT ifnull(max(id), 0) FROM passages")?
+        .query_row([], |row| row.get(0))?;
+    let mut count = connection.prepare_cached(
+        "SELECT ifnull(sum(doc), 0) FROM temp.passage_words WHERE term >= ?1 AND term < ?1 || char(1114111)",
+    )?;
+    let mut meant = probably_meant(connection, words)?;
+    words
+        .iter()
+        .map(|word| {
+            let found: i64 = count.query_row([word.to_lowercase()], |row| row.get(0))?;
+            let at = meant.iter().position(|(other, _)| other == word);
+            Ok(KnownWord {
+                word: word.clone(),
+                weight: (1.0 + passages as f32 / (1.0 + found as f32)).ln(),
+                meant: at.map_or_else(Vec::new, |at| meant.swap_remove(at).1),
+            })
+        })
+        .collect()
+}
+
+/// Each word that no document has, with up to two that were probably meant, the likeliest first.
+pub fn probably_meant(
+    connection: &Connection,
+    words: &[String],
+) -> Result<Vec<(String, Vec<String>)>> {
+    const MEANT: usize = 2;
+    let mut is_known = connection.prepare_cached(
+        "SELECT 1 FROM temp.passage_words WHERE term >= ?1 AND term < ?1 || char(1114111) LIMIT 1",
+    )?;
+    let mut unknown = Vec::new();
+    for word in words {
+        if let Some(misspelt) = Misspelt::new(word)
+            && !is_known.exists([word.to_lowercase()])?
+        {
+            unknown.push((word, misspelt, Vec::<(u32, i64, String)>::new()));
+        }
+    }
+    if unknown.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut all = connection.prepare_cached("SELECT term, doc FROM temp.passage_words")?;
+    let mut rows = all.query([])?;
+    while let Some(row) = rows.next()? {
+        let term = row.get_ref(0)?.as_str().unwrap_or_default();
+        for (_, misspelt, found) in &mut unknown {
+            if let Some(score) = misspelt.score(term) {
+                found.push((score, row.get(1)?, term.to_owned()));
+            }
+        }
+    }
+    Ok(unknown
+        .into_iter()
+        .map(|(word, _, mut found)| {
+            // Of two that are equally near, the more usual word.
+            found.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)).then_with(|| a.2.cmp(&b.2)));
+            let meant = found.into_iter().take(MEANT).map(|(_, _, term)| term);
+            (word.clone(), meant.collect())
+        })
+        .collect())
+}
+
 /// Every place where the text was found, the best first. The order chosen for files does not apply.
+///
+/// After those come places where the words are only together in a cleaned piece: one was split at the end of a line, or
+/// they are in neighbouring passages.
 pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<ContentHit>> {
     search::check(query)?;
     let (limit, start) = search::window(query)?;
@@ -591,12 +675,17 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<Conte
         binds.number(i64::from(limit) + 1),
         binds.number(i64::from(start)),
     );
+    // Words that stand together, as they were typed, before words that are only in the same passage.
+    let together = together(&expression).map_or_else(String::new, |phrase| {
+        let phrase = binds.text(phrase);
+        format!("h.id NOT IN (SELECT rowid FROM passages_fts WHERE passages_fts MATCH {phrase}),")
+    });
     let sql = format!(
         "WITH hits AS MATERIALIZED (
              SELECT rowid AS id, rank AS score FROM passages_fts WHERE passages_fts MATCH {wanted})
          SELECT p.id, p.file_id, p.kind, p.number, p.label, p.confidence, p.inside
          FROM hits h JOIN passages p ON p.id = h.id JOIN files f ON f.id = p.file_id
-         WHERE {conditions} ORDER BY h.score, p.id LIMIT {take} OFFSET {skip}"
+         WHERE {conditions} ORDER BY {together} h.score, p.id LIMIT {take} OFFSET {skip}"
     );
     // Every step sees the same moment, even while documents are being read.
     let moment = connection.unchecked_transaction()?;
@@ -610,7 +699,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<Conte
     found.truncate(limit as usize);
     let mut file = moment.prepare_cached(search::ONE_FILE)?;
     let mut highlight = moment.prepare_cached(HIGHLIGHT)?;
-    let items = found
+    let mut items = found
         .into_iter()
         .map(|(id, file_id, mut place)| {
             let marked: String = highlight.query_row((&expression, id), |row| row.get(0))?;
@@ -626,10 +715,98 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<Conte
                 snippet: snippet(&marked),
             })
         })
-        .collect::<rusqlite::Result<_>>()?;
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut more = more;
+    if !more {
+        let before = if items.is_empty() && start > 0 {
+            let mut binds = Binds::default();
+            let wanted = binds.text(expression.as_str());
+            let conditions = search::filters(&moment, query, &mut binds)?.join(" AND ");
+            moment
+                .prepare_cached(&format!(
+                    "SELECT count(*) FROM passages_fts h JOIN passages p ON p.id = h.rowid
+                     JOIN files f ON f.id = p.file_id
+                     WHERE passages_fts MATCH {wanted} AND {conditions}"
+                ))?
+                .query_row(params_from_iter(binds.0), |row| row.get(0))?
+        } else {
+            i64::from(start) + items.len() as i64
+        };
+        let room = limit as usize - items.len();
+        let skip = (i64::from(start) - before).max(0);
+        let mut others = in_pieces(&moment, &expression, query, room as i64 + 1, skip)?;
+        more = others.len() > room;
+        others.truncate(room);
+        items.extend(others);
+    }
     Ok(Page {
         items,
         next_cursor: more.then(|| (start + limit).to_string()),
+    })
+}
+
+/// Places that no single passage shows. Each passage is listed once.
+fn in_pieces(
+    connection: &Connection,
+    expression: &str,
+    query: &SearchQuery,
+    take: i64,
+    skip: i64,
+) -> Result<Vec<ContentHit>> {
+    let in_text = format!("{{text}} : ({expression})");
+    let mut binds = Binds::default();
+    let (wanted, plain) = (binds.text(in_text.as_str()), binds.text(expression));
+    let conditions = search::filters(connection, query, &mut binds)?.join(" AND ");
+    let (take, skip) = (binds.number(take), binds.number(skip));
+    let found = connection
+        .prepare_cached(&format!(
+            "WITH hits AS MATERIALIZED (
+                 SELECT rowid AS id, rank AS score FROM pieces_fts WHERE pieces_fts MATCH {wanted})
+             SELECT s.id, s.file_id, s.first, s.number, min(h.score)
+             FROM hits h JOIN pieces s ON s.id = h.id JOIN files f ON f.id = s.file_id
+             WHERE {conditions} AND NOT EXISTS (
+                 SELECT 1 FROM passages_fts
+                 WHERE passages_fts MATCH {plain} AND rowid BETWEEN s.first AND s.last)
+             GROUP BY s.first ORDER BY min(h.score), s.id LIMIT {take} OFFSET {skip}"
+        ))?
+        .query_map(params_from_iter(binds.0), |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
+        .collect::<rusqlite::Result<Vec<(i64, i64, i64, Option<i64>)>>>()?;
+    let mut highlight = connection.prepare_cached(
+        "SELECT highlight(pieces_fts, 0, char(2), char(3)) FROM pieces_fts
+         WHERE pieces_fts MATCH ?1 AND rowid = ?2",
+    )?;
+    found
+        .into_iter()
+        .map(|(piece, file, first, number)| {
+            let marked: String = highlight.query_row((&in_text, piece), |row| row.get(0))?;
+            Ok(ContentHit {
+                id: first,
+                file: connection
+                    .prepare_cached(search::ONE_FILE)?
+                    .query_row([file], search::read_row)?,
+                place: place_of(connection, first, number)?,
+                snippet: snippet(&marked),
+            })
+        })
+        .collect()
+}
+
+/// The place of a passage, with the number that a piece of it begins at.
+pub(crate) fn place_of(
+    connection: &Connection,
+    passage: i64,
+    number: Option<i64>,
+) -> Result<Place> {
+    let place = connection
+        .prepare_cached(
+            "SELECT kind, number, label, confidence, inside FROM passages WHERE id = ?1",
+        )?
+        .query_row([passage], |row| read_place(row, 0))?;
+    Ok(Place {
+        number: number.or(place.number),
+        ..place
     })
 }
 

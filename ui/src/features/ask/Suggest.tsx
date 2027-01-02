@@ -110,7 +110,7 @@ function Found({ found, onClose }: { found: Suggestion; onClose(): void }) {
         </p>
         <div className="dialog-footer">
           <Button onClick={() => setPlan(null)}>Back</Button>
-          <Button look="main" disabled={busy || !item || item.problem !== null} onClick={() => void approve()}>
+          <Button look="main" busy={busy} disabled={busy || !item || item.problem !== null} onClick={() => void approve()}>
             {tags.size > 0 ? "Rename and add tags" : "Rename"}
           </Button>
         </div>
@@ -152,7 +152,7 @@ function Found({ found, onClose }: { found: Suggestion; onClose(): void }) {
       </p>
       <div className="dialog-footer">
         <Button onClick={onClose}>Cancel</Button>
-        <Button look="main" disabled={busy || (!wanted && tags.size === 0)} onClick={() => void next()}>
+        <Button look="main" busy={busy} disabled={busy || (!wanted && tags.size === 0)} onClick={() => void next()}>
           {wanted ? "Check the new name" : "Add tags"}
         </Button>
       </div>

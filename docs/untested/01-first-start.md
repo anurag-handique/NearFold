@@ -1,7 +1,7 @@
 # First start: tested in part
 
 - [ ] Opening an index from the version before. It goes from version 9 to 13, and older builds cannot open it
-  afterwards. Copy `%LOCALAPPDATA%\io.github.anurag-handique.nearfold` first. Files, tags and notes must still be there.
+  afterwards. Copy `%LOCALAPPDATA%\io.github.anurag-handique.neofile` first. Files, tags and notes must still be there.
 - [x] The parts that worked before: a scan, search, the details pane and the organiser.
 - [ ] With the network off, scan and search a folder.
 - [ ] Narrator on the newer screens.

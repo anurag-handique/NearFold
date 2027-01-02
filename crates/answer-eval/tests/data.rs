@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use nearfold_answer_eval::{KINDS, Kind, LANGUAGES, Language, TestSet};
+use neofile_answer_eval::{KINDS, Kind, LANGUAGES, Language, TestSet};
 
 #[test]
 fn every_document_on_disk_is_built_in() {

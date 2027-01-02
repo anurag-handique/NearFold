@@ -17,7 +17,7 @@ in `Cargo.lock` and `package-lock.json`.
 | serde (stage 1a) | 1.0.230 | MIT OR Apache-2.0 | Command payloads | Yes |
 | serde_json (stage 2, in the core) | 1.0.157 | MIT OR Apache-2.0 | Reads and writes the file with exported settings; reads the app config in tests | Yes |
 | windows-sys (stage 1a, added) | 0.101.0 | MIT OR Apache-2.0 | Lists folders without opening files; opens a file with its usual app and shows it in Explorer (stage 1b); sets the priority of background threads and shows notifications (stage 2); limits on Tesseract, and no crash reports, in the PDF reader (stage 2); time since the last key press or mouse movement, for scheduled scans (IDX-13) | Yes, on Windows |
-| webview2-com, windows (stage 1c, already used by Tauri) | 0.39.1, 0.62.2 | MIT; MIT OR Apache-2.0 | Starts WebView2 so that it keeps off the network; Windows Hello for the lock screen, with windows-future 0.3.2 (MIT OR Apache-2.0), which `windows` uses already | Yes, on Windows |
+| webview2-com, windows (stage 1c, already used by Tauri) | 0.39.1, 0.62.2 | MIT; MIT OR Apache-2.0 | Starts WebView2 so that it keeps off the network; the share panel for a message of the chat; Windows Hello for the lock screen, with windows-future 0.3.2 (MIT OR Apache-2.0), which `windows` uses already | Yes, on Windows |
 | @tauri-apps/api (stage 1a) | 2.13.0 | Apache-2.0 OR MIT | Calls Rust from the interface | Yes |
 | lucide-react (stage 1a) | 1.97.0 | ISC | Icons | Yes |
 | @tanstack/react-virtual (stage 1b) | 3.15.6 | MIT | Draws only the visible rows of long lists | Yes |
@@ -78,7 +78,7 @@ packages' own files and not the whole app:
 `webview2-com-sys` contains the loader from Microsoft's WebView2 SDK, which has its own BSD-3-Clause text.
 The installer is made with NSIS 3.13 (zlib licence), which the Tauri command downloads while building.
 
-`tauri-plugin-dialog` brings in Tauri's file-system plugin for its own types. Nearfold never starts
+`tauri-plugin-dialog` brings in Tauri's file-system plugin for its own types. Neofile never starts
 that plugin and gives the window no permission for either.
 
 "Unmaintained" notices fail the check only for packages we chose ourselves.
@@ -138,11 +138,11 @@ Tesseract is chosen for stage 2 (D-07) and llama.cpp for stage 3 (D-08). None of
 
 ## Tesseract, a separate program
 
-Decided on 30 December 2026: Tesseract is not linked into Nearfold, and the `tesseract`
+Decided on 30 December 2026: Tesseract is not linked into Neofile, and the `tesseract`
 package is not used. A bad scan can then be stopped without harming the reader. The rules, which
 `crates/extract-pdf` enforces:
 
-- It is started by its full path and only from Nearfold's own folder. It is never searched for.
+- It is started by its full path and only from Neofile's own folder. It is never searched for.
 - Its arguments are passed one by one, never through a command shell. It is not given the path of a
   person's file: it receives a picture of the page.
 - Its time and memory are limited, and its temporary folder is deleted, also after a crash.
@@ -173,7 +173,7 @@ Update llama.cpp regularly: nine security holes were published on 10 December 20
 `scripts/speech.mjs` downloads the official build 2.0.4 from GitHub, with ONNX Runtime 1.28.2
 inside, and the Silero VAD model v5 from its maker's repository. It refuses a file whose SHA-256 differs. sherpa-onnx is
 Apache-2.0; ONNX Runtime and Silero VAD are MIT. Since version 2.0.0 it holds nothing under the GPL: eSpeak NG was taken
-out. Only our own program `nearfold-speech-host` loads these libraries. The Windows installer includes them; the Linux
+out. Only our own program `neofile-speech-host` loads these libraries. The Windows installer includes them; the Linux
 packages come without voice for now.
 
 **No speech model is included.** The person can download two: Whisper base.en (MIT, 161 MB) and AI4Bharat IndicConformer

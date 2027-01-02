@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use nearfold_knowledge::{Day, Document, Facts, Kind, Limits, Passage, Value, read};
+use neofile_knowledge::{Day, Document, Facts, Kind, Limits, Passage, Value, read};
 
 pub fn facts(file: i64, texts: &[&str]) -> Facts {
     with_passages(texts, |passages| {

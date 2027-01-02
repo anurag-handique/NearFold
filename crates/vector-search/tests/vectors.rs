@@ -1,4 +1,4 @@
-use nearfold_vector_search::{Error, Hit, MAX_RESULTS, MAX_SIZE, Vectors, register};
+use neofile_vector_search::{Error, Hit, MAX_RESULTS, MAX_SIZE, Vectors, register};
 use rusqlite::{Connection, OpenFlags};
 use std::cell::Cell;
 use std::path::Path;

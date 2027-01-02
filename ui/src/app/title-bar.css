@@ -1,0 +1,155 @@
+/* The window's title bar, drawn by the app. Every page below it is that much shorter. */
+:root[data-title-bar] {
+  --title-bar: 2.625rem;
+}
+
+.title-bar {
+  display: flex;
+  height: var(--title-bar);
+  border-bottom: 1px solid var(--border);
+  background: var(--rail);
+}
+
+/* Lets a press on the logo drag the window too. */
+.title-bar > .mark {
+  flex: none;
+  align-self: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-inline: 0.875rem 0.5rem;
+  pointer-events: none;
+}
+
+.title-bar-slot {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 26rem) minmax(max-content, 1fr);
+}
+
+.title-bar-slot .search-box {
+  height: 1.75rem;
+}
+
+.menu-bar,
+.bar-end {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.menu-bar > button {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius);
+}
+
+.menu-bar > button:hover,
+.menu-bar > button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+/* No wider than its names, so that the pointer leaves it where they end. */
+.menu-bar {
+  justify-self: start;
+}
+
+.bar-end {
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-inline: var(--space-3) var(--space-2);
+}
+
+/* Open: marked. Hidden: an outline of dashes. */
+.bar-pane[data-shown] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Something to look at. Its name says how many. */
+.bar-bell {
+  position: relative;
+}
+
+.bar-bell[data-news]::after {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--warning);
+  content: "";
+}
+
+@media (max-width: 68rem) {
+  .bar-end .bar-wide {
+    display: none;
+  }
+}
+
+.bar-line {
+  width: 1px;
+  height: 1.125rem;
+  margin-inline: var(--space-1);
+  background: var(--control-border);
+}
+
+.bar-end .avatar-button {
+  margin-inline-start: var(--space-1);
+}
+
+.bar-end .avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--size-caption);
+}
+
+.title-bar-window {
+  display: flex;
+  flex: none;
+}
+
+.title-bar-window button {
+  display: grid;
+  width: 2.25rem;
+  place-items: center;
+}
+
+/* As small as the signs of Windows itself. */
+.title-bar-window .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.title-bar-window button:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.title-bar-window button:focus-visible {
+  outline-offset: -2px;
+}
+
+.title-bar-window .title-bar-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+/* The two squares of Windows, with the front one below. */
+.title-bar-restore {
+  transform: scaleX(-1);
+}
+
+/* The search box is in the title bar, so the frame has no row for it. */
+:root[data-title-bar] .frame {
+  grid-template-rows: minmax(0, 1fr) 1.75rem;
+}
+
+:root[data-title-bar] .rail {
+  grid-row: 1;
+}
+
+:root[data-title-bar] .content {
+  padding-top: var(--space-4);
+}

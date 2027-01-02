@@ -2,6 +2,7 @@ import { ChevronRight, CircleCheck, FileText, Folder, Pause, Play, RefreshCw, Tr
 import { useState } from "react";
 import { useApp, useAppState, useFormats } from "../../app/context";
 import { isOpen, openJobs } from "../../app/store";
+import { hasTitleBar } from "../../app/TitleBar";
 import type { Core } from "../../bridge/core";
 import type { Root, ScanJob } from "../../bridge/types";
 import { Button, Panel, Progress } from "../../shared/controls";
@@ -19,34 +20,40 @@ import { AskLine } from "./AskLine";
 import { ComingUp } from "./ComingUp";
 import { Item } from "./Item";
 import { Space } from "./Space";
+import { Pies } from "./Pies";
+import { Stage } from "./Stage";
 import "./overview.css";
 
 const askSuggestions = (core: Core) => core.listSuggestions();
 const SHOWN = 3;
 const RECENT_SHOWN = 5;
 
-export function Overview() {
+/** `empty` shows, for development, what somebody without folders sees. */
+export function Overview({ empty = false }: { empty?: boolean }) {
   const { roots, jobs } = useAppState();
   const addFolder = useAddFolder();
-  if (roots.length === 0) {
+  if (roots.length === 0 || empty) {
     return (
       // Someone who removed every folder starts again here. Welcome is only for a new person.
-      <div className="page overview-start">
+      <Stage>
         <h1>Choose the folders to search</h1>
         <p className="muted">{`No folders are selected. ${PRODUCT_NAME} accesses only the folders you approve.`}</p>
         <Promises />
         <Button look="main" icon={Folder} onClick={addFolder}>
           Add folders
         </Button>
-      </div>
+      </Stage>
     );
   }
   return (
     <div className="page overview">
       <Head job={openJobs(jobs)[0]} onAdd={addFolder} />
-      <AskLine />
       {/* Each part asks for its own numbers, so that one that fails or is slow does not hold up the others. */}
       <Space />
+      <div className="overview-ask">
+        <AskLine />
+        <Pies />
+      </div>
       <div className="overview-lists">
         <ComingUp />
         <Suggested />
@@ -68,20 +75,22 @@ function Head({ job, onAdd }: { job: ScanJob | undefined; onAdd(): void }) {
         <h1>Overview</h1>
         {job ? <Working job={job} /> : scanned ? <Health /> : <p className="muted">Your folders have not been scanned yet. Scan them to start searching.</p>}
       </div>
-      <div className="buttons">
-        <Button icon={Folder} onClick={onAdd}>
-          Add folders
-        </Button>
-        {job ? (
-          <Button icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>
-            {paused ? "Resume" : "Pause"}
+      {!hasTitleBar() && (
+        <div className="buttons">
+          <Button icon={Folder} onClick={onAdd}>
+            Add folders
           </Button>
-        ) : (
-          <Button icon={RefreshCw} onClick={() => void store.scan(roots.map((root) => root.id))}>
-            Scan now
-          </Button>
-        )}
-      </div>
+          {job ? (
+            <Button icon={paused ? Play : Pause} onClick={() => void store.pauseOrResume()}>
+              {paused ? "Resume" : "Pause"}
+            </Button>
+          ) : (
+            <Button icon={RefreshCw} onClick={() => void store.scan(roots.map((root) => root.id))}>
+              Scan now
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -150,21 +159,22 @@ function Working({ job }: { job: ScanJob }) {
   const named = job.kind === "scan" || job.kind === "moves";
   const doing = named ? `${JOB_NAMES[job.kind].doing} ${name}` : JOB_NAMES[job.kind].doing;
   const stopped = heldText(job) ?? (job.kind === "scan" ? `Paused while scanning ${name}` : JOB_NAMES[job.kind].paused);
-  const percent = share === undefined ? "" : `, ${job.filesTotal ? "" : "about "}${Math.floor(share * 100)}%`;
+  // An estimate says that it is one.
+  const percent = share === undefined ? undefined : `${job.filesTotal ? "" : "about "}${Math.floor(share * 100)}%`;
   const checked = batch.reduce((all, { filesSeen }) => all + filesSeen, 0);
   return (
     <>
       <p className="health muted">
         <RefreshCw className="icon turning" data-paused={paused || undefined} aria-hidden />
         <span>
-          <span className="working">{`${paused ? stopped : doing}${percent}. `}</span>
+          <span className="working">{`${paused ? stopped : doing}. `}</span>
           {`${formatCount(checked, "file")} checked${open.length > 1 ? `, ${formatCount(open.length - 1, "more job")} waiting` : ""}. `}
           <Button look="link" onClick={() => void store.cancel(open)}>
             {open.length > 1 ? "Cancel all" : "Cancel"}
           </Button>
         </span>
       </p>
-      <Progress key={job.kind} label={doing} paused={paused} share={share} />
+      <Progress key={job.kind} label={doing} paused={paused} share={share} figure={percent} />
     </>
   );
 }

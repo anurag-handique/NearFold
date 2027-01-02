@@ -12,13 +12,13 @@ encryption yet, and deleting an original is for good.
 - [ ] Unlocking takes an acceptable time on the slowest PC you have.
 - [ ] Wait until it locks by itself, also after the PC slept.
 - [ ] A vault on a memory stick: take it out while the vault is open, put it back, unlock again.
-- [ ] End Nearfold in the Task Manager while a large file goes in, and while a copy is saved. Everything is whole afterwards.
-- [ ] Uninstall Nearfold with "delete app data". The vault folder is still there and opens after a new installation.
+- [ ] End Neofile in the Task Manager while a large file goes in, and while a copy is saved. Everything is whole afterwards.
+- [ ] Uninstall Neofile with "delete app data". The vault folder is still there and opens after a new installation.
 
 ## What happened
 
 1 January 2027, Ubuntu 24.04 in the cloud and the installed app on GitHub's Windows machine, with made-up files. Made
 a vault; a wrong part of the recovery key was refused. A text file was put in, its original deleted and gone from
 search, and nothing readable was left in the folder of the vault. Its text was shown, a copy saved twice, the vault
-locked, a wrong password refused and the right one taken. Large files, memory sticks, sleep and ending Nearfold half
+locked, a wrong password refused and the right one taken. Large files, memory sticks, sleep and ending Neofile half
 way were not tried. Nobody outside the project has reviewed the encryption yet.

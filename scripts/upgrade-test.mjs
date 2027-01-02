@@ -1,4 +1,4 @@
-// Installs Nearfold, puts something into its index, installs a newer version over it, and looks whether the index is
+// Installs Neofile, puts something into its index, installs a newer version over it, and looks whether the index is
 // still there and still opens. Then removes it. Only for a machine that is thrown away, because it uses the usual folders.
 // Usage: node scripts/upgrade-test.mjs <older setup.exe> <newer setup.exe>
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -10,15 +10,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 if (process.platform !== "win32" || !process.env.GITHUB_ACTIONS) throw new Error("Only for GitHub's Windows machines. It would touch a real index.");
 const [older, newer] = process.argv.slice(2).map((path) => resolve(path));
 const local = process.env.LOCALAPPDATA;
-const program = join(local, "Nearfold", "nearfold.exe");
-const index = join(local, "io.github.anurag-handique.nearfold", "index.db");
-const uninstaller = join(local, "Nearfold", "uninstall.exe");
+const program = join(local, "Neofile", "neofile.exe");
+const index = join(local, "io.github.anurag-handique.neofile", "index.db");
+const uninstaller = join(local, "Neofile", "uninstall.exe");
 const check = (right, what) => {
   if (!right) throw new Error(`Failed: ${what}`);
   console.log(`ok: ${what}`);
 };
 const version = () =>
-  execFileSync("powershell", ["-NoProfile", "-Command", `(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Nearfold').DisplayVersion`], { encoding: "utf8" }).trim();
+  execFileSync("powershell", ["-NoProfile", "-Command", `(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Neofile').DisplayVersion`], { encoding: "utf8" }).trim();
 const install = (file) => {
   const { status } = spawnSync(file, ["/S"], { stdio: "inherit", timeout: 300_000 });
   check(status === 0 && existsSync(program), `${file} installs without questions`);
@@ -57,7 +57,7 @@ check(after.prepare("SELECT count(*) AS found FROM saved_searches WHERE name = '
 check(after.prepare("PRAGMA integrity_check").get().integrity_check === "ok", "the index is whole");
 after.close();
 
-check(existsSync(join(local, "Nearfold", "licences", "THIRD-PARTY-NOTICES.txt")), "the licences are installed");
+check(existsSync(join(local, "Neofile", "licences", "THIRD-PARTY-NOTICES.txt")), "the licences are installed");
 spawnSync(uninstaller, ["/S"], { stdio: "inherit" });
 for (let second = 0; second < 60 && existsSync(program); second += 1) await sleep(1000);
 check(!existsSync(program), "the uninstaller removes the program");

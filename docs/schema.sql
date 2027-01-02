@@ -1,4 +1,4 @@
--- Nearfold schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
+-- Neofile schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
 -- a test compares them. Once released, never edit this: add a forward-only migration instead.
 -- The program sets user_version, WAL mode and foreign keys itself, outside these statements.
 -- All times are Unix epoch nanoseconds (UTC). Paths are stored once per directory.
@@ -237,7 +237,7 @@ CREATE TABLE passage_parts (
 );
 CREATE INDEX passage_parts_file ON passage_parts(file_id, last);
 
--- Version 10: scans that start at set times, files that were opened from Nearfold, and private folders.
+-- Version 10: scans that start at set times, files that were opened from Neofile, and private folders.
 ALTER TABLE scan_jobs ADD COLUMN origin TEXT NOT NULL DEFAULT 'person';   -- or 'schedule'
 
 -- Written only while "Remember files I open" is on. Switching that off empties it.
@@ -417,3 +417,36 @@ END;
 CREATE TRIGGER code_comments_ad AFTER DELETE ON code_comments BEGIN
     INSERT INTO code_comments_fts(code_comments_fts, rowid, text) VALUES ('delete', old.id, old.text);
 END;
+
+-- Version 16: cleaned pieces of the text, for answers and for search by meaning. They are made from the passages and
+-- go with them. Documents read before this get theirs in the next job that reads text, without being opened again.
+ALTER TABLE documents ADD COLUMN pieces INTEGER NOT NULL DEFAULT 0;    -- version of the rules they were cut by. 0: not yet
+
+CREATE TABLE pieces (
+    id       INTEGER PRIMARY KEY,           -- also the number of its vector
+    file_id  INTEGER NOT NULL REFERENCES documents(file_id) ON DELETE CASCADE,
+    first    INTEGER NOT NULL,              -- the passages it is from, by their id
+    last     INTEGER NOT NULL,
+    number   INTEGER,                       -- the line, page or row it begins in
+    heading  TEXT,                          -- the heading above or the name of the sheet, if the text does not say it
+    text     TEXT    NOT NULL,
+    meaning  INTEGER NOT NULL DEFAULT 0     -- 1: the model for search by meaning has read it
+);
+CREATE INDEX pieces_file ON pieces(file_id);
+CREATE INDEX pieces_waiting ON pieces(file_id) WHERE meaning = 0;
+
+CREATE VIRTUAL TABLE pieces_fts USING fts5(
+    text, heading, content='pieces', content_rowid='id',
+    tokenize="unicode61 remove_diacritics 2 categories 'L* N* Co M*'"
+);
+INSERT INTO pieces_fts(pieces_fts, rank) VALUES ('secure-delete', 1);
+CREATE TRIGGER pieces_ai AFTER INSERT ON pieces BEGIN
+    INSERT INTO pieces_fts(rowid, text, heading) VALUES (new.id, new.text, new.heading);
+END;
+CREATE TRIGGER pieces_ad AFTER DELETE ON pieces BEGIN
+    INSERT INTO pieces_fts(pieces_fts, rowid, text, heading) VALUES ('delete', old.id, old.text, old.heading);
+END;
+
+-- Vectors now belong to pieces. Deleting the old parts deletes their vectors as well, so they are made again.
+DELETE FROM passage_parts;
+DROP TABLE passage_parts;

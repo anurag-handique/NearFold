@@ -1,9 +1,9 @@
-//! Questions about Nearfold itself, such as "what can you do?".
+//! Questions about Neofile itself, such as "what can you do?".
 //!
 //! Every answer is a fixed text about this version of the app. No model writes it, so it is there at once, also
 //! without a model, and cannot be made up. Keep the texts true when the app changes.
 //!
-//! A question counts only if all of its words are expected. "Who built you?" is about Nearfold, and "who built the
+//! A question counts only if all of its words are expected. "Who built you?" is about Neofile, and "who built the
 //! shed?" is a question for the person's documents.
 
 use std::borrow::Cow;
@@ -24,7 +24,15 @@ const MOST: usize = 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Topic {
     Greeting,
+    Mood,
     Thanks,
+    Praise,
+    Unhappy,
+    Okay,
+    Bye,
+    Wishes,
+    Sorry,
+    Joke,
     Abilities,
     Limits,
     Who,
@@ -33,6 +41,7 @@ enum Topic {
     Privacy,
     Cost,
     Edit,
+    Find,
     Move,
     Delete,
     Update,
@@ -50,11 +59,81 @@ const SAID: &[(Topic, &[&str])] = &[
             "hi/hello/hey/hii/hiii/namaste/namaskar/yo",
             "hi/hello/hey there/you",
             "good morning/afternoon/evening",
+            "नमस्ते/नमस्कार/हैलो/हेलो",
+        ],
+    ),
+    (
+        Topic::Wishes,
+        &[
+            "happy new year/birthday/diwali/holi/eid/christmas",
+            "merry christmas",
+            "nice/good to meet/see you",
+            "have a nice/good/great day/evening/night/weekend/one",
+            "welcome",
+            "i love/like you",
+        ],
+    ),
+    (
+        Topic::Sorry,
+        &["sorry", "i am/m sorry", "my mistake/bad", "oops"],
+    ),
+    (
+        Topic::Joke,
+        &[
+            "joke",
+            "tell me a joke",
+            "tell me something funny",
+            "make me laugh",
+            "haha/hahaha/lol",
+        ],
+    ),
+    (
+        Topic::Mood,
+        &[
             "how are you",
             "how are you doing/today",
+            "how is it going",
+            "what is up",
+            "are you there/ok/okay/ready/listening",
             "kaise/kaisa/kaisi ho/hai",
-            "नमस्ते/नमस्कार/हैलो/हेलो",
             "आप/तुम कैसे/कैसी हो/हैं/हो",
+        ],
+    ),
+    (
+        Topic::Praise,
+        &[
+            "shabash/badhiya/mast/accha/acha",
+            "bahut/bohot badhiya/accha/acha/khoob",
+            "शाबाश/बढ़िया/वाह/अच्छा",
+            "बहुत अच्छा/अच्छे/बढ़िया/खूब",
+        ],
+    ),
+    (
+        Topic::Okay,
+        &[
+            "no thanks",
+            "no thank you",
+            "never mind",
+            "nevermind/nothing",
+            "nothing else/more",
+            "forget it",
+            "that is all/it/enough",
+            "that s all/it/enough",
+            "got it",
+            "i see/understand/understood",
+            "theek/thik hai",
+            "ठीक है",
+        ],
+    ),
+    (
+        Topic::Bye,
+        &[
+            "bye/goodbye/byebye",
+            "bye bye",
+            "good bye/night",
+            "see you",
+            "see you later/soon/tomorrow/again",
+            "अलविदा",
         ],
     ),
     (
@@ -81,6 +160,9 @@ const SAID: &[(Topic, &[&str])] = &[
             "what all can you do",
             "what all you can do",
             "what can you do for/with me",
+            "can you do this/that/it",
+            "can you do this/that kind/type/sort of work/works/thing/things",
+            "can you do these/those/such things",
             "what can you help with",
             "what can you help me with",
             "what can i/we do with/here/in you",
@@ -258,6 +340,14 @@ const SAID: &[(Topic, &[&str])] = &[
         ],
     ),
     (
+        Topic::Find,
+        &[
+            "can/could/will/do you find/search/open/show/list THINGS",
+            "can/could/will/do you search/look for files/folders/documents/photos",
+            "can/could/will/do you search/look in/through/inside THINGS",
+        ],
+    ),
+    (
         Topic::Move,
         &[
             "can/could/will/do you rename/move/organise/organize/sort/arrange/tidy THINGS",
@@ -410,7 +500,217 @@ const EXTRA: &[&str] = &[
     "जरा",
 ];
 
-/// Answers a question about Nearfold, or gives `None` for every other question.
+/// Words of thanks, and of praise. One of them is enough if all the others are in [`AROUND`].
+const THANKS: &[&str] = &[
+    "thanks",
+    "thank",
+    "thankyou",
+    "thx",
+    "ty",
+    "appreciate",
+    "grateful",
+];
+const PRAISE: &[&str] = &[
+    "great",
+    "good",
+    "nice",
+    "perfect",
+    "awesome",
+    "excellent",
+    "amazing",
+    "wonderful",
+    "brilliant",
+    "fantastic",
+    "superb",
+    "cool",
+    "wow",
+    "love",
+    "done",
+    "did",
+    "worked",
+    "works",
+    "helpful",
+    "helped",
+    "correct",
+    "right",
+    "happy",
+    "satisfied",
+    "impressive",
+    "smart",
+    "super",
+    "bravo",
+    "congrats",
+];
+const BLAME: &[&str] = &[
+    "wrong",
+    "bad",
+    "useless",
+    "incorrect",
+    "terrible",
+    "stupid",
+    "worst",
+    "irrelevant",
+    "nonsense",
+    "disappointed",
+];
+/// An answer to what was said, and no request.
+const AGREES: &[&str] = &[
+    "ok",
+    "okay",
+    "k",
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "no",
+    "nope",
+    "sure",
+    "fine",
+    "alright",
+    "hmm",
+    "understood",
+    "haan",
+    "nahi",
+    "हाँ",
+    "नहीं",
+];
+/// Said around those words. "Is" and "what" are not at the beginning: "is this right?" wants to know something.
+const AROUND: &[&str] = &[
+    "it",
+    "is",
+    "was",
+    "that",
+    "this",
+    "s",
+    "you",
+    "have",
+    "has",
+    "ve",
+    "re",
+    "are",
+    "job",
+    "work",
+    "a",
+    "an",
+    "very",
+    "so",
+    "much",
+    "for",
+    "your",
+    "help",
+    "helping",
+    "me",
+    "i",
+    "am",
+    "m",
+    "lot",
+    "of",
+    "all",
+    "again",
+    "really",
+    "found",
+    "finding",
+    "the",
+    "file",
+    "files",
+    "one",
+    "exactly",
+    "what",
+    "wanted",
+    "needed",
+    "got",
+    "man",
+    "and",
+    "with",
+    "well",
+    "now",
+    "answer",
+    "result",
+    "results",
+    "too",
+    "bit",
+    "totally",
+    "completely",
+    "just",
+    "finally",
+    "oh",
+    "then",
+    "yes",
+    "yeah",
+    "ok",
+    "okay",
+    "to",
+    "be",
+    "looking",
+    "were",
+];
+
+/// What is said after an answer, such as "great, you have done it". `None` if a word of it may be a request.
+fn chat(part: &str) -> Option<Topic> {
+    let words: Vec<String> = words(part).map(|(_, word)| word).collect();
+    let words: Vec<&str> = words
+        .iter()
+        .map(String::as_str)
+        .filter(|word| !["neofile", "bro", "buddy", "sir", "dear"].contains(word))
+        .collect();
+    let first = *words.first()?;
+    if words.iter().all(|word| AGREES.contains(word)) {
+        return Some(Topic::Okay);
+    }
+    let has = |list: &[&str]| words.iter().any(|word| list.contains(word));
+    let known = |word: &&str| {
+        [
+            THANKS,
+            PRAISE,
+            BLAME,
+            AROUND,
+            &["not", "t", "isn", "didn", "wasn", "don"],
+        ]
+        .iter()
+        .any(|list| list.contains(word))
+    };
+    let asks = [
+        "is", "was", "what", "have", "has", "are", "did", "the", "a", "an", "file", "files", "all",
+        "for", "with", "were",
+    ]
+    .contains(&first);
+    if !words.iter().all(known) || (asks && !has(THANKS)) {
+        return None;
+    }
+    // "That's exactly what I wanted."
+    let hit = ["that", "this", "it", "you", "yes"].contains(&first)
+        && has(&["exactly", "wanted", "needed", "found"]);
+    let good = has(PRAISE) || hit;
+    let no = has(&["not", "t", "isn", "didn", "wasn", "don"]);
+    if has(BLAME) != no && (has(BLAME) || good) {
+        // "Not good" and "that is wrong", but not "not bad".
+        Some(Topic::Unhappy)
+    } else if has(THANKS) {
+        Some(Topic::Thanks)
+    } else if good || has(BLAME) {
+        Some(Topic::Praise)
+    } else {
+        None
+    }
+}
+
+/// A request without the kind words before it: "thanks, now find the lease".
+pub(crate) fn without_chat(request: &str) -> &str {
+    let mut rest = request.trim_start();
+    while let Some(end) = rest
+        .char_indices()
+        .zip(rest.chars().skip(1))
+        .find(|((_, sign), next)| ".,!;".contains(*sign) && next.is_whitespace())
+        .map(|((at, _), _)| at + 1)
+        && chat(&rest[..end]).is_some()
+        && !rest[end..].trim().is_empty()
+    {
+        rest = rest[end..].trim_start();
+    }
+    rest
+}
+
+/// Answers a question about Neofile, or gives `None` for every other question.
 #[must_use]
 pub fn about(question: &str, facts: &Facts<'_>) -> Option<String> {
     if question.len() > crate::MAX_QUESTION_BYTES {
@@ -418,6 +718,12 @@ pub fn about(question: &str, facts: &Facts<'_>) -> Option<String> {
     }
     let mut topics: Vec<Topic> = Vec::new();
     for part in question.split(['?', '!', '.', ',', ';', '\n', '।']) {
+        if let Some(topic) = chat(part) {
+            if !topics.contains(&topic) {
+                topics.push(topic);
+            }
+            continue;
+        }
         let words = plain(part);
         if !words.is_empty() {
             for topic in topics_of(&words, 0)? {
@@ -428,8 +734,24 @@ pub fn about(question: &str, facts: &Facts<'_>) -> Option<String> {
         }
     }
     // "Hello, what can you do?" asks one thing.
-    if topics.len() > 1 {
-        topics.retain(|topic| !matches!(topic, Topic::Greeting | Topic::Thanks));
+    let polite = [
+        Topic::Unhappy,
+        Topic::Bye,
+        Topic::Thanks,
+        Topic::Praise,
+        Topic::Wishes,
+        Topic::Sorry,
+        Topic::Joke,
+        Topic::Mood,
+        Topic::Greeting,
+        Topic::Okay,
+    ];
+    if topics.iter().all(|topic| polite.contains(topic)) {
+        // "Great, thanks!" gets one reply.
+        let first = polite.into_iter().find(|topic| topics.contains(topic));
+        topics = first.into_iter().collect();
+    } else {
+        topics.retain(|topic| !polite.contains(topic));
     }
     if topics.is_empty() || topics.len() > MOST {
         return None;
@@ -456,14 +778,14 @@ fn plain(part: &str) -> Vec<String> {
     while at < all.len() {
         let pair = (all[at].as_str(), all.get(at + 1).map_or("", String::as_str));
         let (word, used) = match pair {
-            ("near", "fold" | "folds")
+            ("neo", "file" | "files")
             | ("this" | "the", "app" | "application" | "software" | "assistant") => ("you", 2),
             // "What's" and "who's".
             ("what" | "who" | "where", "s") => {
                 plain.push(pair.0.to_owned());
                 ("is", 2)
             }
-            ("nearfold" | "u" | "ya", _) => ("you", 1),
+            ("neofile" | "u" | "ya", _) => ("you", 1),
             ("ur", _) => ("your", 1),
             ("r", _) => ("are", 1),
             ("wat" | "wht", _) => ("what", 1),
@@ -565,43 +887,57 @@ impl Topic {
     fn in_english(self, facts: &Facts<'_>) -> Cow<'static, str> {
         match self {
             Self::Greeting => "Hello! Ask me about your documents, or ask what I can do.".into(),
-            Self::Thanks => "You’re welcome.".into(),
-            Self::Abilities => "I work with the files in the folders you add. I can:\n\
-                • find files by name, and search the text inside them\n\
-                • answer questions from your documents and show the source\n\
-                • summarise a file or a folder\n\
-                • find exact copies, large files and old files\n\
-                • answer simple general questions, marked as not from your files
-                • suggest names and folders for files, and move them after you approve\n\
-                • listen to you, and read answers aloud\n\
+            Self::Mood => "I’m ready to help. What do you want to find or do?".into(),
+            Self::Thanks => "You’re welcome! Tell me if you need anything else.".into(),
+            Self::Praise => "Glad that helped! Tell me if you need anything else.".into(),
+            Self::Unhappy => "I’m sorry, that was not what you needed. Try the name of the file, or a few words that are in \
+                it."
+                .into(),
+            Self::Okay => "Okay. Tell me when you want to find or do something else.".into(),
+            Self::Wishes => "Thank you, and the same to you!".into(),
+            Self::Sorry => "No problem. What do you want to find or do?".into(),
+            Self::Joke => "Why was the folder so calm? Everything in it was in order.".into(),
+            Self::Bye => "Goodbye! Your files stay here on this PC.".into(),
+            Self::Abilities => "I work with the files in the folders you add. Here is what I can do:\n\
+                1. Find files: by name, or by the text inside them\n\
+                2. Answer questions: from your documents, with the source\n\
+                3. Summarise: a file or a whole folder\n\
+                4. Clean up: find exact copies, large files and old files\n\
+                5. Keep track: your newest file of a kind, and dates that come up\n\
+                6. Organise: suggest names and folders, and move files after you approve\n\
+                7. Talk: listen to you, and read answers aloud\n\
                 Everything stays on this PC."
                 .into(),
             Self::Limits => "I can’t change what is inside a file, delete files when asked, run programs or look things \
-                up on the internet. I can’t check news, weather, prices or \
-                other things that change. General answers are not checked and may be wrong. I don’t remember earlier \
-                questions."
+                up on the internet. I answer from your files only, so not about news, weather or general knowledge. \
+                I don’t remember earlier questions."
                 .into(),
-            Self::Who => "I’m Nearfold, an app that finds, explains and sorts the files on this PC.".into(),
-            Self::Maker => "Nearfold was built by Anurag Handique, with other contributors. It is open source.".into(),
+            Self::Who => "I’m Neofile, an app that finds, explains and sorts the files on this PC.".into(),
+            Self::Maker => "Neofile was built by Anurag Handique, with other contributors. It is open source.".into(),
             Self::Model => match facts.model {
                 Some(model) => format!(
-                    "I’m Nearfold, an app and not a person. {model}, an AI model that runs on this PC, writes my answers \
+                    "I’m Neofile, an app and not a person. {model}, an AI model that runs on this PC, writes my answers \
                      about your documents."
                 )
                 .into(),
-                None => "I’m Nearfold, an app and not a person. No AI model for answers is set up yet. You can add one \
+                None => "I’m Neofile, an app and not a person. No AI model for answers is set up yet. You can add one \
                     in Settings, under AI."
                     .into(),
             },
             Self::Privacy => "Your files and questions stay on this PC. I use the internet only to download a model when \
                 you ask for it, and to look for a newer version if you choose that. Everything else works offline."
                 .into(),
-            Self::Cost => "Nearfold is free and open source, under the MIT or Apache-2.0 licence. There is no account.".into(),
+            Self::Cost => "Neofile is free and open source, under the MIT or Apache-2.0 licence. There is no account.".into(),
             Self::Edit => "No, I can’t change what is inside a file. I can suggest a new name or another folder for it. \
                 Nothing changes until you approve it."
                 .into(),
-            Self::Move => "Yes. I show what would change first, and nothing moves until you approve it. Say which files, \
-                for example “move the lease to Home”. Suggestions must be on in Settings, under AI."
+            Self::Find => "Yes. I find files by name, and by the text inside them. Say what you look for, for example \
+                “find the electricity bill”. Your folders are under Files."
+                .into(),
+            Self::Move => "Yes. I rename files and move them to another folder, also to a new one. Say which file and \
+                where, for example “move the lease to a new folder named Home”. I show what would change first, and \
+                nothing moves until you approve it. I can’t move a whole folder at once. Suggestions must be on in \
+                Settings, under AI."
                 .into(),
             Self::Delete => "No, I don’t delete files when asked. Storage shows copies, large files and old files, so \
                 that you can decide."
@@ -609,10 +945,9 @@ impl Topic {
             Self::Update => "I can’t update myself. In Settings, under About, press Check now to see whether there is a \
                 newer version."
                 .into(),
-            Self::Version => format!("This is Nearfold {}.", facts.version).into(),
+            Self::Version => format!("This is Neofile {}.", facts.version).into(),
             Self::Trust => "I can be wrong. An answer from your documents is compared with \
-                them, and I show the sentences behind it. A general answer is marked as not from your files and is not \
-                checked."
+                them, and I show the sentences behind it. Open the source when it matters."
                 .into(),
             Self::Languages => "I answer questions in English and Hindi. The question and the document must be in the \
                 same language."
@@ -626,20 +961,27 @@ impl Topic {
     fn in_hindi(self, facts: &Facts<'_>) -> Cow<'static, str> {
         match self {
             Self::Greeting => "नमस्ते! अपने दस्तावेज़ों के बारे में पूछिए, या पूछिए कि मैं क्या कर सकता हूँ।".into(),
-            Self::Thanks => "आपका स्वागत है।".into(),
-            Self::Abilities => "मैं उन फ़ोल्डरों की फ़ाइलों के साथ काम करता हूँ जिन्हें आप जोड़ते हैं। मैं:\n\
-                • नाम से फ़ाइलें ढूँढ सकता हूँ, और उनके अंदर का टेक्स्ट खोज सकता हूँ\n\
-                • आपके दस्तावेज़ों से सवालों के जवाब दे सकता हूँ, स्रोत के साथ\n\
-                • फ़ाइल या फ़ोल्डर का सारांश बना सकता हूँ\n\
-                • आम सवालों के छोटे जवाब दे सकता हूँ, जो आपकी फ़ाइलों से नहीं होते\n\
-                • एक जैसी, बड़ी और पुरानी फ़ाइलें ढूँढ सकता हूँ\n\
-                • फ़ाइलों के लिए नाम और फ़ोल्डर सुझा सकता हूँ, और आपकी मंज़ूरी के बाद उन्हें ले जा सकता हूँ\n\
+            Self::Mood => "मैं मदद के लिए तैयार हूँ। आप क्या ढूँढना या करना चाहते हैं?".into(),
+            Self::Thanks => "आपका स्वागत है! और कुछ चाहिए तो बताइए।".into(),
+            Self::Praise => "खुशी हुई कि काम बन गया! और कुछ चाहिए तो बताइए।".into(),
+            Self::Unhappy => "माफ़ कीजिए, यह वह नहीं था जो आपको चाहिए था। फ़ाइल का नाम या उसके अंदर के कुछ शब्द बताइए।".into(),
+            Self::Okay => "ठीक है। जब कुछ और ढूँढना या करना हो तो बताइए।".into(),
+            Self::Wishes => "धन्यवाद, आपको भी!".into(),
+            Self::Sorry => "कोई बात नहीं। आप क्या ढूँढना या करना चाहते हैं?".into(),
+            Self::Joke => "फ़ोल्डर इतना शांत क्यों था? क्योंकि उसमें सब कुछ अपनी जगह पर था।".into(),
+            Self::Bye => "अलविदा! आपकी फ़ाइलें इसी कंप्यूटर पर रहती हैं।".into(),
+            Self::Abilities => "मैं उन फ़ोल्डरों की फ़ाइलों के साथ काम करता हूँ जिन्हें आप जोड़ते हैं। मैं ये काम कर सकता हूँ:\n\
+                1. फ़ाइलें ढूँढना: नाम से, या उनके अंदर के टेक्स्ट से\n\
+                2. सवालों के जवाब: आपके दस्तावेज़ों से, स्रोत के साथ\n\
+                3. सारांश: किसी फ़ाइल या पूरे फ़ोल्डर का\n\
+                4. सफ़ाई: एक जैसी, बड़ी और पुरानी फ़ाइलें ढूँढना\n\
+                5. व्यवस्था: नाम और फ़ोल्डर सुझाना, और आपकी मंज़ूरी के बाद फ़ाइलें ले जाना\n\
                 सब कुछ इसी कंप्यूटर पर रहता है।"
                 .into(),
-            Self::Who => "मैं Nearfold हूँ, एक ऐप जो इस कंप्यूटर की फ़ाइलें ढूँढता, समझाता और व्यवस्थित करता है।".into(),
-            Self::Maker => "Nearfold को Anurag Handique ने दूसरे योगदानकर्ताओं के साथ बनाया है। यह ओपन सोर्स है।".into(),
+            Self::Who => "मैं Neofile हूँ, एक ऐप जो इस कंप्यूटर की फ़ाइलें ढूँढता, समझाता और व्यवस्थित करता है।".into(),
+            Self::Maker => "Neofile को Anurag Handique ने दूसरे योगदानकर्ताओं के साथ बनाया है। यह ओपन सोर्स है।".into(),
             Self::Limits => "मैं फ़ाइल के अंदर कुछ नहीं बदल सकता, कहने पर फ़ाइलें नहीं हटाता, और इंटरनेट पर कुछ नहीं खोजता। \
-                आम जानकारी के जवाबों की जाँच नहीं होती, वे गलत हो सकते हैं।"
+                मैं केवल आपकी फ़ाइलों से जवाब देता हूँ।"
                 .into(),
             Self::Edit => "नहीं, मैं फ़ाइल के अंदर कुछ नहीं बदल सकता। मैं नया नाम या दूसरा फ़ोल्डर सुझा सकता हूँ। आपकी मंज़ूरी के \
                 बिना कुछ नहीं बदलता।"
@@ -651,6 +993,7 @@ impl Topic {
             // Nobody asks these in Hindi letters in the list above.
             Self::Model
             | Self::Cost
+            | Self::Find
             | Self::Move
             | Self::Delete
             | Self::Update
@@ -678,12 +1021,12 @@ mod tests {
     }
 
     #[test]
-    fn questions_about_nearfold_are_known_in_many_words() {
+    fn questions_about_neofile_are_known_in_many_words() {
         for (question, topic) in [
             ("What can you do?", Topic::Abilities),
             ("what are your caapablites", Topic::Abilities),
             (
-                "Hey Nearfold, please tell me what you can do",
+                "Hey Neofile, please tell me what you can do",
                 Topic::Abilities,
             ),
             ("what can this app do", Topic::Abilities),
@@ -694,19 +1037,22 @@ mod tests {
             ("Tum kya kya kar sakte ho?", Topic::Abilities),
             ("आप क्या कर सकते हैं?", Topic::Abilities),
             ("Who built you?", Topic::Maker),
-            ("who made near fold", Topic::Maker),
+            ("who made neo file", Topic::Maker),
             ("Who's your developer?", Topic::Maker),
             ("do you know who created you", Topic::Maker),
             ("tumhe kisne banaya", Topic::Maker),
             ("आपको किसने बनाया?", Topic::Maker),
             ("who are you", Topic::Who),
-            ("What is Nearfold?", Topic::Who),
+            ("What is Neofile?", Topic::Who),
             ("Tell me about yourself.", Topic::Who),
             ("can you update this", Topic::Edit),
             ("Can you edit my files?", Topic::Edit),
             ("can you update yourself", Topic::Update),
             ("How do I update the app?", Topic::Update),
             ("can you rename files", Topic::Move),
+            ("Can you move folders?", Topic::Move),
+            ("Can you search for folders?", Topic::Find),
+            ("can you do this kind of work", Topic::Abilities),
             ("Could you delete this file?", Topic::Delete),
             ("Are you ChatGPT?", Topic::Model),
             ("Is my data safe?", Topic::Privacy),
@@ -759,7 +1105,7 @@ mod tests {
             assert_eq!(about(question, &FACTS), None, "{question}");
         }
         // Every question of the test set is for the documents.
-        for question in nearfold_answer_eval::TestSet::load().questions {
+        for question in neofile_answer_eval::TestSet::load().questions {
             assert_eq!(
                 about(&question.question, &FACTS),
                 None,
@@ -780,7 +1126,7 @@ mod tests {
                 .join("\n\n")
         );
         let said = about("Hi! Who are you and who built you?", &FACTS).unwrap();
-        assert!(said.starts_with("I’m Nearfold") && said.contains("Anurag Handique"));
+        assert!(said.starts_with("I’m Neofile") && said.contains("Anurag Handique"));
     }
 
     #[test]
@@ -813,5 +1159,59 @@ mod tests {
         assert_eq!(about(&"and what can you do ".repeat(50), &FACTS), None);
         assert_eq!(about(&"what can you do ".repeat(500), &FACTS), None);
         assert!(started.elapsed().as_secs() < 2);
+    }
+
+    #[test]
+    fn kind_words_get_a_kind_reply() {
+        for (said, reply) in [
+            ("Great, you have done it.", "Glad"),
+            ("great you've done it", "Glad"),
+            ("Perfect!", "Glad"),
+            ("that's exactly what I wanted, great job", "Glad"),
+            ("yes that is the right file", "Glad"),
+            ("not bad", "Glad"),
+            ("Thanks.", "You’re welcome"),
+            ("Great, thanks for finding it!", "You’re welcome"),
+            ("Hi, thanks", "You’re welcome"),
+            ("ok", "Okay"),
+            ("no thanks", "Okay"),
+            ("that's all", "Okay"),
+            ("bye", "Goodbye"),
+            ("Happy new year!", "Thank you"),
+            ("good morning", "Hello"),
+            ("sorry", "No problem"),
+            ("tell me a joke", "Why"),
+            ("that is not what I wanted", "I’m sorry"),
+            ("you found it", "Glad"),
+            ("how are you?", "I’m ready"),
+            ("that is wrong", "I’m sorry"),
+            ("this is not right", "I’m sorry"),
+            ("बहुत बढ़िया", "खुशी"),
+        ] {
+            let got = about(said, &FACTS);
+            assert!(
+                got.as_deref().is_some_and(|got| got.starts_with(reply)),
+                "{said}: {got:?}"
+            );
+        }
+        for said in [
+            "is this the right file?",
+            "what is the right answer",
+            "thanks, now find the lease",
+            "good contract",
+            "great.pdf",
+            "the good file",
+            "What did you find?",
+            "did it work",
+            "I wanted the file",
+            "found files",
+        ] {
+            assert_eq!(about(said, &FACTS), None, "{said}");
+        }
+        assert_eq!(
+            without_chat("Great, thanks. Now find the lease"),
+            "Now find the lease"
+        );
+        assert_eq!(without_chat("great.pdf"), "great.pdf");
     }
 }

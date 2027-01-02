@@ -49,7 +49,7 @@ pub fn save(connection: &Connection, name: &str, choices: &SavedChoices) -> Resu
         transaction
             .query_row("SELECT 1 FROM scan_roots WHERE id = ?1", [root], |_| Ok(()))
             .optional()?
-            .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Nearfold."))?;
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Neofile."))?;
     }
     let text = serde_json::to_string(&SavedChoices {
         root_id: None,

@@ -3,14 +3,14 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "The Nearfold contributors",
-    "copyright": "Copyright (c) 2026 The Nearfold contributors",
+    "publisher": "The Neofile contributors",
+    "copyright": "Copyright (c) 2026 The Neofile contributors",
     "license": "MIT OR Apache-2.0",
     "category": "Utility",
     "shortDescription": "Find files in the folders you choose, on this computer only",
-    "longDescription": "Nearfold indexes the folders you choose and finds files in them by name, type, size and date, or by the text inside documents. It shows what uses space and finds exact copies. The index stays on this computer.",
+    "longDescription": "Neofile indexes the folders you choose and finds files in them by name, type, size and date, or by the text inside documents. It shows what uses space and finds exact copies. The index stays on this computer.",
     "useLocalToolsDir": true,
-    "externalBin": ["../target/readers/nearfold-extract-worker", "../target/readers/nearfold-extract-pdf", "../target/readers/nearfold-tesseract"],
+    "externalBin": ["../target/readers/neofile-extract-worker", "../target/readers/neofile-extract-pdf", "../target/readers/neofile-tesseract"],
     "resources": {
       "../target/readers/tessdata/": "tessdata/",
       "../LICENSE-MIT": "licences/LICENSE-MIT.txt",
@@ -31,7 +31,7 @@
       "deb": {
         "section": "utils",
         "recommends": ["libnotify-bin"],
-        "files": { "/usr/share/doc/nearfold/copyright": "../target/notices/THIRD-PARTY-NOTICES.txt" }
+        "files": { "/usr/share/doc/neofile/copyright": "../target/notices/THIRD-PARTY-NOTICES.txt" }
       },
       "appimage": { "bundleMediaFramework": false }
     }

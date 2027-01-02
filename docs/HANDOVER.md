@@ -1,13 +1,13 @@
 # Handover
 
-Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURES.md) says what is proven, and
+Status, 1 January 2027. For whoever goes on with Neofile. [FEATURES.md](FEATURES.md) says what is proven, and
 [PLAN.md](PLAN.md) section 8 lists the open decisions.
 
 ## Added late on 1 January 2027
 
 - Every part then in the app was used in the running app with made-up files; the fixes are in [FIXES.md](FIXES.md).
-- After that: a compact Overview with charts, new first-run pages with the profile, several folders at once, and basic
-  general knowledge in Ask (D-32). Checks passed on Linux. Nothing of these four was run on Windows.
+- After that: a compact Overview with charts, new first-run pages with the profile, and several folders at once. Checks
+  passed on Linux. Nothing of these three was run on Windows then.
 
 ## What is in `main`
 
@@ -31,13 +31,15 @@ Status, 1 January 2027. For whoever goes on with Nearfold. [FEATURES.md](FEATURE
 - Suggested names, tags and folders, summaries, requests and rules in the person's own words, from `suggest`, `assistant` and
   `rules`, joined in `src-tauri/src/ai/work.rs` and `crates/core/src/assist.rs`. Used with the real models on Linux and on
   GitHub's Windows machine on 1 January 2027; see [untested/](untested/README.md).
+- Cleaned text in pieces for search and answers, from `pieces`, joined in `crates/core/src/pieces.rs` (D-36). An index of an
+  earlier version gets them by itself after it is opened and scanned.
 - The graph of connections, from `knowledge`, in `crates/core/src/knowledge.rs` and `ui/src/features/knowledge/Graph.tsx`.
 - Code: projects, settings files, definitions and comments, from `code-map`, joined in `crates/core/src/code.rs`. Outlines are
   made at the end of the job that reads text. Checked on Linux with made-up projects only.
 - The encrypted vault and the lock screen, from `vault`, joined in `src-tauri/src/vault.rs` and `crates/core/src/leaving.rs`.
   The format is in `crates/vault/README.md`. Nobody outside the project has reviewed it, and the owner decided that a release does not wait for that (D-17).
 - Voice, from `crates/speech` and `src-tauri/src/voice/`: hold Ctrl+Space or press Talk. The speech library runs in
-  `nearfold-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need four variables, see
+  `neofile-speech-host`. `scripts/speech.mjs` fetches the libraries. The tests with real speech need four variables, see
   `crates/speech/tests/real.rs`, and are skipped without them. Recordings and videos are transcribed there too, from
   `voice/transcribe.rs` and `crates/core/src/transcript.rs` (D-26). **No real microphone or Windows voice was tried** (D-21).
 - RAR files are listed by a reader of our own, `crates/extract-office/src/rar.rs`, and never unpacked (D-22).
@@ -91,7 +93,7 @@ The list is in [untested/](untested/README.md). Every merge into `main` keeps it
 ## Traps
 
 - An older build refuses an index from a newer one. Copy the index folder before you try a new version:
-  `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`.
+  `%LOCALAPPDATA%\io.github.anurag-handique.neofile`.
 - Tests must never close, use or type into the owner's own windows. Keep window tests few and short.
 - WebView2 contacts Microsoft by itself unless it is started as in `src-tauri/src/web.rs`. Repeat the check in
   [NETWORK.md](NETWORK.md) for each release.
@@ -99,5 +101,5 @@ The list is in [untested/](untested/README.md). Every merge into `main` keeps it
 - If GitHub is set to require the checks before a merge, a pull request with only documents would wait for
   ever, because its checks are skipped.
 - When a file reader improves, raise its version in `src-tauri/src/documents.rs`, or old files keep their old text.
-- Tick a feature in FEATURES.md and in `NearFold-Tracker.xlsx` together.
+- Tick a feature in FEATURES.md and in `Neofile-Tracker.xlsx` together.
 - Commits and pull requests carry no AI attribution, and use the owner's private GitHub address.

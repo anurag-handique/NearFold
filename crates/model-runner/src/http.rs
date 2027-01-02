@@ -1,6 +1,6 @@
 //! Just enough HTTP to talk to llama-server, which is not trusted: every size has a limit.
 
-use nearfold_model_runner::platform::{Address, Socket};
+use neofile_model_runner::platform::{Address, Socket};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::time::Duration;
 

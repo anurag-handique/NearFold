@@ -22,11 +22,11 @@ const heavy = [
   ["Rust licences and advisories", "cargo deny --locked check"],
   ["Rust lint", "cargo clippy --workspace --all-targets --locked -- -D warnings"],
   ["Rust tests", "cargo test --workspace --locked --no-fail-fast"],
-  ["Document programs", "cargo build --locked -p nearfold-extract-worker -p nearfold-extract-pdf --bins"],
+  ["Document programs", "cargo build --locked -p neofile-extract-worker -p neofile-extract-pdf --bins"],
   // Downloads the public source of Tesseract once and builds it, which takes some minutes the first time.
   ["Reader for scanned pages", `node scripts/tesseract.mjs "${programs}"`],
-  ["Scanned pages", "cargo test --locked -p nearfold-extract-pdf --test ocr -- --ignored"],
-  ["Documents, end to end", "cargo test --locked -p nearfold -- --ignored"],
+  ["Scanned pages", "cargo test --locked -p neofile-extract-pdf --test ocr -- --ignored"],
+  ["Documents, end to end", "cargo test --locked -p neofile -- --ignored"],
 ];
 
 // A terminal opened before Rust was installed does not have Cargo on its path yet.
@@ -34,8 +34,8 @@ const env = { ...process.env };
 const pathName = Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
 env[pathName] = `${env[pathName] ?? ""}${delimiter}${join(homedir(), ".cargo", "bin")}`;
 
-env.NEARFOLD_TESSERACT = join(programs, `nearfold-tesseract${process.platform === "win32" ? ".exe" : ""}`);
-env.NEARFOLD_TESSDATA = join(programs, "tessdata");
+env.NEOFILE_TESSERACT = join(programs, `neofile-tesseract${process.platform === "win32" ? ".exe" : ""}`);
+env.NEOFILE_TESSDATA = join(programs, "tessdata");
 
 let failures = 0;
 

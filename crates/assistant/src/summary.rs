@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::AtomicBool;
 
-use nearfold_answer_check::{Outcome, Reason, Request, check};
-use nearfold_model_runner::{Failure, Message, Question, Role};
+use neofile_answer_check::{Outcome, Reason, Request, check};
+use neofile_model_runner::{Failure, Message, Question, Role};
 use serde::Deserialize;
 use serde_json::json;
 

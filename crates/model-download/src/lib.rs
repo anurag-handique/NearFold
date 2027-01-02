@@ -1,5 +1,5 @@
 //! Fetches one model file over HTTPS into a file that the caller names, and goes on where an earlier
-//! try stopped, and asks for the newest version of Nearfold ([`release`]). This is the only code of Nearfold that opens a connection to another computer.
+//! try stopped, and asks for the newest version of Neofile ([`release`]). This is the only code of Neofile that opens a connection to another computer.
 //!
 //! Only the addresses in [`source`] are asked, and redirects are followed only within their sites.
 //! The request carries nothing about this PC or its files: no account, no cookie, no identifier.
@@ -17,7 +17,7 @@ use ureq::Agent;
 use ureq::http::{Response, StatusCode, header};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
-/// Sent in place of anything that names the person, the PC or its version of Nearfold.
+/// Sent in place of anything that names the person, the PC or its version of Neofile.
 const AGENT: &str = "model-download";
 const CHUNK: usize = 1 << 18;
 const MAX_REDIRECTS: usize = 5;
@@ -52,7 +52,7 @@ macro_rules! hugging_face {
     };
 }
 
-/// The address of the file with this SHA-256, or `None` if Nearfold knows of none.
+/// The address of the file with this SHA-256, or `None` if Neofile knows of none.
 pub fn source(sha256: &str) -> Option<Source> {
     match sha256 {
         "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889" => hugging_face!(

@@ -26,7 +26,7 @@ impl std::fmt::Display for Error {
             Self::Database(_) => f.write_str("The storage information could not be read."),
             Self::NotFound => f.write_str("That folder is no longer in the index."),
             Self::NewerHistory => {
-                f.write_str("The storage history was made by a newer version of Nearfold.")
+                f.write_str("The storage history was made by a newer version of Neofile.")
             }
         }
     }

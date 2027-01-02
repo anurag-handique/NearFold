@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
 import type {
   AddedRoots,
   AiStatus,
@@ -17,6 +18,7 @@ import type {
   Exclusion,
   ExclusionKind,
   ExportChoices,
+  CompareOptions,
   Comparison,
   EmptyFolder,
   Hardware,
@@ -92,6 +94,8 @@ export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCo
   listScanErrors(jobId: number, cursor?: string): Promise<Page<ScanError>>;
   searchFiles(query: SearchQuery): Promise<Page<FileRow>>;
   countFiles(query: SearchQuery): Promise<number>;
+  /** Files with nearly this name, for a search that found nothing. */
+  closeNames(query: SearchQuery): Promise<FileRow[]>;
   listSavedSearches(): Promise<SavedSearch[]>;
   saveSearch(name: string, search: SavedChoices): Promise<number>;
   renameSavedSearch(searchId: number, name: string): Promise<void>;
@@ -109,8 +113,12 @@ export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCo
   getFile(fileId: number): Promise<FileDetails>;
   openFile(fileId: number): Promise<void>;
   revealFile(fileId: number): Promise<void>;
+  /** Whether this system has a share panel. */
+  canShare(): Promise<boolean>;
+  /** Opens the share panel of the system. The person chooses there where the text goes. */
+  shareText(text: string): Promise<void>;
   listSimilar(cursor?: string): Promise<Page<SimilarGroup>>;
-  compareFiles(fileId: number, otherId: number): Promise<Comparison>;
+  compareFiles(fileId: number, otherId: number, options: CompareOptions): Promise<Comparison>;
   /** Looks at the disk, so a page can be short and still have a next one. */
   listEmptyFolders(cursor?: string): Promise<Page<EmptyFolder>>;
   revealFolder(folderId: number): Promise<void>;
@@ -163,7 +171,7 @@ export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCo
   /** Uses the network. Downloads one model of the list in the background, or goes on with it. Several can run at once. */
   downloadModel(modelId: string): Promise<void>;
   discardDownload(modelId: string): Promise<void>;
-  /** Deletes Nearfold's own copy, never the file it came from. */
+  /** Deletes Neofile's own copy, never the file it came from. */
   removeModel(modelId: string): Promise<void>;
   /** Null when this version cannot search by meaning. */
   getMeaningSummary(): Promise<MeaningSummary | null>;
@@ -172,7 +180,8 @@ export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCo
   searchMeaning(query: SearchQuery): Promise<Page<ContentHit>>;
   /** Starts on a question and forgets the one before. `getQuestion` has the answer later. */
   /** In one approved folder, or in all of them. */
-  askQuestion(question: string, rootId: number | null): Promise<Question>;
+  /** `fileId`: about this file alone. `plain`: it was read as a request before, and is a question after all. */
+  askQuestion(question: string, rootId: number | null, fileId?: number | null, plain?: boolean): Promise<Question>;
   getQuestion(): Promise<Question | null>;
   dropQuestion(): Promise<void>;
   /** Starts and forgets the work before. `getAiWork` has the result later. */
@@ -182,7 +191,7 @@ export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCo
   renameSuggestedFolder(workId: number, folder: number, name: string): Promise<AiWork>;
   /** The plan for a new name, approved with `approveMoves`. */
   planRename(fileId: number, name: string): Promise<MovePlan>;
-  getSpaceMap(level: SpaceLevel): Promise<SpaceMap>;
+  getSpaceMap(level: SpaceLevel, skip?: number): Promise<SpaceMap>;
   getStorageHistory(): Promise<StorageHistory>;
   /** Deletes the measurements, never a file of the person's. */
   deleteStorageHistory(): Promise<void>;
@@ -239,6 +248,7 @@ export const tauriCore: Core = {
   listScanJobs: (cursor) => invoke("list_scan_jobs", { cursor }),
   listScanErrors: (jobId, cursor) => invoke("list_scan_errors", { jobId, cursor }),
   searchFiles: (query) => invoke("search_files", { query }),
+  closeNames: (query) => invoke("close_names", { query }),
   countFiles: (query) => invoke("count_files", { query }),
   listSavedSearches: () => invoke("list_saved_searches"),
   saveSearch: (name, search) => invoke("save_search", { name, search }),
@@ -255,8 +265,10 @@ export const tauriCore: Core = {
   getFile: (fileId) => invoke("get_file", { fileId }),
   openFile: (fileId) => invoke("open_file", { fileId }),
   revealFile: (fileId) => invoke("reveal_file", { fileId }),
+  canShare: () => invoke("can_share"),
+  shareText: (text) => invoke("share_text", { text }),
   listSimilar: (cursor) => invoke("list_similar", { cursor }),
-  compareFiles: (fileId, otherId) => invoke("compare_files", { fileId, otherId }),
+  compareFiles: (fileId, otherId, options) => invoke("compare_files", { fileId, otherId, options }),
   listEmptyFolders: (cursor) => invoke("list_empty_folders", { cursor }),
   revealFolder: (folderId) => invoke("reveal_folder", { folderId }),
   getSettings: () => invoke("get_settings"),
@@ -297,7 +309,7 @@ export const tauriCore: Core = {
   getMeaningSummary: () => invoke("get_meaning_summary"),
   prepareMeaning: () => invoke("prepare_meaning"),
   searchMeaning: (query) => invoke("search_meaning", { query }),
-  askQuestion: (question, rootId) => invoke("ask_question", { question, rootId }),
+  askQuestion: (question, rootId, fileId = null, plain = false) => invoke("ask_question", { question, rootId, fileId, plain }),
   getQuestion: () => invoke("get_question"),
   dropQuestion: () => invoke("drop_question"),
   startAiWork: (task) => invoke("start_ai_work", { task }),
@@ -305,7 +317,7 @@ export const tauriCore: Core = {
   dropAiWork: () => invoke("drop_ai_work"),
   renameSuggestedFolder: (workId, folder, name) => invoke("rename_suggested_folder", { workId, folder, name }),
   planRename: (fileId, name) => invoke("plan_rename", { fileId, name }),
-  getSpaceMap: (level) => invoke("get_space_map", { level }),
+  getSpaceMap: (level, skip) => invoke("get_space_map", { level, skip }),
   getStorageHistory: () => invoke("get_storage_history"),
   deleteStorageHistory: () => invoke("delete_storage_history", { confirm: true }),
   listSuggestions: () => invoke("list_suggestions"),
@@ -385,6 +397,8 @@ export const tauriCore: Core = {
   removeFromVault: (itemId) => invoke("remove_from_vault", { itemId, confirm: true }),
   getVoice: () => invoke("get_voice"),
   startListening: () => invoke("start_listening"),
+  voiceLevel: () => invoke("voice_level"),
+  hearSoFar: () => invoke("hear_so_far"),
   finishListening: () => invoke("finish_listening"),
   stopVoice: () => invoke("stop_voice"),
   readAloud: (text) => invoke("read_aloud", { text }),
@@ -400,7 +414,25 @@ export const tauriCore: Core = {
   openReleases: () => invoke("open_releases"),
 };
 
-/** Commands fail with an `AppError`. Anything else is a fault in Nearfold and gets a plain sentence. */
+/** In a plain browser there is no window to ask, and nothing happens. */
+async function onWindow<T>(act: (window: Window) => Promise<T>): Promise<T | undefined> {
+  try {
+    return await act(getCurrentWindow());
+  } catch {
+    return undefined;
+  }
+}
+
+/** What the title bar needs. On Windows the app draws it itself; Linux keeps the one of the desktop. */
+export const appWindow = {
+  drawsTitleBar: (): boolean => isTauri() && navigator.userAgent.includes("Windows"),
+  isMaximized: async (): Promise<boolean> => (await onWindow((window) => window.isMaximized())) === true,
+  minimize: () => void onWindow((window) => window.minimize()),
+  toggleMaximize: () => void onWindow((window) => window.toggleMaximize()),
+  close: () => void onWindow((window) => window.close()),
+};
+
+/** Commands fail with an `AppError`. Anything else is a fault in Neofile and gets a plain sentence. */
 export function toAppError(problem: unknown): AppError {
   if (typeof problem === "object" && problem !== null && "code" in problem && "message" in problem) {
     const { code, message } = problem;
@@ -408,6 +440,6 @@ export function toAppError(problem: unknown): AppError {
   }
   return {
     code: "INTERNAL",
-    message: "Something went wrong inside Nearfold. Your files are not affected. Try again.",
+    message: "Something went wrong inside Neofile. Your files are not affected. Try again.",
   };
 }

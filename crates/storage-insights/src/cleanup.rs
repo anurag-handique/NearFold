@@ -110,7 +110,7 @@ pub fn suggestions(connection: &Connection, now_ns: i64) -> Result<Vec<Suggestio
             add(
                 Kind::Backup(root.id),
                 format!("Backup of {}", roots::last_name(&root.path)),
-                "Files with no copy in another approved folder. Nearfold cannot see backups anywhere else."
+                "Files with no copy in another approved folder. Neofile cannot see backups anywhere else."
                     .into(),
                 &without_copy(&moment, &approved, root.id)?,
             );

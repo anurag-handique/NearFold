@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_extract_office::{Kind, Limits, Reason, extract, list_zip};
+use neofile_extract_office::{Kind, Limits, Reason, extract, list_zip};
 use std::cell::Cell;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::time::{Duration, Instant};

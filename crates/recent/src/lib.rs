@@ -1,7 +1,7 @@
 //! Recent and often used files (SRC-08). This crate reads no file and no database: the app passes what the
 //! index holds, and gets back what to show.
 //!
-//! "Opened" is only known for files opened from Nearfold, and only if the app records it. The date on which
+//! "Opened" is only known for files opened from Neofile, and only if the app records it. The date on which
 //! the system says a file was last read is never used: virus scanners and backups change it.
 
 use std::collections::HashMap;
@@ -28,9 +28,9 @@ pub struct File {
     pub name: String,
     pub modified_ns: Option<i64>,
     pub created_ns: Option<i64>,
-    /// When it was last opened from Nearfold.
+    /// When it was last opened from Neofile.
     pub opened_ns: Option<i64>,
-    /// How often it was opened from Nearfold.
+    /// How often it was opened from Neofile.
     pub opens: u32,
 }
 
@@ -143,7 +143,7 @@ impl Default for Rules {
 /// What happened to a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// Opened from Nearfold.
+    /// Opened from Neofile.
     Opened,
     /// Arrived in its folder: made, copied or downloaded after it was last written.
     Added,
@@ -322,7 +322,7 @@ pub fn recent(files: &[File], rules: &Rules, options: &Options) -> Vec<Group> {
     groups
 }
 
-/// Files opened from Nearfold at least twice and still within `options.days`, the most opened first.
+/// Files opened from Neofile at least twice and still within `options.days`, the most opened first.
 pub fn often(files: &[File], rules: &Rules, options: &Options) -> Vec<Item> {
     let mut found: Vec<(u32, Item)> = files
         .iter()

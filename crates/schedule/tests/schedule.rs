@@ -1,4 +1,4 @@
-use nearfold_schedule::*;
+use neofile_schedule::*;
 
 const H: i64 = 3600;
 const D: i64 = 24 * H;

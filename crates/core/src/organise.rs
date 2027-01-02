@@ -1,4 +1,4 @@
-//! Sorts the files of one folder into folders below it. This is the only part of Nearfold that changes
+//! Sorts the files of one folder into folders below it. This is the only part of Neofile that changes
 //! where a person's files are.
 //!
 //! A plan changes nothing. Only the moves a person approved are written to the journal, and each move is
@@ -377,7 +377,7 @@ fn open(data: &Path, create: bool) -> Result<Option<Connection>> {
         _ => {
             return Err(Error::new(
                 ErrorCode::IndexTooNew,
-                "A newer version of Nearfold wrote the record of changes, so it was left unchanged.",
+                "A newer version of Neofile wrote the record of changes, so it was left unchanged.",
             ));
         }
     }
@@ -432,7 +432,7 @@ pub fn approve(data: &Path, draft: &Draft, numbers: &[i64]) -> Result<(i64, Stri
     Ok((change, draft.root.clone()))
 }
 
-/// Files of an approved folder that are where Nearfold last put them, and unchanged since: their path for
+/// Files of an approved folder that are where Neofile last put them, and unchanged since: their path for
 /// comparing, size and date.
 pub fn handled(data: &Path, root: &str) -> Result<HashSet<(String, i64, Option<i64>)>> {
     let Some(journal) = open(data, false)? else {
@@ -561,7 +561,7 @@ pub struct Organise {
 pub fn run(organise: &Organise) {
     let job = &organise.job;
     job.run(|| {
-        // It waits before the first file moves, so that it also follows when Nearfold is stopped by force.
+        // It waits before the first file moves, so that it also follows when Neofile is stopped by force.
         let index = db::connect(&job.index)?;
         let scan = queue_scan(&index, organise.root)?;
         let done = work(organise).map_err(|error| match error.code {
@@ -703,7 +703,7 @@ impl<'a> Work<'a> {
         self.root.join(platform::stored_path(relative, None))
     }
 
-    /// Finds out where the files are that were being moved when Nearfold stopped.
+    /// Finds out where the files are that were being moved when Neofile stopped.
     fn settle(&self) -> Result<()> {
         for item in self.items("'moving','returning'", "")? {
             let is_at = |relative: &str| {
@@ -887,7 +887,7 @@ impl<'a> Work<'a> {
         Ok(Ok(held))
     }
 
-    /// Removes the folders that Nearfold made, the deepest first. The system only removes empty ones. While
+    /// Removes the folders that Neofile made, the deepest first. The system only removes empty ones. While
     /// moved files are still in their new place this is done only when `always` is set.
     fn tidy(&self, always: bool) -> Result<()> {
         let in_use: bool = self.journal.query_row(
@@ -945,8 +945,7 @@ mod tests {
     #[test]
     #[ignore = "needs a second drive: node scripts/drives.mjs"]
     fn drive_to_drive_moves_are_refused_by_the_system() {
-        let drive =
-            std::env::var_os("NEARFOLD_DRIVE").expect("run it with node scripts/drives.mjs");
+        let drive = std::env::var_os("NEOFILE_DRIVE").expect("run it with node scripts/drives.mjs");
         let here = tempfile::tempdir().unwrap();
         let there = tempfile::tempdir_in(drive).unwrap();
         for (from, to) in [(here.path(), there.path()), (there.path(), here.path())] {

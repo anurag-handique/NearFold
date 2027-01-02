@@ -15,7 +15,9 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
-const FORMAT: &str = "nearfold-settings";
+const FORMAT: &str = "neofile-settings";
+/// Files written while the app was called Nearfold.
+const FORMER_FORMAT: &str = "nearfold-settings";
 const VERSION: u32 = 1;
 /// Far more than a real file needs.
 const MAX_BYTES: u64 = 256 * 1024;
@@ -78,7 +80,7 @@ pub fn save(path: &Path, text: &str, data: &Path) -> Result<()> {
     }
     let folder = path.parent().map(fs::canonicalize).transpose()?;
     if folder.is_none_or(|folder| Path::new(&platform::display_path(&folder)).starts_with(data)) {
-        return refused("Choose a place outside Nearfold's own folder.");
+        return refused("Choose a place outside Neofile's own folder.");
     }
     let unfinished = path.with_extension(format!("{}.part", std::process::id()));
     let result = fs::File::create_new(&unfinished)
@@ -124,7 +126,7 @@ pub fn read(path: &Path) -> Result<Import> {
 }
 
 fn not_settings() -> Error {
-    Error::invalid("That is not a file with Nearfold settings. Nothing was changed.")
+    Error::invalid("That is not a file with Neofile settings. Nothing was changed.")
 }
 
 /// Everything is checked here, so that a file is taken as a whole or not at all.
@@ -133,12 +135,12 @@ fn parse(bytes: &[u8]) -> Result<Import> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let version = serde_json::from_slice::<serde_json::Value>(bytes)
         .ok()
-        .filter(|value| value["format"] == FORMAT)
+        .filter(|value| value["format"] == FORMAT || value["format"] == FORMER_FORMAT)
         .and_then(|value| value["version"].as_u64())
         .ok_or_else(not_settings)?;
     let newer = || {
         Error::invalid(
-            "The file has settings that this version of Nearfold does not know. Nothing was changed.",
+            "The file has settings that this version of Neofile does not know. Nothing was changed.",
         )
     };
     if version != u64::from(VERSION) {
@@ -237,11 +239,13 @@ mod tests {
     fn a_file_is_refused_if_any_part_of_it_is_wrong() {
         let file = |version: &str, settings: &str, rest: &str| {
             format!(
-                r#"{{"format":"nearfold-settings","version":{version},"settings":{{{settings}}}{rest}}}"#
+                r#"{{"format":"neofile-settings","version":{version},"settings":{{{settings}}}{rest}}}"#
             )
         };
         assert!(parse(file("1", "", "").as_bytes()).is_ok());
         assert!(parse(format!("\u{feff}{}", file("1", "", "")).as_bytes()).is_ok());
+        // Written while the app was called Nearfold.
+        assert!(parse(br#"{"format":"nearfold-settings","version":1,"settings":{}}"#).is_ok());
         for text in [
             "",
             "{}",

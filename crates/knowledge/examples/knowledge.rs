@@ -1,7 +1,7 @@
 //! Shows what is found in text files and what links them: `knowledge <file> <file> ...`. Reads those files
 //! only, and changes nothing.
 
-use nearfold_knowledge::{Document, Facts, Kind, Library, Limits, Passage, read, timeline};
+use neofile_knowledge::{Document, Facts, Kind, Library, Limits, Passage, read, timeline};
 
 fn main() {
     let mut texts: Vec<(String, String)> = Vec::new();

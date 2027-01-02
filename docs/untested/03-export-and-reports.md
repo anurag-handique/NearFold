@@ -4,7 +4,7 @@
   parts that were ticked.
 - [ ] Report of a tag or a collection (KNW-08): open the Word file in Microsoft Word, and the Markdown file.
 - [ ] The same report as PDF: open it in Microsoft Edge and in Adobe Reader. Try names and notes in Hindi, and copy a
-  Hindi word out of it. With a Chinese or Arabic name, Nearfold must say that letters are shown as boxes.
+  Hindi word out of it. With a Chinese or Arabic name, Neofile must say that letters are shown as boxes.
 
 ## What happened
 

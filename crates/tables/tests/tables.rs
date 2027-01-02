@@ -3,8 +3,8 @@
 mod common;
 
 use common::*;
-use nearfold_extract_office::{Kind, Limits as FileLimits, Reason, extract};
-use nearfold_tables::{Limits, Place};
+use neofile_extract_office::{Kind, Limits as FileLimits, Reason, extract};
+use neofile_tables::{Limits, Place};
 use std::io::Cursor;
 
 #[test]
@@ -128,7 +128,7 @@ fn word_paragraphs_are_counted_like_in_the_text() {
         &FileLimits::default(),
         &|| false,
         &mut |part| {
-            if let nearfold_extract_office::Place::Section { paragraph, .. } = part.place {
+            if let neofile_extract_office::Place::Section { paragraph, .. } = part.place {
                 starts.push((*paragraph, part.text.to_owned()));
             }
         },

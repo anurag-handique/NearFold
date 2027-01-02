@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-rules"
+name = "neofile-rules"
 description = "File rules made by the person. They only suggest: nothing here opens, moves or renames a file. No interface dependency."
 version.workspace = true
 edition.workspace = true

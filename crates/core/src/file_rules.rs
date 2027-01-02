@@ -1,4 +1,4 @@
-//! The person's file rules (ORG-06). `nearfold_rules` decides what a rule says about a file. Here the index
+//! The person's file rules (ORG-06). `neofile_rules` decides what a rule says about a file. Here the index
 //! and the disk answer its questions, and what comes out is a plan like the one of the organiser: nothing
 //! moves before the person approves it there, and it can be undone in the same way.
 
@@ -11,7 +11,7 @@ use crate::types::{
     FileRule, FileRules, ModelRule, Plan, PlanItem, RuleAction, RuleChoices, RuleFolder, RuleMatch,
     RulePlace, RulePreview, RuleReason, RuleRoot, RuleSuggestions, SortBy, ToldFile,
 };
-use nearfold_rules::{
+use neofile_rules::{
     Action, Blocked, Condition, Doubt, Facts, File, Folder, Happened, NotTurnedOn, Preview,
     Problem, Proposed, Root, Rule, RuleSet, When,
 };
@@ -106,9 +106,9 @@ pub fn list(connection: &Connection) -> Result<FileRules> {
         rules.push(FileRule {
             id: entry.id(),
             on: entry.is_on(),
-            text: nearfold_rules::describe(entry.rule(), &roots),
+            text: neofile_rules::describe(entry.rule(), &roots),
             choices: choices(connection, entry.rule())?,
-            problems: nearfold_rules::check(entry.rule(), &roots)
+            problems: neofile_rules::check(entry.rule(), &roots)
                 .into_iter()
                 .map(|problem| explain(problem).to_owned())
                 .collect(),
@@ -187,10 +187,10 @@ pub fn from_model(
     answer: &str,
 ) -> Result<Option<ModelRule>> {
     let roots = roots(connection)?;
-    let Ok(rule) = nearfold_rules::read_model_rule(answer, &roots) else {
+    let Ok(rule) = neofile_rules::read_model_rule(answer, &roots) else {
         return Ok(None);
     };
-    let doubts = nearfold_rules::doubts(request, &rule, &roots)
+    let doubts = neofile_rules::doubts(request, &rule, &roots)
         .into_iter()
         .map(|doubt| match doubt {
             Doubt::NotMentioned(what) => format!("You did not mention “{what}”."),
@@ -203,7 +203,7 @@ pub fn from_model(
         .collect();
     Ok(Some(ModelRule {
         choices: choices(connection, &rule)?,
-        text: nearfold_rules::describe(&rule, &roots),
+        text: neofile_rules::describe(&rule, &roots),
         doubts,
     }))
 }
@@ -323,7 +323,7 @@ fn explain(problem: Problem) -> &'static str {
         Problem::Words => "Use up to 50 words, each up to 100 letters long.",
         Problem::Type => "Enter plain file types, such as pdf.",
         Problem::Sizes => "No file can have a size between these two.",
-        Problem::NotApproved => "Its folder is not in Nearfold any more.",
+        Problem::NotApproved => "Its folder is not in Neofile any more.",
         Problem::Path => {
             "Enter a folder inside the approved folder, such as Invoices or Invoices/{year}."
         }
@@ -525,7 +525,7 @@ pub fn preview(
 ) -> Result<(RulePreview, Preview)> {
     let rule = rule(connection, choices)?;
     let roots = roots(connection)?;
-    let problems = nearfold_rules::check(&rule, &roots);
+    let problems = neofile_rules::check(&rule, &roots);
     if !problems.is_empty() {
         return Err(refuse(&problems));
     }
@@ -539,7 +539,7 @@ pub fn preview(
     let preview = asked.each(
         &sql,
         (rule.folder.root, &rule.folder.path, rule.below),
-        |files| nearfold_rules::preview(&rule, &roots, files, &asked, cancel),
+        |files| neofile_rules::preview(&rule, &roots, files, &asked, cancel),
     )?;
     let outcome = preview.outcome();
     let base = roots
@@ -572,7 +572,7 @@ pub fn preview(
         .collect();
     let answer = RulePreview {
         id,
-        text: nearfold_rules::describe(&rule, &roots),
+        text: neofile_rules::describe(&rule, &roots),
         files,
         matches: outcome.matches,
         unknown: outcome.unknown,
@@ -594,9 +594,9 @@ pub fn suggest(
     let place = roots
         .iter()
         .find(|one| one.id == root)
-        .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Nearfold."))?;
+        .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Neofile."))?;
     let asked = Asked::new(connection, root)?;
-    // What Nearfold moved itself, or put back when the person undid it, is not suggested again.
+    // What Neofile moved itself, or put back when the person undid it, is not suggested again.
     let done = organise::handled(data, &place.name)?;
     let sql = format!(
         "{FILE}, n.is_new FROM rule_news n JOIN files f ON f.id = n.file_id

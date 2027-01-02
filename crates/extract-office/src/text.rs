@@ -304,7 +304,8 @@ pub fn csv(input: impl Read + Seek, limits: &Limits, out: &mut Out<'_>) -> Resul
             fields.clear();
             end = record(rest, separator, quotes, &mut fields);
         }
-        out.part(&Place::Row { row }, fields.trim())?;
+        // Empty first fields stay, so that each value keeps its column.
+        out.part(&Place::Row { row }, &fields)?;
         rest = &rest[end.unwrap_or(rest.len())..];
     }
     Ok(())
@@ -334,7 +335,7 @@ fn record(text: &str, separator: u8, quotes: bool, fields: &mut String) -> Optio
             .iter()
             .position(|&byte| byte == separator || byte == b'\n')
             .map_or(bytes.len(), |length| at + length);
-        fields.push_str(&text[at..end]);
+        push_words(fields, &text[at..end]);
         match bytes.get(end) {
             Some(b'\n') => return Some(end + 1),
             Some(_) => {
@@ -346,9 +347,12 @@ fn record(text: &str, separator: u8, quotes: bool, fields: &mut String) -> Optio
     }
 }
 
-/// A row is handed over as one line, so line breaks inside a field become spaces.
+/// A row is handed over as one line with tabs between the fields, so both become spaces inside one.
 fn push_words(fields: &mut String, text: &str) {
-    fields.extend(text.chars().map(|c| if c == '\n' { ' ' } else { c }));
+    fields.extend(
+        text.chars()
+            .map(|c| if matches!(c, '\n' | '\t') { ' ' } else { c }),
+    );
 }
 
 /// The separator that gives the first rows the same number of fields. A comma comes last, because

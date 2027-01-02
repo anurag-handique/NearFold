@@ -1,11 +1,11 @@
-//! The encrypted vault and the lock of the app (ADV-05), between `nearfold-vault` and the commands.
+//! The encrypted vault and the lock of the app (ADV-05), between `neofile-vault` and the commands.
 //!
-//! The vault has its own folder, where the person made it. Nearfold keeps two small files beside its index:
+//! The vault has its own folder, where the person made it. Neofile keeps two small files beside its index:
 //! `vault.json` with the place of that folder, and `app-lock.json` while the lock of the app is on. The lock has its
 //! own password, needs no vault, and keeps people out of the window. It encrypts nothing, and the interface says so.
 
-use nearfold_core::{Engine, Error, ErrorCode, Result};
-use nearfold_vault::{Cost, Problem, Secret, Vault, is_vault, new_lock, opens};
+use neofile_core::{Engine, Error, ErrorCode, Result};
+use neofile_vault::{Cost, Problem, Secret, Vault, is_vault, new_lock, opens};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-const FOLDER: &str = "Nearfold vault";
+const FOLDER: &str = "Neofile vault";
 const LOCK_FILE: &str = "app-lock.json";
 /// Minutes that can be chosen. 0 is never.
 const IDLE: [u32; 5] = [0, 5, 10, 30, 60];
@@ -186,7 +186,7 @@ fn why(problem: Problem) -> Error {
         Problem::NotAVault => (ErrorCode::InvalidInput, "There is no vault in that folder."),
         Problem::TooNew => (
             ErrorCode::IndexTooNew,
-            "A newer version of Nearfold made this vault. It was left unchanged.",
+            "A newer version of Neofile made this vault. It was left unchanged.",
         ),
         Problem::Damaged => (
             ErrorCode::Unavailable,
@@ -195,7 +195,7 @@ fn why(problem: Problem) -> Error {
         Problem::NotFound => (ErrorCode::NotFound, "It is not there any more."),
         Problem::InUse => (
             ErrorCode::AlreadyRunning,
-            "Another Nearfold has this vault open.",
+            "Another Neofile has this vault open.",
         ),
         Problem::Changed => (
             ErrorCode::Unavailable,
@@ -230,7 +230,7 @@ fn vault_locked() -> Error {
 }
 
 pub fn app_locked() -> Error {
-    Error::new(ErrorCode::Locked, "Nearfold is locked.")
+    Error::new(ErrorCode::Locked, "Neofile is locked.")
 }
 
 /// What a password field or a recovery key field sent.
@@ -255,7 +255,7 @@ impl AppLock {
         if self.header.is_empty() {
             return Err(Error::new(
                 ErrorCode::Unavailable,
-                "The lock file is damaged. Close Nearfold and delete app-lock.json in its data folder. Your vault stays encrypted.",
+                "The lock file is damaged. Close Neofile and delete app-lock.json in its data folder. Your vault stays encrypted.",
             ));
         }
         opens(&self.header, kind.of(secret)).map_err(why)
@@ -356,7 +356,7 @@ impl Vaults {
         if !self.lock_view().hello {
             return Err(Error::new(
                 ErrorCode::NotAllowed,
-                "Windows Hello is not switched on for Nearfold. Use your password.",
+                "Windows Hello is not switched on for Neofile. Use your password.",
             ));
         }
         verify()?;
@@ -512,7 +512,7 @@ impl Vaults {
     pub fn forget(&self) -> Result<()> {
         if hold(&self.lock).as_ref().is_some_and(|lock| !lock.own) {
             return Err(invalid(
-                "Give Nearfold its own password first, in Settings. It still uses the one of this vault.",
+                "Give Neofile its own password first, in Settings. It still uses the one of this vault.",
             ));
         }
         let mut held = hold(&self.vault);
@@ -798,7 +798,7 @@ pub fn write(file: &Path, value: &impl Serialize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nearfold_core::{JobState, SearchQuery, SystemFolders};
+    use neofile_core::{JobState, SearchQuery, SystemFolders};
     use tempfile::TempDir;
 
     const PASSWORD: &str = "correct horse battery";
@@ -1018,7 +1018,7 @@ mod tests {
     }
 
     #[test]
-    fn nearfold_has_a_password_without_any_vault() {
+    fn neofile_has_a_password_without_any_vault() {
         let setup = Setup::new();
         let vaults = &setup.vaults;
         assert!(vaults.set_app_password(None, "1234567").is_err());

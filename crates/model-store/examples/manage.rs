@@ -2,7 +2,7 @@
 //!
 //! `manage <store folder> show <file>`, `import <file> [SHA-256]`, `list`, `verify <ID>` or `remove <ID>`
 
-use nearfold_model_store::{Checksum, Error, Phase, Store};
+use neofile_model_store::{Checksum, Error, Phase, Store};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -26,7 +26,7 @@ fn run(store: &Path, command: &[std::ffi::OsString]) -> Result<(), Error> {
     let word = |index: usize| command.get(index).and_then(|word| word.to_str());
     let id = || word(1).unwrap_or_default().parse::<Checksum>();
     let mut shown = None;
-    let mut progress = |step: nearfold_model_store::Progress| {
+    let mut progress = |step: neofile_model_store::Progress| {
         let percent = step.done * 100 / step.total.max(1);
         if percent.is_multiple_of(10)
             && shown.replace((step.phase, percent)) != Some((step.phase, percent))

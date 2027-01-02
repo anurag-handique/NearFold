@@ -1,8 +1,8 @@
 mod common;
 
 use common::*;
-use nearfold_storage_insights::history::History;
-use nearfold_storage_insights::{Category, Error};
+use neofile_storage_insights::history::History;
+use neofile_storage_insights::{Category, Error};
 
 #[test]
 fn completed_scans_are_measured_once_and_compared() {

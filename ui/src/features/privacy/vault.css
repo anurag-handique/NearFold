@@ -1,13 +1,117 @@
-.locked {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  width: min(22rem, 100%);
+.locked-page {
+  height: calc(100vh - var(--title-bar, 0px));
+  overflow: auto;
+  place-items: safe center;
 }
 
-.locked .secret-form {
+/* Larger than the page, so that the blur has no pale edge. */
+.locked-page .stage-picture {
+  position: fixed;
+  inset: calc(var(--title-bar, 0px) - 1.5rem) -1.5rem -1.5rem;
+  clip-path: inset(1.5rem);
+}
+
+.locked-page .stage-picture canvas {
+  filter: blur(6px);
+}
+
+.locked {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: min(20rem, 100% - 2rem);
+  padding-block: var(--space-4);
+  text-align: center;
+}
+
+.locked-who {
+  display: grid;
+  height: 5.5rem;
+  place-items: center;
+}
+
+.locked-who .avatar {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+.locked-who .mark {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.locked-words {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
   width: 100%;
-  margin-top: var(--space-3);
+}
+
+.locked-name {
+  font: 600 1.5rem / 2rem var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.locked-field {
+  position: relative;
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+.locked-field input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 2.75rem 0 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.locked-field .button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2rem;
+  min-width: 0;
+  height: 2rem;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+}
+
+/* In place of the field, which keeps its room so that nothing moves. */
+.locked-opening {
+  position: absolute;
+  top: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 2.5rem;
+}
+
+.locked-opening .spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--accent);
+}
+
+.locked-words[data-opening] > :is(.locked-field, .problem, .muted, .locked-ways) {
+  visibility: hidden;
+}
+
+.locked-words .problem:empty {
+  display: none;
+}
+
+.locked-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-6);
 }
 
 .secret-form {

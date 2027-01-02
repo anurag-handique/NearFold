@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Desk, Gguf, text};
-use nearfold_model_store::Error;
+use neofile_model_store::Error;
 
 fn examine(bytes: &[u8]) -> Result<(), Error> {
     let desk = Desk::new();

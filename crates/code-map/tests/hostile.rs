@@ -1,6 +1,6 @@
 //! Files made to be slow, endless or misleading.
 
-use nearfold_code_map::{Language, Limits, Reason, outline};
+use neofile_code_map::{Language, Limits, Reason, outline};
 use std::time::{Duration, Instant};
 
 const ALL: [Language; 5] = [

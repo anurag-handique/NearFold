@@ -164,14 +164,14 @@ export const KEY_TEXT = `It opens ${PRODUCT_NAME} when you forget the password. 
 type PasswordProps = { onMade(key: string): void; onClose(): void };
 
 function SetPassword({ onMade, onClose }: PasswordProps) {
-  const { ready, fields, submit } = useFirstPassword(onMade);
+  const { ready, busy, fields, submit } = useFirstPassword(onMade);
   return (
     <Dialog title={`Set a password for ${PRODUCT_NAME}`} onClose={onClose}>
       <form className="secret-form" onSubmit={submit}>
         {fields}
         <div className="dialog-footer">
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" look="main" disabled={!ready}>
+          <Button type="submit" look="main" busy={busy} disabled={!ready}>
             Set password
           </Button>
         </div>
@@ -200,6 +200,7 @@ export function useFirstPassword(onMade: (key: string) => void) {
   };
   return {
     ready: ready && !busy,
+    busy,
     fields: (
       <>
         {fields(true)}

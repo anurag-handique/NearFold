@@ -3,8 +3,8 @@
 use crate::models::{Model, checked};
 use crate::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
 use crate::{LONGEST_SECONDS, LONGEST_TEXT, SPEECH_FINDER};
-use nearfold_model_runner::Failure;
-use nearfold_model_runner::platform::{self, Process};
+use neofile_model_runner::Failure;
+use neofile_model_runner::platform::{self, Process};
 use std::fmt;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom, Write};
@@ -21,7 +21,7 @@ const LONGEST_LINE: u64 = 1 << 20;
 /// Both must be full paths.
 #[derive(Clone)]
 pub struct Programs {
-    /// `nearfold-speech-host`, which this crate builds.
+    /// `neofile-speech-host`, which this crate builds.
     pub host: PathBuf,
     /// The folder with sherpa-onnx, ONNX Runtime and the speech finder, and nothing else.
     pub libraries: PathBuf,
@@ -89,6 +89,11 @@ impl Talker {
 
     pub fn voice(&self) -> &'static Model {
         self.0.model
+    }
+
+    /// Opens the voice, so that the first words do not wait for that.
+    pub fn start(&mut self, cancel: &AtomicBool) -> Result<(), Failure> {
+        self.0.start(cancel)
     }
 
     /// `hear` gets the sound piece by piece while it is made: one channel with `rate` samples a second.

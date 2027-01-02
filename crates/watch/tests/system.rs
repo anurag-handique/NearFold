@@ -1,6 +1,6 @@
 //! Real folders, watched by the real system.
 
-use nearfold_watch::*;
+use neofile_watch::*;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
@@ -136,7 +136,7 @@ fn what_a_scan_skips_leads_to_no_scan() {
     });
     let top = setup.top.clone();
     fs::write(top.join("data/index.db"), "1").unwrap();
-    setup.silent("Nearfold's own data");
+    setup.silent("Neofile's own data");
     fs::write(top.join("a/node_modules/x/y.js"), "1").unwrap();
     setup.silent("a skipped folder");
     fs::write(top.join("a/b.tmp"), "1").unwrap();

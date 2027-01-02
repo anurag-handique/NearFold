@@ -1,17 +1,17 @@
 //! The worker's side. Runs in its own process, so a crash here costs one document.
 
 use crate::convert;
-use nearfold_extract_office as office;
-use nearfold_extract_pdf as pdf;
-use nearfold_extract_worker::kind_of;
-use nearfold_extract_worker::platform::{self, Input};
-use nearfold_extract_worker::protocol::{
+use neofile_extract_office as office;
+use neofile_extract_pdf as pdf;
+use neofile_extract_worker::kind_of;
+use neofile_extract_worker::platform::{self, Input};
+use neofile_extract_worker::protocol::{
     Bytes, Failure, Item, Kind, Name, Part, Place, Reply, Request, Rows, Setup, Summary, Task,
     VERSION, read_line, write_line,
 };
-use nearfold_media_info as media;
-use nearfold_tables as tables;
-use nearfold_zip_read as zip;
+use neofile_media_info as media;
+use neofile_tables as tables;
+use neofile_zip_read as zip;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufReader, Write};
@@ -546,7 +546,7 @@ fn read_pdf(setup: &Setup, job: &Job, picture: bool, out: &mut Out) -> Result<Su
 
 /// Next to this program, and never searched for anywhere else.
 fn pdf_reader() -> Result<PathBuf, Failure> {
-    let name = format!("nearfold-extract-pdf{}", env::consts::EXE_SUFFIX);
+    let name = format!("neofile-extract-pdf{}", env::consts::EXE_SUFFIX);
     let this = env::current_exe().map_err(|_| Failure::NotAvailable)?;
     let path = this.with_file_name(name);
     if path.is_file() {

@@ -1,5 +1,5 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- a menu has no HTML element of its own */
-import { Check, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "./controls";
 
@@ -9,7 +9,9 @@ export type MenuItem = {
   /** Set for a choice, left out for an action. */
   checked?: boolean;
   keys?: string;
-  onSelect(): void;
+  onSelect?(): void;
+  /** A menu of its own, beside this one. */
+  more?: MenuGroups;
 };
 /** Groups are divided by a line. */
 export type MenuGroups = readonly (readonly MenuItem[])[];
@@ -19,13 +21,25 @@ type MenuProps = {
   groups: MenuGroups;
   at: { left: number; top: number };
   onClose(): void;
+  /** Opened by pointing at it: what the person types still goes where it went before. */
+  hovered?: boolean;
+  /** Where a press does not close the menu, as a selector. */
+  keep?: string;
+  /** Something was chosen in a menu beside another, which closes too. */
+  onChosen?(): void;
 };
 
 const EDGE = 8;
 
-export function Menu({ label, groups, at, onClose }: MenuProps) {
+export function Menu({ label, groups, at, onClose, hovered = false, keep, onChosen }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(at);
+  const [beside, setBeside] = useState<{ label: string; groups: MenuGroups; hovered: boolean; at: MenuProps["at"] } | null>(null);
+  const openBeside = (item: MenuItem, button: HTMLElement, pointed: boolean) => {
+    if (!item.more) return;
+    const box = button.getBoundingClientRect();
+    setBeside({ label: item.label, groups: item.more, hovered: pointed, at: { left: box.right + 2, top: box.top - 4 } });
+  };
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -45,25 +59,30 @@ export function Menu({ label, groups, at, onClose }: MenuProps) {
     const menu = ref.current;
     const before = document.activeElement;
     const start = menu?.querySelector<HTMLElement>("[aria-checked=true]") ?? menu?.querySelector("button");
-    start?.focus();
-    const leave = (event: Event) => {
-      if (!(event.target instanceof Node && menu?.contains(event.target))) close.current();
+    if (!hovered) start?.focus();
+    const leave = ({ target }: Event) => {
+      if (target instanceof Element && (menu?.contains(target) || (keep && target.closest(keep)))) return;
+      close.current();
     };
+    const escape = (event: globalThis.KeyboardEvent) => hovered && event.key === "Escape" && close.current();
     const blur = () => close.current();
     document.addEventListener("pointerdown", leave, true);
+    document.addEventListener("keydown", escape, true);
     window.addEventListener("blur", blur);
     window.addEventListener("resize", blur);
     return () => {
       document.removeEventListener("pointerdown", leave, true);
+      document.removeEventListener("keydown", escape, true);
       window.removeEventListener("blur", blur);
       window.removeEventListener("resize", blur);
       const focusLost = document.activeElement === document.body || menu?.contains(document.activeElement);
       if (focusLost && before instanceof HTMLElement) before.focus();
     };
-  }, []);
+  }, [hovered, keep]);
 
   function onKeyDown(event: KeyboardEvent) {
-    const items = [...(ref.current?.querySelectorAll("button") ?? [])];
+    // Only its own lines: a menu beside it moves through its own.
+    const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>(":scope > .menu-group > button") ?? [])];
     const now = items.indexOf(document.activeElement as HTMLButtonElement);
     const move: Record<string, number> = {
       ArrowDown: (now + 1) % items.length,
@@ -72,8 +91,10 @@ export function Menu({ label, groups, at, onClose }: MenuProps) {
       End: items.length - 1,
     };
     const next = move[event.key];
+    const item = groups.flat().find(({ label: text }) => text === items[now]?.dataset["label"]);
     if (next !== undefined) items[next]?.focus();
-    else if (event.key === "Escape" || event.key === "Tab") onClose();
+    else if (event.key === "ArrowRight" && item?.more && items[now]) openBeside(item, items[now], false);
+    else if (event.key === "Escape" || event.key === "Tab" || (event.key === "ArrowLeft" && onChosen)) onClose();
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -88,26 +109,54 @@ export function Menu({ label, groups, at, onClose }: MenuProps) {
         .filter((group) => group.length > 0)
         .map((group) => (
           <div key={group[0]?.label} role="group" className="menu-group">
-            {group.map(({ label: text, icon: Icon, checked, keys, onSelect }) => (
+            {group.map((item) => {
+              const { label: text, icon: Icon, checked, keys, onSelect, more } = item;
+              return (
               <button
                 key={text}
                 type="button"
                 role={checked === undefined ? "menuitem" : "menuitemradio"}
                 aria-checked={checked}
                 tabIndex={-1}
-                onClick={() => {
+                data-label={text}
+                aria-haspopup={more ? "menu" : undefined}
+                aria-expanded={more ? beside?.label === text : undefined}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== "mouse") return;
+                  if (more) openBeside(item, event.currentTarget, true);
+                  else setBeside(null);
+                }}
+                onClick={(event) => {
+                  if (more) return openBeside(item, event.currentTarget, false);
                   onClose();
-                  onSelect();
+                  onChosen?.();
+                  onSelect?.();
                 }}
               >
                 {(ticks || !Icon) && <Check className="icon menu-check" aria-hidden />}
                 {Icon && <Icon className="icon" aria-hidden />}
                 <span>{text}</span>
                 {keys && <span className="menu-keys">{keys}</span>}
+                {more && <ChevronRight className="icon menu-more" aria-hidden />}
               </button>
-            ))}
+              );
+            })}
           </div>
         ))}
+      {beside && (
+        <Menu
+          key={`${beside.label} ${beside.hovered}`}
+          label={beside.label}
+          groups={beside.groups}
+          at={beside.at}
+          hovered={beside.hovered}
+          onClose={() => setBeside(null)}
+          onChosen={() => {
+            onClose();
+            onChosen?.();
+          }}
+        />
+      )}
     </div>
   );
 }

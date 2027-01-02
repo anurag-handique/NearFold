@@ -9,7 +9,7 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
   updateChecks: boolean[] = [];
   releasesOpened = 0;
   getAbout = async () => ({ version: "0.1.0", licences: true });
-  readLicences = async () => "Nearfold contains the software listed here.";
+  readLicences = async () => "Neofile contains the software listed here.";
   checkForUpdate = async (pressed: boolean) => {
     this.updateChecks.push(pressed);
     // oxlint-disable-next-line no-throw-literal -- commands fail with a plain object
@@ -64,6 +64,10 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
     this.#check();
     this.microphone = "open";
   };
+  voiceLevel = async () => 0;
+
+  hearSoFar = async () => "";
+
   finishListening = async () => {
     this.microphone = "closed";
     this.#check();

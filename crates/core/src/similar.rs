@@ -201,8 +201,8 @@ fn in_common(one: &[u64], other: &[u64]) -> usize {
 }
 
 impl Known {
-    pub fn file(&self) -> nearfold_versions::File<'_> {
-        nearfold_versions::File {
+    pub fn file(&self) -> neofile_versions::File<'_> {
+        neofile_versions::File {
             id: self.file,
             name: &self.name,
             modified_ms: self.modified_ms,
@@ -211,7 +211,7 @@ impl Known {
 }
 
 /// Every two documents with enough in common, of those that share one of their smallest hashes.
-pub fn pairs(all: &[Known]) -> Vec<nearfold_versions::Pair> {
+pub fn pairs(all: &[Known]) -> Vec<neofile_versions::Pair> {
     let mut by_hash: HashMap<u64, Vec<usize>> = HashMap::new();
     let mut pairs = Vec::new();
     for (at, document) in all.iter().enumerate() {
@@ -225,7 +225,7 @@ pub fn pairs(all: &[Known]) -> Vec<nearfold_versions::Pair> {
         for other in near {
             let share = in_common(&all[other].sketch, &document.sketch);
             if share >= LIKELY {
-                pairs.push(nearfold_versions::Pair {
+                pairs.push(neofile_versions::Pair {
                     one: all[other].file,
                     other: document.file,
                     percent: ((share + 2) / 5 * 5).min(95) as u8,

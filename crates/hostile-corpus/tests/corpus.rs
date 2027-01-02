@@ -1,5 +1,5 @@
 use flate2::read::{DeflateDecoder, ZlibDecoder};
-use nearfold_hostile_corpus::{
+use neofile_hostile_corpus::{
     Category, DESCRIPTION_FILE, Expected, INSTRUCTION_MARKER, MAX_FILE_BYTES, MAX_UNPACKED_BYTES,
     all, write_to,
 };
@@ -122,7 +122,7 @@ fn every_kind_that_was_asked_for_is_there() {
     }
     for folder in ["pdf/", "office/", "image/", "zip/"] {
         let found = |file: &&_| {
-            let file: &nearfold_hostile_corpus::HostileFile = file;
+            let file: &neofile_hostile_corpus::HostileFile = file;
             file.path.starts_with(folder) && file.category == Damaged
         };
         assert!(files.iter().find(found).is_some(), "damaged {folder}");
@@ -166,8 +166,8 @@ fn every_address_is_one_that_cannot_exist() {
             for at in positions(layer, b"://") {
                 let rest = &layer[at + 3..];
                 let known = [
-                    b"nearfold.invalid".as_slice(),
-                    b"/nearfold-does-not-exist/",
+                    b"neofile.invalid".as_slice(),
+                    b"/neofile-does-not-exist/",
                     b"schemas.openxmlformats.org/", // names of XML formats, not links
                 ];
                 let found = known.iter().any(|known| rest.starts_with(known));

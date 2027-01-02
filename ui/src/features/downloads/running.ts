@@ -10,7 +10,7 @@ export const STAGES = {
 
 export type Running = AddingModel & { kind: "ai" | "voice" };
 
-/** Everything that is being downloaded or copied into Nearfold's folder now. */
+/** Everything that is being downloaded or copied into Neofile's folder now. */
 export function running({ ai, voice }: Pick<State, "ai" | "voice">): Running[] {
   return [
     ...(ai?.adding ?? []).map((each) => ({ ...each, kind: "ai" as const })),

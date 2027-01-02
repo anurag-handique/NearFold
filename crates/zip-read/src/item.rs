@@ -2,7 +2,7 @@
 
 use crate::guard::{Guard, Source, Stop};
 use crate::types::{Limits, Reason};
-use nearfold_extract_office::{ZipEntry, list_zip};
+use neofile_extract_office::{ZipEntry, list_zip};
 use std::io::{Read, Seek};
 use zip::CompressionMethod;
 use zip::read::{ZipFileEntry, ZipReadOptions};

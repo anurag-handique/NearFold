@@ -1,8 +1,8 @@
 //! What this version is, what is inside it, and whether there is a newer one.
 
 use super::App;
-use nearfold_core::{Error, ErrorCode, Result};
-use nearfold_model_download::release;
+use neofile_core::{Error, ErrorCode, Result};
+use neofile_model_download::release;
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -27,7 +27,7 @@ pub fn get_about(app: AppHandle) -> About {
     }
 }
 
-/// The licences of everything inside Nearfold, as text.
+/// The licences of everything inside Neofile, as text.
 #[command(async)]
 pub fn read_licences(app: AppHandle) -> Result<String> {
     let ours = licences(&app).and_then(|file| {
@@ -67,7 +67,7 @@ pub struct Update {
     newer: Option<String>,
 }
 
-/// Asks GitHub. `pressed` is false when Nearfold asks by itself, which needs the setting.
+/// Asks GitHub. `pressed` is false when Neofile asks by itself, which needs the setting.
 #[command(async)]
 pub fn check_for_update(app: State<'_, App>, pressed: bool) -> Result<Update> {
     if !pressed {
@@ -96,7 +96,7 @@ pub fn check_for_update(app: State<'_, App>, pressed: bool) -> Result<Update> {
 /// Opens the page with all versions in the person's browser.
 #[command(async)]
 pub fn open_releases() -> Result<()> {
-    nearfold_core::open_web_page(release::RELEASES)
+    neofile_core::open_web_page(release::RELEASES)
 }
 
 #[cfg(test)]

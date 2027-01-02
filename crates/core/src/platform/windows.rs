@@ -833,7 +833,7 @@ unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
     // SAFETY: the class name and the structures outlive every call that reads them, the window belongs to
     // this thread, and the icon is removed before the window goes.
     unsafe {
-        let class: Vec<u16> = "Nearfold.Notice\0".encode_utf16().collect();
+        let class: Vec<u16> = "Neofile.Notice\0".encode_utf16().collect();
         let program = GetModuleHandleW(null());
         let mut kind: WNDCLASSW = zeroed();
         kind.lpfnWndProc = Some(notice_window);

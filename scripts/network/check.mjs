@@ -22,7 +22,7 @@ const PORT = 9333;
 /** Typed into the search box. It must never be in anything that is sent. */
 const SEARCHED = "quillfeather ledger";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const work = mkdtempSync(join(tmpdir(), "nearfold-network-"));
+const work = mkdtempSync(join(tmpdir(), "neofile-network-"));
 const log = join(work, "web.json");
 const sockets = join(work, "sockets.json");
 const notes = [];
@@ -118,7 +118,7 @@ note("opened each screen");
 
 // Opening comes first, so that Windows suggests the same made-up folder for saving.
 const file = join(resolve(folder), "settings to import.json");
-writeFileSync(file, JSON.stringify({ format: "nearfold-settings", version: 1, settings: { "appearance.theme": "dark" } }));
+writeFileSync(file, JSON.stringify({ format: "neofile-settings", version: 1, settings: { "appearance.theme": "dark" } }));
 const [preview, opened] = await Promise.all([call("choose_import"), dialog(file)]);
 if (preview) await call("apply_import", { importId: preview.id, allowWeaker: false });
 note(`import: ${opened}, ${preview ? "applied" : "nothing chosen"}`);
@@ -154,7 +154,7 @@ function readWebLog(path) {
   const { constants, events } = JSON.parse(text);
   const names = Object.fromEntries(Object.entries(constants.logEventTypes).map(([name, id]) => [id, name]));
   const found = { events: events.length, requests: {}, lookups: {}, connections: {}, sent: { pieces: 0, bytes: 0, withNamesOrSearches: 0 } };
-  const secret = [SEARCHED, SEARCHED.split(" ")[0], basename(resolve(folder)), "nearfold"].map((word) => word.toLowerCase());
+  const secret = [SEARCHED, SEARCHED.split(" ")[0], basename(resolve(folder)), "neofile"].map((word) => word.toLowerCase());
   for (const { type, phase, params } of events) {
     const name = names[type];
     if (phase === constants.logEventPhase.PHASE_END || !params) continue;

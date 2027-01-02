@@ -1,6 +1,6 @@
 [package]
-name = "nearfold-answer-eval"
-description = "Made-up documents and questions, and a scorer, for testing Nearfold's AI answers. For tests only"
+name = "neofile-answer-eval"
+description = "Made-up documents and questions, and a scorer, for testing Neofile's AI answers. For tests only"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

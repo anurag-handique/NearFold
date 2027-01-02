@@ -1,6 +1,6 @@
 //! Damaged and dishonest files: an answer or a clean error, always quickly and never a crash.
 
-use nearfold_media_info::{Limits, MediaInfo, Reason, read};
+use neofile_media_info::{Limits, MediaInfo, Reason, read};
 use std::cell::Cell;
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
@@ -113,7 +113,7 @@ fn changed_bytes_cause_no_crash() {
 
 #[test]
 fn the_hostile_files_of_other_formats_are_refused() {
-    for file in nearfold_hostile_corpus::all() {
+    for file in neofile_hostile_corpus::all() {
         assert!(check(file.path, &file.bytes).is_err(), "{}", file.path);
     }
 }

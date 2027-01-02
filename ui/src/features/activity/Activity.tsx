@@ -1,5 +1,5 @@
 import { Activity as ActivityIcon, CircleCheck, CircleSlash, Clock, FileDown, LoaderCircle, Pause, Play, TriangleAlert, type LucideIcon } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toAppError } from "../../bridge/core";
 import type { ScanError, ScanJob } from "../../bridge/types";
 import { useApp, useAppState, useFormats, useSetting, type ActivityView } from "../../app/context";
@@ -77,7 +77,6 @@ type ActivityProps = { view: ActivityView; onView(view: ActivityView): void };
 export function Activity({ view, onView }: ActivityProps) {
   const { showDialog } = useApp();
   const { roots, jobs, organise } = useAppState();
-  const open = openJobs(jobs);
   const alerts = findAlerts(roots, jobs);
   const pathOf = (job: ScanJob) =>
     roots.find((root) => root.id === job.rootId)?.displayPath ?? "a folder that was removed";
@@ -97,7 +96,6 @@ export function Activity({ view, onView }: ActivityProps) {
           <Segments label="Activity view" value={view} choices={views} onChange={(next) => onView(next as ActivityView)} />
         </div>
       </div>
-      {open.length > 0 && <Open jobs={open} pathOf={pathOf} />}
       {view === "history" && <History pathOf={pathOf} />}
       {view === "changes" && <Changes />}
       {view === "alerts" && <Alerts alerts={alerts} />}
@@ -105,13 +103,17 @@ export function Activity({ view, onView }: ActivityProps) {
   );
 }
 
-/** Finished jobs, and what the chosen one skipped. */
+/**
+ * All jobs in one list, newest first, and what the chosen one skipped. A job that runs has its row already, and keeps it when it
+ * ends, so that nothing below moves.
+ */
 function History({ pathOf }: { pathOf(job: ScanJob): string }) {
-  const { store } = useApp();
+  const { store, openSettings } = useApp();
+  const mode = useSetting("performance.mode");
   const { jobs: every, olderJobs } = useAppState();
   // Finished moves are listed with their files and a way back.
   const jobs = every.filter((job): job is Finished => !isOpen(job) && job.kind !== "moves");
-  const busy = every.some(isOpen);
+  const open = openJobs(every);
   const formats = useFormats();
   const [chosen, setChosen] = useState<number | null>(null);
   // Until the person picks a scan, show the newest one that skipped something.
@@ -119,14 +121,14 @@ function History({ pathOf }: { pathOf(job: ScanJob): string }) {
 
   return (
     <>
-      {busy && selected && <h2>Finished</h2>}
-      {!selected ? (
-        !busy && <Panel>
+      {!selected && open.length === 0 ? (
+        <Panel>
           <Message icon={ActivityIcon} title="No scans yet" text="Scans and anything they skipped are listed here." />
         </Panel>
       ) : (
         <>
           <div className="panel jobs">
+            {open.length > 0 && <Open jobs={open.toReversed()} pathOf={pathOf} />}
             {jobs.map((job) => {
               const { icon: Icon, note } = STATES[job.state];
               const after = job.kind === "scan" || !note ? note : CONTINUES;
@@ -135,7 +137,7 @@ function History({ pathOf }: { pathOf(job: ScanJob): string }) {
                   key={job.id}
                   type="button"
                   className="line"
-                  aria-pressed={job.id === selected.id}
+                  aria-pressed={job.id === selected?.id}
                   onClick={() => setChosen(job.id)}
                 >
                   <Icon className="icon icon-large" aria-hidden />
@@ -161,21 +163,26 @@ function History({ pathOf }: { pathOf(job: ScanJob): string }) {
               </div>
             )}
           </div>
-          <Skipped key={selected.id} job={selected} path={pathOf(selected)} />
+          {mode.supported && (
+            <p className="small muted">
+              Performance mode: {mode.choices.find(([value]) => value === mode.value)?.[1]}.{" "}
+              <Button look="link" onClick={() => openSettings("performance")}>
+                Change
+              </Button>
+            </p>
+          )}
+          {selected && <Skipped key={selected.id} job={selected} path={pathOf(selected)} />}
         </>
       )}
     </>
   );
 }
 
-/** What runs now, and what starts after it. */
+/** What runs now, and above it what starts after it. */
 function Open({ jobs, pathOf }: { jobs: readonly ScanJob[]; pathOf(job: ScanJob): string }) {
-  const { store, openSettings } = useApp();
-  const mode = useSetting("performance.mode");
+  const { store } = useApp();
   return (
-    <section className="group" aria-labelledby="open-jobs">
-      <h2 id="open-jobs">Running and waiting</h2>
-      <Panel>
+    <section aria-label="Running and waiting">
         {jobs.map((job) => {
           const title = told(job, pathOf(job));
           const paused = job.state === "paused";
@@ -184,7 +191,7 @@ function Open({ jobs, pathOf }: { jobs: readonly ScanJob[]; pathOf(job: ScanJob)
             ? `${formatNumber(job.filesSeen)} of ${formatCount(total, "file")}`
             : `${formatCount(job.filesSeen, "file")} checked`;
           return (
-            <Fragment key={job.id}>
+            <div key={job.id} className="open-job">
               <Line
                 icon={STATES[job.state].icon}
                 title={<span className="path">{title}</span>}
@@ -200,20 +207,11 @@ function Open({ jobs, pathOf }: { jobs: readonly ScanJob[]; pathOf(job: ScanJob)
                 </Button>
               </Line>
               {isActive(job) && (
-                <Progress label={title} paused={paused} share={total ? job.filesSeen / total : undefined} />
+                <Progress label={title} paused={paused} share={total ? job.filesSeen / total : undefined} figure={total ? `${Math.floor(Math.min(job.filesSeen / total, 1) * 100)}%` : undefined} />
               )}
-            </Fragment>
+            </div>
           );
         })}
-      </Panel>
-      {mode.supported && (
-        <p className="small muted">
-          Performance mode: {mode.choices.find(([value]) => value === mode.value)?.[1]}.{" "}
-          <Button look="link" onClick={() => openSettings("performance")}>
-            Change
-          </Button>
-        </p>
-      )}
     </section>
   );
 }

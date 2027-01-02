@@ -33,7 +33,7 @@ impl Default for Limits {
     }
 }
 
-/// Why a file was not read. The codes are the ones of `nearfold-protocol`.
+/// Why a file was not read. The codes are the ones of `neofile-protocol`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     TooLarge,
@@ -41,7 +41,7 @@ pub enum Reason {
     NotText,
     TimedOut,
     Cancelled,
-    /// A mistake in Nearfold.
+    /// A mistake in Neofile.
     Internal,
 }
 

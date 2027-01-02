@@ -74,7 +74,7 @@ function describe(status: AutomaticStatus, formats: Formats): string {
   return "Starts once a folder is added";
 }
 
-/** Scans of every folder at set times, while Nearfold is open. */
+/** Scans of every folder at set times, while Neofile is open. */
 export function Schedule() {
   const { store } = useApp();
   const { roots, jobs } = useAppState();
@@ -92,7 +92,7 @@ export function Schedule() {
   const change = (action: () => Promise<unknown>) => void store.attempt(action).then(read);
   return (
     <>
-      <Line title="Scan by itself" detail="Every folder, while Nearfold is open.">
+      <Line title="Scan by itself" detail="Every folder, while Neofile is open.">
         <Select label="How often to scan" value={kind} choices={KINDS} onChange={(next) => set(USUAL[next] ?? "off")} />
         {kind === "hours" && (
           <Select

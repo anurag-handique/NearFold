@@ -1,13 +1,13 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, ErrorCode, ExclusionKind, JobState, SystemFolders, WindowPlace};
+use neofile_core::{Engine, ErrorCode, ExclusionKind, JobState, SystemFolders, WindowPlace};
 use std::fs;
 use std::path::Path;
 
 const SECRET: &str = "marker-7f3a-inside-the-file";
 
-/// Every byte Nearfold has written: index, log and anything else in its folder.
+/// Every byte Neofile has written: index, log and anything else in its folder.
 fn stored(data: &Path) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut waiting = vec![data.to_path_buf()];
@@ -46,7 +46,7 @@ fn contents_are_never_stored_and_paths_stay_out_of_the_log() {
     setup.scan(&root);
     setup.find("private search words");
     let data = setup.temp.path().join("data");
-    let log = || fs::read_to_string(data.join("logs/nearfold.log")).unwrap();
+    let log = || fs::read_to_string(data.join("logs/neofile.log")).unwrap();
 
     let hidden = log();
     assert!(hidden.contains("skipped link_skipped <hidden>"), "{hidden}");
@@ -148,8 +148,8 @@ fn default_and_custom_skip_rules_are_followed() {
         write(name);
     }
     let system = SystemFolders(vec![fs::canonicalize(files.join("Windows")).unwrap()]);
-    // Nearfold's own folder lies inside the scanned one, and must not index itself.
-    let engine = Engine::open(&files.join("nearfold data"), system).unwrap();
+    // Neofile's own folder lies inside the scanned one, and must not index itself.
+    let engine = Engine::open(&files.join("neofile data"), system).unwrap();
     let setup = Setup {
         temp,
         engine,
@@ -250,7 +250,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 49 } else { 47 });
+    assert_eq!(settings.len(), if cfg!(windows) { 51 } else { 49 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))
@@ -264,6 +264,9 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
         ("scan.skipHidden", "ON"),
         ("scan.skipHidden", ""),
         ("appearance.textSize", "110"),
+        ("appearance.railWidth", "39"),
+        ("appearance.detailsWidth", "0300"),
+        ("appearance.detailsWidth", "30rem"),
         ("general.lastScreen", ""),
         ("general.lastScreen", "Files"),
         ("general.lastScreen", "../files"),
@@ -293,6 +296,8 @@ fn settings_and_the_window_place_survive_a_restart() {
         ("search.sort", "modified"),
         ("general.welcomeDone", "on"),
         ("general.lastScreen", "activity"),
+        ("appearance.railWidth", "240"),
+        ("appearance.detailsWidth", "500"),
     ];
     let engine = open(temp.path());
     engine

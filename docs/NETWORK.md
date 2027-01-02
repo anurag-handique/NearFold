@@ -1,4 +1,4 @@
-# Does Nearfold use the network?
+# Does Neofile use the network?
 
 **Changed after the measurements below:** the version with AI can now download a model, only after the person
 pressed **Download** and agreed (D-19). It asks Hugging Face for that one file. The measurements were made before
@@ -7,7 +7,7 @@ person presses **Check now** in Settings, About, or at each start if they switch
 
 Measured on 30 and 31 December 2026, for PRV-04.
 
-**Nearfold's own program opened no connection, on Windows or on Linux.** On Windows, the web component that
+**Neofile's own program opened no connection, on Windows or on Linux.** On Windows, the web component that
 shows its window (Microsoft WebView2) contacted Microsoft by itself in every version before this check. It is
 now started with that switched off, and then made no request in 12 minutes.
 
@@ -15,7 +15,7 @@ now started with that switched off, and then made no request in 12 minutes.
 
 | | Before | Now |
 |---|---|---|
-| Sockets of `nearfold.exe` itself | None | None |
+| Sockets of `neofile.exe` itself | None | None |
 | Requests by WebView2 | 12 in 5 minutes: 2 at the start to `config.edge.skype.com`, 10 from one minute on to `edge.microsoft.com` | None |
 | Name lookups by WebView2 | Those servers, and "wpad", which looks for a proxy | One, refused before it left the PC |
 | Other | Tried its own page's address on this PC | One check whether IPv6 works, which sends nothing |
@@ -29,7 +29,7 @@ now started with that switched off, and then made no request in 12 minutes.
 **What the old requests were.** `edge.microsoft.com/componentupdater` asks whether parts of WebView2 have a newer
 version. `config.edge.skype.com` gives Microsoft's settings for experiments. In a further run
 of the old version, WebView2's own record held everything that was sent: 54 pieces, 34,504 bytes. None contained
-the search text, the folder's name or the name Nearfold. The check would not recognise text that was compressed, and
+the search text, the folder's name or the name Neofile. The check would not recognise text that was compressed, and
 it covers these requests, not every request that WebView2 might make another day.
 
 **What changed.** `src-tauri/src/web.rs` starts WebView2 without background requests, without updates of its
@@ -39,7 +39,7 @@ Microsoft, because they could hold what is on the screen. That last part is docu
 tested with a crash.
 
 **These switches can stop working.** All but the crash setting belong to Chromium, and Microsoft says that they
-may change at any time. WebView2 updates itself through Windows, separately from Nearfold. So the check has to
+may change at any time. WebView2 updates itself through Windows, separately from Neofile. So the check has to
 be repeated for each release.
 
 ### How it was measured, and what that cannot see
@@ -53,7 +53,7 @@ No administrator rights are used, so this is not a capture of the network card.
 2. WebView2 writes its own record of every request, lookup and connection. This does not depend on timing, but
    it is the component's own word.
 3. Name lookups that the program itself asks of Windows are made by a Windows service, so 1 would not show them.
-   `nearfold.exe` did not load `mswsock.dll`, `winhttp.dll` or `dnsapi.dll`, which such code usually needs. It did load
+   `neofile.exe` did not load `mswsock.dll`, `winhttp.dll` or `dnsapi.dll`, which such code usually needs. It did load
    `wininet.dll`, probably for the system's file dialogs.
 
 A control test with a small program that opened a 50 ms connection and a UDP socket on this PC was seen by 1.
@@ -64,19 +64,19 @@ services such as SmartScreen or the virus scanner, which may look at any program
 
 ```
 npx tauri build --no-bundle --config scripts/network/test-identity.json
-cargo build --release -p nearfold-core --example seed
-node scripts/network/check.mjs target/release/nearfold.exe target/release/examples/seed.exe "C:\made-up folder" 12
+cargo build --release -p neofile-core --example seed
+node scripts/network/check.mjs target/release/neofile.exe target/release/examples/seed.exe "C:\made-up folder" 12
 ```
 
 The folder must hold generated files only (see `crates/corpus`). A window opens, and two system dialogs are answered
 by the script. The result is in `network-report.json`. Delete
-`%LOCALAPPDATA%\io.github.anurag-handique.nearfold.networktest` afterwards, and build again without `--config`
+`%LOCALAPPDATA%\io.github.anurag-handique.neofile.networktest` afterwards, and build again without `--config`
 before using the app.
 
 ## Linux
 
 Ubuntu 24.04 in a cloud container, WebKitGTK 2.52.6, release build, on a virtual screen and without proxy settings.
-`strace -f -yy -e trace=network` recorded every network call of Nearfold and all its child processes from start
+`strace -f -yy -e trace=network` recorded every network call of Neofile and all its child processes from start
 to end: 3 minutes 12 seconds, 141 processes and threads, 29,454 lines.
 
 - Done in the window: Welcome, Get started, adding a folder through the system's dialog, first scan of 3,000

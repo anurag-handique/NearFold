@@ -21,7 +21,7 @@ pub struct Choices {
     pub files: bool,
     /// The text read from documents.
     pub text: bool,
-    /// Scans, what a scan skipped, files opened from Nearfold and files that it moved.
+    /// Scans, what a scan skipped, files opened from Neofile and files that it moved.
     pub activity: bool,
     /// Tags, collections, notes, bookmarks and saved searches.
     pub marks: bool,
@@ -131,7 +131,7 @@ const SETTINGS: &[Part] = &[
     ),
 ];
 
-const ABOUT: &str = "Data exported from Nearfold.
+const ABOUT: &str = "Data exported from Neofile.
 
 This file is not encrypted. It can hold private file names, folder names, notes and text from your documents.
 
@@ -142,7 +142,7 @@ settings.jsonl lists only what was changed; everything else has its usual value.
 ";
 
 /// Writes the chosen data to the ZIP file `destination`. `changes` is the organiser's record of moves, if
-/// there is one. `data_folder` is Nearfold's own folder. Call it away from the interface thread: it can
+/// there is one. `data_folder` is Neofile's own folder. Call it away from the interface thread: it can
 /// take a while, and `cancel` stops it. A stopped or failed export leaves no file behind.
 pub fn export(
     index: &Connection,

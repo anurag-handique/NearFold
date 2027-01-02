@@ -1,10 +1,10 @@
-//! Times a scan, a rescan, some searches, storage totals and finding copies on a folder made by `nearfold-corpus`.
+//! Times a scan, a rescan, some searches, storage totals and finding copies on a folder made by `neofile-corpus`.
 //!
-//! cargo run --release -p nearfold-core --example measure -- C:\path\to\corpus
+//! cargo run --release -p neofile-core --example measure -- C:\path\to\corpus
 //!
 //! The index goes in a temporary folder and is removed at the end.
 
-use nearfold_core::{Engine, JobState, Result, ScanJob, SearchQuery, Sort, SystemFolders};
+use neofile_core::{Engine, JobState, Result, ScanJob, SearchQuery, Sort, SystemFolders};
 use std::path::Path;
 use std::time::{Duration, Instant};
 

@@ -242,7 +242,7 @@ pub fn run(scan: &Scan) {
         .unwrap_or_else(|_| {
             Err(Error::new(
                 crate::ErrorCode::Internal,
-                "The scan stopped because of a fault in Nearfold.",
+                "The scan stopped because of a fault in Neofile.",
             ))
         });
     let state = match (&result, scan.control.wish()) {

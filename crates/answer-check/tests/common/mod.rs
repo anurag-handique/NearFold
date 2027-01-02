@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use nearfold_answer_check::{Outcome, Passage, Request, check};
-use nearfold_answer_eval::{Kind, Language, TestSet};
+use neofile_answer_check::{Outcome, Passage, Request, check};
+use neofile_answer_eval::{Kind, Language, TestSet};
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,11 +1,11 @@
-//! Shows how much each performance mode asks of the PC, on a folder made by `nearfold-corpus`.
+//! Shows how much each performance mode asks of the PC, on a folder made by `neofile-corpus`.
 //!
-//! cargo run --release -p nearfold-core --example load -- C:\path\to\corpus eco
+//! cargo run --release -p neofile-core --example load -- C:\path\to\corpus eco
 //!
 //! For each round it uses a new index in a temporary folder. The times depend on what the system still has
 //! in memory, so run it once before noting any numbers.
 
-use nearfold_core::{Engine, JobState, Result, SearchQuery, SystemFolders};
+use neofile_core::{Engine, JobState, Result, SearchQuery, SystemFolders};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};

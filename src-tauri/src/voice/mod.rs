@@ -9,9 +9,9 @@ mod speaker;
 mod transcribe;
 
 use microphone::{Problem, Recording, Sound};
-use nearfold_core::{Error, ErrorCode, Result};
-use nearfold_model_download as download;
-use nearfold_speech::{
+use neofile_core::{Error, ErrorCode, Result};
+use neofile_model_download as download;
+use neofile_speech::{
     Failure, Limits, Listener, MODELS, Model, ModelFile, Programs, SPEECH_FINDER, Talker, VOICES,
 };
 use serde::Serialize;
@@ -46,6 +46,8 @@ struct Inner {
     folder: PathBuf,
     speaker: Speaker,
     recording: Mutex<Option<Recording>>,
+    /// The words so far, and after how many samples. With silence since, they are the whole request.
+    heard: Mutex<Option<(usize, String)>>,
     seat: Mutex<Option<(Listener, Instant)>>,
     /// The voice that was used last, and when.
     talker: Mutex<Option<(Talker, Instant)>>,
@@ -137,7 +139,7 @@ pub struct Said {
     text: String,
     /// The words of it to search for, without such as "show me the".
     words: String,
-    /// The answer, when it was a question about Nearfold itself.
+    /// The answer, when it was a question about Neofile itself.
     pub about: Option<String>,
 }
 
@@ -155,7 +157,7 @@ impl std::fmt::Debug for Said {
 }
 
 fn host_name() -> String {
-    format!("nearfold-speech-host{EXE_SUFFIX}")
+    format!("neofile-speech-host{EXE_SUFFIX}")
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -171,7 +173,7 @@ fn listed(id: &str) -> Result<&'static Model> {
         .iter()
         .chain(VOICES)
         .find(|model| model.id == id)
-        .ok_or_else(|| Error::new(ErrorCode::NotFound, "Nearfold does not know this model."))
+        .ok_or_else(|| Error::new(ErrorCode::NotFound, "Neofile does not know this model."))
 }
 
 fn no_sound(problem: Problem) -> Error {
@@ -180,7 +182,7 @@ fn no_sound(problem: Problem) -> Error {
         Problem::NotAllowed if cfg!(windows) => {
             "Windows does not let apps use the microphone. Allow it in Windows Settings, under Privacy and security, Microphone."
         }
-        Problem::NotAllowed => "This PC does not let Nearfold use the microphone.",
+        Problem::NotAllowed => "This PC does not let Neofile use the microphone.",
         Problem::NotWorking => "The microphone does not work now. Another app may be using it.",
     })
 }
@@ -217,7 +219,7 @@ impl Voice {
         self.0.as_ref().ok_or_else(|| {
             Error::new(
                 ErrorCode::NotFound,
-                "This version of Nearfold comes without voice.",
+                "This version of Neofile comes without voice.",
             )
         })
     }
@@ -235,11 +237,18 @@ impl Voice {
         let mut recording = lock(&inner.recording);
         // Closed before it is opened anew.
         *recording = None;
+        *lock(&inner.heard) = None;
         *recording = Some(Recording::start(LONGEST_SECONDS).map_err(no_sound)?);
         drop(recording);
         let cancel = Arc::new(AtomicBool::new(false));
         std::mem::replace(&mut *lock(&inner.cancel), Arc::clone(&cancel))
             .store(true, Ordering::Relaxed);
+        if settings
+            .get("voice.read")
+            .is_some_and(|value| value == "on")
+        {
+            aloud::prepare(inner, model.language);
+        }
         let inner = Arc::clone(inner);
         thread::spawn(move || {
             // A failure is told when the text is asked for.
@@ -255,7 +264,39 @@ impl Voice {
         let recording = lock(&inner.recording).take();
         let recording =
             recording.ok_or_else(|| Error::new(ErrorCode::Unavailable, "Nobody was listening."))?;
-        inner.understand(model, &recording.finish())
+        let sound = recording.finish();
+        // Transcribing it all again would only add a wait.
+        if let Some((samples, text)) = lock(&inner.heard).take()
+            && !text.is_empty()
+            && microphone::is_quiet_after(&sound.samples, samples)
+        {
+            return said(&text);
+        }
+        inner.understand(model, &sound)
+    }
+
+    /// What was said up to now, to show while the person still speaks. Empty when there is nothing to show yet.
+    pub fn so_far(&self, settings: &BTreeMap<&'static str, String>) -> Result<String> {
+        let inner = self.inner()?;
+        let model = inner.model_for(settings)?;
+        let sound = lock(&inner.recording).as_ref().map(Recording::so_far);
+        let Some(sound) = sound else {
+            return Ok(String::new());
+        };
+        if sound.samples.len() * 1000 < SHORTEST_MS * sound.rate.max(1) as usize {
+            return Ok(String::new());
+        }
+        let text = inner.words_of(model, &sound)?;
+        *lock(&inner.heard) = Some((sound.samples.len(), text.clone()));
+        Ok(text)
+    }
+
+    /// How loud it is now, from 0 to 100. Nothing when the microphone is closed.
+    pub fn level(&self) -> u8 {
+        let inner = self.0.as_ref();
+        inner.map_or(0, |inner| {
+            lock(&inner.recording).as_ref().map_or(0, Recording::level)
+        })
     }
 
     /// Closes the microphone and forgets what was said. Also stops the work on it, and reading aloud.
@@ -294,7 +335,7 @@ impl Voice {
         let model = listed(id)?;
         fs::create_dir_all(&inner.folder)
             .map_err(|_| unavailable("The model could not be written to this PC."))?;
-        let free = nearfold_hardware::disk(&inner.folder).free;
+        let free = neofile_hardware::disk(&inner.folder).free;
         let mut adding = lock(&inner.adding);
         if adding.has(model) {
             return Err(unavailable("This model is being downloaded already."));
@@ -341,7 +382,7 @@ impl Voice {
         inner.map_or(0, |inner| lock(&inner.adding).to_come())
     }
 
-    /// Deletes Nearfold's copy of a model, or what a stopped download left.
+    /// Deletes Neofile's copy of a model, or what a stopped download left.
     pub fn remove(&self, id: &str) -> Result<()> {
         let inner = self.inner()?;
         let model = listed(id)?;
@@ -382,6 +423,7 @@ impl Inner {
             folder,
             speaker: Speaker::new(),
             recording: Mutex::default(),
+            heard: Mutex::default(),
             seat: Mutex::default(),
             talker: Mutex::default(),
             quiet: Mutex::default(),
@@ -528,6 +570,10 @@ impl Inner {
                 "That was too short. Hold the key while you speak.",
             ));
         }
+        said(&self.words_of(model, sound)?)
+    }
+
+    fn words_of(&self, model: &'static Model, sound: &Sound) -> Result<String> {
         let cancel = Arc::clone(&lock(&self.cancel));
         let heard = self
             .with(model, |listener| {
@@ -535,7 +581,9 @@ impl Inner {
             })
             .map_err(not_understood)?;
         let parts: Vec<&str> = heard.iter().map(|part| part.text.as_str()).collect();
-        said(&parts.join(" "))
+        Ok(neofile_core::typed_name(&neofile_core::file_words(
+            &without_noises(&parts.join(" ")),
+        )))
     }
 
     /// Asks the site for what is missing, and puts each file in its place after it was checked.
@@ -547,7 +595,7 @@ impl Inner {
         for file in model.files {
             if !self.has(model, file) {
                 let source = download::source(file.sha256)
-                    .ok_or_else(|| unavailable("Nearfold cannot download this file."))?;
+                    .ok_or_else(|| unavailable("Neofile cannot download this file."))?;
                 let part = self.part(file);
                 let cancelled = || cancel.load(Ordering::Relaxed);
                 let fetched = download::fetch(&source, &part, file.size, &cancelled, &mut |done| {
@@ -573,7 +621,7 @@ impl Inner {
                         return Err(unavailable("The model could not be written to this PC."));
                     }
                 }
-                match nearfold_speech::checked(&part, file, cancel) {
+                match neofile_speech::checked(&part, file, cancel) {
                     Ok(_) => {}
                     Err(Failure::Cancelled) => return Ok(()),
                     Err(_) => {
@@ -600,6 +648,26 @@ fn limits() -> Limits {
     }
 }
 
+/// Leaves out what the model writes for sounds that are not speech, such as "(static)" or "[BLANK_AUDIO]".
+fn without_noises(text: &str) -> String {
+    let mut open = 0_usize;
+    let kept: String = text
+        .chars()
+        .filter(|&one| match one {
+            '(' | '[' => {
+                open += 1;
+                false
+            }
+            ')' | ']' => {
+                open = open.saturating_sub(1);
+                false
+            }
+            _ => open == 0,
+        })
+        .collect();
+    kept.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn said(text: &str) -> Result<Said> {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if !text.contains(char::is_alphanumeric) {
@@ -609,7 +677,7 @@ fn said(text: &str) -> Result<Said> {
     }
     // The longest request that the window takes.
     let text: String = text.chars().take(1000).collect();
-    let words = nearfold_assistant::search_words(&text).join(" ");
+    let words = neofile_assistant::search_words(&text).join(" ");
     Ok(Said {
         words: if words.is_empty() {
             text.clone()
@@ -646,22 +714,25 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn noises_are_not_words() {
+        assert_eq!(without_noises("(static)"), "");
+        assert_eq!(without_noises(" [BLANK_AUDIO] (music playing)"), "");
+        assert_eq!(without_noises("find (coughs) the lease"), "find the lease");
+    }
+
     /// A version with voice, whose programs do nothing.
     fn with_voice(folder: &Path) -> Voice {
         fs::create_dir_all(folder.join("speech")).unwrap();
         fs::write(folder.join("speech").join(SPEECH_FINDER), "x").unwrap();
-        fs::write(
-            folder.join(format!("nearfold-speech-host{EXE_SUFFIX}")),
-            "x",
-        )
-        .unwrap();
-        Voice::beside(Some(&folder.join("nearfold")), None, &folder.join("data"))
+        fs::write(folder.join(format!("neofile-speech-host{EXE_SUFFIX}")), "x").unwrap();
+        Voice::beside(Some(&folder.join("neofile")), None, &folder.join("data"))
     }
 
     #[test]
     fn nothing_is_offered_without_the_programs() {
         let folder = tempfile::tempdir().unwrap();
-        let voice = Voice::beside(Some(&folder.path().join("nearfold")), None, folder.path());
+        let voice = Voice::beside(Some(&folder.path().join("neofile")), None, folder.path());
         assert!(voice.status().is_none());
         let on = settings(&[("voice.on", "on"), ("voice.language", "en")]);
         assert_eq!(voice.listen(&on).unwrap_err().code, ErrorCode::NotFound);

@@ -20,7 +20,7 @@ export function Facts({ file, onClose }: { file: FileRow; onClose(): void }) {
       <div className="knowledge-facts">
         {problem && <p className="problem">{problem}</p>}
         {!answer && !problem && <p className="muted">Reading…</p>}
-        {empty && <p>None found. Only documents whose text Nearfold has read are looked at.</p>}
+        {empty && <p>None found. Only documents whose text Neofile has read are looked at.</p>}
         {answer && (
           <>
             {!empty && (

@@ -1,7 +1,7 @@
 mod common;
 
 use common::{Desk, Gguf, import, verify};
-use nearfold_model_store::{Checksum, ChecksumStatus, Error, Phase, Problem, Store};
+use neofile_model_store::{Checksum, ChecksumStatus, Error, Phase, Problem, Store};
 use std::cell::Cell;
 use std::fs;
 use std::path::Path;
@@ -83,14 +83,14 @@ fn a_named_licence_is_shown_in_full() {
     let file = Gguf::new()
         .with_text("general.license", "other")
         .with_text("general.license.name", "Made-up terms\u{202e}")
-        .with_text("general.license.link", "https://nearfold.invalid/terms");
+        .with_text("general.license.link", "https://neofile.invalid/terms");
     let preview = desk
         .store()
         .examine(&desk.file("a.gguf", &file.bytes()))
         .unwrap();
     assert_eq!(
         preview.licence.to_string(),
-        "other, Made-up terms, https://nearfold.invalid/terms"
+        "other, Made-up terms, https://neofile.invalid/terms"
     );
 }
 

@@ -1,6 +1,6 @@
 [package]
-name = "nearfold-protocol"
-description = "Messages between Nearfold and its worker processes."
+name = "neofile-protocol"
+description = "Messages between Neofile and its worker processes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

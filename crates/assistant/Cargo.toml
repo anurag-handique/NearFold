@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-assistant"
+name = "neofile-assistant"
 description = "Answers questions about the user's files with checked sources, summarises them, and proposes actions from a fixed list. No interface dependency."
 version.workspace = true
 edition.workspace = true
@@ -8,13 +8,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-nearfold-answer-check = { path = "../answer-check" }
-nearfold-model-runner = { path = "../model-runner" }
+neofile-answer-check = { path = "../answer-check" }
+neofile-model-runner = { path = "../model-runner" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
 [dev-dependencies]
-nearfold-answer-eval = { path = "../answer-eval" }
+neofile-answer-eval = { path = "../answer-eval" }
+neofile-extract-office = { path = "../extract-office" }
+neofile-pieces = { path = "../pieces" }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [lints]

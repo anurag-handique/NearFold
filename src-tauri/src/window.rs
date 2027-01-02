@@ -2,7 +2,7 @@
 //! shows notifications while it is not in front.
 
 use crate::commands::App;
-use nearfold_core::{Notice, WindowPlace};
+use neofile_core::{Notice, WindowPlace};
 use std::sync::Mutex;
 use tauri::utils::config::WindowConfig;
 use tauri::{
@@ -173,11 +173,11 @@ pub fn notify(app: &AppHandle, notice: Notice) {
         let locked = app
             .try_state::<std::sync::Arc<crate::vault::Vaults>>()
             .is_some_and(|vaults| vaults.is_locked());
-        // A notification can name folders, which nobody should read on a locked Nearfold.
+        // A notification can name folders, which nobody should read on a locked Neofile.
         if locked || window.is_focused().unwrap_or(false) {
             return;
         }
-        nearfold_core::show_notice(notice, move || {
+        neofile_core::show_notice(notice, move || {
             let _ = window.unminimize();
             let _ = window.set_focus();
         });

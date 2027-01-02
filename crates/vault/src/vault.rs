@@ -17,8 +17,8 @@ const LIST_MARK: &[u8; 8] = b"NFVLIST\x01";
 const LOCK: &str = "in-use";
 const TAKING: &str = "taking-out";
 const NOTE: &str = "Read me.txt";
-const NOTE_TEXT: &str = "This folder is an encrypted vault made by Nearfold.\r\n\r\n\
-    The files in it can only be read in Nearfold, with your password or your recovery key.\r\n\
+const NOTE_TEXT: &str = "This folder is an encrypted vault made by Neofile.\r\n\r\n\
+    The files in it can only be read in Neofile, with your password or your recovery key.\r\n\
     Deleting this folder deletes the files in it. Copying it as a backup is safe.\r\n";
 const MOST_LIST: u64 = 256 << 20;
 const ENDING: &str = "sealed";
@@ -360,7 +360,7 @@ impl Vault {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        let part = folder.join(format!(".nearfold-{random}.{PART}"));
+        let part = folder.join(format!(".neofile-{random}.{PART}"));
         // Noted before anything readable is written, so that a crash leaves no half of it behind for good.
         self.note_taking(&part)?;
         step();

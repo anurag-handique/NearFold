@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-extract-worker"
+name = "neofile-extract-worker"
 description = "Reads documents in a separate process, with limits, cancelling and a restart after a crash."
 version.workspace = true
 edition.workspace = true
@@ -9,12 +9,12 @@ publish.workspace = true
 
 [dependencies]
 cap = "0.1.2"
-nearfold-extract-office = { path = "../extract-office" }
-nearfold-extract-pdf = { path = "../extract-pdf" }
-nearfold-media-info = { path = "../media-info" }
-nearfold-protocol = { path = "../protocol" }
-nearfold-tables = { path = "../tables" }
-nearfold-zip-read = { path = "../zip-read" }
+neofile-extract-office = { path = "../extract-office" }
+neofile-extract-pdf = { path = "../extract-pdf" }
+neofile-media-info = { path = "../media-info" }
+neofile-protocol = { path = "../protocol" }
+neofile-tables = { path = "../tables" }
+neofile-zip-read = { path = "../zip-read" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1.1.7", features = ["net", "process"] }
@@ -38,7 +38,7 @@ test = false
 doctest = false
 
 [[bin]]
-name = "nearfold-extract-worker"
+name = "neofile-extract-worker"
 path = "src/main.rs"
 test = false
 

@@ -6,7 +6,7 @@ use crate::out::{Out as Text, short};
 use crate::package::{MAX_RECORDS, Package};
 use crate::table::{Limits, MAX_COLUMNS, MAX_ROWS, Out, Place, Table};
 use crate::types::{Place as TextPlace, Reason};
-use crate::values::{Book, Format, add_cell, built_in_format, format_of};
+use crate::values::{Book, Cells, Format, add_cell, built_in_format, format_of};
 use crate::xml::{Node, Xml};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -317,12 +317,12 @@ fn show(
     // The shared function hands a very long value over in pieces.
     let long = RefCell::new(String::new());
     let mut sink = |part: crate::types::Part<'_>| long.borrow_mut().push_str(part.text);
-    let mut rest = String::new();
+    let mut rest = Cells::default();
     let place = TextPlace::Row { row: 0 };
     let mut out = Text::new(guard, &limits.file, &mut sink);
-    add_cell(value, kind, format, book, &place, &mut rest, &mut out)?;
+    add_cell(value, kind, format, book, &place, 0, &mut rest, &mut out)?;
     let long = long.into_inner();
-    Ok(if long.is_empty() { rest } else { long })
+    Ok(if long.is_empty() { rest.text } else { long })
 }
 
 /// The tables that a person defined on this sheet, with their names.

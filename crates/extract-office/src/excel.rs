@@ -249,12 +249,14 @@ pub fn format_of(code: &str) -> Format {
 
 fn rows(mut xml: Xml<'_>, book: &Book, sheet: String, out: &mut Out<'_>) -> Result<()> {
     let mut place = Place::SheetRow { sheet, row: 0 };
-    let mut line = String::new();
+    let mut line = Cells::default();
     let mut last = 0_u64;
+    let mut column = 0;
     loop {
         match xml.next()? {
             Node::Open(tag) => match tag.name() {
                 "row" => {
+                    column = 0;
                     // The number may be left out, which means "the next one".
                     let number = tag.get("r").and_then(|r| r.parse().ok());
                     last = number.unwrap_or(last.saturating_add(1));
@@ -270,41 +272,78 @@ fn rows(mut xml: Xml<'_>, book: &Book, sheet: String, out: &mut Out<'_>) -> Resu
                         .and_then(|s| s.parse::<usize>().ok())
                         .and_then(|s| book.formats.get(s).copied())
                         .unwrap_or(Format::Plain);
+                    // Empty cells are often left out of the file, so each one says where it is.
+                    column = tag.get("r").and_then(|r| column_of(&r)).unwrap_or(column);
                     let value = cell(&mut xml)?;
-                    add_cell(&value, &kind, format, book, &place, &mut line, out)?;
+                    add_cell(&value, &kind, format, book, &place, column, &mut line, out)?;
+                    column += 1;
                 }
                 _ => {}
             },
-            Node::Close(name) if name == "row" => out.part(&place, line.trim_start())?,
+            Node::Close(name) if name == "row" => out.part(&place, &line.text)?,
             Node::End => return Ok(()),
             _ => {}
         }
     }
 }
 
-/// Adds one cell to the row that is being put together.
+/// Counted from 0: "AB12" is in column 27.
+fn column_of(reference: &str) -> Option<usize> {
+    let letters = reference.bytes().take_while(u8::is_ascii_alphabetic);
+    let number = letters.take(4).fold(0, |number, letter| {
+        number * 26 + usize::from(letter.to_ascii_uppercase() - b'A') + 1
+    });
+    number.checked_sub(1).filter(|column| *column < COLUMNS)
+}
+
+/// The most columns that a sheet can have.
+const COLUMNS: usize = 16_384;
+
+/// The row that is being put together.
+#[derive(Default)]
+pub struct Cells {
+    pub text: String,
+    /// How many tabs are in it.
+    tabs: usize,
+}
+
+impl Cells {
+    pub fn clear(&mut self) {
+        self.text.clear();
+        self.tabs = 0;
+    }
+}
+
+/// Adds one cell to the row that is being put together. The tabs before it say which column it is in, so that a
+/// value never comes to stand under another heading.
+#[allow(clippy::too_many_arguments)]
 pub fn add_cell(
     value: &str,
     kind: &str,
     format: Format,
     book: &Book,
     place: &Place,
-    line: &mut String,
+    column: usize,
+    cells: &mut Cells,
     out: &mut Out<'_>,
 ) -> Result<()> {
+    let line = &mut cells.text;
     let before = line.len();
-    if before > 0 {
-        line.push('\t');
-    }
+    // Two cells that claim one place stay apart.
+    let missing = column.min(COLUMNS).saturating_sub(cells.tabs);
+    let missing = missing.max(usize::from(before > 0));
+    line.extend(std::iter::repeat_n('\t', missing));
     let start = line.len();
     show(value, kind, format, book, line);
     if line.len() == start {
         line.truncate(before);
+        return Ok(());
     }
+    cells.tabs += missing;
     // Every cell can point at the same long text, so a row may not grow without end.
     if line.len() > 4 * PIECE_MAX {
         out.part(place, line)?;
-        line.clear();
+        cells.clear();
     }
     Ok(())
 }

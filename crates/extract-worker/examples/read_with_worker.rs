@@ -2,11 +2,11 @@
 //! or text.
 //! For checking by hand.
 //!
-//! `cargo build --release -p nearfold-extract-pdf -p nearfold-extract-worker --bins --examples`, then
+//! `cargo build --release -p neofile-extract-pdf -p neofile-extract-worker --bins --examples`, then
 //! `target/release/examples/read_with_worker <file> ...`
 
-use nearfold_extract_worker::protocol::{Item, Limits};
-use nearfold_extract_worker::{Extractor, kind_of};
+use neofile_extract_worker::protocol::{Item, Limits};
+use neofile_extract_worker::{Extractor, kind_of};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -17,7 +17,7 @@ fn main() -> io::Result<()> {
     // Examples are built into a folder below the programs.
     let this = env::current_exe()?;
     let folder = this.ancestors().nth(2).unwrap_or(Path::new(""));
-    let worker = format!("nearfold-extract-worker{}", env::consts::EXE_SUFFIX);
+    let worker = format!("neofile-extract-worker{}", env::consts::EXE_SUFFIX);
     let mut extractor = Extractor::new(folder.join(worker), Limits::default(), None);
     let never = AtomicBool::new(false);
     for (number, path) in (1..).zip(env::args_os().skip(1).map(PathBuf::from)) {

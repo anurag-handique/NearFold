@@ -143,10 +143,8 @@ pub fn add(files: &mut Vec<HostileFile>) {
         (
             "extension/web-page.doc",
             Format::Text,
-            format!(
-                "<html><body><p>{ORDINARY}</p><script>var nearfold = 1;</script></body></html>"
-            )
-            .into(),
+            format!("<html><body><p>{ORDINARY}</p><script>var neofile = 1;</script></body></html>")
+                .into(),
             "A web page with a harmless script, named as an old Word file. Some web sites export this.",
             ReadOrRefuse,
             "The script is not run. The text, or a clean error.",

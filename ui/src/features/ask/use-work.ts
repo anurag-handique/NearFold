@@ -13,8 +13,8 @@ export function useAssistant() {
   return { helps, suggests: helps && suggest && organise };
 }
 
-/** One piece of work for the model. Leaving the screen stops it. */
-export function useWork() {
+/** One piece of work for the model. Leaving the screen stops it, unless it `stays`, as on Ask. */
+export function useWork({ stays = false }: { stays?: boolean } = {}) {
   const { store } = useApp();
   const [work, setWork] = useState<AiWork | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -22,9 +22,9 @@ export function useWork() {
 
   useEffect(
     () => () => {
-      void store.core.dropAiWork().catch(() => undefined);
+      if (!stays) void store.core.dropAiWork().catch(() => undefined);
     },
-    [store],
+    [store, stays],
   );
   const id = work?.id;
   useEffect(() => {

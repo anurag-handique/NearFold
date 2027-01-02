@@ -7,35 +7,40 @@ import {
   Copy,
   FileDown,
   Files,
+  FileText,
   FolderPlus,
+  FolderTree,
   HardDrive,
   LayoutDashboard,
   Lightbulb,
   Lock,
-  MessageCircleQuestionMark,
   Pause,
   Play,
-  Scan,
+  RefreshCw,
   Search,
   Settings,
   Shield,
   SunMoon,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
 import { isActive, openJobs } from "../../app/store";
 import { Dialog } from "../../shared/Dialog";
+import { PRODUCT_NAME } from "../../shared/product";
 import { useAddFolder } from "../use-add-folder";
 import { JOB_NAMES } from "../scan-text";
+import { AskIcon } from "../../shared/ask-icon";
 
-type Action = { label: string; icon: LucideIcon; keys?: string; run(): void };
+const GROUPS = ["Do", "Go to", "App"] as const;
+
+type Action = { group: (typeof GROUPS)[number]; label: string; icon: LucideIcon; keys?: string; run(): void };
 
 /** Everything the app can do right now, found by typing. */
 export function QuickActions({ onClose }: { onClose(): void }) {
-  const { store, go, openStorage, showDialog } = useApp();
-  const { roots, jobs, ai, vault } = useAppState();
+  const { store, go, openStorage, openSummary, showDialog } = useApp();
+  const { roots, jobs, ai, organise, vault } = useAppState();
   const { show } = useKeys();
   const theme = useSetting("appearance.theme");
   const dark = useTheme() === "dark";
@@ -45,34 +50,41 @@ export function QuickActions({ onClose }: { onClose(): void }) {
   const job = jobs.find(isActive);
   const open = openJobs(jobs);
 
+  const some = roots.length > 0;
   const actions: (Action | false)[] = [
-    roots.length > 0 && {
-      label: "Scan all folders now",
-      icon: Scan,
-      run: () => void store.scan(roots.map((root) => root.id)),
-    },
-    roots.length > 0 && { label: "Show exact copies", icon: Copy, run: () => openStorage("duplicates") },
-    roots.length > 0 && { label: "Show the space map", icon: ChartColumnStacked, run: () => openStorage("map") },
-    roots.length > 0 && { label: "Show storage suggestions", icon: Lightbulb, run: () => openStorage("suggestions") },
+    some && { group: "Do", label: "Scan all folders now", icon: RefreshCw, run: () => void store.scan(roots.map((root) => root.id)) },
     job !== undefined && {
+      group: "Do",
       label: `${job.state === "paused" ? "Resume" : "Pause"} ${JOB_NAMES[job.kind].short}`,
       icon: job.state === "paused" ? Play : Pause,
       keys: show("pause"),
       run: () => void store.pauseOrResume(),
     },
     open.length > 0 && {
-      label:
-        open.length > 1 ? "Cancel all jobs" : `Cancel ${JOB_NAMES[open[0]?.kind ?? "scan"].short}`,
+      group: "Do",
+      label: open.length > 1 ? "Cancel all jobs" : `Cancel ${JOB_NAMES[open[0]?.kind ?? "scan"].short}`,
       icon: CircleSlash,
       run: () => void store.cancel(open),
     },
-    {
-      label: dark ? "Switch to light theme" : "Switch to dark theme",
-      icon: SunMoon,
-      run: () => theme.set(dark ? "light" : "dark"),
-    },
+    { group: "Do", label: "Add folders", icon: FolderPlus, run: addFolder },
+    some && ai !== null && { group: "Do", label: "Ask a question", icon: AskIcon, run: () => go("ask") },
+    some && ai !== null && { group: "Do", label: "Summarise a folder", icon: FileText, run: openSummary },
+    some && organise && { group: "Do", label: "Organise files", icon: FolderTree, run: () => go("organise") },
+    some && { group: "Do", label: "Find copies", icon: Copy, run: () => openStorage("duplicates") },
+    { group: "Go to", label: "Overview", icon: LayoutDashboard, keys: show("overview"), run: () => go("overview") },
+    { group: "Go to", label: "Files", icon: Files, keys: show("files"), run: () => go("files") },
+    { group: "Go to", label: "Storage", icon: HardDrive, keys: show("storage"), run: () => go("storage") },
+    some && { group: "Go to", label: "Space map", icon: ChartColumnStacked, run: () => openStorage("map") },
+    some && { group: "Go to", label: "Storage suggestions", icon: Lightbulb, run: () => openStorage("suggestions") },
+    { group: "Go to", label: "Activity", icon: Activity, keys: show("activity"), run: () => go("activity") },
+    { group: "Go to", label: "Privacy", icon: Shield, keys: show("privacy"), run: () => go("privacy") },
+    { group: "Go to", label: "Collections", icon: Bookmark, keys: show("collections"), run: () => go("collections") },
+    { group: "Go to", label: "Settings", icon: Settings, keys: show("settings"), run: () => go("settings") },
+    { group: "App", label: dark ? "Switch to light theme" : "Switch to dark theme", icon: SunMoon, run: () => theme.set(dark ? "light" : "dark") },
+    { group: "App", label: "Export my data", icon: FileDown, run: () => showDialog({ name: "exportData" }) },
     vault?.appLock === true && {
-      label: "Lock Nearfold",
+      group: "App",
+      label: `Lock ${PRODUCT_NAME}`,
       icon: Lock,
       run: () =>
         void store.attempt(async () => {
@@ -80,23 +92,22 @@ export function QuickActions({ onClose }: { onClose(): void }) {
           store.reload();
         }),
     },
-    { label: "Export my data", icon: FileDown, run: () => showDialog({ name: "exportData" }) },
-    { label: "Add folders", icon: FolderPlus, run: addFolder },
-    { label: "Go to Overview", icon: LayoutDashboard, keys: show("overview"), run: () => go("overview") },
-    { label: "Go to Files", icon: Files, keys: show("files"), run: () => go("files") },
-    ai !== null && { label: "Ask a question", icon: MessageCircleQuestionMark, run: () => go("ask") },
-    { label: "Go to Storage", icon: HardDrive, keys: show("storage"), run: () => go("storage") },
-    { label: "Go to Activity", icon: Activity, keys: show("activity"), run: () => go("activity") },
-    { label: "Go to Privacy", icon: Shield, keys: show("privacy"), run: () => go("privacy") },
-    { label: "Go to Collections", icon: Bookmark, keys: show("collections"), run: () => go("collections") },
-    { label: "Open Settings", icon: Settings, keys: show("settings"), run: () => go("settings") },
   ];
-  const words = text.toLowerCase().split(/\s+/);
-  const shown = actions.filter(
-    (action): action is Action =>
-      action !== false && words.every((word) => action.label.toLowerCase().includes(word)),
-  );
+  const words = text.toLowerCase().trim().split(/\s+/);
+  const possible = actions.filter((action): action is Action => action !== false);
+  const matching = (before: string) =>
+    possible.filter(({ group, label }) => words.every((word) => ` ${group} ${label}`.toLowerCase().includes(before + word)));
+  // "st" means Storage, not the middle of "question". Only when no word starts with it may it be anywhere.
+  const starting = matching(" ");
+  const shown = starting.length > 0 ? starting : matching("");
   const chosen = Math.min(at, shown.length - 1);
+  const list = useRef<HTMLDivElement>(null);
+  const id = useId();
+  // The heading of the first group comes into view with its first line.
+  useEffect(() => {
+    if (chosen === 0) list.current?.scrollTo?.({ top: 0 });
+    else list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
+  }, [chosen]);
 
   const run = (action: Action | undefined) => {
     if (!action) return;
@@ -113,7 +124,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
 
   return (
     <Dialog bare title="Quick actions" onClose={onClose}>
-      <div className="search-box">
+      <div className="actions-find">
         <Search className="icon" aria-hidden />
         <input
           role="combobox"
@@ -121,7 +132,9 @@ export function QuickActions({ onClose }: { onClose(): void }) {
           aria-expanded
           aria-controls="actions"
           aria-activedescendant={shown[chosen] && `action-${chosen}`}
-          placeholder="Find an action"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="What do you want to do?"
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -129,26 +142,42 @@ export function QuickActions({ onClose }: { onClose(): void }) {
           }}
           onKeyDown={onKeyDown}
         />
+        <kbd aria-hidden>Esc</kbd>
       </div>
-      <div id="actions" className="actions" role="listbox" aria-label="Actions">
-        {shown.map((action, index) => (
-          // Focus stays in the box above, which handles the keyboard.
-          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
-          <div
-            key={action.label}
-            id={`action-${index}`}
-            role="option"
-            tabIndex={-1}
-            aria-selected={index === chosen}
-            onClick={() => run(action)}
-          >
-            <action.icon className="icon" aria-hidden />
-            <span>{action.label}</span>
-            {action.keys && <span className="menu-keys">{action.keys}</span>}
-          </div>
-        ))}
-        {shown.length === 0 && <p className="muted">No action matches.</p>}
+      <div ref={list} id="actions" className="actions" role="listbox" aria-label="Actions">
+        {GROUPS.map((group) => {
+          const own = shown.filter((action) => action.group === group);
+          if (own.length === 0) return null;
+          return (
+            <div key={group} role="group" aria-labelledby={`${id} ${group}`.replaceAll(" ", "-")}>
+              <p id={`${id} ${group}`.replaceAll(" ", "-")}>{group === "App" ? PRODUCT_NAME : group}</p>
+              {own.map((action) => {
+                const index = shown.indexOf(action);
+                return (
+                  // Focus stays in the box above, which handles the keyboard.
+                  // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
+                  <div
+                    key={action.label}
+                    id={`action-${index}`}
+                    className="action"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={index === chosen}
+                    // One line is marked, whether the mouse or the keys chose it. The list moving under a still mouse does not count.
+                    onPointerMove={() => setAt(index)}
+                    onClick={() => run(action)}
+                  >
+                    <action.icon className="icon" aria-hidden />
+                    <span>{action.label}</span>
+                    {action.keys && <kbd>{action.keys}</kbd>}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
+      {shown.length === 0 && <p className="actions-none muted">Nothing matches “{text.trim()}”.</p>}
     </Dialog>
   );
 }

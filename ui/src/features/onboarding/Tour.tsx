@@ -74,15 +74,13 @@ export function Tour({ seen, onNext }: { seen: boolean; onNext(): void }) {
           {PRODUCT_NAME}
         </h1>
         <div className="tour-words">
-          {scenes.map(({ name, headline, detail, ai: needsAi }, each) => (
+          {scenes.map(({ name, headline, detail }, each) => (
             <div key={name} className={each === index ? "tour-words-shown" : undefined}>
-              {needsAi && <p className="tour-above muted">Private AI on your PC</p>}
               <h2 className="tour-headline">
                 {headline[0]} <br />
                 {headline[1]}
               </h2>
               <p className="tour-detail muted">{detail}</p>
-              {needsAi && <p className="tour-note small muted">Optional. Needs an AI model, downloaded once.</p>}
             </div>
           ))}
         </div>

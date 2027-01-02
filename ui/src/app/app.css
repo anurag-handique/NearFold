@@ -41,6 +41,32 @@ dd {
   user-select: text;
 }
 
+.close-names {
+  padding: var(--space-4);
+  overflow: auto;
+}
+
+.status-asking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status-ring {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-ring {
+    animation: none;
+  }
+}
+
 .mark {
   display: block;
   width: 2.5rem;
@@ -60,7 +86,7 @@ dd {
 .step,
 .alone {
   display: grid;
-  height: 100vh;
+  height: calc(100vh - var(--title-bar, 0px));
   overflow: auto;
   place-items: safe center;
 }
@@ -91,18 +117,61 @@ dd {
 
 .frame {
   display: grid;
-  height: 100vh;
-  grid-template: 3.5rem minmax(0, 1fr) 1.75rem / 5.25rem minmax(0, 1fr);
+  height: calc(100vh - var(--title-bar, 0px));
+  grid-template: 3.5rem minmax(0, 1fr) auto 1.75rem / var(--rail-now) minmax(0, 1fr);
+  position: relative;
+  --rail-now: var(--rail-width, 5.25rem);
 }
 
 .frame[data-names="icons"] {
-  grid-template-columns: 3.25rem minmax(0, 1fr);
+  --rail-now: 3.25rem;
+}
+
+/* The edge between two sides. It is wider than it looks, so that it is easy to take hold of. */
+.splitter {
+  position: absolute;
+  z-index: 2;
+  width: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.splitter::after {
+  position: absolute;
+  inset: 0 calc(50% - 1px);
+  background: var(--accent);
+  content: "";
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.splitter:is(:hover, :active, :focus-visible)::after {
+  opacity: 1;
+}
+
+.splitter:focus-visible {
+  outline: 0;
+}
+
+.splitter-rail {
+  inset: 0 auto 1.75rem calc(var(--rail-now) - 0.25rem);
+}
+
+/* In the middle of the gap between the list and the pane. */
+.splitter-details {
+  inset: 0 calc(var(--details-now) + 0.25rem) var(--space-4) auto;
+}
+
+.files[data-overlay] .splitter-details {
+  right: calc(var(--details-now) - 0.25rem);
+  z-index: 3;
 }
 
 .rail {
+  container: rail / inline-size;
   display: flex;
   flex-direction: column;
-  grid-row: 1 / 3;
+  grid-row: 1 / 4;
   gap: 2px;
   overflow: hidden auto;
   padding: var(--space-2) 0.375rem;
@@ -143,6 +212,19 @@ dd {
 .rail .icon {
   width: 1.25rem;
   height: 1.25rem;
+}
+
+/* Made wide enough, the names stand beside the icons. */
+@container rail (min-width: 8.5rem) {
+  .rail button {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: var(--space-3);
+    min-height: 2.25rem;
+    padding: 0 0.625rem;
+    font-size: inherit;
+  }
 }
 
 .top {
@@ -209,8 +291,14 @@ dd {
   padding-bottom: var(--space-4);
 }
 
+/* A title and the line that belongs to it. */
+.page div:not([class]) > h1 + p {
+  margin-top: var(--space-2);
+}
+
 .status-bar {
   display: flex;
+  grid-row: 4;
   grid-column: 1 / -1;
   align-items: center;
   gap: 1.25rem;
@@ -244,6 +332,19 @@ dd {
   flex: none;
   width: 0.875rem;
   height: 0.875rem;
+}
+
+/* As near to the files count as the two belong together, and easy to hit. */
+.status-lock {
+  flex: none;
+  justify-content: center;
+  width: 1.5rem;
+  margin-inline: -0.3125rem -0.9375rem;
+  border-radius: var(--radius);
+}
+
+.status-lock:hover {
+  background: var(--accent-soft);
 }
 
 .status-end {
@@ -310,6 +411,7 @@ dd {
 /* Files */
 
 .files {
+  --details-now: min(var(--details-width, 18.75rem), 65%);
   position: relative;
   display: grid;
   height: 100%;
@@ -318,14 +420,16 @@ dd {
 }
 
 .files[data-pane]:not([data-overlay]) {
-  grid-template-columns: minmax(0, 1fr) 18.75rem;
+  grid-template-columns: minmax(0, 1fr) var(--details-now);
 }
 
+/* Text to read needs more room, until the person chooses a width. */
 .files[data-pane="wide"]:not([data-overlay]) {
-  grid-template-columns: minmax(0, 1fr) minmax(18.75rem, 38%);
+  --details-now: min(var(--details-width, max(18.75rem, 38%)), 65%);
 }
 
 .files-main {
+  container: list / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -400,6 +504,31 @@ dd {
 
 .table-row > div {
   padding: 0 var(--space-2);
+}
+
+/* A list made narrow gives its room to the names. The folder is in the details beside it. */
+@container list (max-width: 38rem) {
+  .table-row {
+    grid-template-columns: minmax(0, 1fr) 5rem 6.75rem;
+  }
+
+  .table-row > :nth-child(2) {
+    display: none;
+  }
+
+  .filter-label,
+  .filters .button > .icon:first-child:not(:last-child),
+  .filters .segments .icon {
+    display: none;
+  }
+
+  .filters {
+    gap: 0.375rem;
+  }
+
+  .filters .button {
+    padding-inline: 0.5rem;
+  }
 }
 
 .table-head {
@@ -496,13 +625,13 @@ mark {
 }
 
 .details {
+  container: details / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   overflow: auto;
   /* Room for the scrollbar is always kept, so that nothing moves sideways when it comes or goes. */
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
   padding: var(--space-4) var(--space-2) var(--space-4) var(--space-4);
   background: var(--panel);
 }
@@ -510,7 +639,7 @@ mark {
 .files[data-overlay] .details {
   position: absolute;
   inset: 0 0 var(--space-4) auto;
-  width: 18.75rem;
+  width: var(--details-now);
   box-shadow: var(--shadow-menu);
 }
 
@@ -530,8 +659,30 @@ mark {
   overflow-wrap: anywhere;
 }
 
+.details-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .details .buttons .button {
   flex: 1;
+}
+
+/* In a pane that the person made wider, the buttons stand in one row and are as wide as their words. */
+@container details (min-width: 24rem) {
+  :root[data-details-sized] .details-actions {
+    flex-flow: row wrap;
+    gap: var(--space-2);
+  }
+
+  :root[data-details-sized] .details-actions > .buttons {
+    display: contents;
+  }
+
+  :root[data-details-sized] .details .buttons .button {
+    flex: none;
+  }
 }
 
 .facts {
@@ -626,7 +777,6 @@ mark {
 /* Text to read: a page of its own on the pane. */
 .reading {
   overflow: auto;
-  scrollbar-width: thin;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -667,6 +817,87 @@ mark {
 .preview-text p {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* A code file, as in an editor: every line has its number, and keeps its spaces. */
+.preview-text.code {
+  padding: var(--space-2) 0;
+  font: var(--size-caption) / 1.25rem "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  tab-size: 4;
+}
+
+/* Parts out of sight are not laid out. The longest line gives the width, so that it does not change while scrolling. */
+.code-part {
+  min-width: calc(var(--code-longest) + var(--code-digits) + 2.25rem);
+  content-visibility: auto;
+}
+
+.code[data-wrap] .code-part {
+  min-width: 0;
+}
+
+.code-line {
+  display: flex;
+  min-height: 1.25rem;
+}
+
+.code-line:hover,
+.code-line:hover > .code-number {
+  background: var(--surface-hover);
+}
+
+.code-number {
+  position: sticky;
+  left: 0;
+  flex: none;
+  box-sizing: content-box;
+  width: var(--code-digits);
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  color: var(--text-muted);
+  /* The same gap on both sides of a short number and a long one. */
+  text-align: center;
+  user-select: none;
+}
+
+.code-line > code {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-2);
+  border-inline-start: 1px solid var(--border);
+  font: inherit;
+  white-space: pre;
+}
+
+.code[data-wrap] code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.code-comment {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.code-string {
+  color: var(--success);
+}
+
+.code-number-word,
+.code-name {
+  color: var(--warning);
+}
+
+.code-keyword {
+  color: var(--accent);
+}
+
+.code mark {
+  background: var(--accent-soft);
+}
+
+.preview header button[aria-pressed="true"] .icon {
+  color: var(--accent);
 }
 
 .hits {
@@ -1143,20 +1374,36 @@ td .note {
 }
 
 /* How much of it has not changed for a year. The tooltip and the table say it in words. */
-.heat-0 {
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+.tint-1 {
+  background: color-mix(in srgb, var(--chart-1) 48%, var(--surface));
 }
 
-.heat-1 {
-  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+.tint-2 {
+  background: color-mix(in srgb, var(--chart-2) 48%, var(--surface));
 }
 
-.heat-2 {
-  background: color-mix(in srgb, var(--accent) 32%, var(--surface));
+.tint-3 {
+  background: color-mix(in srgb, var(--chart-3) 48%, var(--surface));
 }
 
-.heat-3 {
-  background: color-mix(in srgb, var(--accent) 44%, var(--surface));
+.tint-4 {
+  background: color-mix(in srgb, var(--chart-4) 48%, var(--surface));
+}
+
+.tint-5 {
+  background: color-mix(in srgb, var(--chart-5) 48%, var(--surface));
+}
+
+.tint-6 {
+  background: color-mix(in srgb, var(--chart-6) 48%, var(--surface));
+}
+
+.tint-7 {
+  background: color-mix(in srgb, var(--chart-7) 48%, var(--surface));
+}
+
+.tint-rest {
+  background: color-mix(in srgb, var(--chart-rest) 60%, var(--surface));
 }
 
 .legend {
@@ -1222,6 +1469,30 @@ td .note {
 
 .jobs button.line:focus-visible {
   outline-offset: -2px;
+}
+
+.open-job {
+  position: relative;
+}
+
+.open-job .line {
+  border-bottom: 1px solid var(--border);
+}
+
+/* On the line under the row, so that the row is as high as it is when the job has ended. */
+.open-job .progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+}
+
+.open-job .progress-row {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.open-job .progress-row > .progress {
+  position: static;
 }
 
 .jobs .line-text > span {
@@ -1452,7 +1723,7 @@ td .note {
 }
 
 .compare th + th,
-.compare td + td {
+.compare td:nth-child(3) {
   border-inline-start: 1px solid var(--border);
 }
 
@@ -1738,40 +2009,86 @@ td .note {
 }
 
 .dialog-bare {
-  width: 37.5rem;
-  margin-top: 5.5rem;
-  padding: 0.375rem;
+  width: 35rem;
+  margin-top: 12vh;
+  padding: 0;
+  overflow: hidden;
 }
 
-.dialog-bare .search-box {
-  max-width: none;
+/* The box is the top of the list, so a line under it is enough. */
+.actions-find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 3.25rem;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.actions-find > .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--text-muted);
+}
+
+.actions-find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--size-heading);
 }
 
 .actions {
-  max-height: 24rem;
-  margin-top: 0.375rem;
+  max-height: min(26rem, 60vh);
   overflow: auto;
+  padding: 0 var(--space-2) var(--space-2);
+  scroll-padding-block: var(--space-2);
 }
 
-.actions > div {
+.actions:empty {
+  display: none;
+}
+
+.actions p {
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--size-caption);
+  font-weight: 600;
+}
+
+.action {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 2.25rem;
-  padding: 0 0.625rem;
+  padding: 0 var(--space-2);
   border-radius: var(--radius);
+  cursor: default;
 }
 
-.actions > div:hover {
-  background: var(--surface-hover);
+.action > .icon {
+  color: var(--text-muted);
 }
 
-.actions > div[aria-selected="true"] {
+.action > kbd {
+  margin-inline-start: auto;
+}
+
+.action[aria-selected="true"] {
   background: var(--accent-soft);
 }
 
-.actions > p {
-  padding: 0.5rem 0.625rem;
+.action[aria-selected="true"] > .icon {
+  color: var(--accent);
+}
+
+.actions-none {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
 }
 
 .grouping + .small,
@@ -1795,13 +2112,25 @@ td .note {
   max-width: 52rem;
 }
 
-.ask-form {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
+/* Among the chats, the page is no wider than the column, and its parts stand in the middle. */
+.chat > .ask {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.ask-form textarea,
+.chat > .ask .spread {
+  justify-content: center;
+}
+
+/* A long folder name must not push the button off the screen. */
+.chat > .ask .rule-form .select {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat > .ask .rule-form select {
+  width: 100%;
+}
+
 .preferences textarea {
   flex: 1;
   padding: var(--space-2) 0.625rem;
@@ -1813,8 +2142,488 @@ td .note {
   resize: vertical;
 }
 
+/* The open conversation in the middle, and the earlier ones in a column at the right edge. The same room is left on
+   the other side, so that the conversation stays in the middle when the column opens or closes. */
+.ask-layout {
+  --beside: 15rem;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    max(min(47.5rem, 100% - 2 * var(--beside) - 2 * var(--space-4)), min(26rem, 100% - var(--beside) - 2 * var(--space-4)))
+    minmax(var(--beside), 1fr);
+  column-gap: var(--space-4);
+  height: 100%;
+  margin-block-start: calc(-1 * var(--space-1));
+  margin-inline: -1.25rem;
+}
+
+.ask-layout:has(> .talks[data-shut]) {
+  --beside: 3.5rem;
+}
+
+.ask-layout > .chat {
+  grid-column: 2;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  padding-block: var(--space-2);
+}
+
+.talks {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: var(--beside);
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 1px solid var(--border);
+}
+
+.talks-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.stopped {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.recent {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: var(--radius);
+}
+
+.recent:hover {
+  background: var(--surface-hover);
+}
+
+.recent[data-open] {
+  background: var(--accent-soft);
+}
+
+/* Seen when the entry is pointed at or reached by the keyboard. */
+.recent-delete {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.recent:hover .recent-delete,
+.recent:focus-within .recent-delete {
+  opacity: 1;
+}
+
+.recent-delete:hover {
+  color: var(--text);
+}
+
+.recent-talk {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reply-mark[data-busy] path {
+    animation: none;
+  }
+}
+
+/* The page to ask on: in the middle while nothing was asked, then the talk with the box under it. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 47.5rem;
+  min-height: 100%;
+  margin-inline: auto;
+}
+
+.chat-start {
+  justify-content: center;
+  text-align: center;
+}
+
+/* While somebody speaks, the box is at the bottom, where it also is in a conversation. */
+.ask-layout > .chat-start:has(> [data-speaks]) {
+  position: relative;
+  padding-bottom: 9rem;
+}
+
+.chat-start > [data-speaks] {
+  position: absolute;
+  inset: auto 0 var(--space-4);
+}
+
+/* The mark, under it the name, and under that the time of day. */
+.greeting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.greeting-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.greeting .mark {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.greeting h2 {
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.75rem;
+  color: var(--text-muted);
+}
+
+.reply-mark {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+
+.reply-mark .mark {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* While the answer is being made, the mark is threaded through like a band: up the first stroke, down the fold
+   and up the last one. */
+.reply-mark[data-busy] path {
+  animation: 1.8s ease-in-out infinite;
+}
+
+.reply-mark[data-busy] path:nth-child(1) {
+  animation-name: thread-first;
+}
+
+.reply-mark[data-busy] path:nth-child(3) {
+  animation-name: thread-fold;
+}
+
+.reply-mark[data-busy] path:nth-child(2) {
+  animation-name: thread-last;
+}
+
+@keyframes thread-first {
+  0% {
+    clip-path: inset(100% 0 0 0);
+  }
+
+  28%,
+  100% {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes thread-fold {
+  0%,
+  28% {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  56%,
+  100% {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes thread-last {
+  0%,
+  56% {
+    clip-path: inset(100% 0 0 0);
+  }
+
+  84%,
+  100% {
+    clip-path: inset(0);
+  }
+}
+
+.composer-model {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--size-caption);
+}
+
+.composer-model:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.composer-model ~ .composer-send,
+.composer-model ~ .composer-talk {
+  margin-inline-start: var(--space-2);
+}
+
+.composer-talk ~ .composer-send {
+  margin-inline-start: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chat-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.chat-talk {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--space-6);
+}
+
+.chat-mine {
+  justify-self: end;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 1rem;
+  background: var(--accent-soft);
+  font-size: var(--size-body);
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.chat-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  background: var(--window);
+}
+
+/* The room under the box belongs to the box, so that no text shows there while the talk is scrolled. */
+.ask-layout > .chat:has(> .chat-foot) {
+  padding-block-end: 0;
+}
+
+.ask-offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.composer-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.composer-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-file button {
+  display: grid;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.composer-file button:hover {
+  background: var(--surface-hover);
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choices button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.choices button:hover {
+  background: var(--surface-hover);
+}
+
+.chat-ideas .ask-idea {
+  border-radius: var(--radius-panel);
+}
+
+.chat-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.chat-caution {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--size-caption);
+  text-align: center;
+}
+
+.composer {
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 7%);
+  text-align: start;
+}
+
+.composer:is(:focus-within, [data-speaks]) {
+  border-color: var(--accent);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  padding: 0 0 var(--space-2);
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  resize: none;
+  scrollbar-width: none;
+}
+
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.composer-icon,
+.composer-send {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.composer-icon:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.composer-talk {
+  margin-inline-start: auto;
+}
+
+.composer-talk[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.composer-icon[data-marked] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.composer-send {
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.composer-send:hover {
+  background: var(--accent-fill-hover);
+}
+
 .ask-result,
-.ask-result > div:last-child {
+.ask-result > [aria-live] {
   display: grid;
   gap: var(--space-3);
 }
@@ -1829,6 +2638,61 @@ td .note {
   white-space: pre-line;
   user-select: text;
   overflow-wrap: anywhere;
+}
+
+/* What the app says about itself, with a numbered list. */
+.written {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.written > p {
+  margin: 0;
+}
+
+.written > ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.75rem;
+  list-style: decimal;
+}
+
+.written > ol > li {
+  padding-inline-start: var(--space-1);
+}
+
+.written > ol > li::marker {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Copy, share and the rest, under each message of the chat. */
+.turn-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+.turn-actions[data-of="request"] {
+  justify-self: end;
+}
+
+.turn-actions > button {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+}
+
+.turn-actions > button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .ask-place blockquote {
@@ -1850,4 +2714,391 @@ td .note {
   color: var(--text);
   font: var(--size-caption) / 1.45 ui-monospace, Consolas, monospace;
   resize: none;
+}
+
+/* Summarise a folder: a box like the one to ask in, then the answer as a chat. */
+.summary-head h2 {
+  margin: 0;
+}
+
+.summary-head p {
+  margin: var(--space-1) 0 0;
+}
+
+.summary-box {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.summary-box p {
+  margin: 0;
+}
+
+.chat > .ask .ask-result {
+  text-align: start;
+}
+
+.summary-points {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.75rem;
+  list-style: decimal;
+}
+
+.summary-ask {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.summary-ask input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  outline: none;
+}
+
+/* Storage: the views down the side, and everything straight on the window's background. */
+.storage h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.storage h1 .icon {
+  color: var(--accent);
+}
+
+.storage-body {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.storage-nav {
+  position: sticky;
+  top: 0;
+  border-inline-end: 1px solid var(--border);
+  padding-inline-end: var(--space-3);
+}
+
+.storage-nav .segments {
+  display: grid;
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.storage-nav .segments label > span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.storage-nav .segments input:checked + span {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.storage-view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.storage .panel {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.storage .panel-header,
+.storage .bars,
+.storage .panel-text {
+  padding-inline: 0;
+}
+
+.storage .bars {
+  padding-block: 0;
+}
+
+.storage .bars li {
+  min-height: 1.625rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.storage .panel-header {
+  min-height: 1.75rem;
+  padding-block: 0;
+}
+
+.bar-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.storage-types {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.storage-donut {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 10rem;
+  height: 10rem;
+  border-radius: 50%;
+}
+
+.storage-donut strong {
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 50%;
+  background: var(--window);
+  font-size: 1.125rem;
+}
+
+.storage .map > * {
+  border: 3px solid var(--window);
+  border-radius: 1rem;
+}
+
+.storage .map button {
+  cursor: pointer;
+}
+
+/* The box itself answers the pointer; no line is drawn around it. */
+.storage .map button:hover {
+  border-color: var(--window);
+  filter: saturate(1.35) brightness(0.94);
+}
+
+.storage .map-text {
+  padding: var(--space-2) var(--space-3);
+}
+
+.storage-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem;
+  margin: 0 0 var(--space-3);
+}
+
+.storage-figures dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.storage-graph {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  overflow: visible;
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.storage-graph line {
+  stroke: var(--border);
+}
+
+.storage-graph .line {
+  fill: none;
+  stroke: var(--chart-1);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.storage-graph .area {
+  fill: var(--chart-1);
+  opacity: 0.12;
+}
+
+.storage-graph circle {
+  fill: var(--window);
+  stroke: var(--chart-1);
+  stroke-width: 2.5;
+}
+
+.storage-nav .segments label,
+.storage-nav .segments label + label,
+.storage-nav .segments label + label > span {
+  border: 0;
+}
+
+.folder-short {
+  display: block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-versions td:nth-child(4) {
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.storage .panel-header h2 {
+  overflow-wrap: anywhere;
+}
+
+.storage .line {
+  padding-inline: 0;
+}
+
+/* A line between two lists that stand side by side, so that one is not read as part of the other. */
+.storage .columns {
+  column-gap: 2.5rem;
+}
+
+.storage .columns > .panel + .panel {
+  margin-inline-start: -1.25rem;
+  padding-inline-start: 1.25rem;
+  border-inline-start: 1px solid var(--border);
+}
+
+/* The whole map is seen without scrolling. */
+.storage .map {
+  height: clamp(18rem, calc(100vh - 21rem), 40rem);
+  aspect-ratio: auto;
+}
+
+/* The numbers stand in their own column beside each side, as in a code editor. */
+.compare-narrow {
+  width: 3.5rem;
+}
+
+.compare td {
+  padding-block: 2px;
+}
+
+.compare td.compare-number {
+  padding-inline: var(--space-2);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  user-select: none;
+}
+
+/* The dividing line reaches the foot of the window, whether or not a list has anything in it. */
+.storage .old-columns {
+  align-items: stretch;
+  min-height: calc(100vh - 14rem);
+}
+
+.storage .old-columns > .panel + .panel {
+  padding-inline-start: 2.75rem;
+}
+
+/* A straight line between the numbers and the text. */
+.compare td:nth-child(2),
+.compare td:nth-child(4) {
+  border-inline-start: 1px solid var(--border);
+}
+
+/* What changed, and where the person is among the changes. It stays while the text scrolls. */
+.compare-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  background: var(--window);
+}
+
+.compare-total {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.compare-key {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+}
+
+.compare-key-changed {
+  background: var(--warning);
+}
+
+.compare-key-added {
+  background: var(--success);
+}
+
+.compare-key-removed {
+  background: var(--danger);
+}
+
+.compare-steps {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* The words that differ, marked more strongly than their line. */
+.compare-removed mark {
+  background: color-mix(in srgb, var(--danger) 28%, transparent);
+  color: inherit;
+}
+
+.compare-added mark {
+  background: color-mix(in srgb, var(--success) 30%, transparent);
+  color: inherit;
+}
+
+.compare td.compare-absent {
+  background: var(--surface-hover);
+}
+
+.compare tr.compare-current td {
+  box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
+
+.compare tr.compare-current td:first-child {
+  box-shadow: inset 4px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
+
+.compare-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.compare-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A rewritten line is one thing, so both of its sides look the same. */
+.compare-changed {
+  background: var(--warning-soft);
+}
+
+.compare-changed mark {
+  background: color-mix(in srgb, var(--warning) 32%, transparent);
+  color: inherit;
 }

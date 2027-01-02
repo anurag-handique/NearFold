@@ -22,13 +22,13 @@ export function SummaryView({ summary, model }: { summary: Summary; model: strin
       {(read < total || more) && (
         <p className="band">{`This covers only a part: ${read} of ${more ? "more than " : ""}${formatCount(total, "part")} of the text.`}</p>
       )}
-      <ul className="answer">
+      <ol className="answer summary-points">
         {points.map((point) => (
           <li key={point.text}>
             {point.text} <span className="small muted">{`[${point.source}]`}</span>
           </li>
         ))}
-      </ul>
+      </ol>
       <h3>From your documents</h3>
       <Panel>
         {sources.map((source) => (

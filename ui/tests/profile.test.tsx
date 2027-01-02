@@ -2,9 +2,10 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../src/app/App";
 import { Store, isBirthday } from "../src/app/store";
+import { firstRun } from "../src/features/onboarding/Onboarding";
 import { SampleCore, allSettings } from "./sample-core";
 
 async function open(core: SampleCore) {
@@ -32,7 +33,27 @@ async function setPassword(user: ReturnType<typeof userEvent.setup>, password: s
   await user.type(screen.getByLabelText("The same password again"), `${password}{Enter}`);
 }
 
+afterEach(() => {
+  firstRun.folders = false;
+});
+
+test("a new person is asked for a profile after Welcome, and then comes to the Overview", async () => {
+  const core = new SampleCore();
+  core.profile = null;
+  const user = await open(core);
+  await user.click(button("Get started"));
+  await user.click(button("Continue"));
+  await user.click(button("Continue"));
+  await user.click(button("Continue"));
+  screen.getByRole("heading", { name: "Set up your profile" });
+  await user.type(screen.getByLabelText("Your name"), "Asha{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Not now" }));
+  await screen.findByRole("heading", { name: "Choose the folders to search" });
+  expect(core.profile).toMatchObject({ name: "Asha", finished: true });
+});
+
 test("a new person chooses folders, and gives a name, a date and a password while the index is built", async () => {
+  firstRun.folders = true;
   const core = new SampleCore();
   core.profile = null;
   core.hello = "ready";
@@ -135,6 +156,18 @@ test("the profile is changed in Settings", async () => {
   expect(core.profile?.picture).toEqual({ kind: "icon", name: "cat" });
 });
 
+test("Ask greets by the first name", async () => {
+  const core = sample();
+  core.giveAi("Gemma 4 E2B");
+  core.settings["assistant.on"] = "on";
+  const user = await open(core);
+  await user.click(button("Profile of Asha"));
+  await user.type(screen.getByLabelText("Name"), " Kumar");
+  await user.tab();
+  await user.click(within(screen.getByRole("navigation", { name: "Screens" })).getByRole("button", { name: "Ask" }));
+  await screen.findByRole("heading", { level: 2, name: /^Good (morning|afternoon|evening), Asha$/ });
+});
+
 test("the password is changed and turned off only with the old one", async () => {
   const core = sample();
   core.vault = { ...core.vault, appLock: true, sharesPassword: true };
@@ -163,7 +196,7 @@ test("Windows Hello opens the lock, and the password still works when it does no
   core.recognised = false;
   core.listRoots = ((list) => async () => {
     // oxlint-disable-next-line no-throw-literal -- commands fail with a plain object
-    if (core.appLocked) throw { code: "LOCKED", message: "Nearfold is locked." };
+    if (core.appLocked) throw { code: "LOCKED", message: "Neofile is locked." };
     return list();
   })(core.listRoots);
   const user = await open(core);
@@ -189,4 +222,18 @@ test("a birthday is wished on the day", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("the status bar locks the app, and only offers it when there is a lock", async () => {
+  const core = sample();
+  core.vault = { ...core.vault, appLock: true };
+  const lockApp = vi.spyOn(core, "lockApp").mockResolvedValue(undefined as never);
+  const { unmount } = render(<App store={new Store(core)} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Lock Neofile" }));
+  expect(lockApp).toHaveBeenCalledOnce();
+  unmount();
+  core.vault = { ...core.vault, appLock: false };
+  render(<App store={new Store(core)} />);
+  await screen.findByText(/indexed$/);
+  expect(screen.queryByRole("button", { name: "Lock Neofile" })).toBeNull();
 });

@@ -1,4 +1,4 @@
-# Nearfold
+# Neofile
 
 A local-first desktop app that finds files in folders you choose. Free and open source, for
 Windows and Linux.
@@ -23,7 +23,7 @@ until you switch them on and add a model file yourself; everything else works wi
 and can be wrong. What is done is in
 [docs/FEATURES.md](docs/FEATURES.md), and the plan is in [docs/PLAN.md](docs/PLAN.md).
 
-The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.nearfold`. It holds names,
+The index stays on your PC in `%LOCALAPPDATA%\io.github.anurag-handique.neofile`. It holds names,
 sizes, dates, hashes of files checked for copies, your tags and notes, and, while "Search inside documents" is on, the
 text of your documents. It is not encrypted; only the files you put in the vault are. "Delete index" in the app removes it.
 
@@ -34,7 +34,7 @@ The app offers this only when two more programs are next to it. After `npm run b
 
 ## Network
 
-Nearfold uses the network for two things only, and only when you ask: **Download** beside an AI or speech model, and
+Neofile uses the network for two things only, and only when you ask: **Download** beside an AI or speech model, and
 **Check now** for a newer version, which you can also switch on for each start. Everything else, AI included, works offline. What was measured, and how to repeat it, is in
 [docs/NETWORK.md](docs/NETWORK.md).
 
@@ -48,7 +48,7 @@ npm ci
 npm run build
 ```
 
-The app is then `target/release/nearfold.exe`. `npm run bundle` makes an installer:
+The app is then `target/release/neofile.exe`. `npm run bundle` makes an installer:
 see [docs/RELEASE.md](docs/RELEASE.md).
 
 On Linux the tests pass and the app opens and scans, tried on Ubuntu 24.04 in a cloud container only.
@@ -66,7 +66,7 @@ because it fetches the current security advisories.
 `crates/corpus` makes repeatable test folders. It writes only to a new or empty folder:
 
 ```
-cargo run --release -p nearfold-corpus -- --files 1000 --out C:\path\to\new-folder
+cargo run --release -p neofile-corpus -- --files 1000 --out C:\path\to\new-folder
 ```
 
 ## Contributing and security

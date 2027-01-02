@@ -1,3 +1,4 @@
+import { spokenText } from "../../shared/lists";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { Said } from "../../bridge/voice";
@@ -22,6 +23,21 @@ export function useCanTalk(): boolean {
   return on && Boolean(voice?.models.some((model) => model.here && model.language === language));
 }
 
+/** So long a pause ends a request that was begun with the button. */
+const QUIET_MS = 1200;
+
+/** What was heard so far, and how many of its letters stayed the same since the time before. The rest may still change. */
+type Heard = { text: string; sure: number };
+const NOTHING: Heard = { text: "", sure: 0 };
+
+/** Whole words alone count as the same. */
+function compare(before: Heard, text: string): Heard {
+  const old = before.text.split(" ");
+  const words = text.split(" ");
+  const change = words.findIndex((word, at) => word !== old[at]);
+  return { text, sure: change < 0 ? text.length : words.slice(0, change).join(" ").length };
+}
+
 const isTalkKey = (event: KeyboardEvent) =>
   event.code === "Space" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
 
@@ -38,6 +54,7 @@ export function useTalk(blocked: boolean) {
   const letGo = useRef(false);
   const step = useRef<Talk["step"] | null>(null);
   const by = useRef<By>("key");
+  const [heard, setHeard] = useState(NOTHING);
   const show = useCallback((next: Talk | null) => {
     step.current = next?.step ?? null;
     setTalk(next);
@@ -48,7 +65,7 @@ export function useTalk(blocked: boolean) {
       // Needs no model, so it is answered right here.
       if (said.about !== null) {
         show({ step: "about", said, text: said.about });
-        if (reads) void store.core.readAloud(said.about.replaceAll("• ", "")).catch(() => undefined);
+        if (reads) void store.core.readAloud(spokenText(said.about)).catch(() => undefined);
         return;
       }
       if (helps) {
@@ -59,7 +76,9 @@ export function useTalk(blocked: boolean) {
       openSearch({ text: said.words, inside: false });
       const count = await store.core.countFiles(toQuery({ ...NEW_SEARCH, text: said.words }, "relevance"));
       if (turn.current !== mine) return;
-      const text = count === 0 ? "No file has these words in its name." : `Found ${formatCount(count, "file")}.`;
+      const near = count === 0 ? await store.core.closeNames(toQuery({ ...NEW_SEARCH, text: said.words }, "relevance")) : [];
+      if (turn.current !== mine) return;
+      const text = near[0] ? `Did you mean ${near[0].name}?` : count === 0 ? "No file has these words in its name." : `Found ${formatCount(count, "file")}.`;
       show({ step: "found", said, text });
       if (reads) void store.core.readAloud(text).catch(() => undefined);
     },
@@ -89,6 +108,7 @@ export function useTalk(blocked: boolean) {
       const mine = turn.current;
       letGo.current = false;
       by.current = from;
+      setHeard(NOTHING);
       show({ step: "opening", by: from });
       try {
         await store.core.startListening();
@@ -109,6 +129,47 @@ export function useTalk(blocked: boolean) {
     void store.core.stopVoice().catch(() => undefined);
   }, [show, store]);
 
+  // While the person speaks, the words so far are asked for again and again, one request at a time.
+  const listening = talk?.step === "listening";
+  useEffect(() => {
+    if (!listening) return undefined;
+    let over = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = async () => {
+      const text = await store.core.hearSoFar().catch(() => "");
+      if (over) return;
+      if (text) setHeard((before) => compare(before, text));
+      timer = setTimeout(() => void again(), 300);
+    };
+    timer = setTimeout(() => void again(), 500);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+    };
+  }, [listening, store]);
+
+  // With the button, the end is heard: words were said, and then it was quiet for a moment.
+  const loudest = useRef(0);
+  const quietSince = useRef(0);
+  const spoke = heard.text !== "";
+  useEffect(() => {
+    if (!listening) return undefined;
+    if (!spoke) loudest.current = 0;
+    quietSince.current = 0;
+    const timer = setInterval(() => {
+      store.core.voiceLevel().then(
+        (level) => {
+          loudest.current = Math.max(loudest.current, level);
+          if (level > Math.max(2, loudest.current / 6)) quietSince.current = 0;
+          else if (quietSince.current === 0) quietSince.current = Date.now();
+          else if (spoke && by.current === "button" && Date.now() - quietSince.current > QUIET_MS) void finish();
+        },
+        () => undefined,
+      );
+    }, 100);
+    return () => clearInterval(timer);
+  }, [listening, spoke, finish, store]);
+
   useEffect(() => {
     if (!can) return undefined;
     const isOpen = () => step.current === "opening" || step.current === "listening";
@@ -124,7 +185,7 @@ export function useTalk(blocked: boolean) {
     const up = (event: KeyboardEvent) => {
       if ((event.code === "Space" || event.key === "Control") && isOpen() && by.current === "key") void finish();
     };
-    // In another window nobody would see that Nearfold listens.
+    // In another window nobody would see that Neofile listens.
     const away = () => {
       if (isOpen()) cancel();
     };
@@ -139,5 +200,5 @@ export function useTalk(blocked: boolean) {
     };
   }, [can, blocked, cancel, finish, start]);
 
-  return { can, talk, start, finish, cancel };
+  return { can, talk, heard, start, finish, cancel };
 }

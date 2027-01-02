@@ -1,6 +1,6 @@
 //! A made-up index with the real tables. No file named in it exists.
 
-use nearfold_export::{Choices, Error, Overwrite, export};
+use neofile_export::{Choices, Error, Overwrite, export};
 use rusqlite::Connection;
 use std::io::Read;
 use std::path::Path;
@@ -19,7 +19,7 @@ fn index() -> Connection {
                  (1, 1, '=cmd "quoted".txt', 'txt', 12, 1000000000, 1),
                  (2, 1, 'gone.txt', 'txt', 3, NULL, 1);
              UPDATE files SET missing_ns = 5 WHERE id = 2;
-             INSERT INTO documents VALUES (1, NULL, 0, 1);
+             INSERT INTO documents (file_id, problem, partial, reader) VALUES (1, NULL, 0, 1);
              INSERT INTO passages (file_id, kind, number, text) VALUES (1, 'lines', 1, 'नमस्ते
 second line');
              INSERT INTO file_groups (id, kind, name) VALUES (1, 'tag', 'taxes'), (2, 'collection', 'empty');

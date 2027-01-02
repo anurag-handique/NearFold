@@ -3,7 +3,9 @@
 import { FileSearch as FileSearchIcon, History, RefreshCw, TextSearch, TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { useNarrow } from "../../app/appearance";
+import { useSayFound } from "../../app/found";
 import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
+import { DetailsSplitter } from "../../app/panel-sizes";
 import { pressed } from "../../app/shortcuts";
 import type { ContentHit } from "../../bridge/types";
 import { Button, Message } from "../../shared/controls";
@@ -50,6 +52,11 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
   );
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  useSayFound(
+    rows && text.trim()
+      ? `${more ? "First " : ""}${formatCount(rows.length, "result")} found for “${text.trim()}”`
+      : "",
+  );
   const at = Math.max(rows?.findIndex((hit) => hit.id === selectedId) ?? 0, 0);
   const selected = rows?.[at];
   const goTo = useCallback((hit: ContentHit | undefined) => {
@@ -97,7 +104,7 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
           <Message
             icon={TextSearch}
             title="Search inside your files"
-            text="Nearfold can read the text of your documents, so that you find them by what is in them. A copy of the text is kept in the index on this PC. The index is not encrypted."
+            text="Neofile can read the text of your documents, so that you find them by what is in them. A copy of the text is kept in the index on this PC. The index is not encrypted."
           >
             <Button look="main" onClick={() => void store.setContents(true)}>
               Read my documents
@@ -201,6 +208,7 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
           </div>
         )}
       </div>
+      {showPane && <DetailsSplitter />}
       {showPane && selected && (
         <Details
           key={selected.id}

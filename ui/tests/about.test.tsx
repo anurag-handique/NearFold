@@ -45,7 +45,7 @@ test("when it is switched on, a newer version is told at the start, and being of
   const core = sample({ "privacy.updateCheck": "on" });
   core.newest = "0.2.0";
   await open(core);
-  await screen.findByText(/Nearfold 0.2.0 is there/);
+  await screen.findByText(/Neofile 0.2.0 is there/);
   expect(core.updateChecks).toEqual([false]);
 
   const offline = sample({ "privacy.updateCheck": "on" });

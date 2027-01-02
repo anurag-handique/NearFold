@@ -1,4 +1,4 @@
-//! Nearfold core library.
+//! Neofile core library.
 //!
 //! This crate must not depend on Tauri or on the interface, so it can be tested alone.
 //! It reads names, sizes and dates. Contents are read only to find exact copies, when the person asks for
@@ -36,6 +36,7 @@ mod meaning;
 mod notices;
 mod opening;
 mod organise;
+mod pieces;
 mod platform;
 mod policy;
 mod rebuild;
@@ -67,19 +68,20 @@ pub use knowledge::{
 };
 pub use leaving::Original;
 pub use meaning::{MeaningModel, TOO_LONG};
-pub use nearfold_rules::{MODEL_EXAMPLE as MODEL_RULE_EXAMPLE, model_schema as model_rule_schema};
-pub use nearfold_schedule::Time;
-pub use nearfold_storage_insights::{
+pub use neofile_name_match::{file_words, typed as typed_name};
+pub use neofile_rules::{MODEL_EXAMPLE as MODEL_RULE_EXAMPLE, model_schema as model_rule_schema};
+pub use neofile_schedule::Time;
+pub use neofile_storage_insights::{
     Category,
     cleanup::{Kind as SuggestionKind, Suggestion},
     map::{Level as SpaceLevel, SpaceMap},
 };
-pub use nearfold_watch::Timing as WatchTiming;
+pub use neofile_watch::Timing as WatchTiming;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
 pub use platform::{idle_seconds, surroundings};
 
-/// Opens a page of Nearfold's own site in the person's browser. Never for an address from a document.
+/// Opens a page of Neofile's own site in the person's browser. Never for an address from a document.
 pub fn open_web_page(address: &'static str) -> Result<()> {
     if !address.starts_with("https://") {
         return Err(Error::new(ErrorCode::NotAllowed, "This is not a web page."));
@@ -100,4 +102,4 @@ pub use types::*;
 pub use versions::{VersionGroup, VersionMember, VersionNote};
 
 /// The name shown to people. The one place in the Rust code where it is written.
-pub const PRODUCT_NAME: &str = "Nearfold";
+pub const PRODUCT_NAME: &str = "Neofile";

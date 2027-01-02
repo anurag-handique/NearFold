@@ -8,9 +8,17 @@ export function Bars({ uses, colors }: { uses: readonly Use[]; colors?: Readonly
     <ul className="bars">
       {uses.map((use) => (
         <li key={use.key} title={use.title}>
-          <span className="cut">{use.label}</span>
+          <span className="bar-name">
+            {use.icon && <use.icon className="icon" style={{ color: colors?.get(use.key) }} aria-hidden />}
+            <span className="cut">{use.label}</span>
+          </span>
           <span className="bar" aria-hidden>
-            <i style={{ width: `${(use.bytes / most) * 100}%`, background: colors?.get(use.key) }} />
+            <i
+              style={{
+                width: `${(use.bytes / most) * 100}%`,
+                background: colors?.get(use.key),
+              }}
+            />
           </span>
           <span className="end">{formatSize(use.bytes)}</span>
           <span className="end small muted">{use.note ?? formatCount(use.files, "file")}</span>

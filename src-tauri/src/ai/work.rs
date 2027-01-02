@@ -3,15 +3,15 @@
 //! at most a proposal: files move only through a plan of the organiser that the person approved.
 
 use super::{Ai, Inner, SourceView, Usable, Waiting, explained, lock, unavailable};
-use nearfold_assistant::{self as assistant, Changes, Listed, Model, Preferences, Proposal, Style};
-use nearfold_core::{
+use neofile_assistant::{
+    self as assistant, Changes, Listed, Model, Preferences, Proposal, Style, Want, Which,
+};
+use neofile_core::{
     Engine, Error, ErrorCode, FileRow, FoundText, ModelRule, NewPlace, Plan, ReadFile, Result,
     SearchQuery, TextOf,
 };
-use nearfold_model_runner::{Answer, Failure, Message, Question, Role};
-use nearfold_suggest::{
-    self as suggest, Confidence, DateFrom, Loose, Matched, Suggestion, WhyLeft,
-};
+use neofile_model_runner::{Answer, Failure, Message, Question, Role};
+use neofile_suggest::{self as suggest, Confidence, DateFrom, Loose, Matched, Suggestion, WhyLeft};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -58,6 +58,15 @@ pub enum Task {
     /// A request in the person's own words, such as "find the lease".
     Request {
         text: String,
+        /// The file the person is working with. It is meant by "it", and not when they name another one.
+        #[serde(default)]
+        about_id: Option<i64>,
+        /// The files the person chose when several fitted.
+        #[serde(default)]
+        file_ids: Vec<i64>,
+        /// The folder they chose.
+        #[serde(default)]
+        folder_id: Option<i64>,
     },
     /// A file rule in the person's own words.
     Rule {
@@ -138,21 +147,40 @@ pub enum Outcome {
     Ask {
         question: String,
     },
-    /// An answer about Nearfold itself. A fixed text, without a model.
+    /// An answer about Neofile itself. A fixed text, without a model.
     About {
         text: String,
     },
     /// New names or places, to be approved.
     Changes {
         plan: Plan,
+        /// The folder that approval would make.
+        new_folder: Option<String>,
+        /// Other files or programs may need one of these files where it is.
+        needed: bool,
+    },
+    /// Several files or folders fit, and the person has to choose. One of the lists is empty.
+    Which {
+        files: Vec<FileRow>,
+        folders: Vec<PlaceView>,
+        /// There are more than these.
+        more: bool,
     },
     Rule {
         rule: ModelRule,
     },
-    /// Nothing that Nearfold does fits the request.
+    /// Nothing that Neofile does fits the request.
     Nothing {
         why: &'static str,
     },
+}
+
+/// A folder that is there.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaceView {
+    id: i64,
+    path: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -235,7 +263,7 @@ impl Ai {
             .for_answers(setting("assistant.model"))
             .ok_or_else(|| Error::new(ErrorCode::NotFound, "Add a model for answers first."))?;
         let about = match &task {
-            Task::Request { text } => self.about(text, settings),
+            Task::Request { text, .. } => self.about(text, settings),
             _ => None,
         };
         let wishes = Wishes {
@@ -353,7 +381,7 @@ pub fn preferences(settings: &BTreeMap<&'static str, String>) -> Preferences {
 fn check(task: &Task, may_suggest: bool) -> Result<()> {
     let text = match task {
         Task::Folders { request, .. } => Some(request),
-        Task::Request { text } | Task::Rule { text } => Some(text),
+        Task::Request { text, .. } | Task::Rule { text } => Some(text),
         Task::SummariseFiles { file_ids } if file_ids.is_empty() || file_ids.len() > MOST_FILES => {
             return Err(Error::new(
                 ErrorCode::InvalidInput,
@@ -475,7 +503,29 @@ fn run(
             let of = TextOf::Code(*folder_id);
             summary(engine, &of, Some(title), wishes, model, cancel, progress)?
         }
-        Task::Request { text } => return request(engine, text, wishes, model, cancel, progress),
+        Task::Request {
+            text,
+            about_id,
+            file_ids,
+            folder_id,
+        } => {
+            let text = &neofile_core::typed_name(text);
+            if let Some(want) = assistant::want(text) {
+                let outcome = if wishes.changes == Changes::AskFirst {
+                    let about = held(engine, &want, *about_id);
+                    let chosen = if file_ids.is_empty() {
+                        &about
+                    } else {
+                        file_ids
+                    };
+                    wanted(engine, want, chosen, *folder_id)?
+                } else {
+                    Outcome::Nothing { why: "changes_off" }
+                };
+                return Ok((outcome, None));
+            }
+            return request(engine, text, *about_id, wishes, model, cancel, progress);
+        }
         Task::Rule { text } => rule(engine, text, model, cancel)?,
     };
     Ok((outcome, None))
@@ -489,7 +539,7 @@ fn suggestion(read: ReadFile, model: &mut impl Model, cancel: &AtomicBool) -> Re
     let no_text = || {
         Error::new(
             ErrorCode::NotFound,
-            "Nearfold has no text of this file, so there is nothing to base a suggestion on.",
+            "Neofile has no text of this file, so there is nothing to base a suggestion on.",
         )
     };
     let question = suggest::file_question(&file).map_err(|_| no_text())?;
@@ -669,7 +719,7 @@ fn summary(
     if found.is_empty() {
         return Err(Error::new(
             ErrorCode::NotFound,
-            "Nearfold has not read any text here, so there is nothing to summarise.",
+            "Neofile has not read any text here, so there is nothing to summarise.",
         ));
     }
     let files: HashSet<i64> = found.iter().map(|text| text.file.id).collect();
@@ -712,17 +762,29 @@ fn summary(
 
 pub fn passage(text: &FoundText) -> assistant::Passage {
     assistant::Passage {
-        id: text.id,
+        id: text.piece,
         file: text.file.id,
         title: text.title.clone(),
         text: text.text.clone(),
     }
 }
 
+/// How close each text is in meaning, as far as it was compared.
+pub fn senses(found: &[FoundText]) -> Vec<assistant::Sense> {
+    found
+        .iter()
+        .map(|text| match text.similarity {
+            None => assistant::Sense::Unknown,
+            Some(0.0) => assistant::Sense::Far,
+            Some(similarity) => assistant::Sense::Near(similarity),
+        })
+        .collect()
+}
+
 pub fn source_view(found: &[FoundText], source: assistant::Source) -> Option<SourceView> {
     let text = found
         .iter()
-        .find(|text| text.id == source.id && text.file.id == source.file)?;
+        .find(|text| text.piece == source.id && text.file.id == source.file)?;
     Some(SourceView {
         number: source.number,
         passage_id: text.id,
@@ -732,14 +794,162 @@ pub fn source_view(found: &[FoundText], source: assistant::Source) -> Option<Sou
     })
 }
 
+/// The file the person is working with, if this is about it: "move it to Home", or its own name.
+fn held(engine: &Engine, want: &Want, about: Option<i64>) -> Vec<i64> {
+    let (Want::Move { files: which, .. } | Want::Rename { file: which, .. }) = want;
+    let Some(file) = about.and_then(|id| engine.with(|index| index.get_file(id)).ok()) else {
+        return Vec::new();
+    };
+    let name = file.file.name.to_lowercase();
+    let words = which.words.to_lowercase();
+    let same = name == words || name.rsplit_once('.').is_some_and(|(stem, _)| stem == words);
+    if which.is_nothing() || (same && !which.all) {
+        vec![file.file.id]
+    } else {
+        Vec::new()
+    }
+}
+
+/// What a person asked for in clear words: no model is needed, only the files, and a plan to approve.
+fn wanted(engine: &Engine, want: Want, chosen: &[i64], folder: Option<i64>) -> Result<Outcome> {
+    let (which, all) = match &want {
+        Want::Move { files, .. } => (files, files.all || files.words.is_empty()),
+        Want::Rename { file, .. } => (file, false),
+    };
+    let (ids, cut) = if chosen.is_empty() {
+        let (found, more) = files_of(engine, which, None)?;
+        if found.is_empty() {
+            return Ok(Outcome::Nothing { why: "no_file" });
+        }
+        if found.len() > 1 && !all {
+            return Ok(Outcome::Which {
+                files: found,
+                folders: Vec::new(),
+                more,
+            });
+        }
+        (found.into_iter().map(|file| file.id).collect(), more)
+    } else {
+        (chosen.to_vec(), false)
+    };
+    let (mut plan, new_folder, needed) = match want {
+        Want::Rename { name, .. } => {
+            let file = engine.with(|index| index.get_file(ids[0]))?.file;
+            let Ok(name) = assistant::new_name(&file.name, &name) else {
+                return Ok(Outcome::Nothing { why: "bad_name" });
+            };
+            let (plan, needed) = engine.plan_asked_name(file.id, name)?;
+            (plan, None, needed)
+        }
+        Want::Move { folder: to, .. } => {
+            let found = match (folder, &to) {
+                (Some(folder), _) => vec![folder],
+                (None, None) => return Ok(Outcome::Nothing { why: "no_folder" }),
+                (None, Some(to)) if to.new => Vec::new(),
+                (None, Some(to)) => engine.folders_called(&to.name, LISTED + 1)?,
+            };
+            match (found.as_slice(), to) {
+                ([folder], _) => {
+                    let (plan, needed) = engine.plan_asked_into(&ids, *folder)?;
+                    (plan, None, needed)
+                }
+                ([], Some(to)) => {
+                    let (plan, needed) = engine.plan_asked_into_new(&ids, &to.name)?;
+                    (plan, Some(to.name), needed)
+                }
+                (several, _) => {
+                    let folders = several.iter().take(LISTED).map(|&id| {
+                        Ok(PlaceView {
+                            id,
+                            path: engine.folder_name(id)?,
+                        })
+                    });
+                    return Ok(Outcome::Which {
+                        files: Vec::new(),
+                        folders: folders.collect::<Result<_>>()?,
+                        more: several.len() > LISTED,
+                    });
+                }
+            }
+        }
+    };
+    plan.more |= cut;
+    Ok(Outcome::Changes {
+        plan,
+        new_folder,
+        needed,
+    })
+}
+
+/// The files that the person's words name, and whether there are more. An exact name comes first.
+pub fn files_of(engine: &Engine, which: &Which, root: Option<i64>) -> Result<(Vec<FileRow>, bool)> {
+    if which.words.is_empty() {
+        let Some(from) = &which.from else {
+            return Ok((Vec::new(), false));
+        };
+        let (mut files, mut more) = (Vec::new(), false);
+        for folder in engine.folders_called(from, 2)? {
+            let (loose, _, cut) = engine.read_loose_files(folder, 0)?;
+            files.extend(loose.into_iter().map(|read| read.file));
+            more |= cut;
+        }
+        return Ok((files, more));
+    }
+    // "From Downloads" is one of the folders above the file.
+    let is_there = |file: &FileRow| {
+        which.from.as_ref().is_none_or(|from| {
+            file.display_folder
+                .split(['/', '\\'])
+                .any(|part| part.to_lowercase() == from.to_lowercase())
+        })
+    };
+    let most = if which.all { MOST_FILES } else { LISTED };
+    if !which.all {
+        let mut exact = engine.files_called(&which.words, root, 200)?;
+        exact.retain(is_there);
+        if !exact.is_empty() {
+            let more = exact.len() > most;
+            exact.truncate(most);
+            return Ok((exact, more));
+        }
+    }
+    let query = SearchQuery {
+        text: which.words.clone(),
+        root_id: root,
+        limit: Some(most as u32),
+        ..SearchQuery::default()
+    };
+    let page = engine.with(|index| index.search_files(&query))?;
+    let (mut found, more) = (page.items, page.next_cursor.is_some());
+    found.retain(is_there);
+    if found.is_empty() {
+        found = engine.with(|index| index.close_names(&query))?;
+        found.retain(is_there);
+    }
+    Ok((found, more))
+}
+
 fn request(
     engine: &Engine,
     text: &str,
+    about: Option<i64>,
     wishes: &Wishes,
     model: &mut impl Model,
     cancel: &AtomicBool,
     progress: &dyn Fn(usize, usize),
 ) -> Result<Done> {
+    let ask = || Outcome::Ask {
+        question: text.trim().to_owned(),
+    };
+    // The index answers it without a model.
+    let typed = neofile_core::typed_name(text);
+    if assistant::lookup(text).is_some()
+        || assistant::listing(&typed).is_some()
+        || (about.is_none() && assistant::names_a_file(&typed))
+    {
+        return Ok((ask(), None));
+    }
+    let text = &assistant::tidy(text);
     let words = assistant::name_words(text);
     // Files are found by the person's words, so the model can point only at these. Most words first.
     let mut found: Vec<(usize, Listed)> = Vec::new();
@@ -763,26 +973,66 @@ fn request(
             }
         }
     }
+    if found.is_empty() && !words.is_empty() {
+        // Spoken or misspelt, a name can still be recognised.
+        let query = SearchQuery {
+            text: words.join(" "),
+            limit: Some(LISTED as u32),
+            ..SearchQuery::default()
+        };
+        for file in engine.with(|index| index.close_names(&query))? {
+            let one = Listed {
+                id: file.id,
+                name: file.name,
+            };
+            found.push((1, one));
+        }
+    }
+    if let Some(about) = about {
+        let file = engine.with(|index| index.get_file(about))?.file;
+        found.retain(|(_, one)| one.id != file.id);
+        found.push((
+            usize::MAX,
+            Listed {
+                id: file.id,
+                name: file.name,
+            },
+        ));
+    }
     found.sort_by_key(|(count, _)| std::cmp::Reverse(*count));
     found.truncate(LISTED);
     let files: Vec<Listed> = found.into_iter().map(|(_, file)| file).collect();
+    // What is clear needs no model to understand it, which saves several seconds.
+    let quick = assistant::quick(text, &files);
+    if quick.is_none() && is_question(text) && !assistant::is_change(text) {
+        return Ok((ask(), None));
+    }
     let folders: Vec<Listed> = engine
         .folders_named(&words, LISTED)?
         .into_iter()
         .map(|(id, name)| Listed { id, name })
         .collect();
-    let proposal = assistant::propose(model, text, &files, &folders, wishes.changes, cancel)
-        .map_err(|error| Error::new(ErrorCode::Unavailable, explained(error)))?;
+    let proposal = match quick {
+        Some(proposal) => proposal,
+        None => assistant::propose(model, text, &files, &folders, wishes.changes, cancel)
+            .map_err(|error| Error::new(ErrorCode::Unavailable, explained(error)))?,
+    };
     let outcome = match proposal {
-        Proposal::FindFiles { words } => Outcome::FindFiles {
-            text: words.join(" "),
-        },
+        Proposal::FindFiles { words } => {
+            let text = words.join(" ");
+            // No name has or sounds like all of these words, so the documents are searched before giving up.
+            match (!in_names(engine, &text)?)
+                .then(|| in_documents(engine, &words))
+                .flatten()
+            {
+                Some(text) => Outcome::FindText { text },
+                None => Outcome::FindFiles { text },
+            }
+        }
         Proposal::FindText { words } => Outcome::FindText {
-            text: words.join(" "),
+            text: in_documents(engine, &words).unwrap_or_else(|| words.join(" ")),
         },
-        Proposal::Ask => Outcome::Ask {
-            question: text.trim().to_owned(),
-        },
+        Proposal::Ask => ask(),
         Proposal::Summarise { files } if files.is_empty() => Outcome::Nothing { why: "no_file" },
         Proposal::Summarise { files } => {
             let of = TextOf::Files(files);
@@ -790,17 +1040,62 @@ fn request(
         }
         Proposal::Rename { files } => Outcome::Changes {
             plan: engine.plan_names(files)?,
+            new_folder: None,
+            needed: false,
         },
         Proposal::Move { files, folder } => Outcome::Changes {
             plan: engine.plan_into(&files, folder)?,
+            new_folder: None,
+            needed: false,
         },
-        // A question that fits no action is still a question.
-        Proposal::Nothing(assistant::Refused::NoTool) if is_question(text) => Outcome::Ask {
-            question: text.trim().to_owned(),
-        },
+        Proposal::MoveNew { files, folder } => {
+            let (plan, needed) = engine.plan_asked_into_new(&files, &folder)?;
+            Outcome::Changes {
+                plan,
+                new_folder: Some(folder),
+                needed,
+            }
+        }
+        // It can move files, and did not understand which or where.
+        Proposal::Nothing(assistant::Refused::NoTool | assistant::Refused::Unreadable)
+            if wishes.changes == Changes::AskFirst && assistant::is_change(text) =>
+        {
+            Outcome::Nothing {
+                why: "unclear_change",
+            }
+        }
         Proposal::Nothing(why) => Outcome::Nothing { why: why.code() },
     };
     Ok((outcome, None))
+}
+
+/// Whether the search by name finds these words, or nearly.
+fn in_names(engine: &Engine, text: &str) -> Result<bool> {
+    let query = SearchQuery {
+        text: text.to_owned(),
+        limit: Some(1),
+        ..SearchQuery::default()
+    };
+    engine.with(|index| {
+        Ok(!index.search_files(&query)?.items.is_empty() || !index.close_names(&query)?.is_empty())
+    })
+}
+
+/// The words as the documents write them, if there is a document with all of them.
+fn in_documents(engine: &Engine, words: &[String]) -> Option<String> {
+    engine
+        .with(|index| {
+            let text = index.corrected(words)?.join(" ");
+            let query = SearchQuery {
+                text: text.clone(),
+                limit: Some(1),
+                ..SearchQuery::default()
+            };
+            let found = index.search_contents(&query)?;
+            Ok((!found.items.is_empty()).then_some(text))
+        })
+        .ok()
+        .flatten()
 }
 
 /// Whether the words ask something, also without the mark that speech leaves out.
@@ -859,7 +1154,7 @@ fn rule(
         messages: vec![
             Message {
                 role: Role::System,
-                text: format!("{RULE}{}{RULE_END}", nearfold_core::MODEL_RULE_EXAMPLE),
+                text: format!("{RULE}{}{RULE_END}", neofile_core::MODEL_RULE_EXAMPLE),
             },
             Message {
                 role: Role::User,
@@ -868,7 +1163,7 @@ fn rule(
             },
         ],
         max_tokens: 500,
-        schema: Some(nearfold_core::model_rule_schema(&roots)),
+        schema: Some(neofile_core::model_rule_schema(&roots)),
     };
     let answer = model.answer(&question, cancel).map_err(broken)?;
     let found = if answer.complete {
@@ -877,15 +1172,15 @@ fn rule(
         None
     };
     found.map(|rule| Outcome::Rule { rule }).ok_or_else(|| {
-        unavailable("The model did not make a rule that Nearfold can use. Try other words, or fill in the form.")
+        unavailable("The model did not make a rule that Neofile can use. Try other words, or fill in the form.")
     })
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::super::tests::{PlainText, until};
     use super::*;
-    use nearfold_core::{JobKind, JobState, Parts, SystemFolders};
+    use neofile_core::{JobKind, JobState, Parts, SystemFolders};
     use std::fs;
     use std::path::Path;
 
@@ -932,7 +1227,7 @@ mod tests {
     const INVOICE: &str =
         "INVOICE\n\nAcme Water Supply\nInvoice date: 12 August 2025\nAmount due: 1,250 rupees";
 
-    fn engine(temp: &Path, files: &[(&str, &str)]) -> Engine {
+    pub fn engine(temp: &Path, files: &[(&str, &str)]) -> Engine {
         let folder = temp.join("files");
         for (name, text) in files {
             let path = folder.join(name);
@@ -960,6 +1255,15 @@ mod tests {
         engine
     }
 
+    fn asked(text: &str) -> Task {
+        Task::Request {
+            text: text.into(),
+            about_id: None,
+            file_ids: Vec::new(),
+            folder_id: None,
+        }
+    }
+
     fn file(engine: &Engine, name: &str) -> i64 {
         let query = SearchQuery {
             text: name.into(),
@@ -973,7 +1277,12 @@ mod tests {
         engine.folders_named(&[], 1).unwrap()[0].0
     }
 
-    fn work(engine: &Engine, task: Task, changes: Changes, model: &mut Script) -> Result<Outcome> {
+    fn work(
+        engine: &Engine,
+        task: Task,
+        changes: Changes,
+        model: &mut impl Model,
+    ) -> Result<Outcome> {
         let wishes = Wishes {
             preferences: Preferences::default(),
             changes,
@@ -1155,7 +1464,7 @@ mod tests {
         );
         let rename = r#"{"tool":"rename","files":[1],"names":["Lease Lakeview.txt"],"folder":0}"#;
         let ask = |text: &str, changes, answer: &str| {
-            let task = Task::Request { text: text.into() };
+            let task = asked(text);
             work(&engine, task, changes, &mut Script::new(&[answer])).unwrap()
         };
         let request = "Rename lease to Lease Lakeview";
@@ -1164,10 +1473,10 @@ mod tests {
             Outcome::Nothing { .. }
         ));
         assert!(matches!(
-            ask("Find the lease", Changes::AskFirst, rename),
+            ask("Look for the lease", Changes::AskFirst, rename),
             Outcome::Nothing { .. }
         ));
-        let Outcome::Changes { plan } = ask(request, Changes::AskFirst, rename) else {
+        let Outcome::Changes { plan, .. } = ask(request, Changes::AskFirst, rename) else {
             panic!("no plan")
         };
         assert_eq!(plan.items[0].new_name, "Lease Lakeview.txt");
@@ -1178,6 +1487,224 @@ mod tests {
             panic!("no search")
         };
         assert_eq!(text, "lease");
+    }
+
+    /// Requests and a summary with a real model. `NEOFILE_AI_APP` and `NEOFILE_AI_MODELS` as in
+    /// `real_models_find_and_answer`, with the model that answers as the first file.
+    #[test]
+    #[ignore = "needs llama.cpp and a model file of gigabytes"]
+    fn a_real_model_does_what_is_asked() {
+        struct Real(neofile_model_runner::Runner, usize);
+        impl Model for Real {
+            fn answer(
+                &mut self,
+                prompt: &Question,
+                cancel: &AtomicBool,
+            ) -> std::result::Result<Answer, Failure> {
+                self.1 += 1;
+                self.0.ask(prompt, cancel, |_| {})
+            }
+        }
+        let set = |name| std::env::var_os(name);
+        let (Some(app), Some(models)) = (set("NEOFILE_AI_APP"), set("NEOFILE_AI_MODELS")) else {
+            println!("skipped: NEOFILE_AI_APP and NEOFILE_AI_MODELS are not set");
+            return;
+        };
+        let app = std::path::PathBuf::from(app);
+        let exe = std::env::consts::EXE_SUFFIX;
+        let programs = neofile_model_runner::Programs {
+            host: app.join(format!("neofile-model-host{exe}")),
+            server: app.join(format!("llama/llama-server{exe}")),
+        };
+        let model = std::env::split_paths(&models).next().unwrap();
+        let limits = neofile_model_runner::Limits::default();
+        let mut model = Real(
+            neofile_model_runner::Runner::new(programs, model, limits),
+            0,
+        );
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(
+            temp.path(),
+            &[
+                ("scan 1.txt", INVOICE),
+                (
+                    "lease.txt",
+                    "Rental agreement, Lakeview\n\nThe monthly rent is 18,500 rupees, payable by the 5th of each \
+                     month. Either party may end the agreement by giving two months' written notice.",
+                ),
+                ("06tables.md", "Rows and columns."),
+                ("Home/list.txt", "Milk, bread and apples."),
+            ],
+        );
+        let mut wrong = Vec::new();
+        for (text, wanted) in [
+            ("find 06 tables dot md", "files"),
+            ("Could you look for the lease please", "files"),
+            ("find the watter suply", "text"),
+            ("How much is the rent?", "ask"),
+            ("Rename lease to Lease Lakeview", "changes"),
+            ("Move the lease into Home", "changes"),
+            ("Summarise the lease", "summary"),
+            ("give me a short overview of lease.txt", "summary"),
+            ("What can you do?", "ask"),
+            ("remove whatever is old", "nothing"),
+        ] {
+            let task = asked(text);
+            let (before, start) = (model.1, std::time::Instant::now());
+            let outcome = work(&engine, task, Changes::AskFirst, &mut model).unwrap();
+            let (got, more) = match outcome {
+                Outcome::FindFiles { text } => ("files", text),
+                Outcome::FindText { text } => ("text", text),
+                Outcome::Ask { question } => ("ask", question),
+                Outcome::About { .. } => ("about", String::new()),
+                Outcome::Nothing { why } => ("nothing", why.to_owned()),
+                Outcome::Changes { plan, .. } => ("changes", plan.items[0].new_name.clone()),
+                Outcome::Summary { points, .. } => (
+                    "summary",
+                    points
+                        .into_iter()
+                        .map(|point| point.text)
+                        .collect::<Vec<_>>()
+                        .join(" / "),
+                ),
+                _ => ("other", String::new()),
+            };
+            let (runs, took) = (model.1 - before, start.elapsed());
+            println!("{text}: {got} ({more}), {runs} runs of the model, {took:.1?}");
+            if got != wanted {
+                wrong.push(text);
+            }
+        }
+        assert!(temp.path().join("files/lease.txt").exists());
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
+    #[test]
+    fn a_clear_change_is_planned_at_once_and_asks_when_several_files_fit() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(
+            temp.path(),
+            &[
+                ("site/.env", "KEY=1"),
+                ("shop/.env", "KEY=2"),
+                ("lease.txt", "The lease."),
+                ("Home/list.txt", "A list."),
+            ],
+        );
+        // A script without answers fails when it is asked.
+        let run = |task| work(&engine, task, Changes::AskFirst, &mut Script::new(&[])).unwrap();
+        let said = "you move it the.env .env Can you move the.ENV to a new folder name it as ENV?";
+        let Outcome::Which { files, folders, .. } = run(asked(said)) else {
+            panic!("no choice")
+        };
+        assert!(files.len() == 2 && folders.is_empty());
+        let chosen = files
+            .iter()
+            .find(|file| file.display_folder.ends_with("site"))
+            .unwrap();
+        let Outcome::Changes {
+            plan,
+            new_folder,
+            needed,
+        } = run(Task::Request {
+            text: said.into(),
+            about_id: None,
+            file_ids: vec![chosen.id],
+            folder_id: None,
+        })
+        else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.items.len(), 1);
+        assert_eq!(plan.items[0].new_folder, "site/ENV");
+        assert_eq!(plan.items[0].new_name, ".env");
+        assert!(plan.items[0].problem.is_none() && needed);
+        assert_eq!(new_folder.as_deref(), Some("ENV"));
+        // Nothing happens before it is approved.
+        assert!(temp.path().join("files/site/.env").exists());
+        assert!(!temp.path().join("files/site/ENV").exists());
+
+        let Outcome::Changes {
+            plan,
+            new_folder,
+            needed,
+        } = run(asked("Can you move the lease to the Home folder?"))
+        else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.items[0].new_folder, "Home");
+        assert!(new_folder.is_none() && !needed);
+        // "It" is the chosen file, and another name is another file.
+        let about = |text: &str| {
+            let task = Task::Request {
+                text: text.into(),
+                about_id: Some(chosen.id),
+                file_ids: Vec::new(),
+                folder_id: None,
+            };
+            match run(task) {
+                Outcome::Changes { plan, .. } => plan.items[0].name.clone(),
+                _ => "nothing".into(),
+            }
+        };
+        assert_eq!(about("move it to Home"), ".env");
+        assert_eq!(about("Move the .env to Home"), ".env");
+        assert_eq!(about("move the lease to Home"), "lease.txt");
+        let both = "Can you look for the file name.env and move into a folder name env.";
+        assert!(matches!(run(asked(both)), Outcome::Which { files, .. } if files.len() == 2));
+        // Looking for a name says plainly whether it is there.
+        let look = |text: &str| crate::ai::files_named(&engine, text, None);
+        let (_, found) = look("Can you find a file named .env?").unwrap();
+        assert_eq!(found.len(), 2);
+        let (said, found) = look("Can you see a file named Test File.txt?").unwrap();
+        assert!(
+            said.starts_with("I did not find")
+                && found.iter().all(|file| file.name != "Test File.txt")
+        );
+        assert!(look("Is there a file with the rent?").is_none());
+        let why = |text| match run(asked(text)) {
+            Outcome::Nothing { why } => why,
+            _ => "something",
+        };
+        assert_eq!(why("move the passport to Home"), "no_file");
+        assert_eq!(why("move the lease"), "no_folder");
+        assert_eq!(why("move it to Home"), "no_file");
+    }
+
+    #[test]
+    fn a_clear_request_is_understood_without_the_model() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(
+            temp.path(),
+            &[
+                ("06tables.md", "Rows and columns."),
+                ("letter.txt", "The insurance ends in May."),
+            ],
+        );
+        let ask = |text: &str| {
+            let task = asked(text);
+            // A script without answers fails when it is asked.
+            work(&engine, task, Changes::Never, &mut Script::new(&[])).unwrap()
+        };
+        for spoken in [
+            "find me the file that name is 06 tables dot md",
+            "find oh six tables dot m d",
+        ] {
+            // Either way the chat lists the files, so that one can be chosen.
+            let outcome = ask(spoken);
+            assert!(
+                matches!(outcome, Outcome::Ask { .. } | Outcome::FindFiles { .. }),
+                "{spoken}"
+            );
+            let (_, found) = crate::ai::files_named(&engine, spoken, None).expect(spoken);
+            assert_eq!(found[0].name, "06tables.md", "{spoken}");
+        }
+        // Not in a name, and misspelt, but in a document.
+        let Outcome::FindText { text } = ask("find insurence") else {
+            panic!("no search in documents")
+        };
+        assert_eq!(text, "insurance");
+        assert!(matches!(ask("When does it end?"), Outcome::Ask { .. }));
     }
 
     #[test]
@@ -1223,7 +1750,7 @@ mod tests {
         );
         assert!(check(&suggest, true).is_ok());
         for text in ["", "  ", &"a".repeat(2000)] {
-            assert!(check(&Task::Request { text: text.into() }, true).is_err());
+            assert!(check(&asked(text), true).is_err());
         }
         for count in [0, 101] {
             let file_ids = vec![1; count];

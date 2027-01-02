@@ -1,9 +1,9 @@
 //! Locks itself down, starts llama-server inside, and passes questions and answers on.
 
 use crate::http::{self, Body, Error};
-use nearfold_model_runner::platform::{self, Address, Confined};
-use nearfold_model_runner::wire::{Reply, Request, Setup, read_line, write_line};
-use nearfold_model_runner::{Failure, OLDEST_BUILD, Purpose, Question};
+use neofile_model_runner::platform::{self, Address, Confined};
+use neofile_model_runner::wire::{Reply, Request, Setup, read_line, write_line};
+use neofile_model_runner::{Failure, OLDEST_BUILD, Purpose, Question};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, BufReader, Read};
 use std::process::{Child, Stdio, exit};
@@ -108,6 +108,8 @@ impl Server {
             Purpose::Answers => command
                 // It reports progress, and notices a cancelled question, after each part of this size.
                 .args(["--batch-size", "512"])
+                // Gemma forgets older text otherwise, and reads the same instructions again for each question.
+                .arg("--swa-full")
                 .args(["--jinja", "--reasoning-budget", "0"]),
             // A text must fit in one part.
             Purpose::Search => command

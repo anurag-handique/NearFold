@@ -1,6 +1,6 @@
 //! Scores the answers in a JSON Lines file and prints a table.
 //!
-//! `cargo run -p nearfold-answer-eval --example score -- answers.jsonl`
+//! `cargo run -p neofile-answer-eval --example score -- answers.jsonl`
 //!
 //! Each line is one answer:
 //! `{"question":"en-10","text":"26 pence","citations":[{"document":"electricity-bill.txt","passage":4}],"not_found":false}`
@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::Read as _;
 use std::process::ExitCode;
 
-use nearfold_answer_eval::{Answer, KINDS, LANGUAGES, Report, TestSet, Totals, score};
+use neofile_answer_eval::{Answer, KINDS, LANGUAGES, Report, TestSet, Totals, score};
 
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 

@@ -7,7 +7,7 @@ import { capitalise, formatCount, formatWhen } from "../../shared/format";
 import { useChanges } from "./use-changes";
 import { SORTED, inStyle, moveReason } from "./words";
 
-/** What Nearfold moved, with a way back. */
+/** What Neofile moved, with a way back. */
 export function Changes() {
   const { store } = useApp();
   const formats = useFormats();
@@ -17,7 +17,7 @@ export function Changes() {
   if (changes.length === 0) {
     return (
       <Panel>
-        <Message icon={FolderTree} title="Nothing moved yet" text="Files that Nearfold moves are listed here, with a way back." />
+        <Message icon={FolderTree} title="Nothing moved yet" text="Files that Neofile moves are listed here, with a way back." />
       </Panel>
     );
   }

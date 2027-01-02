@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-versions"
+name = "neofile-versions"
 description = "Groups files that are likely versions of one document, with the reasons. Never picks the right one. No AI model, no file access."
 version.workspace = true
 edition.workspace = true

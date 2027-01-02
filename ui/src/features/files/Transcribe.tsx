@@ -47,7 +47,7 @@ export function Transcribe({ file, onClose }: { file: FileRow; onClose(): void }
   if (!chosen) {
     return (
       <Dialog title={`Transcribe ${file.name}`} onClose={onClose}>
-        <p>Nearfold needs a speech model for this. You choose one and download it in Settings.</p>
+        <p>Neofile needs a speech model for this. You choose one and download it in Settings.</p>
         <div className="dialog-footer">
           <Button onClick={onClose}>Close</Button>
           <Button

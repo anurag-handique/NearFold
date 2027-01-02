@@ -1,4 +1,4 @@
--- Version 10: scans that start at set times, files that were opened from Nearfold, and private folders.
+-- Version 10: scans that start at set times, files that were opened from Neofile, and private folders.
 ALTER TABLE scan_jobs ADD COLUMN origin TEXT NOT NULL DEFAULT 'person';   -- or 'schedule'
 
 -- Written only while "Remember files I open" is on. Switching that off empties it.

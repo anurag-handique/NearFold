@@ -7,7 +7,7 @@ use crate::opening;
 use crate::platform;
 use crate::settings;
 use crate::texts;
-use crate::types::{FileDetails, FileRow, Page, SearchQuery, Sort};
+use crate::types::{Days, FileDetails, FileRow, Page, SearchQuery, Sort};
 use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
@@ -29,17 +29,27 @@ pub fn prepare(connection: &Connection) -> Result<()> {
         let word = context.get_raw(1).as_str().unwrap_or_default();
         Ok(contains(text, word))
     })?;
-    // name_rank(name, lower-case search text): 0 is the best match
+    // name_rank(name, lower-case search text): 0 is the best match, see `rank`
     connection.create_scalar_function("name_rank", 2, flags, |context: &mut Context<'_>| {
         let name = context.get_raw(0).as_str().unwrap_or_default();
         let text = context.get_raw(1).as_str().unwrap_or_default();
-        // Names in plain letters need no lower-case copy, which counts when thousands match.
-        Ok(if name.is_ascii() && text.is_ascii() {
-            rank_ascii(name, text)
-        } else {
-            rank(&name.to_lowercase(), text)
-        })
+        Ok(rank(name, text))
     })?;
+    // ends_with(text, lower-case end)
+    connection.create_scalar_function("ends_with", 2, flags, |context: &mut Context<'_>| {
+        let text = context.get_raw(0).as_str().unwrap_or_default();
+        let end = context.get_raw(1).as_str().unwrap_or_default();
+        Ok(text.to_lowercase().ends_with(end))
+    })?;
+    Ok(())
+}
+
+/// Lets a connection look through every word of the documents, to recognise one that is misspelt. It is only a view
+/// of the index, but it has to be made, which a connection for reading alone cannot do.
+pub fn prepare_words(connection: &Connection) -> Result<()> {
+    connection.execute_batch(
+        "CREATE VIRTUAL TABLE IF NOT EXISTS temp.passage_words USING fts5vocab('main', 'passages_fts', 'row')",
+    )?;
     Ok(())
 }
 
@@ -55,33 +65,70 @@ fn contains(text: &str, word: &str) -> bool {
     text.to_lowercase().contains(word)
 }
 
+/// How well a name fits what was typed, which is in small letters. 0 is best:
+///
+/// 0. the whole name, or all of it before its type
+/// 1. the beginning of the name
+/// 2. the beginning of a word in it
+/// 3. somewhere in it
+/// 4. every word somewhere in the name, in any order
+///
+/// Each word that is only in the folder or the note makes it one worse.
 fn rank(name: &str, text: &str) -> i64 {
-    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    if name == text || stem == text {
-        0
-    } else if name.starts_with(text) {
-        1
-    } else if name.contains(text) {
-        2
-    } else {
-        3
+    // Names in plain letters need no copy, which counts when thousands match.
+    if name.is_ascii() && text.is_ascii() && !text.contains(['.', ' ', '_', '-']) {
+        return rank_word(name.as_bytes(), text.as_bytes());
     }
+    let lower = name.to_lowercase();
+    // One or two letters are looked for as they are, accents and all.
+    if letters(text) < INDEXED_LETTERS {
+        return rank_word(lower.as_bytes(), text.as_bytes());
+    }
+    if lower == text || lower.rsplit_once('.').is_some_and(|(stem, _)| stem == text) {
+        return 0;
+    }
+    // "annual_report.pdf" and "Résumé" are also found by "annual report" and "resume".
+    let (name, text) = (
+        neofile_name_match::plain_name(name),
+        neofile_name_match::plain_name(text),
+    );
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.is_empty() {
+        return if contains(&lower, &text) { 3 } else { 5 };
+    }
+    let text = words.join(" ");
+    let whole = rank_word(name.as_bytes(), text.as_bytes());
+    if whole <= 3 {
+        return whole;
+    }
+    4 + words.iter().filter(|word| !name.contains(**word)).count() as i64
 }
 
-fn rank_ascii(name: &str, text: &str) -> i64 {
-    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    if name.eq_ignore_ascii_case(text) || stem.eq_ignore_ascii_case(text) {
-        0
-    } else if name
-        .get(..text.len())
-        .is_some_and(|start| start.eq_ignore_ascii_case(text))
-    {
-        1
-    } else if contains(name, text) {
-        2
-    } else {
-        3
+fn rank_word(name: &[u8], text: &[u8]) -> i64 {
+    let stem = name
+        .iter()
+        .rposition(|&letter| letter == b'.')
+        .unwrap_or(name.len());
+    if name.eq_ignore_ascii_case(text) || name[..stem].eq_ignore_ascii_case(text) {
+        return 0;
     }
+    let mut best = 5;
+    for (at, part) in name.windows(text.len().max(1)).enumerate() {
+        if part.eq_ignore_ascii_case(text) {
+            if at == 0 {
+                return 1;
+            }
+            let (before, first) = (name[at - 1], name[at]);
+            let begins = !before.is_ascii_alphanumeric() && before.is_ascii()
+                || before.is_ascii_lowercase() && first.is_ascii_uppercase()
+                || before.is_ascii_digit() != first.is_ascii_digit();
+            if begins {
+                return 2;
+            }
+            best = 3;
+        }
+    }
+    best
 }
 
 /// Accents written as separate characters do not count as letters in the name index.
@@ -130,6 +177,21 @@ pub fn filters(
             binds.number(root)
         ));
     }
+    if !query.folder_ids.is_empty() {
+        let list: Vec<String> = query
+            .folder_ids
+            .iter()
+            .map(|folder| binds.number(*folder))
+            .collect();
+        conditions.push(format!(
+            "f.dir_id IN (SELECT d.id FROM directories top
+                 JOIN directories d ON d.root_id = top.root_id
+                     AND (d.id = top.id OR top.rel_path = ''
+                          OR substr(d.rel_path, 1, length(top.rel_path) + 1) = top.rel_path || '/')
+                 WHERE top.id IN ({}))",
+            list.join(", ")
+        ));
+    }
     if !query.extensions.is_empty() {
         let list: Vec<String> = query
             .extensions
@@ -172,6 +234,7 @@ pub fn check(query: &SearchQuery) -> Result<()> {
         return Err(Error::invalid("Search for something shorter."));
     }
     if query.extensions.len() > MAX_EXTENSIONS
+        || query.folder_ids.len() > MAX_EXTENSIONS
         || query.extensions.iter().any(|extension| {
             extension.is_empty() || extension.len() > 64 || extension.contains('.')
         })
@@ -293,7 +356,15 @@ fn conditions(
 ) -> Result<(Vec<String>, Vec<String>)> {
     let mut conditions = Vec::new();
     let text = query.text.replace(char::is_control, " ").to_lowercase();
-    let words: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
+    // A path that was pasted whole can have spaces in it. "Copy as path" in Windows puts it in quotation marks.
+    let path = text.trim().trim_matches('"');
+    let whole_path = path.contains(['/', '\\'])
+        && (path.starts_with(['/', '\\']) || path.get(1..2) == Some(":"));
+    let words: Vec<String> = if whole_path {
+        vec![path.to_owned()]
+    } else {
+        text.split_whitespace().map(str::to_owned).collect()
+    };
     if words.len() > MAX_WORDS {
         return Err(Error::invalid("Search for fewer words."));
     }
@@ -312,14 +383,67 @@ fn conditions(
         };
         // People type the separator their system shows.
         let folder = binds.text(word.replace('\\', "/"));
+        // "app/main.rs" is a file in a folder that ends so.
+        let in_both = match word.replace('\\', "/").rsplit_once('/') {
+            Some((above, name)) if !above.is_empty() && !name.is_empty() => {
+                let above = binds.text(above);
+                let begins = binds.text(name);
+                format!(
+                    "OR (contains_text(substr(f.name, 1, length({begins})), {begins}) AND f.dir_id IN
+                        (SELECT d.id FROM directories d JOIN scan_roots r ON r.id = d.root_id
+                         WHERE ends_with(replace(r.path, '\\', '/') || '/' || d.rel_path, {above})))"
+                )
+            }
+            _ => String::new(),
+        };
         conditions.push(format!(
             "({in_name} OR f.dir_id IN
-                (SELECT id FROM directories WHERE contains_text(rel_path, {folder})))"
+                (SELECT id FROM directories WHERE contains_text(rel_path, {folder})) {in_both})"
         ));
     }
 
     conditions.extend(filters(connection, query, binds)?);
     Ok((words, conditions))
+}
+
+/// Names that are nearly what was asked for, the best first: spoken, misspelt or written in another way. It reads
+/// every name, so it is for when [`search`] finds nothing. The other filters still hold.
+pub fn close_names(connection: &Connection, query: &SearchQuery) -> Result<Vec<FileRow>> {
+    check(query)?;
+    let (limit, _) = window(query)?;
+    let Some(wanted) = neofile_name_match::Wanted::new(&query.text) else {
+        return Ok(Vec::new());
+    };
+    let mut binds = Binds::default();
+    let conditions = filters(connection, query, &mut binds)?;
+    let sql = format!(
+        "SELECT f.id, f.name FROM files f WHERE {}",
+        conditions.join(" AND ")
+    );
+    let moment = connection.unchecked_transaction()?;
+    let mut found: Vec<(u32, i64)> = Vec::new();
+    {
+        let mut select = moment.prepare_cached(&sql)?;
+        let mut rows = select.query(params_from_iter(binds.0))?;
+        while let Some(row) = rows.next()? {
+            let name = row.get_ref(1)?.as_str().unwrap_or_default();
+            if let Some(score) = wanted.score(name) {
+                found.push((score, row.get(0)?));
+            }
+        }
+    }
+    found.sort_by_key(|&(score, id)| (std::cmp::Reverse(score), id));
+    // Next to a sure match, doubtful ones only distract.
+    let sure = found
+        .first()
+        .map_or(0, |(best, _)| best.saturating_sub(250));
+    let mut details = moment.prepare_cached(ONE_FILE)?;
+    found
+        .iter()
+        .take(limit as usize)
+        .take_while(|(score, _)| *score >= sure)
+        .map(|(_, id)| Ok(details.query_row([id], read_row)?))
+        .collect()
 }
 
 /// How many files `search` would find, without loading them.
@@ -335,6 +459,81 @@ pub fn count(connection: &Connection, query: &SearchQuery) -> Result<i64> {
         .prepare_cached(&sql)?
         .query_row(params_from_iter(binds.0), |row| row.get(0))?;
     Ok(count)
+}
+
+/// How many files `search` would find, and how much space they use.
+pub fn measure(connection: &Connection, query: &SearchQuery) -> Result<(i64, i64)> {
+    check(query)?;
+    let mut binds = Binds::default();
+    let (_, conditions) = conditions(connection, query, &mut binds)?;
+    let sql = format!(
+        "SELECT count(*), coalesce(sum(f.size), 0) FROM files f WHERE {}",
+        conditions.join(" AND ")
+    );
+    Ok(connection
+        .prepare_cached(&sql)?
+        .query_row(params_from_iter(binds.0), |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?)
+}
+
+pub fn local_now(connection: &Connection) -> Result<[i64; 6]> {
+    let text: String = connection.query_row(
+        "SELECT strftime('%w %Y %m %d %H %M', 'now', 'localtime')",
+        [],
+        |row| row.get(0),
+    )?;
+    let mut now = [0; 6];
+    for (place, part) in now.iter_mut().zip(text.split(' ')) {
+        *place = part.parse().unwrap_or_default();
+    }
+    Ok(now)
+}
+
+/// The first and the last millisecond of a time.
+pub fn between(connection: &Connection, days: Days) -> Result<(Option<i64>, Option<i64>)> {
+    let at = |start: &str, steps: &[String]| -> Result<i64> {
+        let mut sql = format!("SELECT unixepoch('{start}'");
+        for step in steps {
+            sql.push_str(&format!(", '{step}'"));
+        }
+        sql.push_str(", 'utc') * 1000");
+        Ok(connection.query_row(&sql, [], |row| row.get(0))?)
+    };
+    let now = |steps: &[&str]| {
+        let steps: Vec<String> = ["localtime"]
+            .iter()
+            .chain(steps)
+            .map(|step| (*step).to_owned())
+            .collect();
+        at("now", &steps)
+    };
+    let year = |year: i32| at(&format!("{year:04}-01-01"), &[]);
+    Ok(match days {
+        Days::Past(days) => {
+            let back = format!("-{} days", days.saturating_sub(1));
+            (Some(now(&["start of day", &back])?), None)
+        }
+        Days::Yesterday => (
+            Some(now(&["start of day", "-1 days"])?),
+            Some(now(&["start of day"])? - 1),
+        ),
+        Days::ThisMonth => (Some(now(&["start of month"])?), None),
+        Days::LastMonth => (
+            Some(now(&["start of month", "-1 months"])?),
+            Some(now(&["start of month"])? - 1),
+        ),
+        Days::ThisYear => (Some(now(&["start of year"])?), None),
+        Days::LastYear => (
+            Some(now(&["start of year", "-1 years"])?),
+            Some(now(&["start of year"])? - 1),
+        ),
+        Days::Years(from, to) => (
+            from.map(year).transpose()?,
+            to.map(|last| Ok::<_, Error>(year(last + 1)? - 1))
+                .transpose()?,
+        ),
+    })
 }
 
 fn first_page(mut items: Vec<FileRow>, limit: u32) -> Page<FileRow> {
@@ -393,9 +592,14 @@ fn short_word(
              ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?4"
         ),
         format!(
+            "SELECT f.id FROM files f INDEXED BY files_name_nocase
+             WHERE name_rank(f.name, ?1) = 3 AND {shown}
+             ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?4"
+        ),
+        format!(
             "SELECT f.id FROM files f
              WHERE f.dir_id IN (SELECT id FROM directories WHERE contains_text(rel_path, ?3))
-                 AND name_rank(f.name, ?1) = 3 AND {shown}
+                 AND name_rank(f.name, ?1) > 3 AND {shown}
              ORDER BY f.name COLLATE NOCASE, f.id LIMIT ?4"
         ),
     ];
@@ -458,11 +662,37 @@ mod tests {
 
     #[test]
     fn better_matches_rank_first() {
-        let ranks =
-            ["plan.txt", "planner.txt", "my plan.txt", "other.txt"].map(|name| rank(name, "plan"));
-        assert_eq!(ranks, [0, 1, 2, 3]);
-        let ascii =
-            ["Plan.txt", "PLANNER.txt", "My Plan.txt", "p"].map(|name| rank_ascii(name, "plan"));
-        assert_eq!(ascii, [0, 1, 2, 3]);
+        let ranks = |text: &str, names: &[&str]| -> Vec<i64> {
+            names.iter().map(|name| rank(name, text)).collect()
+        };
+        let names = [
+            "Plan.txt",
+            "PLANNER.txt",
+            "My Plan.txt",
+            "HousePlan.txt",
+            "airplane.txt",
+            "p",
+        ];
+        assert_eq!(ranks("plan", &names), [0, 1, 2, 2, 3, 5]);
+        let names = [
+            "annual_report.pdf",
+            "Annual Report 2024.pdf",
+            "report, annual.pdf",
+            "annual.pdf",
+            "x",
+        ];
+        assert_eq!(ranks("annual report", &names), [0, 1, 4, 5, 6]);
+        assert_eq!(
+            ranks("resume", &["Résumé.docx", "Mein Résumé.docx"]),
+            [0, 2]
+        );
+        assert_eq!(
+            ranks(
+                "किराया",
+                &["किराया.pdf", "किराया रसीद.pdf", "नया किराया.pdf"]
+            ),
+            [0, 1, 2]
+        );
+        assert_eq!(ranks(".", &["a.txt", "a"]), [3, 5]);
     }
 }

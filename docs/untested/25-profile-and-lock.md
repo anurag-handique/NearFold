@@ -9,11 +9,11 @@ have none.
 - [ ] Choose a photo from a phone, held upright. It is upright here too, and is still there after a restart.
 - [ ] Set a password and restart. Nothing but your name and picture is shown before the password. No notification with a name appears while it is locked.
 - [ ] Forget the password: the recovery key opens it, and "Change password…" accepts the key as the old one.
-- [ ] Switch on Windows Hello. Windows asks at once. After a restart, "Use Windows Hello" opens Nearfold, with a face or finger and with the PIN.
-- [ ] Cancel the question of Windows. Nearfold stays locked and the password works.
+- [ ] Switch on Windows Hello. Windows asks at once. After a restart, "Use Windows Hello" opens Neofile, with a face or finger and with the PIN.
+- [ ] Cancel the question of Windows. Neofile stays locked and the password works.
 - [ ] On a PC without Windows Hello, Settings says how to set it up, or shows nothing.
 - [ ] Wait until it locks by itself, also after the PC slept.
-- [ ] A lock that was made with the vault in an earlier version still opens, and "Change password…" gives Nearfold its own.
+- [ ] A lock that was made with the vault in an earlier version still opens, and "Change password…" gives Neofile its own.
 
 ## What happened
 

@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-watch"
+name = "neofile-watch"
 description = "Notices changes in watched folders and remembers where files were. Reads names only. No interface dependency."
 version.workspace = true
 edition.workspace = true
@@ -23,7 +23,7 @@ windows-sys = { version = "0.101.0", features = [
 ] }
 
 [dev-dependencies]
-nearfold-core = { path = "../core" }
+neofile-core = { path = "../core" }
 tempfile = "3"
 
 [lints]

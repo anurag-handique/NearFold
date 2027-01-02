@@ -1,13 +1,13 @@
 //! Reads documents in a separate process (DOC-01).
 //!
 //! Every document is untrusted, so none is ever parsed in the app. An [`Extractor`] starts the worker
-//! program (`nearfold-extract-worker`, built by this crate), hands it one open file at a time and
+//! program (`neofile-extract-worker`, built by this crate), hands it one open file at a time and
 //! passes on what comes back. A document that crashes the worker, hangs it or needs too much memory
 //! costs only itself: the next one gets a new worker.
 //!
 //! ```text
-//! app: Extractor -> nearfold-extract-worker      text, code, Office, ZIP lists
-//!                     -> nearfold-extract-pdf    PDFs, one process for each
+//! app: Extractor -> neofile-extract-worker      text, code, Office, ZIP lists
+//!                     -> neofile-extract-pdf    PDFs, one process for each
 //!                          -> tesseract          OCR, one process for each page
 //! ```
 //!
@@ -24,4 +24,4 @@ mod extractor;
 pub mod platform;
 
 pub use extractor::{Extractor, archive_kind, kind_of};
-pub use nearfold_protocol as protocol;
+pub use neofile_protocol as protocol;

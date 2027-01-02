@@ -1,3 +1,4 @@
+import { useFoundLine } from "./found";
 import {
   Activity,
   BookOpen,
@@ -8,7 +9,7 @@ import {
   HardDrive,
   LayoutDashboard,
   Lock,
-  MessageCircleQuestionMark,
+  RotateCcw,
   Search,
   Settings,
   Shield,
@@ -20,16 +21,21 @@ import { useEffect, type ReactNode, type Ref } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
+import { PRODUCT_NAME } from "../shared/product";
 import { JOB_NAMES, heldText } from "../features/scan-text";
 import { Avatar } from "../features/profile/Avatar";
 import { Downloads } from "../features/downloads/Downloads";
 import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
+import { useUsualSizes } from "./panel-sizes";
 import { openJobs } from "./store";
+import { useLock } from "./use-lock";
+import { AskIcon } from "../shared/ask-icon";
+import { Busy } from "../features/ask/Busy";
 
 const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["overview", "Overview", LayoutDashboard],
   ["files", "Files", Files],
-  ["ask", "Ask", MessageCircleQuestionMark],
+  ["ask", "Ask", AskIcon],
   ["storage", "Storage", HardDrive],
   ["organise", "Organise", FolderTree],
   ["activity", "Activity", Activity],
@@ -39,13 +45,19 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["settings", "Settings", Settings],
 ];
 
+/** The screens this version of the app has, in their order. */
+export function useScreens() {
+  const { organise, ai } = useAppState();
+  return SCREENS.filter(([id]) => (id !== "organise" || organise) && (id !== "ask" || ai));
+}
+
 export function Rail({ screen }: { screen: Screen }) {
   const { go } = useApp();
-  const { organise, ai } = useAppState();
+  const screens = useScreens();
   const iconsOnly = useSetting("appearance.sidebar").value === "icons";
   return (
     <nav className="rail" aria-label="Screens">
-      {SCREENS.filter(([id]) => (id !== "organise" || organise) && (id !== "ask" || ai)).map(([id, name, Icon]) => (
+      {screens.map(([id, name, Icon]) => (
         <button
           key={id}
           type="button"
@@ -114,13 +126,22 @@ export function ProfileButton() {
 export function StatusBar({ children }: { children?: ReactNode }) {
   const { roots, jobs } = useAppState();
   const formats = useFormats();
+  const usualSizes = useUsualSizes();
+  const lock = useLock();
+  const found = useFoundLine();
   const files = roots.reduce((total, root) => total + root.files, 0);
   const last = Math.max(0, ...roots.map((root) => root.lastScanMs ?? 0));
   const job = openJobs(jobs)[0];
   const folder = roots.find((root) => root.id === job?.rootId);
   return (
     <footer className="status-bar">
+      {lock && (
+        <button type="button" className="status-look status-lock" aria-label={`Lock ${PRODUCT_NAME}`} title={`Lock ${PRODUCT_NAME}`} onClick={lock}>
+          <Lock className="icon" aria-hidden />
+        </button>
+      )}
       <span>{formatCount(files, "file")} indexed</span>
+      <Busy />
       {job ? (
         <span className="status-busy">
           {job.state === "paused"
@@ -130,7 +151,14 @@ export function StatusBar({ children }: { children?: ReactNode }) {
       ) : (
         last > 0 && <span>Last scan {formatWhen(last, formats)}</span>
       )}
+      {usualSizes && (
+        <button type="button" className="status-look" title="Put the side menu and the details pane back to their usual width" onClick={usualSizes}>
+          <RotateCcw className="icon" aria-hidden />
+          Reset panel widths
+        </button>
+      )}
       <LookingFor />
+      {found && <output className="cut">{found}</output>}
       <span className="status-end">{children}</span>
       <span className="with-icon">
         <Lock className="icon" aria-hidden />

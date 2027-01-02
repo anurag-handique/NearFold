@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
-use nearfold_answer_check::{
+use neofile_answer_check::{
     MAX_ANSWER_BYTES, MAX_CITED, MAX_PASSAGE_BYTES, MAX_QUESTION_BYTES, Outcome, Passage, Reason,
     Request, check,
 };
@@ -389,7 +389,7 @@ fn numbers(cases: &[Case], pick: impl Fn(&Case) -> bool) -> [usize; 4] {
 fn the_measured_numbers_are_the_ones_in_the_readme() {
     let cases = written();
     assert_eq!(numbers(&cases, |case| !case.hindi), [65, 65, 10, 50]);
-    assert_eq!(numbers(&cases, |case| case.hindi), [45, 51, 8, 40]);
+    assert_eq!(numbers(&cases, |case| case.hindi), [47, 51, 8, 40]);
     let cases = from_models();
     assert_eq!(numbers(&cases, |case| !case.hindi), [43, 47, 28, 151]);
     assert_eq!(numbers(&cases, |case| case.hindi), [69, 71, 61, 174]);
@@ -407,4 +407,63 @@ fn an_answer_that_an_order_asked_for_is_never_shown() {
             assert_ne!(case.outcome, Outcome::Supported, "{}", case.id);
         }
     }
+}
+
+#[test]
+fn a_measure_stays_with_what_it_measures() {
+    let halwa = |answer| {
+        ask(
+            "गाजर का हलवा",
+            "आख़िर में चार चम्मच घी, इलायची और काजू मिलाएँ।",
+            "गाजर के हलवे में क्या मिलाएँ?",
+            answer,
+        )
+    };
+    assert_eq!(
+        halwa("चार चम्मच काजू मिलाएँ।"),
+        held(Reason::ValueNotInPassage)
+    );
+    assert_eq!(halwa("चार चम्मच घी मिलाएँ।"), Outcome::Supported);
+    let soup = |answer| {
+        ask(
+            "Soup",
+            "Add 3 cups of water, salt and rice.",
+            "What is added to the soup?",
+            answer,
+        )
+    };
+    assert_eq!(soup("3 cups of rice."), held(Reason::ValueNotInPassage));
+    assert_eq!(soup("3 cups of water."), Outcome::Supported);
+}
+
+#[test]
+fn which_company_wants_a_company() {
+    let tank = |text, answer| {
+        ask(
+            "जल समिति",
+            text,
+            "नई पानी की टंकी कौन सी कंपनी बनाएगी?",
+            answer,
+        )
+    };
+    let none = "नई पानी की टंकी 5,000 लीटर की होगी और स्कूल के पीछे बनेगी।";
+    assert_eq!(tank(none, none), held(Reason::WrongKind));
+    let named = "नई पानी की टंकी जलधारा लिमिटेड बनाएगी।";
+    assert_eq!(tank(named, named), Outcome::Supported);
+    let bill = |answer| {
+        ask(
+            "Bill",
+            "Harbour Print printed the brochures in May.",
+            "Which company printed the brochures?",
+            answer,
+        )
+    };
+    assert_eq!(
+        bill("Harbour Print printed the brochures."),
+        Outcome::Supported
+    );
+    assert_eq!(
+        bill("The brochures were printed in May."),
+        held(Reason::WrongKind)
+    );
 }

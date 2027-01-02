@@ -5,7 +5,7 @@
 use crate::error::{Error, Result};
 use crate::scanner::{Limits, Mode};
 use crate::types::WindowPlace;
-use nearfold_schedule::{Config, Frequency};
+use neofile_schedule::{Config, Frequency};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,7 +46,7 @@ const SCHEDULE: &str = "scan.schedule";
 #[cfg(windows)]
 const SCHEDULE_IDLE: &str = "scan.scheduleIdle";
 const SCHEDULE_BATTERY: &str = "scan.scheduleBattery";
-/// Whether it is remembered which files were opened from Nearfold.
+/// Whether it is remembered which files were opened from Neofile.
 pub const REMEMBER_OPENED: &str = "privacy.rememberOpened";
 /// Whether it is remembered where files were before they moved or went away.
 pub const REMEMBER_MOVED: &str = "privacy.rememberMoved";
@@ -65,6 +65,9 @@ const WELCOME_DONE: &str = "general.welcomeDone";
 const ASK_HINT_DONE: &str = "general.askHintDone";
 /// The details of a file are unfolded beside its text.
 const FILE_DETAILS: &str = "general.fileDetails";
+/// How wide the person made the navigation and the details pane: pixels at a text size of 100%, or "auto".
+const RAIL_WIDTH: &str = "appearance.railWidth";
+const DETAILS_WIDTH: &str = "appearance.detailsWidth";
 /// Not a setting: never listed, and `set` refuses it.
 const WINDOW_PLACE: &str = "window.place";
 
@@ -80,6 +83,8 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (ASK_HINT_DONE, OFF),
     (FILE_DETAILS, ON),
     (LAST_SCREEN, &["overview"]),
+    (RAIL_WIDTH, &["auto"]),
+    (DETAILS_WIDTH, &["auto"]),
     ("appearance.theme", &["system", "light", "dark"]),
     ("appearance.accent", &["blue", "pine", "clay", "graphite"]),
     ("appearance.density", &["comfortable", "compact"]),
@@ -93,7 +98,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (MEANING, OFF),
     (ASSISTANT, OFF),
     ("assistant.model", &["fast", "careful"]),
-    ("assistant.style", &["normal", "short", "detailed"]),
+    ("assistant.style", &["short", "normal", "detailed"]),
     (PREFERENCES, &[""]),
     (SUGGEST_CHANGES, &["never", "ask"]),
     (VOICE, OFF),
@@ -126,7 +131,15 @@ const SETTINGS: &[(&str, &[&str])] = &[
 
 /// Something the person chooses, unlike what the app only remembers for itself.
 pub fn is_choice(key: &str) -> bool {
-    ![LAST_SCREEN, WELCOME_DONE, ASK_HINT_DONE, FILE_DETAILS].contains(&key)
+    ![
+        LAST_SCREEN,
+        WELCOME_DONE,
+        ASK_HINT_DONE,
+        FILE_DETAILS,
+        RAIL_WIDTH,
+        DETAILS_WIDTH,
+    ]
+    .contains(&key)
         && SETTINGS.iter().any(|(known, _)| *known == key)
 }
 
@@ -175,6 +188,13 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         || key == PREFERENCES && value.chars().count() <= MOST_PREFERENCES
         || key == QUIET_HOURS && quiet_hours(value).is_some()
         || key == SCHEDULE && frequency(value).is_some()
+        || [RAIL_WIDTH, DETAILS_WIDTH].contains(&key) && is_width(value)
+}
+
+fn is_width(value: &str) -> bool {
+    value
+        .parse::<u16>()
+        .is_ok_and(|width| (40..=4000).contains(&width) && width.to_string() == value)
 }
 
 /// Minutes since midnight, from a time such as "09:00".

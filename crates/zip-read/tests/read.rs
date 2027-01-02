@@ -3,9 +3,9 @@
 mod common;
 
 use common::*;
-use nearfold_extract_office::{Reason, ZipEntry};
-use nearfold_hostile_corpus::{Format, all};
-use nearfold_zip_read::{Event, Pick, ReadLimits, ReadReport, by_name, read_documents};
+use neofile_extract_office::{Reason, ZipEntry};
+use neofile_hostile_corpus::{Format, all};
+use neofile_zip_read::{Event, Pick, ReadLimits, ReadReport, by_name, read_documents};
 use std::io::Cursor;
 use std::path::Path;
 use std::time::{Duration, Instant};

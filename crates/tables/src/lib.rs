@@ -1,12 +1,12 @@
 //! Finds tables in Word, Excel and CSV files (DOC-08) and writes them as CSV with their source.
 //!
-//! Every file is treated as hostile, under the same rules and limits as in `nearfold-extract-office`:
+//! Every file is treated as hostile, under the same rules and limits as in `neofile-extract-office`:
 //! this crate only reads from the reader it is given, opens no path, writes no file and has no network
 //! code. Run it where documents are read, in the separate process.
 //!
 //! What it does not do: PowerPoint and the Office formats from before 2007 (`.doc`, `.xls`).
 //! Tables in the headers, footers and notes of a Word file are left out. It never guesses which row is
-//! the heading, and never calculates a formula. Tables of PDFs come from `nearfold-extract-pdf`.
+//! the heading, and never calculates a formula. Tables of PDFs come from `neofile-extract-pdf`.
 
 mod csv;
 mod excel;
@@ -35,11 +35,11 @@ mod xml;
 
 /// The names that the shared files above expect.
 mod types {
-    pub use nearfold_extract_office::{Limits, Part, Place, Reason, Summary};
+    pub use neofile_extract_office::{Limits, Part, Place, Reason, Summary};
 }
 
 use guard::{Guard, Source, Stop};
-use nearfold_extract_office::{Kind, Reason};
+use neofile_extract_office::{Kind, Reason};
 use std::io::{Read, Seek, SeekFrom};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use table::Out;
@@ -102,6 +102,6 @@ fn refuse_old(
         return Ok(());
     }
     // The text reader can tell a file with a password from an old one.
-    nearfold_extract_office::extract(input, kind, &limits.file, cancelled, &mut |_| {})?;
+    neofile_extract_office::extract(input, kind, &limits.file, cancelled, &mut |_| {})?;
     Err(Reason::Unsupported)
 }

@@ -4,7 +4,7 @@ use std::process::ExitCode;
 const USAGE: &str = "\
 Creates a repeatable test folder. It writes only to a new or empty folder and never deletes.
 
-Usage: cargo run --release -p nearfold-corpus -- --files <number> --out <folder> [--seed <number>]
+Usage: cargo run --release -p neofile-corpus -- --files <number> --out <folder> [--seed <number>]
 
 Usual sizes are 1000, 10000, 50000 and 100000. The seed is 1 unless you choose another.";
 
@@ -14,7 +14,7 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    match nearfold_corpus::generate(&out, files, seed) {
+    match neofile_corpus::generate(&out, files, seed) {
         Ok(summary) => {
             println!(
                 "{}: {} files, {} folders, {} bytes, {} link loop, seed {seed}",

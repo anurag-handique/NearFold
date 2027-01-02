@@ -1,8 +1,8 @@
 //! Suggests a category, tags and a name for a file (AI-07), and folders for the files of one folder (ORG-05).
 //!
 //! It only proposes. This crate opens no file, moves nothing and starts no program: it makes a
-//! [`Question`](nearfold_model_runner::Question) for the model, and turns the
-//! [`Answer`](nearfold_model_runner::Answer) into a proposal with fixed rules. What a person accepts still
+//! [`Question`](neofile_model_runner::Question) for the model, and turns the
+//! [`Answer`](neofile_model_runner::Answer) into a proposal with fixed rules. What a person accepts still
 //! has to pass the organiser's planner, preview and approval.
 //!
 //! | | For one file | For a folder |
@@ -21,7 +21,7 @@ mod kinds;
 mod names;
 mod words;
 
-use nearfold_model_runner::{Answer, Message, Question, Role};
+use neofile_model_runner::{Answer, Message, Question, Role};
 use serde::de::DeserializeOwned;
 use std::fmt;
 
@@ -34,7 +34,7 @@ pub use folders::{
 };
 pub use kinds::{Category, Kind};
 pub use names::NameProblem;
-pub use nearfold_fields::Span;
+pub use neofile_fields::Span;
 
 /// Why there is no suggestion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

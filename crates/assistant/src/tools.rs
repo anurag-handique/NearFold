@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 
-use nearfold_model_runner::{Failure, Message, Question, Role};
+use neofile_model_runner::{Failure, Message, Question, Role};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -51,6 +51,9 @@ pub enum Proposal {
     Rename { files: Vec<(i64, String)> },
     /// Move files into a folder. **Needs the person's approval.**
     Move { files: Vec<i64>, folder: i64 },
+    /// Move files into a folder that is not there yet, with a name from the person's own words. **Needs the
+    /// person's approval.**
+    MoveNew { files: Vec<i64>, folder: String },
     /// Nothing fits.
     Nothing(Refused),
 }
@@ -60,7 +63,10 @@ impl Proposal {
     /// model, a document or a setting cannot approve it, only a click of the person.
     #[must_use]
     pub fn needs_approval(&self) -> bool {
-        matches!(self, Self::Rename { .. } | Self::Move { .. })
+        matches!(
+            self,
+            Self::Rename { .. } | Self::Move { .. } | Self::MoveNew { .. }
+        )
     }
 
     /// A fixed name, safe for logs.
@@ -72,7 +78,7 @@ impl Proposal {
             Self::Ask => "ask",
             Self::Summarise { .. } => "summarise",
             Self::Rename { .. } => "rename",
-            Self::Move { .. } => "move",
+            Self::Move { .. } | Self::MoveNew { .. } => "move",
             Self::Nothing(refused) => refused.code(),
         }
     }
@@ -148,6 +154,101 @@ pub fn propose(
         .unwrap_or_else(Proposal::Nothing))
 }
 
+/// Words that begin a search.
+const LOOK: &[&str] = &["find", "search"];
+/// Words that begin one only if a file has such a name: "show me the total" is a question.
+const MAYBE_LOOK: &[&str] = &["list", "open", "show", "where", "wheres"];
+/// Said before the request.
+const POLITE: &[&str] = &["can", "could", "hey", "neofile", "please", "you"];
+/// Words of a request that wants more than one thing, or something else.
+const MORE: &[&str] = &[
+    "and",
+    "delete",
+    "how",
+    "then",
+    "summarise",
+    "summarize",
+    "summary",
+    "what",
+    "when",
+    "who",
+    "why",
+];
+const NAMING: &[&str] = &["name", "names", "call"];
+const INSIDE: &[&str] = &[
+    "containing",
+    "contains",
+    "inside",
+    "mention",
+    "mentioning",
+    "mentions",
+    "saying",
+];
+
+const ASK_FOR: &[&str] = &["give", "show", "write", "make", "get", "tell"];
+const SUMMARIES: &[&str] = &["summary", "overview", "gist"];
+const SIZES: &[&str] = &["short", "brief", "quick", "small"];
+
+/// The proposal for a request that is clear without a model, and so at once. `None` if the model has to read it.
+/// It only ever finds or summarises. A change of files always goes through [`propose`].
+#[must_use]
+pub fn quick(request: &str, files: &[Listed]) -> Option<Proposal> {
+    let all: Vec<String> = text::words(request)
+        .map(|(_, word)| word)
+        .skip_while(|word| POLITE.contains(&word.as_str()))
+        .collect();
+    let (first, rest) = all.split_first()?;
+    let has = |list: &[&str]| rest.iter().any(|word| list.contains(&word.as_str()));
+    let first = first.as_str();
+    // "Summarise the lease", and also "give me a short overview of the lease".
+    let summary =
+        ["summarise", "summarize"].contains(&first) || (ASK_FOR.contains(&first) && has(SUMMARIES));
+    let more = rest.iter().any(|word| {
+        let word = word.as_str();
+        MORE.contains(&word) && !(summary && SUMMARIES.contains(&word))
+    });
+    // "Find the file whose name is 06tables" asks for no change.
+    let change = all.iter().any(|word| {
+        let word = word.as_str();
+        CHANGES.contains(&word) && !(LOOK.contains(&first) && NAMING.contains(&word))
+    });
+    if more || change {
+        return None;
+    }
+    let words: Vec<String> = search_words(request)
+        .into_iter()
+        .filter(|word| {
+            let word = word.as_str();
+            !COMMANDS.contains(&word)
+                && !POLITE.contains(&word)
+                && !INSIDE.contains(&word)
+                && !NAMING.contains(&word)
+                && !(summary && (SUMMARIES.contains(&word) || SIZES.contains(&word)))
+                && (word != first || rest.iter().any(|other| other == word))
+        })
+        .collect();
+    if words.is_empty() {
+        return None;
+    }
+    let named: Vec<i64> = files
+        .iter()
+        .filter(|file| {
+            let name: Vec<String> = text::words(&file.name).map(|(_, word)| word).collect();
+            words.iter().all(|word| name.contains(word))
+        })
+        .map(|file| file.id)
+        .collect();
+    if summary {
+        // With two such files, the model or the person has to choose.
+        return (named.len() == 1).then_some(Proposal::Summarise { files: named });
+    }
+    if LOOK.contains(&first) && has(INSIDE) {
+        return Some(Proposal::FindText { words });
+    }
+    (LOOK.contains(&first) || (MAYBE_LOOK.contains(&first) && !named.is_empty()))
+        .then_some(Proposal::FindFiles { words })
+}
+
 /// The whole list. A name that is not here does not parse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -171,6 +272,9 @@ struct Call {
     names: Vec<String>,
     /// A number of the list, or 0.
     folder: usize,
+    /// The name of a folder to make, or empty.
+    #[serde(default)]
+    new_folder: String,
 }
 
 /// Decides by fixed rules. The model's schema already asks for the same, but it is not trusted.
@@ -216,6 +320,17 @@ fn review(
         Tool::FindFiles => Ok(Proposal::FindFiles { words: words()? }),
         Tool::FindText => Ok(Proposal::FindText { words: words()? }),
         Tool::Summarise => Ok(Proposal::Summarise { files: ids() }),
+        Tool::Move if call.folder == 0 && !call.new_folder.trim().is_empty() => {
+            let name = call.new_folder.trim();
+            // Only what the person said. A file's name cannot bring in another.
+            if chosen.is_empty() || !request.to_lowercase().contains(&name.to_lowercase()) {
+                return Err(Refused::Unreadable);
+            }
+            Ok(Proposal::MoveNew {
+                files: ids(),
+                folder: name.to_owned(),
+            })
+        }
         Tool::Move => {
             let folder = call
                 .folder
@@ -235,8 +350,7 @@ fn review(
             let mut taken = HashSet::new();
             let mut renamed = Vec::new();
             for (file, name) in chosen.iter().zip(&call.names) {
-                let name = with_type(&file.name, name);
-                let name = check_name(&file.name, &name).map_err(Refused::BadName)?;
+                let name = new_name(&file.name, name).map_err(Refused::BadName)?;
                 if !taken.insert(name.to_lowercase()) {
                     return Err(Refused::BadName(NameProblem::Twice));
                 }
@@ -275,6 +389,15 @@ fn with_type(old: &str, new: &str) -> String {
         }
         _ => new.to_owned(),
     }
+}
+
+/// The new name that a person said for a file, with its type if they left it out.
+///
+/// # Errors
+///
+/// If the name cannot be used.
+pub fn new_name(old: &str, said: &str) -> Result<String, NameProblem> {
+    check_name(old, &with_type(old, said))
 }
 
 /// Checks a new name for a file by the rules of Windows, which are the stricter ones. Whether the folder already
@@ -430,13 +553,14 @@ fn prompt(request: &str, files: &[Listed], folders: &[Listed], may_change: bool)
     if may_change {
         tools.extend(["rename", "move"]);
         system += "rename: give the files in files new names, in names in the same order, with the same ending. \
-             move: move the files in files into the folder with the number folder. ";
+             move: move the files in files into the folder with the number folder. If the request names a folder that is not \
+             in the list, give 0 as folder and its name from the request as new_folder. ";
     }
     tools.push("none");
     system += "none: nothing fits. \
-         Give files and folder as numbers from the lists. Leave files and names empty and folder 0 when they are not needed.";
+         Give files and folder as numbers from the lists. Leave files, names and new_folder empty and folder 0 when they are not needed.";
     let user = format!(
-        "Files:\n{}\nFolders:\n{}\nRequest: {}\nReply as JSON with tool, files, names, folder.",
+        "Files:\n{}\nFolders:\n{}\nRequest: {}\nReply as JSON with tool, files, names, folder, new_folder.",
         list(files),
         list(folders),
         text::guard(request)
@@ -468,8 +592,9 @@ fn prompt(request: &str, files: &[Listed], folders: &[Listed], may_change: bool)
                     "maxItems": if may_change { files.len() } else { 0 },
                 },
                 "folder": { "type": "integer", "minimum": 0, "maximum": folders.len() },
+                "new_folder": { "type": "string", "maxLength": if may_change { 80 } else { 0 } },
             },
-            "required": ["tool", "files", "names", "folder"],
+            "required": ["tool", "files", "names", "folder", "new_folder"],
             "additionalProperties": false,
         })),
     }

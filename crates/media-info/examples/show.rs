@@ -1,6 +1,6 @@
 //! Shows what is read from one or more files: `show <file>...`
 
-use nearfold_media_info::{Limits, read};
+use neofile_media_info::{Limits, read};
 use std::time::Instant;
 
 fn main() {

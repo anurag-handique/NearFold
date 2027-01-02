@@ -3,16 +3,16 @@
 mod common;
 
 use common::{Desk, Gguf, import, names};
-use nearfold_model_store::{Error, Phase, Store};
+use neofile_model_store::{Error, Phase, Store};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const STORE: &str = "NEARFOLD_TEST_STORE";
-const FILE: &str = "NEARFOLD_TEST_FILE";
-const PHASE: &str = "NEARFOLD_TEST_PHASE";
+const STORE: &str = "NEOFILE_TEST_STORE";
+const FILE: &str = "NEOFILE_TEST_FILE";
+const PHASE: &str = "NEOFILE_TEST_PHASE";
 const READY: &str = "half-way";
 
 /// Does nothing in an ordinary run. The test below starts it as a separate program.

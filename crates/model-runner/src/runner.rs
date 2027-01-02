@@ -29,7 +29,7 @@ const BYTES_PER_TOKEN: usize = 1024;
 /// Both must be full paths.
 #[derive(Clone)]
 pub struct Programs {
-    /// `nearfold-model-host`, which this crate builds.
+    /// `neofile-model-host`, which this crate builds.
     pub host: PathBuf,
     /// `llama-server` of build [`OLDEST_BUILD`](crate::OLDEST_BUILD) or later. The process may read
     /// everything in its folder, so that folder must hold llama.cpp and nothing else.

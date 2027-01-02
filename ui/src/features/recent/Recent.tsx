@@ -17,7 +17,7 @@ const PERIODS: Record<RecentGroup["period"], string> = {
 };
 export const KINDS: Record<RecentFile["kind"], string> = { opened: "Opened", added: "Added", changed: "Changed" };
 
-/** What was opened from Nearfold, and what changed or arrived, without looking at the disk. */
+/** What was opened from Neofile, and what changed or arrived, without looking at the disk. */
 export function Recent({ onClose }: { onClose(): void }) {
   const { openSettings, openFormer } = useApp();
   const { answer, problem, retry } = useAnswer(askRecent);
@@ -36,7 +36,7 @@ export function Recent({ onClose }: { onClose(): void }) {
       <p className="muted">
         {answer && !answer.remembersOpened
           ? "Files that changed or arrived, as of the last scan. Files you open are not remembered."
-          : "Files you opened from Nearfold, and files that changed or arrived, as of the last scan."}
+          : "Files you opened from Neofile, and files that changed or arrived, as of the last scan."}
       </p>
       {problem ? (
         <Panel>

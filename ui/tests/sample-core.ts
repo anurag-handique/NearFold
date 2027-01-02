@@ -1,4 +1,5 @@
 import type { Core } from "../src/bridge/core";
+import { languageOf } from "../src/features/files/code-language";
 import type {
   AddedRoots,
   AiOutcome,
@@ -14,7 +15,6 @@ import type {
   Change,
   ChangeItem,
   ChosenModel,
-  Comparison,
   ContentHit,
   DuplicateGroup,
   ErrorCode,
@@ -61,7 +61,7 @@ import { SampleVoice } from "./sample-voice";
  * A stand-in for the Rust core, with made-up files. For tests and the development page only: the app
  * never imports it, and tests/build.test.ts checks that nothing from here is in the built interface.
  */
-export const SAMPLE_MARKER = "nearfold-sample-core";
+export const SAMPLE_MARKER = "neofile-sample-core";
 
 export function fail(code: ErrorCode, message: string): AppError {
   return { code, message };
@@ -190,9 +190,12 @@ export class SampleCore extends SampleVoice implements Core {
       id: id * 1000 + index,
       place: this.files.find((file) => file.id === id)?.recording
         ? { kind: "time" as const, number: index * 195, label: null, confidence: null, inside: null }
-        : { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
-      text,
+        : languageOf(this.files.find((file) => file.id === id)?.name ?? "", "")
+          ? { kind: "lines" as const, number: this.#linesBefore(id, index) + 1, label: null, confidence: null, inside: null }
+          : { kind: "page" as const, number: index + 1, label: null, confidence: null, inside: null },
+      text: text.trimEnd(),
     }));
+  #linesBefore = (id: number, index: number) => (this.documents?.get(id) ?? []).slice(0, index).join("\n").split("\n").length - (index === 0 ? 1 : 0);
   searchContents = async (query: SearchQuery) => {
     const words = query.text.toLowerCase().replaceAll('"', "").split(/\s+/).filter(Boolean);
     const files = (await this.searchFiles({ ...query, text: "", limit: Infinity })).items;
@@ -256,7 +259,7 @@ export class SampleCore extends SampleVoice implements Core {
       partial: 0,
     });
     this.ai = {
-      folder: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\ai-models\\models",
+      folder: "C:\\Users\\Asha\\AppData\\Local\\Neofile\\ai-models\\models",
       models: [
         model("Gemma 4 E2B", "answers", 2_620_370_976, "Google, packed by Unsloth", "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"),
         model("Qwen3.5 4B", "answers", 2_740_937_888, "Alibaba, packed by Unsloth", "Qwen3.5-4B-Q4_K_M.gguf"),
@@ -286,7 +289,7 @@ export class SampleCore extends SampleVoice implements Core {
     const model = this.ai?.models.find((each) => each.name === this.pickedModel);
     if (!model) return null;
     const { name, purpose, size, licence } = model;
-    return { id: 1, name, purpose, size, licence, folder: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\ai-models", free: 250e9, enoughSpace: true };
+    return { id: 1, name, purpose, size, licence, folder: "C:\\Users\\Asha\\AppData\\Local\\Neofile\\ai-models", free: 250e9, enoughSpace: true };
   };
   addModel = async () => {
     const model = this.ai?.models.find((each) => each.name === this.pickedModel);
@@ -380,8 +383,13 @@ export class SampleCore extends SampleVoice implements Core {
     return this.makePlan(file.displayFolder, [item]);
   };
   askedIn: number | null = null;
-  askQuestion = async (question: string, rootId: number | null = null) => {
+  askedAbout: number | null = null;
+  askQuestion = async (question: string, rootId: number | null = null, fileId: number | null = null, plain = false) => {
     this.askedIn = rootId;
+    this.askedAbout = fileId;
+    const said = question.trim();
+    const open = fileId !== null && /^open it/i.test(said);
+    const act = plain ? null : open ? "open" : /^(can you |please )*(move|rename) /i.test(said) ? "change" : null;
     this.looks = 0;
     this.question = {
       id: (this.question?.id ?? 0) + 1,
@@ -389,13 +397,15 @@ export class SampleCore extends SampleVoice implements Core {
       state: "searching",
       model: "Gemma 4 E2B",
       about: false,
-      general: false,
+      act,
       statements: [],
       sources: [],
       why: null,
       closest: [],
+      files: [],
       problem: null,
     };
+    if (act) this.question.state = "answered";
     return { ...this.question };
   };
   getQuestion = async () => {
@@ -518,7 +528,7 @@ export class SampleCore extends SampleVoice implements Core {
 
   #root(id: number): Root {
     const root = this.roots.find((each) => each.id === id);
-    if (!root) throw fail("NOT_FOUND", "That folder is not in Nearfold.");
+    if (!root) throw fail("NOT_FOUND", "That folder is not in Neofile.");
     return root;
   }
 
@@ -634,6 +644,9 @@ export class SampleCore extends SampleVoice implements Core {
     const end = start + (query.limit ?? PAGE);
     return { items: found.slice(start, end), nextCursor: found.length > end ? String(end) : null };
   };
+  /** What a search that finds nothing offers instead. */
+  close: SampleCore["files"] = [];
+  closeNames = async () => this.close;
   countFiles = async (query: SearchQuery) => (await this.searchFiles({ ...query, limit: Infinity })).items.length;
   saved: SavedSearch[] = [];
   listSavedSearches = async () => this.saved.map((each) => ({ ...each })).toSorted((a, b) => (a.name < b.name ? -1 : 1));
@@ -943,9 +956,14 @@ export class SampleCore extends SampleVoice implements Core {
   };
   openFile = async (id: number) => {
     const file = this.#file(id);
-    if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Nearfold.");
+    if (!file.openable) throw fail("NOT_OPENABLE", "Programs and scripts can’t be opened from Neofile.");
     this.asked.push(`open ${file.name}`);
     this.opened.push(id);
+  };
+  shared: string[] = [];
+  canShare = async () => true;
+  shareText = async (text: string) => {
+    this.shared.push(text);
   };
   revealFile = async (id: number) => {
     this.asked.push(`reveal ${this.#file(id).name}`);
@@ -966,7 +984,7 @@ export class SampleCore extends SampleVoice implements Core {
     nextCursor: null,
   });
   /** Page by page: the first page is the same, and every other one is a change. */
-  compareFiles = async (fileId: number, otherId: number): Promise<Comparison> => {
+  compareFiles: Core["compareFiles"] = async (fileId, otherId) => {
     const [left, right] = [this.#passages(fileId), this.#passages(otherId)];
     const side = (passage: (typeof left)[number] | undefined, hit: boolean) =>
       passage ? { passageId: passage.id, place: passage.place, text: [{ text: passage.text, hit }] } : null;
@@ -983,6 +1001,7 @@ export class SampleCore extends SampleVoice implements Core {
       rows: [{ change: null, left: null, right: null, skipped: 12 }, ...rows],
       cut: false,
       partial: false,
+      unread: !this.documents?.has(fileId) || !this.documents?.has(otherId),
     };
   };
   emptyFolders = ["Temp\\export", "New folder"].map((path, id) => ({ id, displayPath: `D:\\Documents\\${path}` }));
@@ -998,7 +1017,7 @@ export class SampleCore extends SampleVoice implements Core {
     this.asked.push(`reveal ${this.emptyFolders.find((each) => each.id === id)?.displayPath}`);
   };
   getSettings = async () => {
-    if (this.appLocked) throw fail("LOCKED", "Nearfold is locked.");
+    if (this.appLocked) throw fail("LOCKED", "Neofile is locked.");
     return { ...this.settings };
   };
   setSetting = async (key: string, value: string) => {
@@ -1039,14 +1058,14 @@ export class SampleCore extends SampleVoice implements Core {
     return { ...this.settings };
   };
   getPrivacyStatus = async () => ({
-    indexPath: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\index.db",
+    indexPath: "C:\\Users\\Asha\\AppData\\Local\\Neofile\\index.db",
     indexBytes: 63_963_136,
-    logPath: "C:\\Users\\Asha\\AppData\\Local\\Nearfold\\logs\\nearfold.log",
+    logPath: "C:\\Users\\Asha\\AppData\\Local\\Neofile\\logs\\neofile.log",
     encrypted: false,
     networkFeatures: [],
   });
   /** Boxes in columns beside each other, which is enough to see that they are used. */
-  getSpaceMap = async (level: SpaceLevel): Promise<SpaceMap> => {
+  getSpaceMap = async (level: SpaceLevel, skip = 0): Promise<SpaceMap> => {
     const old = this.#now - 365 * 86_400_000;
     const root = level.kind === "folder" ? this.#root(level.value).displayPath : "";
     const files = this.files.filter(
@@ -1070,6 +1089,7 @@ export class SampleCore extends SampleVoice implements Core {
             )
           : files.map((file) => item({ kind: "file", value: file.id }, file.name, [file]));
     items.sort((a, b) => b.bytes - a.bytes);
+    items.splice(0, skip);
     const rest = items.length > 12 ? items.splice(11) : [];
     if (rest.length > 0) {
       const add = (of: (each: SpaceItem) => number) => rest.reduce((total, each) => total + of(each), 0);

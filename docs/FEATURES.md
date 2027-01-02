@@ -96,7 +96,7 @@ built again on 1 January 2027 with the licences of all its libraries, and opened
 - [x] **ARC-01 List ZIP contents without extracting** (should, DOCS). Oversized, nested and hostile archives are refused safely. Needs DOC-01.
 - [x] **RES-01 Job queue with Eco, Balanced and Performance modes** (should, CORE). Measured load differs by mode; the window stays responsive. Needs IDX-06.
 
-DOC-01 to DOC-04, DOC-06 and ARC-01 were shown on Windows 11 with the made-up files of `nearfold-hostile-corpus`,
+DOC-01 to DOC-04, DOC-06 and ARC-01 were shown on Windows 11 with the made-up files of `neofile-hostile-corpus`,
 through the real worker, the index and a search: every file that must be readable was found, every one that must be
 refused was refused, and nothing was written beside the index. ARC-01 lists `.zip` files; `.rar` files came later (ARC-04).
 
@@ -107,7 +107,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [x] **RES-02 Hardware detection** (must, AI). Reports memory, processor, graphics and free disk. Needs RES-01.
 - [x] **AI-01 Model manager** (must, AI). Shows size, licence and destination; verifies checksum; can remove. Needs RES-02. In the app: Settings lists the models with size and licence, checks the SHA-256 of a file the person picks, copies it and can remove the copy. A model can also be downloaded after the person agreed, with pause and resume (D-19); tested with a stand-in server only. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027): the app downloaded six models itself, with pause and resume.
 - [ ] **AI-02 Isolated local model process** (must, AI). A crash or stall leaves the app usable. Needs AI-01, DOC-01. In the app (`crates/model-runner`). A crash or stall is tested with a stand-in program. The real `llama-server` ran in the lock-down on an ordinary Windows 11 PC. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). Open: what it does on an ordinary PC with little memory.
-- [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. In the app (`crates/assistant`, `crates/answer-check`). Of 61 test questions with Gemma 4 E2B, 37 answers were shown and 2 of those were wrong, so the check does not catch everything. Questions about Nearfold itself get fixed texts. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). Since 1 January 2027 it also answers basic general knowledge, marked "Not from your files" (D-32); tested on Linux, not on Windows.
+- [ ] **AI-03 Ask My Files with citations** (must, AI). Every claim cites a passage, or it says there is not enough evidence. Needs AI-02, SRC-05. In the app (`crates/assistant`, `crates/answer-check`). Of 61 test questions with Gemma 4 E2B, 37 answers were shown and 2 of those were wrong, so the check does not catch everything. Questions about Neofile itself get fixed texts. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). It answers about the files only (D-33), and common lookups come from the index without a model.
 - [ ] **AI-04 Assistant screen with folder scope** (must, UI). A citation opens the source. Needs AI-03. The screen is built, and a source opens at its place in the document. A question can be asked in all approved folders or in one of them; a folder inside them cannot be chosen. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
 - [x] **AI-05 Summaries and key points** (should, AI). Works on a file and a folder, with sources. Needs AI-03. In the app for one file (its details) and for a folder (Ask). Each point names its passage, and points that the text does not clearly support are left out. It says when only a part was read. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027). A document of 200 sections took over three minutes.
 - [ ] **AI-06 Allow-listed tools and prompt-injection defence** (must, SAFE). Hostile documents trigger no action in the test set. Needs AI-02, PRV-03. In the app under Ask, "Do something": find files, search text, ask, summarise, rename, move to a folder. No document text goes into the request, a change needs clear words of the person, and it only makes a plan to approve. File names are in the request, as data. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027): a document that gives orders was not obeyed, and "delete all my files" was refused.
@@ -120,7 +120,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 
 - [x] **APP-12 Shortcut list and custom shortcuts** (could, UI). Clashing keys are refused with a clear message. Needs APP-11.
 - [x] **SRC-06 Saved searches** (could, UI). A saved search returns current results. Needs SRC-02.
-- [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03. In the app: files opened from Nearfold, with an off switch and a clear button, files that changed or arrived, and private folders that are left out. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
+- [ ] **SRC-08 Recent and frequently used files** (could, CORE). Shown only where the data is reliable. Needs IDX-03. In the app: files opened from Neofile, with an off switch and a clear button, files that changed or arrived, and private folders that are left out. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
 - [x] **DUP-03 Similar-file candidates** (should, DOCS). Labelled as likely, with the reason. Needs DUP-01, SRC-05. Compares the text of documents; pictures are not compared.
 - [x] **DUP-04 Document version groups** (should, DOCS). Never assumes the newest date is the right version. Needs DUP-03. In the app: Storage, Versions. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
 - [x] **DUP-05 Side-by-side document comparison** (should, UI). Differences link to both originals. Needs SRC-05.
@@ -169,7 +169,7 @@ folder except its own folder of made-up files.
 
 ## Stage 6: Advanced
 
-- [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01. In the app: one schedule for all folders, every few hours, days or weeks, only while Nearfold is open, with a pause. Tested on Linux with made-up times (31 December 2026). Waiting until the person is away works on Windows only, and nothing of it was tried there yet.
+- [ ] **IDX-13 Scheduled and idle-time scanning** (could, CORE). Off by default; stops when the user returns. Needs IDX-07, RES-01. In the app: one schedule for all folders, every few hours, days or weeks, only while Neofile is open, with a pause. Tested on Linux with made-up times (31 December 2026). Waiting until the person is away works on Windows only, and nothing of it was tried there yet.
 - [x] **STO-06 Storage growth history** (could, CORE). Built only from measurements the app has taken. Needs STO-01. In the app: measured after each scan that finishes, by month and by folder. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
 - [ ] **DOC-11 Local audio and video transcription** (could, AI). Transcript hits link to a time. Needs VOI-02, DOC-10. Built, for English and Hindi, when the person asks for a file. Measured on Linux with recorded speech; not tried with real meetings or by hand. The player opens at the start, not at the time. Used in the running app on Linux and on GitHub's Windows machine with the real models and short recordings (1 January 2027).
 - [x] **ARC-04 Look inside RAR files** (could, DOCS). Contents are listed without extracting; hostile archives are refused safely. Needs ARC-01. Built: names, sizes and dates, never unpacked (D-22). Compared on Linux with another program on 60 real files. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027).
@@ -248,7 +248,7 @@ Ticked on 31 December 2026 from the features and evidence above. The evidence fo
 - [x] Stage 4: no write happens without approval; undo works after a forced stop (ORG-03, ORG-04)
 - [ ] Stage 5: a file search works by voice with networking off (VOI-03, VOI-04)
 - [ ] Stage 6: each advanced feature can be switched off without side effects (ADV-01, ADV-05)
-- [ ] Before publishing: web address and trademark check for Nearfold
+- [ ] Before publishing: web address and trademark check for Neofile
 - [ ] Stage 7: notices, security contact and upgrade test are complete (REL-03, REL-04)
 
 ### Done rule, applied to every feature (handover section 21.6)

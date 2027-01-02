@@ -2,7 +2,7 @@
 
 mod common;
 
-use nearfold_fields::{Fields, Limits, Reason, Span, Value, find};
+use neofile_fields::{Fields, Limits, Reason, Span, Value, find};
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 

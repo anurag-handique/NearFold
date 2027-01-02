@@ -39,11 +39,19 @@ export function Versions({ onCompare }: { onCompare(pair: Pair): void }) {
   const [round, setRound] = useState(0);
   const ask = useCallback((core: Core) => (round >= 0 ? core.listVersions() : core.listVersions("0")), [round]);
   const { answer, problem, retry } = useAnswer(ask);
-  const [removed, setRemoved] = useState<{ file: number; name: string; others: number[] } | null>(null);
+  const [removed, setRemoved] = useState<{
+    file: number;
+    name: string;
+    others: number[];
+  } | null>(null);
   if (!texts || !on) {
     return (
       <Panel>
-        <Message icon={FileText} title="Find versions of documents" text="Nearfold has to read your documents first. A copy of the text is kept in the index on this PC.">
+        <Message
+          icon={FileText}
+          title="Find versions of documents"
+          text="Neofile has to read your documents first. A copy of the text is kept in the index on this PC."
+        >
           {texts && (
             <Button look="main" onClick={() => void store.setContents(true)}>
               Read my documents
@@ -74,7 +82,11 @@ export function Versions({ onCompare }: { onCompare(pair: Pair): void }) {
       )}
       {answer.items.length === 0 ? (
         <Panel>
-          <Message icon={FileSearch} title="No versions found" text="Only documents with at least 30 words of text are compared." />
+          <Message
+            icon={FileSearch}
+            title="No versions found"
+            text="Only documents with at least 30 words of text are compared."
+          />
         </Panel>
       ) : (
         <Groups key={`${round} ${answer.items.length}`} first={answer} onCompare={onCompare} onApart={set} />
@@ -159,7 +171,14 @@ function Group({ group, onCompare, onApart }: GroupProps & { group: VersionGroup
                 <Button
                   look="link"
                   aria-label={`${member.file.name} is not a version`}
-                  onClick={() => onApart(member.file.id, member.file.name, [...names.keys()].filter((id) => id !== member.file.id), true)}
+                  onClick={() =>
+                    onApart(
+                      member.file.id,
+                      member.file.name,
+                      [...names.keys()].filter((id) => id !== member.file.id),
+                      true,
+                    )
+                  }
                 >
                   Not a version
                 </Button>

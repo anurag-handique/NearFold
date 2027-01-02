@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-schedule"
+name = "neofile-schedule"
 description = "Decides when a scheduled scan is due. It never starts one. No interface dependency."
 version.workspace = true
 edition.workspace = true

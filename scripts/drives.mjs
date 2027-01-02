@@ -45,7 +45,7 @@ function attach(work, system, image, inside) {
       `select vdisk file="${image}"`,
       "attach vdisk",
       "create partition primary",
-      `format fs=${system} quick label=nearfold`,
+      `format fs=${system} quick label=neofile`,
       `assign letter=${letter}`,
       `assign mount="${inside}"`,
     );
@@ -85,15 +85,15 @@ let failed = false;
 for (const system of windows ? ["ntfs", "fat32"] : ["ext4"]) {
   console.log(`\n${system}`);
   // The long name, because the runner's temporary folder has a short one on Windows.
-  const work = realpathSync.native(mkdtempSync(join(tmpdir(), "nearfold-drives-")));
+  const work = realpathSync.native(mkdtempSync(join(tmpdir(), "neofile-drives-")));
   const image = join(work, windows ? "drive.vhd" : "drive.img");
   const inside = join(work, "files", "Documents");
   mkdirSync(inside, { recursive: true });
   try {
     const drive = attach(work, system, image, inside);
-    const env = { ...process.env, NEARFOLD_DRIVE: drive, NEARFOLD_TWO_DRIVES: join(work, "files") };
+    const env = { ...process.env, NEOFILE_DRIVE: drive, NEOFILE_TWO_DRIVES: join(work, "files") };
     // One at a time, because they share the drive.
-    const tests = ["test", "--locked", "-p", "nearfold-core", "--lib", "--test", "drives", "drive_", "--"];
+    const tests = ["test", "--locked", "-p", "neofile-core", "--lib", "--test", "drives", "drive_", "--"];
     const { status } = spawnSync("cargo", [...tests, "--ignored", "--nocapture", "--test-threads=1"], { env, stdio: "inherit" });
     failed ||= status !== 0;
   } catch (error) {

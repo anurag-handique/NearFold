@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, FileRow, GroupKind};
+use neofile_core::{ErrorCode, FileRow, GroupKind};
 use std::fs;
 use std::path::Path;
 

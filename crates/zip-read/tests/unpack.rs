@@ -3,9 +3,9 @@
 mod common;
 
 use common::*;
-use nearfold_extract_office::Reason;
-use nearfold_hostile_corpus::all;
-use nearfold_zip_read::{Error, Failure, Plan, Problem, UnpackLimits, UnpackReport, plan, unpack};
+use neofile_extract_office::Reason;
+use neofile_hostile_corpus::all;
+use neofile_zip_read::{Error, Failure, Plan, Problem, UnpackLimits, UnpackReport, plan, unpack};
 use std::cell::Cell;
 use std::fs;
 use std::io::Cursor;
@@ -68,7 +68,7 @@ fn chosen_items_arrive_whole_in_a_new_folder() {
         ("./older.zip", b"copied, not opened"),
     ]);
     let limits = UnpackLimits::default();
-    let chosen = |_: usize, entry: &nearfold_extract_office::ZipEntry| entry.name != "other.txt";
+    let chosen = |_: usize, entry: &neofile_extract_office::ZipEntry| entry.name != "other.txt";
     let plan = plan(Cursor::new(&bytes), &target, &limits, &|| false, &chosen).unwrap();
     // Planning changes nothing.
     assert!(!target.exists() && plan.new_folder);
@@ -380,7 +380,7 @@ fn links_inside_the_folder_are_not_followed() {
 #[cfg(windows)]
 #[test]
 fn the_internet_mark_is_passed_on() {
-    use nearfold_zip_read::Mark;
+    use neofile_zip_read::Mark;
     let home = tempdir().unwrap();
     let source = home.path().join("source.zip");
     let bytes = zip(&[("a.txt", b"a")]);

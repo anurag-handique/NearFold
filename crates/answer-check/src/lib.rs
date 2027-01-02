@@ -1,11 +1,11 @@
-//! Checks an AI answer against the passages it cites, before Nearfold shows it (part of AI-03).
+//! Checks an AI answer against the passages it cites, before Neofile shows it (part of AI-03).
 //!
 //! The check uses fixed rules and no AI model, so the same input always gives the same outcome. It looks for
 //! a reason to doubt the answer. Only when it finds none does it say [`Outcome::Supported`]. Whatever it
 //! cannot decide is [`Outcome::NotEnough`], with the reason.
 //!
 //! ```
-//! use nearfold_answer_check::{Outcome, Passage, Reason, Request, check};
+//! use neofile_answer_check::{Outcome, Passage, Reason, Request, check};
 //!
 //! let passages = [Passage {
 //!     number: 1,

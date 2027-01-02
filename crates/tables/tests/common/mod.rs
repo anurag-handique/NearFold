@@ -1,7 +1,7 @@
 #![allow(dead_code)] // Each test file uses its own part of this.
 
-use nearfold_extract_office::{Kind, Reason};
-use nearfold_tables::{Limits, Summary, Table};
+use neofile_extract_office::{Kind, Reason};
+use neofile_tables::{Limits, Summary, Table};
 use std::io::{Cursor, Write};
 use std::path::Path;
 use zip::write::SimpleFileOptions;
@@ -14,7 +14,7 @@ pub fn read_with(
 ) -> Result<(Vec<Table>, Summary), Reason> {
     let mut tables = Vec::new();
     let summary =
-        nearfold_tables::read(Cursor::new(bytes), kind, limits, &|| false, &mut |table| {
+        neofile_tables::read(Cursor::new(bytes), kind, limits, &|| false, &mut |table| {
             tables.push(table);
         })?;
     assert_eq!(summary.tables, tables.len() as u64);

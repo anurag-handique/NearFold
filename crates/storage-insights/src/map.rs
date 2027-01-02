@@ -11,6 +11,8 @@ use std::collections::HashMap;
 
 /// Files not changed for this long count as old, for the heat of a box.
 const OLD_DAYS: i64 = 365;
+/// The smallest box is drawn as one part in this many of all of them.
+const LEAST_SHARE: u64 = 25;
 
 /// What to show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -66,6 +68,19 @@ pub fn space_map(
     max_boxes: usize,
     now_ns: i64,
 ) -> Result<SpaceMap> {
+    space_map_from(connection, level, 0, width, height, max_boxes, now_ns)
+}
+
+/// As `space_map`, without the `skip` largest: what was in the box for the rest.
+pub fn space_map_from(
+    connection: &Connection,
+    level: Level,
+    skip: usize,
+    width: f64,
+    height: f64,
+    max_boxes: usize,
+    now_ns: i64,
+) -> Result<SpaceMap> {
     // One moment, so that the parts add up.
     let moment = connection.unchecked_transaction()?;
     let approved = roots::outer(&moment)?;
@@ -78,6 +93,7 @@ pub fn space_map(
     };
     items.retain(|item| item.files > 0);
     items.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.label.cmp(&b.label)));
+    items.drain(..skip.min(items.len()));
     let files = items.iter().map(|item| item.files).sum();
     let bytes = items.iter().map(|item| item.bytes).sum();
 
@@ -91,7 +107,20 @@ pub fn space_map(
         }
         items.push(rest);
     }
-    let sizes: Vec<u64> = items.iter().map(|item| item.bytes.max(0) as u64).collect();
+    let mut sizes: Vec<u64> = items.iter().map(|item| item.bytes.max(0) as u64).collect();
+    // A very small box has no room for its name, so each is drawn as at least this share of the map. The
+    // numbers stay as they are, and the app says that small boxes are drawn larger.
+    let least = sizes.iter().sum::<u64>() / LEAST_SHARE;
+    for size in sizes.iter_mut().filter(|size| **size > 0) {
+        *size = (*size).max(least);
+    }
+    // The rest can be larger than all the others together, which would leave them no room. Its box is
+    // then drawn smaller than it is: a quarter of the map at most. The numbers stay as they are.
+    if items.last().is_some_and(|item| item.target == Target::Rest) {
+        let last = sizes.len() - 1;
+        let others: u64 = sizes[..last].iter().sum();
+        sizes[last] = sizes[last].min(others / 3);
+    }
     for (item, rect) in items.iter_mut().zip(treemap::layout(&sizes, width, height)) {
         item.rect = rect;
     }

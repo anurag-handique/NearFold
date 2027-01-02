@@ -5,16 +5,29 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   look?: "normal" | "main" | "danger" | "link" | "icon";
   small?: boolean;
   icon?: LucideIcon | undefined;
+  /** The click is still being worked on: a spinner takes the place of the icon. */
+  busy?: boolean;
   ref?: Ref<HTMLButtonElement>;
 };
 
-export function Button({ look = "normal", small, icon: Icon, children, className, ...rest }: ButtonProps) {
+export function Button({ look = "normal", small, icon: Icon, busy, children, className, ...rest }: ButtonProps) {
   const classes = ["button", `button-${look}`, small && "button-small", className].filter(Boolean);
   return (
-    <button type="button" className={classes.join(" ")} {...rest}>
-      {Icon && <Icon className="icon" aria-hidden />}
+    <button type="button" className={classes.join(" ")} aria-busy={busy || undefined} {...rest}>
+      {busy ? <Spinner /> : Icon && <Icon className="icon" aria-hidden />}
       {children}
     </button>
+  );
+}
+
+/** A ring of dots whose bright one goes round in steps, as in old Windows. */
+export function Spinner() {
+  return (
+    <svg className="icon spinner" viewBox="0 0 16 16" aria-hidden>
+      {Array.from({ length: 8 }, (_, dot) => (
+        <circle key={dot} cx="8" cy="2" r="1.5" opacity={(dot + 1) / 8} transform={`rotate(${dot * 45} 8 8)`} />
+      ))}
+    </svg>
   );
 }
 
@@ -64,9 +77,10 @@ export function Status({ tone, children }: { tone: "good" | "warning" | "busy" |
 type ProgressProps = { label: string; paused: boolean; share?: number | undefined };
 
 /** The total is not known during a scan. Without a share this shows only that work goes on. */
-export function Progress({ label, paused, share }: ProgressProps) {
+/** With `figure`, such as "40%", it is written at the end of the bar. */
+export function Progress({ label, paused, share, figure }: ProgressProps & { figure?: string | undefined }) {
   const percent = share === undefined ? undefined : Math.floor(Math.min(share, 1) * 100);
-  return (
+  const bar = (
     <div
       className="progress"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled this way
@@ -81,6 +95,14 @@ export function Progress({ label, paused, share }: ProgressProps) {
         // Moved, not resized: the graphics card can glide a move between two reports without laying the page out.
         <div className="progress-share" style={{ transform: `translateX(${Math.min(share ?? 0, 1) * 100 - 100}%)` }} />
       )}
+    </div>
+  );
+  if (!figure) return bar;
+  return (
+    <div className="progress-row">
+      {bar}
+      {/* The bar says it to a screen reader already. */}
+      <span aria-hidden>{figure}</span>
     </div>
   );
 }

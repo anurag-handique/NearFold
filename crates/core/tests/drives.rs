@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ChangeState, Engine, ErrorCode, JobState, Plan, ScanJob, SortBy};
+use neofile_core::{ChangeState, Engine, ErrorCode, JobState, Plan, ScanJob, SortBy};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
@@ -142,7 +142,7 @@ fn undo_all(engine: &Engine) {
 #[test]
 #[ignore = "needs a small drive: node scripts/drives.mjs"]
 fn drive_full_of_files_keeps_every_file() {
-    let drive = prepared("NEARFOLD_DRIVE");
+    let drive = prepared("NEOFILE_DRIVE");
     let own = tempfile::tempdir().unwrap();
     let files = drive.join("organised");
     // One folder is there already; the others have to be made, which needs space.
@@ -200,7 +200,7 @@ fn drive_full_of_files_keeps_every_file() {
 #[test]
 #[ignore = "needs a small drive: node scripts/drives.mjs"]
 fn drive_full_of_the_index_moves_nothing_unrecorded() {
-    let drive = prepared("NEARFOLD_DRIVE");
+    let drive = prepared("NEOFILE_DRIVE");
     let (mut refused, mut partial, mut complete) = (0, 0, 0);
     for kilobytes in [0, 8, 32, 64, 96, 128, 192, 1024, 2048, 4096, 16384] {
         let temp = tempfile::tempdir().unwrap();
@@ -283,7 +283,7 @@ fn drive_full_of_the_index_moves_nothing_unrecorded() {
 #[test]
 #[ignore = "needs a second drive: node scripts/drives.mjs"]
 fn drive_inside_the_folder_gets_no_files() {
-    let files = prepared("NEARFOLD_TWO_DRIVES");
+    let files = prepared("NEOFILE_TWO_DRIVES");
     let second = files.join("Documents");
     let own = tempfile::tempdir().unwrap();
     for name in ["report.pdf", "notes.txt", "photo.jpg", "song.mp3"] {

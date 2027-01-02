@@ -1,4 +1,4 @@
-/** The Nearfold mark, from docs/design/nearfold-mark.svg, in the current accent colour. */
+/** The Neofile mark, from docs/design/neofile-mark.svg, in the current accent colour. */
 export function Mark() {
   return (
     <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">

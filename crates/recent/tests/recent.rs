@@ -1,4 +1,4 @@
-use nearfold_recent::*;
+use neofile_recent::*;
 
 const SECOND: i64 = 1_000_000_000;
 const HOUR: i64 = 3600 * SECOND;

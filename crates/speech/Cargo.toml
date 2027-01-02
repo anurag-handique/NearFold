@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-speech"
+name = "neofile-speech"
 description = "Turns speech into text with sherpa-onnx in a separate, locked-down process. No interface dependency."
 version.workspace = true
 edition.workspace = true
@@ -13,16 +13,17 @@ libloading = "0.9"
 symphonia = { version = "0.6.1", default-features = false, features = ["aac", "adpcm", "aiff", "alac", "caf", "flac", "isomp4", "mkv", "mpa", "ogg", "pcm", "vorbis", "wav"] }
 # Voice messages of phones, and WebM. Opus in Rust, with the same output as the original in C.
 ropus = "0.14.0"
-nearfold-model-runner = { path = "../model-runner" }
+neofile-model-runner = { path = "../model-runner" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 
 [dev-dependencies]
+neofile-name-match = { path = "../name-match" }
 tempfile = "3"
 
 [[bin]]
-name = "nearfold-speech-host"
+name = "neofile-speech-host"
 path = "src/main.rs"
 
 [lints]

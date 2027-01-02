@@ -101,7 +101,7 @@ export function Privacy() {
                 />
               )}
               <Line
-                title="Files you opened from Nearfold"
+                title="Files you opened from Neofile"
                 detail={remembers ? "Which ones, when last and how often. They stay in the index and you can clear them." : "Not remembered"}
               >
                 <Button look="link" aria-label="Edit what recent files remember" onClick={() => openSettings("privacy")}>

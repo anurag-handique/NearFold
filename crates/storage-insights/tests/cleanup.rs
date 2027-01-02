@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_storage_insights::cleanup::{Kind, PAGE, preview, suggestions};
+use neofile_storage_insights::cleanup::{Kind, PAGE, preview, suggestions};
 
 #[test]
 fn downloads_copies_archives_and_backups() {

@@ -1,17 +1,17 @@
 //! Makes small PDFs, and runs the real worker program on them.
 #![allow(dead_code)] // Each test file uses a part of this.
 
-use nearfold_extract_pdf::{Failure, Options, Page, extract};
+use neofile_extract_pdf::{Failure, Options, Page, extract};
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 pub fn worker() -> &'static Path {
-    Path::new(env!("CARGO_BIN_EXE_nearfold-extract-pdf"))
+    Path::new(env!("CARGO_BIN_EXE_neofile-extract-pdf"))
 }
 
-/// Puts the worker in `folder`, as if Nearfold were installed there: Tesseract is only accepted from
+/// Puts the worker in `folder`, as if Neofile were installed there: Tesseract is only accepted from
 /// the worker's own folder.
 pub fn install(folder: &Path) -> PathBuf {
     let path = folder.join(worker().file_name().unwrap());

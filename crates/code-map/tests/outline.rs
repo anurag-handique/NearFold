@@ -1,4 +1,4 @@
-use nearfold_code_map::{Kind, Language, Limits, Outline, outline};
+use neofile_code_map::{Kind, Language, Limits, Outline, outline};
 
 fn read(text: &str, language: Language) -> Outline {
     outline(text, language, &Limits::default(), &|| false).unwrap()
@@ -154,7 +154,7 @@ exports.share = function () {};
 module.exports.value = 1;
 function View() {
   return <div title="function no() {}" onClick={() => { function click() {} }}>
-    Don't // not a comment, https://nearfold.invalid
+    Don't // not a comment, https://neofile.invalid
     {/* a comment */}
     <>{list.map((item) => <Item key={item} />)}</>
   </div>;

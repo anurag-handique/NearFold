@@ -1,15 +1,15 @@
 //! Lets the core read documents through the worker program, which is a separate process. This file only
 //! translates between the two; nothing in the app itself ever parses a document.
 
-use nearfold_core::{
+use neofile_core::{
     ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind, TablePart,
     Unpacked,
 };
-use nearfold_extract_worker::protocol::{
+use neofile_extract_worker::protocol::{
     self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
 };
-use nearfold_extract_worker::{Extractor, archive_kind, kind_of};
-use nearfold_tables::{Doubt, Place as TablePlace, Table};
+use neofile_extract_worker::{Extractor, archive_kind, kind_of};
+use neofile_tables::{Doubt, Place as TablePlace, Table};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,9 @@ const VERSION: i64 = 1;
 /// The same for sound and video, which take no time to read again. Version 1 named MP3 twice.
 const MEDIA_VERSION: i64 = 2;
 /// And for ZIP files. Version 1 left out the PDFs in them.
-const ZIP_VERSION: i64 = 2;
+const ZIP_VERSION: i64 = 3;
+/// And for tables. Version 1 left empty cells out, so that it was not known which column a value is in.
+const TABLE_VERSION: i64 = 2;
 
 pub struct Worker {
     program: PathBuf,
@@ -50,13 +52,13 @@ impl Worker {
     ) -> Option<Arc<dyn DocumentReader>> {
         let program = |name: &str| app.with_file_name(format!("{name}{EXE_SUFFIX}"));
         let (reader, pdf) = (
-            program("nearfold-extract-worker"),
-            program("nearfold-extract-pdf"),
+            program("neofile-extract-worker"),
+            program("neofile-extract-pdf"),
         );
         if !reader.is_file() || !pdf.is_file() {
             return None;
         }
-        let tesseract = program("nearfold-tesseract");
+        let tesseract = program("neofile-tesseract");
         let data = [app.parent(), resources]
             .into_iter()
             .flatten()
@@ -125,6 +127,7 @@ impl DocumentReader for Worker {
         match kind_of(name) {
             Some(Kind::Media) => MEDIA_VERSION,
             Some(Kind::Zip) => ZIP_VERSION,
+            Some(Kind::Excel | Kind::Csv) => TABLE_VERSION,
             _ => VERSION,
         }
     }
@@ -497,17 +500,17 @@ fn place(from: worker::Place) -> Place {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nearfold_core::{
+    use neofile_core::{
         ArchivePage, Engine, FileRow, JobKind, JobState, Parts, ScanJob, SearchQuery, SystemFolders,
     };
-    use nearfold_hostile_corpus::{Expected, Format, HostileFile};
+    use neofile_hostile_corpus::{Expected, Format, HostileFile};
     use std::fs;
     use std::time::Instant;
 
     #[test]
     fn without_its_programs_there_is_no_reader() {
         let empty = tempfile::tempdir().unwrap();
-        assert!(Worker::beside(&empty.path().join("nearfold"), None, PathBuf::new()).is_none());
+        assert!(Worker::beside(&empty.path().join("neofile"), None, PathBuf::new()).is_none());
     }
 
     #[test]
@@ -639,7 +642,7 @@ mod tests {
     fn hostile_documents_do_not_stop_the_others() {
         let temp = tempfile::tempdir().unwrap();
         let folder = temp.path().join("files");
-        let files = nearfold_hostile_corpus::write_to(&folder).unwrap();
+        let files = neofile_hostile_corpus::write_to(&folder).unwrap();
         let engine = open(temp.path());
         let job = scan(&engine, &folder, JobKind::Texts);
         assert_eq!(job.state, JobState::Completed);
@@ -677,7 +680,7 @@ mod tests {
         }
         assert!(read > 25, "only {read} files must be readable");
         let query = SearchQuery {
-            text: "\"Nearfold sample text\"".into(),
+            text: "\"Neofile sample text\"".into(),
             limit: Some(500),
             ..SearchQuery::default()
         };
@@ -725,7 +728,7 @@ mod tests {
     fn hostile_archives_are_listed_or_refused_and_nothing_is_unpacked() {
         let temp = tempfile::tempdir().unwrap();
         let folder = temp.path().join("files");
-        let files = nearfold_hostile_corpus::write_to(&folder).unwrap();
+        let files = neofile_hostile_corpus::write_to(&folder).unwrap();
         let engine = open(temp.path());
         engine
             .with(|index| index.set_setting("search.contents", "off"))
@@ -880,7 +883,7 @@ mod tests {
         let engine = open(temp.path());
         engine
             .with(|index| {
-                index.add_exclusion(None, nearfold_core::ExclusionKind::DirName, "private")
+                index.add_exclusion(None, neofile_core::ExclusionKind::DirName, "private")
             })
             .unwrap();
         assert_eq!(scan(&engine, &folder, JobKind::Texts).errors, 0);
@@ -934,7 +937,7 @@ mod tests {
             .knowledge_entity("organisation", &organisations.items[0].key)
             .unwrap();
         assert!(named[0].line.contains("Northwind"));
-        let middle = nearfold_core::GraphPoint::Name {
+        let middle = neofile_core::GraphPoint::Name {
             of: "organisation".into(),
             key: organisations.items[0].key.clone(),
         };
@@ -950,7 +953,7 @@ mod tests {
         for edge in &graph.edges {
             assert!(edge.evidence.is_some() && edge.one < graph.nodes.len());
         }
-        let gone = nearfold_core::GraphPoint::File { file_id: 999_999 };
+        let gone = neofile_core::GraphPoint::File { file_id: 999_999 };
         assert!(engine.knowledge_graph(&gone).unwrap().nodes.is_empty());
         let timeline = engine.knowledge_timeline(false).unwrap();
         assert!(timeline.events.iter().any(|one| one.day == "2026-01-02"));
@@ -980,7 +983,7 @@ mod tests {
         );
         engine.set_reminder(id, &due.key, None).unwrap();
 
-        let item = |words: &str| nearfold_core::CheckItem {
+        let item = |words: &str| neofile_core::CheckItem {
             words: vec![words.into()],
             count: 1,
             most_months: None,
@@ -1044,7 +1047,7 @@ mod tests {
         assert!(again.folder.ends_with("old (2)"));
         assert_eq!(engine.approve_extract(again.id).unwrap().files, 2);
         assert!(!into.join("old (2)/b.txt").exists());
-        // Never into Nearfold's own folder.
+        // Never into Neofile's own folder.
         assert!(
             engine
                 .plan_extract(id, &[], &temp.path().join("data"))
@@ -1060,7 +1063,7 @@ mod tests {
         let folder = temp.path().join("files");
         fs::create_dir(&folder).unwrap();
         fs::write(folder.join("costs.csv"), "Region,Sum\n=1+1,\"4,12,000\"\n").unwrap();
-        let sheet = nearfold_hostile_corpus::all()
+        let sheet = neofile_hostile_corpus::all()
             .into_iter()
             .find(|file| file.path == "office/ordinary.xlsx")
             .unwrap();
@@ -1098,7 +1101,7 @@ mod tests {
         assert!(saved.contains("Source,costs.csv,"));
         let sheet = engine.list_tables(id_of(&engine, "sheet.xlsx")).unwrap();
         assert!(sheet.tables[0].place.starts_with("Sheet \""));
-        // Neither a table that is not there nor a place in Nearfold's own folder.
+        // Neither a table that is not there nor a place in Neofile's own folder.
         let other = temp.path().join("other.csv");
         assert!(engine.export_table(id, 2, &other).is_err() && !other.exists());
         let own = temp.path().join("data").join("t.csv");

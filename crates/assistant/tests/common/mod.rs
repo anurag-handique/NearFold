@@ -3,8 +3,8 @@
 
 use std::sync::atomic::AtomicBool;
 
-use nearfold_assistant::{Model, Passage};
-use nearfold_model_runner::{Answer, Failure, Question};
+use neofile_assistant::{Model, Passage};
+use neofile_model_runner::{Answer, Failure, Question};
 
 pub static GO: AtomicBool = AtomicBool::new(false);
 

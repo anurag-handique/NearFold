@@ -1,8 +1,8 @@
-//! Who uses Nearfold: a name, a birth date if they gave one, and a picture. Kept in `profile.json` beside the index and
+//! Who uses Neofile: a name, a birth date if they gave one, and a picture. Kept in `profile.json` beside the index and
 //! sent nowhere. It is not in the index, so deleting that keeps it, and not in exported settings.
 
 use crate::vault::{read, write};
-use nearfold_core::{Error, ErrorCode, Result};
+use neofile_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::Read;

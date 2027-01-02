@@ -80,11 +80,11 @@ export class SampleVault extends SampleProfile implements VaultCore {
   getVault = async () => this.vault;
   createVault = async (password: string) => {
     this.vaultPassword = password;
-    this.vault = { ...this.vault, state: "open", folder: "D:\\Safe\\Nearfold vault", confirmed: false };
+    this.vault = { ...this.vault, state: "open", folder: "D:\\Safe\\Neofile vault", confirmed: false };
     return RECOVERY_KEY;
   };
   chooseVault = async () => {
-    this.vault = { ...this.vault, state: "locked", folder: "D:\\Safe\\Nearfold vault" };
+    this.vault = { ...this.vault, state: "locked", folder: "D:\\Safe\\Neofile vault" };
     return true;
   };
   forgetVault = async () => {

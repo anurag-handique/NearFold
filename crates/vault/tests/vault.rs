@@ -1,7 +1,7 @@
 //! Vaults in temporary folders with made-up files. The most important ones stop the program at every step and look
 //! whether anything was lost.
 
-use nearfold_vault::{Cost, Item, Problem, STOP_AT, Secret, Vault, is_vault, opens};
+use neofile_vault::{Cost, Item, Problem, STOP_AT, Secret, Vault, is_vault, opens};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};

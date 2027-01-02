@@ -1,9 +1,10 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     ContentHit, DocumentReader, Engine, ErrorCode, JobKind, JobState, NOT_AVAILABLE, Parts,
     Passage, Place, PlaceKind, ScanJob, SearchQuery, SortBy, Surroundings, SystemFolders, TextPart,
+    Within,
 };
 use std::fs::{self, File};
 use std::io::Read;
@@ -376,7 +377,7 @@ fn text_goes_when_its_file_goes() {
     setup
         .engine
         .with(|index| {
-            index.add_exclusion(None, nearfold_core::ExclusionKind::Path, &display(&skipped))
+            index.add_exclusion(None, neofile_core::ExclusionKind::Path, &display(&skipped))
         })
         .unwrap();
     update(&setup);
@@ -662,7 +663,10 @@ fn similar_documents_are_found_with_the_reason_and_compared() {
         rows.iter().find(|row| row.name == name).unwrap().id
     };
     let (one, two) = (id("lease-v1.doc"), id("lease-v2.doc"));
-    let comparison = setup.engine.compare_files(one, two).unwrap();
+    let comparison = setup
+        .engine
+        .compare_files(one, two, Default::default())
+        .unwrap();
     assert_eq!((comparison.changes, comparison.cut), (1, false));
     assert_eq!(comparison.right.name, "lease-v2.doc");
     let changed: Vec<_> = comparison
@@ -675,8 +679,18 @@ fn similar_documents_are_found_with_the_reason_and_compared() {
         plain(&changed[0].right.as_ref().unwrap().text),
         "Paragraph number 5 is new here and says something else."
     );
-    assert_eq!(setup.engine.compare_files(one, one).unwrap().changes, 0);
-    let image = setup.engine.compare_files(one, 999_999).unwrap_err();
+    assert_eq!(
+        setup
+            .engine
+            .compare_files(one, one, Default::default())
+            .unwrap()
+            .changes,
+        0
+    );
+    let image = setup
+        .engine
+        .compare_files(one, 999_999, Default::default())
+        .unwrap_err();
     assert_eq!(image.code, ErrorCode::NotFound);
 
     // An index from before this existed: the prints are made from the stored text, without the files.
@@ -1017,12 +1031,12 @@ fn a_transcript_is_found_with_its_time_and_stays_with_its_version_of_the_file() 
     let id = |name: &str| setup.find(name)[0].id;
     let song = id("song.txt");
     assert!(setup.engine.open_recording(id("letter.txt")).is_err());
-    let said = |second: u64, text: &str| nearfold_core::Spoken {
+    let said = |second: u64, text: &str| neofile_core::Spoken {
         start_ms: second * 1000,
         end_ms: second * 1000 + 900,
         text: text.into(),
     };
-    let write = |spoken: &[nearfold_core::Spoken], complete| {
+    let write = |spoken: &[neofile_core::Spoken], complete| {
         let recording = setup.engine.open_recording(song)?;
         setup
             .engine
@@ -1078,7 +1092,7 @@ fn a_very_long_transcript_does_not_slow_search() {
     let song = setup.find("song.txt")[0].id;
     // Ten hours, a sentence every four seconds.
     let spoken: Vec<_> = (0..9_000)
-        .map(|at| nearfold_core::Spoken {
+        .map(|at| neofile_core::Spoken {
             start_ms: at * 4_000,
             end_ms: at * 4_000 + 3_900,
             text: format!("sentence {at} about the harbour and the ships in it"),
@@ -1094,4 +1108,224 @@ fn a_very_long_transcript_does_not_slow_search() {
     assert_eq!(hits(&setup, "\"sentence 8888\"").len(), 1);
     println!("found in {:?}", begin.elapsed());
     assert!(begin.elapsed() < Duration::from_secs(1));
+}
+
+/// What a question gets, with the place of each text.
+fn asked(setup: &Setup, words: &str) -> Vec<(String, Option<i64>, String)> {
+    let go = AtomicBool::new(false);
+    let found =
+        setup
+            .engine
+            .text_for_question("anything", Some(words), &Within::default(), 10, &go);
+    found
+        .unwrap()
+        .into_iter()
+        .map(|one| (one.file.name, one.place.number, one.text))
+        .collect()
+}
+
+#[test]
+fn words_split_at_the_end_of_a_line_are_found_and_shown_where_they_are() {
+    let (setup, _) = setup();
+    setup.write(
+        "policy.doc",
+        "One.\n\nThe yearly insur-\nance costs 75 pounds.",
+    );
+    setup.write("whole.doc", "Our insurance is good.");
+    update(&setup).unwrap();
+    // The place that has the word as it was typed comes first.
+    let found = hits(&setup, "insurance");
+    let names: Vec<_> = found.iter().map(|hit| hit.file.name.as_str()).collect();
+    assert_eq!(names, ["whole.doc", "policy.doc"]);
+    assert_eq!(found[1].place.number, Some(2));
+    assert!(
+        found[1]
+            .snippet
+            .iter()
+            .any(|part| part.hit && part.text == "insurance")
+    );
+    // Page by page, nothing is missed or listed twice.
+    let page = |cursor: Option<String>| {
+        let query = SearchQuery {
+            text: "insurance".into(),
+            limit: Some(1),
+            cursor,
+            ..Default::default()
+        };
+        setup
+            .engine
+            .with(|index| index.search_contents(&query))
+            .unwrap()
+    };
+    let first = page(None);
+    let second = page(first.next_cursor.clone());
+    assert_eq!(first.items[0].file.name, "whole.doc");
+    assert_eq!(second.items[0].file.name, "policy.doc");
+    assert_eq!(second.next_cursor, None);
+    // The preview keeps the text as it is in the file.
+    let text = setup
+        .engine
+        .with(|index| index.read_text(found[1].file.id, "", None, false))
+        .unwrap();
+    assert!(plain(&text.items[1].text).contains("insur-\nance"));
+}
+
+#[test]
+fn a_question_gets_cleaned_pieces_and_a_copy_takes_no_place() {
+    let (setup, _) = setup();
+    setup.write(
+        "rates.txt",
+        "Rates\n\nThe o\u{fb03}ce rent is 900 pounds.\n",
+    );
+    setup.write(
+        "rates copy.txt",
+        "Rates\n\nThe office rent is  900 pounds.\n",
+    );
+    update(&setup).unwrap();
+    let found = asked(&setup, "\"office\"");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].2, "Rates\n\nThe office rent is 900 pounds.");
+}
+
+#[test]
+fn an_index_from_before_there_were_pieces_answers_at_once_and_gets_them() {
+    let (setup, reader) = setup();
+    setup.write("rates.txt", "The office rent is 900 pounds.\n");
+    update(&setup).unwrap();
+    let Setup {
+        engine,
+        temp,
+        files,
+    } = setup;
+    drop(engine);
+    let count = |sql: &str| {
+        let index = rusqlite::Connection::open(temp.path().join("data").join("index.db")).unwrap();
+        index
+            .query_row(sql, [], |row| row.get::<_, i64>(0))
+            .unwrap()
+    };
+    let index = rusqlite::Connection::open(temp.path().join("data").join("index.db")).unwrap();
+    index
+        .execute_batch("DELETE FROM pieces; UPDATE documents SET pieces = 0;")
+        .unwrap();
+    drop(index);
+    assert_eq!(count("SELECT count(*) FROM pieces"), 0);
+    let before = reader.documents.load(Ordering::Relaxed);
+    let engine = open_with(temp.path(), Some(Arc::clone(&reader)));
+    let setup = Setup {
+        engine,
+        temp,
+        files,
+    };
+    assert_eq!(asked(&setup, "\"office\"").len(), 1);
+    update(&setup);
+    assert_eq!(asked(&setup, "\"office\"").len(), 1);
+    // From the text that was there, without opening the file.
+    assert_eq!(reader.documents.load(Ordering::Relaxed), before);
+    let index =
+        rusqlite::Connection::open(setup.temp.path().join("data").join("index.db")).unwrap();
+    let made: i64 = index
+        .query_row("SELECT count(*) FROM pieces", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(made, 1);
+}
+
+#[test]
+fn words_that_stand_together_come_first() {
+    let (setup, _) = setup();
+    setup.write("apart.txt", "fee, annual: no fee, annual or not\n");
+    setup.write(
+        "together.txt",
+        "In the long list of everything that members pay, the annual fee is the largest by far.\n",
+    );
+    update(&setup).unwrap();
+    let names = |text: &str| -> Vec<String> {
+        let page = setup
+            .engine
+            .with(|index| {
+                index.search_contents(&SearchQuery {
+                    text: text.into(),
+                    ..SearchQuery::default()
+                })
+            })
+            .unwrap();
+        page.items.into_iter().map(|hit| hit.file.name).collect()
+    };
+    assert_eq!(names("annual fee "), ["together.txt", "apart.txt"]);
+    assert_eq!(names("annual fee"), ["together.txt", "apart.txt"]);
+    assert_eq!(names("\"annual fee\""), ["together.txt"]);
+}
+
+#[test]
+fn a_question_keeps_to_its_file_folder_and_type_and_never_finds_what_is_gone() {
+    let (setup, _) = setup();
+    setup.write("a.txt", "The rent of the flat is 900 pounds.\n");
+    setup.write("b.doc", "The rent of the shop is 700 pounds.\n");
+    update(&setup).unwrap();
+    let ask = |within: &Within| -> Vec<String> {
+        let go = AtomicBool::new(false);
+        let found = setup
+            .engine
+            .text_for_question("rent", Some("\"rent\""), within, 10, &go);
+        let mut names: Vec<String> = found
+            .unwrap()
+            .into_iter()
+            .map(|one| one.file.name)
+            .collect();
+        names.sort();
+        names
+    };
+    let everywhere = Within::default();
+    assert_eq!(ask(&everywhere), ["a.txt", "b.doc"]);
+    let id = |name: &str| setup.find(name)[0].id;
+    let (a, b) = (id("a.txt"), id("b.doc"));
+    for (file, name) in [(a, "a.txt"), (b, "b.doc")] {
+        let within = Within {
+            file_id: Some(file),
+            ..Within::default()
+        };
+        assert_eq!(ask(&within), [name]);
+    }
+    let within = Within {
+        extensions: vec!["doc".into()],
+        ..Within::default()
+    };
+    assert_eq!(ask(&within), ["b.doc"]);
+    let within = Within {
+        root_id: Some(99),
+        ..Within::default()
+    };
+    assert!(ask(&within).is_empty());
+    // Changed, deleted and moved.
+    setup.write(
+        "a.txt",
+        "Nothing about money, and longer than before it was changed.\n",
+    );
+    fs::rename(setup.files.join("b.doc"), setup.files.join("c.doc")).unwrap();
+    update(&setup);
+    assert_eq!(ask(&everywhere), ["c.doc"]);
+    fs::remove_file(setup.files.join("c.doc")).unwrap();
+    update(&setup);
+    assert!(ask(&everywhere).is_empty());
+}
+
+#[test]
+fn a_rare_word_weighs_more_and_a_misspelt_one_is_recognised() {
+    let (setup, _) = setup();
+    for number in 0..20 {
+        setup.write(
+            &format!("{number}.txt"),
+            &format!("The meeting of group {number}.\n"),
+        );
+    }
+    setup.write("one.txt", "The passport lies in the drawer.\n");
+    update(&setup).unwrap();
+    let words = ["meeting", "passport", "pasport", "zebra"].map(str::to_owned);
+    let known = setup
+        .engine
+        .with(|index| index.known_words(&words))
+        .unwrap();
+    assert!(known[1].weight > 2.0 * known[0].weight);
+    assert_eq!(known[2].meant, ["passport"]);
+    assert!(known[0].meant.is_empty() && known[3].meant.is_empty());
 }

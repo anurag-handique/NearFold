@@ -66,7 +66,7 @@ pub fn is_same_or_inside(path: &Path, folder: &Path) -> bool {
     !folder.is_empty() && path.starts_with(&folder)
 }
 
-/// Resolves the chosen folder to its one true path and refuses places Nearfold must not read.
+/// Resolves the chosen folder to its one true path and refuses places Neofile must not read.
 pub fn approve_root(
     chosen: &Path,
     existing: &[String],
@@ -91,7 +91,7 @@ pub fn approve_root(
         );
     }
     if is_same_or_inside(&canonical, own_data) {
-        return refuse("That folder holds Nearfold's own index.".into());
+        return refuse("That folder holds Neofile's own index.".into());
     }
     for path in existing {
         let other = Path::new(path);

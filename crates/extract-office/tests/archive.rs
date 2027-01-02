@@ -2,7 +2,7 @@
 
 mod common;
 
-use nearfold_extract_office::{Limits, Modified, Reason, ZipListing, list_zip};
+use neofile_extract_office::{Limits, Modified, Reason, ZipListing, list_zip};
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipWriter};

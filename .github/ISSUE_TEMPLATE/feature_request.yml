@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Nearfold should do
+description: Something Neofile should do
 labels: [enhancement]
 body:
   - type: markdown
@@ -16,4 +16,4 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: What should Nearfold do?
+      label: What should Neofile do?

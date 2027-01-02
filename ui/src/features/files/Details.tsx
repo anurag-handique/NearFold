@@ -87,32 +87,34 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
         )}
         {onClose && <Button look="icon" icon={X} aria-label="Close details" onClick={onClose} />}
       </header>
-      <div className="buttons">
-        {openable && (
-          <Button look="main" disabled={file.missing || file.cloudOnly} onClick={() => void actions.open(file)}>
-            Open
-          </Button>
-        )}
-        <Button disabled={file.missing} onClick={() => void actions.reveal(file)}>
-          Show in folder
-        </Button>
-      </div>
-      {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
-      {texts && readable && !details?.archive && <Button onClick={() => showDialog({ name: "facts", file })}>Names and dates</Button>}
-      {details?.tables && readable && <Button onClick={() => showDialog({ name: "tables", file })}>Show tables</Button>}
-      {texts && details?.recording && readable && <TranscribeButton file={file} />}
-      {helps && readable && read && !read.problem && (
+      <div className="details-actions">
         <div className="buttons">
-          <Button onClick={() => showDialog({ name: "summary", file })}>Summarise</Button>
-          {suggests && <Button onClick={() => showDialog({ name: "suggest", file })}>Suggest a name and tags</Button>}
+          {openable && (
+            <Button look="main" disabled={file.missing || file.cloudOnly} onClick={() => void actions.open(file)}>
+              Open
+            </Button>
+          )}
+          <Button disabled={file.missing} onClick={() => void actions.reveal(file)}>
+            Show in folder
+          </Button>
         </div>
-      )}
-      {vault && vault.state !== "none" && !file.missing && !file.cloudOnly && (
-        <Button onClick={() => showDialog({ name: "vault", step: { do: "add", file } })}>Put in the vault…</Button>
-      )}
+        {details?.archive && readable && <Button onClick={() => onLookInside(file)}>See what is inside</Button>}
+        {texts && readable && !details?.archive && <Button onClick={() => showDialog({ name: "facts", file })}>Names and dates</Button>}
+        {details?.tables && readable && <Button onClick={() => showDialog({ name: "tables", file })}>Show tables</Button>}
+        {texts && details?.recording && readable && <TranscribeButton file={file} />}
+        {helps && readable && read && !read.problem && (
+          <div className="buttons">
+            <Button onClick={() => showDialog({ name: "summary", file })}>Summarise</Button>
+            {suggests && <Button onClick={() => showDialog({ name: "suggest", file })}>Suggest a name and tags</Button>}
+          </div>
+        )}
+        {vault && vault.state !== "none" && !file.missing && !file.cloudOnly && (
+          <Button onClick={() => showDialog({ name: "vault", step: { do: "add", file } })}>Put in the vault…</Button>
+        )}
+      </div>
       {!openable && <p className="small muted">Programs, scripts and unclear file types can only be shown in their folder.</p>}
       {file.missing && <p className="small muted">Its folder is not connected or can’t be read, so it can’t be opened.</p>}
-      {file.cloudOnly && <p className="small muted">Stored only in the cloud. Nearfold does not open it, because that would download it.</p>}
+      {file.cloudOnly && <p className="small muted">Stored only in the cloud. Neofile does not open it, because that would download it.</p>}
       <h3>
         <button type="button" className="details-fold" aria-expanded={open} onClick={() => facts.set(open ? "off" : "on")}>
           <Fold className="icon" aria-hidden />
@@ -197,6 +199,7 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
           // A new transcript is shown at once.
           key={transcripts}
           fileId={file.id}
+          fileName={file.name}
           text={found?.text ?? ""}
           passageId={found?.passageId}
           partial={read.partial}

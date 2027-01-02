@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{JobState, RootStatus};
+use neofile_core::{JobState, RootStatus};
 use std::fs;
 use std::time::{Duration, SystemTime};
 

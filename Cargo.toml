@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/answer-check", "crates/answer-eval", "crates/assistant", "crates/code-map", "crates/knowledge", "crates/media-info", "crates/model-download", "crates/model-store", "crates/core", "crates/corpus", "crates/export", "crates/extract-office", "crates/extract-pdf", "crates/extract-worker", "crates/fields", "crates/hostile-corpus", "crates/hardware", "crates/model-runner", "crates/protocol", "crates/recent", "crates/reports", "crates/rules", "crates/schedule", "crates/speech", "crates/storage-insights", "crates/suggest", "crates/tables", "crates/vector-search", "crates/vault", "crates/versions", "crates/watch", "crates/zip-read", "src-tauri"]
+members = ["crates/answer-check", "crates/answer-eval", "crates/assistant", "crates/code-map", "crates/knowledge", "crates/media-info", "crates/model-download", "crates/model-store", "crates/name-match", "crates/pieces", "crates/core", "crates/corpus", "crates/export", "crates/extract-office", "crates/extract-pdf", "crates/extract-worker", "crates/fields", "crates/hostile-corpus", "crates/hardware", "crates/model-runner", "crates/protocol", "crates/recent", "crates/reports", "crates/rules", "crates/schedule", "crates/speech", "crates/storage-insights", "crates/suggest", "crates/tables", "crates/vector-search", "crates/vault", "crates/versions", "crates/watch", "crates/zip-read", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,6 +29,13 @@ opt-level = 3
 [profile.dev.package.poly1305]
 opt-level = 3
 [profile.dev.package.blake3]
+opt-level = 3
+# Checks a model of gigabytes before it is opened, which takes minutes without optimising.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.block-buffer]
 opt-level = 3
 
 [profile.release]

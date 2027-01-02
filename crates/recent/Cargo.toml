@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-recent"
+name = "neofile-recent"
 description = "Chooses, groups and sorts recent files from what the index already holds. Opens nothing. No interface dependency."
 version.workspace = true
 edition.workspace = true

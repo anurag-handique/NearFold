@@ -17,7 +17,7 @@ pub enum Problem {
     /// Empty, too long, or with characters that cannot be shown.
     Name,
     TooManyConditions,
-    /// There are already as many rules as Nearfold keeps.
+    /// There are already as many rules as Neofile keeps.
     TooManyRules,
     /// An empty, too long or unreadable word, or too many or none of them.
     Words,

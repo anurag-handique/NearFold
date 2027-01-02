@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_extract_office::{Kind, Reason};
+use neofile_extract_office::{Kind, Reason};
 
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(format!(
@@ -41,7 +41,7 @@ fn excel_files_from_real_programs() {
     // Only LibreOffice calculated the formula. openpyxl stores no result, and none is made up.
     for (name, total) in [
         ("python.xlsx", "Total"),
-        ("libreoffice.xlsx", "Total\t2999"),
+        ("libreoffice.xlsx", "Total\t\t2999"),
     ] {
         let expected = pairs(&[
             ("Sheet \"Software\", row 1", "Tool\tRenewal\tCost\tActive"),
@@ -50,7 +50,10 @@ fn excel_files_from_real_programs() {
                 "Design tool\t2026-03-12\t1499.5\tTRUE",
             ),
             ("Sheet \"Software\", row 5", total),
-            ("Sheet \"खर्च & more\", row 3", "चाय <tea>\t2026-04-01 14:30"),
+            (
+                "Sheet \"खर्च & more\", row 3",
+                "\tचाय <tea>\t2026-04-01 14:30",
+            ),
         ]);
         assert_eq!(parts(&fixture(name), Kind::Excel), expected, "{name}");
     }

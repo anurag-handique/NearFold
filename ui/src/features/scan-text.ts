@@ -55,7 +55,7 @@ const REASONS: Record<string, [reason: string, advice: string]> = {
   root_replaced: ["A different drive or a link is there now", "Check the drive, or remove this folder and add it again"],
   changed: ["Changed since the last scan", "Scan the folder, then check for copies again"],
   same_file: ["Another name of a file already compared", "Nothing: it uses no extra space"],
-  password_protected: ["Protected with a password", "Its name can still be found. Nearfold never asks for the password"],
+  password_protected: ["Protected with a password", "Its name can still be found. Neofile never asks for the password"],
   damaged: ["Damaged, or not a complete document", "Open it to see whether it still works"],
   wrong_type: ["Its contents do not fit its name", "Check where the file came from"],
   not_text: ["Has no readable text", "Its name can still be found"],

@@ -1,6 +1,6 @@
 //! DEV-01, DEV-02 and DEV-03: code files grouped into projects, and the definitions and comments in them.
 //!
-//! The rules are in `nearfold_code_map`. Projects come from the names in the index, each time they are asked
+//! The rules are in `neofile_code_map`. Projects come from the names in the index, each time they are asked
 //! for. Definitions and comments come from the text in the index and are kept with it. No file is opened here,
 //! and nothing in a project is ever run.
 
@@ -10,7 +10,7 @@ use crate::platform;
 use crate::search::{self, Binds};
 use crate::texts;
 use crate::types::{FileRow, Page};
-use nearfold_code_map::{
+use neofile_code_map::{
     Config, Ecosystem, FileInfo, Groups, Kind, Language, Limits, Role, group, outline,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -19,7 +19,8 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 /// The endings that [`Language::of`] knows, so that the database can leave out the rest.
-const CODE: &str = "('rs','ts','mts','cts','tsx','js','mjs','cjs','jsx','py','pyi','pyw')";
+pub(crate) const CODE: &str =
+    "('rs','ts','mts','cts','tsx','js','mjs','cjs','jsx','py','pyi','pyw')";
 /// The most files of one approved folder that are sorted into projects.
 const FILES: i64 = 500_000;
 /// For one file. An ordinary one takes a few milliseconds.
@@ -573,7 +574,7 @@ pub fn to_explain(connection: &Connection, id: i64) -> Result<(Vec<i64>, bool)> 
     }
     if !any_code {
         return Err(Error::invalid(
-            "There is no code here that Nearfold can explain. It knows Rust, TypeScript, JavaScript and Python.",
+            "There is no code here that Neofile can explain. It knows Rust, TypeScript, JavaScript and Python.",
         ));
     }
     let more = found.len() > EXPLAINED;

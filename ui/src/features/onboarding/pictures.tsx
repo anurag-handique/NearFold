@@ -8,8 +8,6 @@ export type Scene = {
   name: string;
   headline: [string, string];
   detail: string;
-  /** Needs an AI model, which the person downloads first. */
-  ai?: boolean;
   /** How long it is shown, in milliseconds at normal speed. */
   length: number;
   picture: ReactNode;
@@ -61,9 +59,9 @@ function Row({ kind, icon, name, where, children }: RowProps) {
 
 const everything = (ai: boolean): Scene => ({
   name: "All",
-  headline: ["Your files and folders.", "All in one place."],
+  headline: ai ? ["Your files, with AI", "that stays private."] : ["Your files and folders.", "All in one place."],
   detail: ai
-    ? "Search them, ask them questions and keep them in order, with AI that runs privately on your PC."
+    ? "Search, ask questions, summarise and organise, all in one place. The AI runs on your PC, and your files are never uploaded."
     : "Search them, read them and keep them in order, privately on your PC.",
   length: 6200,
   picture: (
@@ -116,9 +114,8 @@ const everything = (ai: boolean): Scene => ({
 
 const ask = (voice: boolean): Scene => ({
   name: "Ask",
-  headline: ["Ask a question.", "Get the answer."],
-  detail: `${voice ? "Type or talk. " : ""}${PRODUCT_NAME} reads your own documents, answers in plain language and shows its sources.`,
-  ai: true,
+  headline: ["Ask your documents.", "See the sources."],
+  detail: `${voice ? "Type or talk. " : ""}${PRODUCT_NAME} answers in plain language from your own documents, and shows where each answer comes from.`,
   length: 5600,
   picture: (
     <div className="pic-pad">
@@ -153,9 +150,8 @@ const POINTS = [
 
 const summarise: Scene = {
   name: "Summarise",
-  headline: ["Long document?", "Short summary."],
+  headline: ["Long documents.", "Clear summaries."],
   detail: "Get the key points of a file or a whole folder, each with the page it came from.",
-  ai: true,
   length: 6000,
   picture: (
     <div className="pic-pad pic-summary">
@@ -196,9 +192,8 @@ const MOVES = [
 
 const organise: Scene = {
   name: "Organise",
-  headline: ["Say it.", "See it sorted."],
-  detail: "Describe the order you want. AI suggests names and folders, and nothing changes until you approve.",
-  ai: true,
+  headline: ["Describe the order.", "Approve the plan."],
+  detail: "Say how you want your files arranged. AI suggests names and folders, and nothing changes until you approve.",
   length: 6400,
   picture: (
     <div className="pic-pad pic-organise">

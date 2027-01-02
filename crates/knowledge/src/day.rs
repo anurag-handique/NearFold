@@ -1,6 +1,6 @@
 //! Days of the calendar.
 
-use nearfold_fields::When;
+use neofile_fields::When;
 use std::fmt;
 
 /// A day that exists. Earlier days are smaller.

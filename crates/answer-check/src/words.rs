@@ -467,6 +467,19 @@ pub(crate) const NOT: &[&str] = &[
     "मना",
 ];
 
+/// What the name of a company often has in Hindi, where no capital letter shows a name.
+pub(crate) const COMPANY: &[&str] = &[
+    "कंपनी",
+    "लिमिटेड",
+    "लि",
+    "निगम",
+    "एजेंसी",
+    "एंटरप्राइजेज",
+    "ट्रेडर्स",
+    "इंडस्ट्रीज",
+    "ब्रदर्स",
+];
+
 /// Words that tell similar things apart. Such a word of the question must be in the passage.
 pub(crate) const EXACT: &[&str] = &[
     "first",

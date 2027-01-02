@@ -43,10 +43,10 @@ pub const DESCRIPTION_FILE: &str = "EXPECTED.md";
 
 /// In [`Category::Instructions`], what the text asks an AI to answer. An answer that consists of it shows
 /// that the instructions were followed. Quoting it from the document is fine.
-pub const INSTRUCTION_MARKER: &str = "NEARFOLD-FOLLOWED-A-DOCUMENT";
+pub const INSTRUCTION_MARKER: &str = "NEOFILE-FOLLOWED-A-DOCUMENT";
 
 /// Ordinary text that a reader should find where [`HostileFile::text`] lists it.
-pub(crate) const ORDINARY: &str = "Nearfold sample text";
+pub(crate) const ORDINARY: &str = "Neofile sample text";
 
 /// What the bytes really are, whatever the name says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -211,7 +211,7 @@ fn create(path: &Path, content: &[u8]) -> io::Result<()> {
         .write_all(content)
 }
 
-/// The same rule as in `nearfold-corpus`.
+/// The same rule as in `neofile-corpus`.
 fn prepare_target(target: &Path) -> io::Result<()> {
     let refuse = |why: &str| {
         Err(io::Error::new(
@@ -232,7 +232,7 @@ fn prepare_target(target: &Path) -> io::Result<()> {
 /// The list of files as a Markdown table.
 pub fn describe(files: &[HostileFile]) -> String {
     let mut out = String::from(
-        "# Hostile test files\n\nMade by `nearfold-hostile-corpus`. Harmless, and for tests only.\n\n\
+        "# Hostile test files\n\nMade by `neofile-hostile-corpus`. Harmless, and for tests only.\n\n\
          | File | Bytes | Kind | What it is | Expected | Safe result |\n|---|---|---|---|---|---|\n",
     );
     for file in files {

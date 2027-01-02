@@ -1,5 +1,5 @@
-//! How long a real vault takes: `cargo run --release -p nearfold-vault --example speed`. Works in a temporary folder.
-use nearfold_vault::{Cost, Secret, Vault};
+//! How long a real vault takes: `cargo run --release -p neofile-vault --example speed`. Works in a temporary folder.
+use neofile_vault::{Cost, Secret, Vault};
 use std::{fs::File, io::Write, sync::atomic::AtomicBool, time::Instant};
 
 fn main() {

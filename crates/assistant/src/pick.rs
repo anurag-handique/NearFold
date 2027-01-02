@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 use std::collections::HashSet;
 
-use nearfold_answer_check::{Outcome, Passage as Checked, Reason, Request, check};
+use neofile_answer_check::{Outcome, Passage as Checked, Reason, Request, check};
 
 use crate::Passage;
 use crate::text::{alike, clean, line, sentences, start, words};
@@ -11,8 +11,12 @@ use crate::text::{alike, clean, line, sentences, start, words};
 /// The most passages for one question. The models were measured with five.
 pub const MAX_PASSAGES: usize = 5;
 /// The most bytes of one passage. A longer one is cut to the part that fits the question best.
-const PASSAGE_BYTES: usize = 2_400;
-/// The most bytes of all passages. Together with the rest it fits in 4,096 tokens: the measured prompts had more
+///
+/// Reading is half of the wait on a processor, at about 160 tokens a second, so this is as little as still answers.
+const PASSAGE_BYTES: usize = 900;
+/// The most bytes of all passages for one question.
+const QUESTION_BYTES: usize = 3_200;
+/// The most bytes of all passages for one step of a summary. Together with the rest it fits in 4,096 tokens: the measured prompts had more
 /// than three bytes a token, in English and in Hindi.
 pub(crate) const ALL_BYTES: usize = 7_500;
 const TITLE_BYTES: usize = 200;
@@ -226,6 +230,23 @@ pub fn search_words(question: &str) -> Vec<String> {
     found
 }
 
+/// A word of the question, with what the index knows of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Weighed {
+    pub word: String,
+    /// How much it says: more for a word that few documents have.
+    pub weight: f32,
+    /// What was probably meant, if no document has the word.
+    pub meant: Vec<String>,
+}
+
+/// The words to ask the index about, as [`search_query`] looks for them.
+#[must_use]
+pub fn search_roots(question: &str) -> Vec<String> {
+    let words = search_words(question);
+    words.iter().map(|word| root(word).to_owned()).collect()
+}
+
 /// The question in the search language of SQLite's FTS5, to use as the value for `MATCH`. `None` if no word tells
 /// what the question is about.
 ///
@@ -290,7 +311,7 @@ pub(crate) fn pick(question: &str, found: &[Passage]) -> Vec<Passage> {
         // Equal ones stay in the order of the search.
         rest.sort_by_cached_key(|passage| Reverse(shared(&wanted, passage)));
     }
-    let mut left = ALL_BYTES;
+    let mut left = QUESTION_BYTES;
     tidied.retain(|passage| {
         let size = passage.text.len() + passage.title.len();
         let fits = size <= left;
@@ -320,7 +341,7 @@ pub(crate) fn shared(wanted: &[String], passage: &Passage) -> usize {
 
 /// Without the sentences that speak to an AI.
 ///
-/// `nearfold-answer-check` never takes such a sentence as evidence, so an answer from it could not be shown anyway.
+/// `neofile-answer-check` never takes such a sentence as evidence, so an answer from it could not be shown anyway.
 /// Taken out before, it cannot mislead the model either. A sentence counts as one if it does not even support
 /// itself.
 pub(crate) fn without_orders(text: &str) -> String {

@@ -1,14 +1,18 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role */
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, WrapText } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useApp } from "../../app/context";
 import type { TextPage } from "../../bridge/types";
 import { Button } from "../../shared/controls";
+import { CodeText, codeOf } from "./CodeText";
+import { languageOf } from "./code-language";
 import { MarkedText } from "./MarkedText";
 import { placeName } from "./places";
 
 type PreviewProps = {
   fileId: number;
+  /** Says what a code file is written in. */
+  fileName: string;
   /** The search text to mark. */
   text: string;
   /** Where to start. The document's beginning without it. */
@@ -18,14 +22,17 @@ type PreviewProps = {
 
 /** How much of the box one press moves, so that the last lines stay in sight. */
 const STEP = 0.85;
+/** Longer lines than this are broken at the edge from the start, as in a file that is all on one line. */
+const LONG_LINE = 240;
 
 /** The text of a document as it was last read. The file itself is not opened. */
-export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
+export function Preview({ fileId, fileName, text, passageId, partial }: PreviewProps) {
   const { store } = useApp();
   const [page, setPage] = useState<(TextPage & { backwards: boolean }) | null>(null);
   const [start, setStart] = useState<{ at: number | undefined; backwards: boolean }>({ at: passageId, backwards: false });
   const box = useRef<HTMLDivElement>(null);
   /** Whether the part that is shown has more above or below what fits the box. */
+  const [wrapped, setWrapped] = useState<boolean | null>(null);
   const [hidden, setHidden] = useState({ above: false, below: false });
   const measure = useCallback(() => {
     if (!box.current) return;
@@ -59,6 +66,15 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
     return () => size.disconnect();
   }, [page, measure]);
 
+  const code = useMemo(() => {
+    const items = page?.items ?? [];
+    // Only text that is counted in lines, and not a document inside a ZIP file.
+    if (items.length === 0 || items.some(({ place }) => place.kind !== "lines" || place.inside !== null)) return null;
+    const language = languageOf(fileName, items[0]?.text.map((part) => part.text).join("") ?? "");
+    return language ? { language, ...codeOf(items) } : null;
+  }, [page, fileName]);
+  const wrap = wrapped ?? (code !== null && code.longest > LONG_LINE);
+
   /** False when this part has no more that way. Asks the box itself: what was measured last can be a moment old. */
   const scroll = (direction: 1 | -1): boolean => {
     const element = box.current;
@@ -89,7 +105,8 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
   return (
     <section className="preview" aria-labelledby="preview">
       <header>
-        <h3 id="preview">Text</h3>
+        <h3 id="preview">{code ? code.language.name : "Text"}</h3>
+        {code && <Button look="icon" icon={WrapText} aria-label="Wrap long lines" title="Wrap long lines" aria-pressed={wrap} onClick={() => setWrapped(!wrap)} />}
         {/* They move through this part first, then on to the next. */}
         <Button
           look="icon"
@@ -113,9 +130,19 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
         />
       </header>
       {/* It scrolls, so the keyboard has to reach it. */}
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div ref={box} className="reading preview-text" role="group" aria-label="Text of the document" tabIndex={0} onScroll={measure}>
-        {page.items.map((passage, index) => {
+      <div
+        ref={box}
+        className={`reading preview-text${code ? " code" : ""}`}
+        data-wrap={(code && wrap) || undefined}
+        style={code ? { "--code-longest": `${code.longest}ch`, "--code-digits": `${String(code.parts.at(-1)?.lines.at(-1)?.number ?? 1).length}ch` } as CSSProperties : undefined}
+        role="group"
+        aria-label={code ? "Code of the file" : "Text of the document"}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        onScroll={measure}
+      >
+        {code && <CodeText code={code} language={code.language} />}
+        {!code && page.items.map((passage, index) => {
           const name = placeName(passage.place);
           const before = page.items[index - 1];
           return (
@@ -130,8 +157,8 @@ export function Preview({ fileId, text, passageId, partial }: PreviewProps) {
       </div>
       <p className="small muted">
         {spoken && "Written down on this PC from the sound. It can contain mistakes. "}
-        {partial ? "Text only, and some of it is missing. " : !spoken && "Text only, without layout or pictures. "}
-        {spoken ? "Open the file to hear it." : "Open the file to see all of it."}
+        {partial ? "Text only, and some of it is missing. " : !spoken && !code && "Text only, without layout or pictures. "}
+        {spoken ? "Open the file to hear it." : code ? "As it was when it was last read." : "Open the file to see all of it."}
       </p>
     </section>
   );

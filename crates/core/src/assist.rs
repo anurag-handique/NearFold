@@ -7,10 +7,10 @@ use crate::error::{Error, ErrorCode, Result};
 use crate::meaning;
 use crate::organise::{self, Draft, Move};
 use crate::platform;
-use crate::search;
+use crate::search::{self, Binds};
 use crate::texts::read_place;
-use crate::types::{FileRow, FoundText, Plan, PlanItem, SortBy};
-use rusqlite::{Connection, OptionalExtension};
+use crate::types::{FileRow, FoundText, Plan, PlanItem, SearchQuery, SortBy};
+use rusqlite::{Connection, OptionalExtension, params_from_iter};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -186,6 +186,8 @@ pub fn passages(connection: &Connection, of: &TextOf) -> Result<(Vec<FoundText>,
             }
             bytes += text.len();
             found.push(FoundText {
+                similarity: None,
+                piece: row.get(0)?,
                 id: row.get(0)?,
                 file: file.clone(),
                 place: read_place(row, 2)?,
@@ -230,6 +232,103 @@ pub fn folders_named(
     Ok(found)
 }
 
+/// Files with exactly this name, or with this name before their type. Those with the whole name come alone.
+pub fn files_called(
+    connection: &Connection,
+    name: &str,
+    root: Option<i64>,
+    most: usize,
+) -> Result<Vec<FileRow>> {
+    let begins = name
+        .replace('!', "!!")
+        .replace('%', "!%")
+        .replace('_', "!_");
+    let mut binds = Binds::default();
+    let (whole, longer) = (binds.text(name), binds.text(format!("{begins}.%")));
+    let query = SearchQuery {
+        root_id: root,
+        ..SearchQuery::default()
+    };
+    let conditions = search::filters(connection, &query, &mut binds)?.join(" AND ");
+    let mut select = connection.prepare_cached(&format!(
+        "SELECT f.id, f.name FROM files f WHERE {conditions} AND f.name_raw IS NULL
+             AND (f.name = {whole} COLLATE NOCASE OR f.name LIKE {longer} ESCAPE '!')
+         ORDER BY f.modified_ns DESC, f.id"
+    ))?;
+    let mut rows = select.query(params_from_iter(binds.0))?;
+    let wanted = name.to_lowercase();
+    let (mut whole, mut before) = (Vec::new(), Vec::new());
+    while let Some(row) = rows.next()? {
+        let (id, name): (i64, String) = (row.get(0)?, row.get(1)?);
+        let name = name.to_lowercase();
+        if name == wanted {
+            whole.push(id);
+        } else if name
+            .rsplit_once('.')
+            .is_some_and(|(stem, _)| stem == wanted)
+        {
+            before.push(id);
+        }
+    }
+    let found = if whole.is_empty() { before } else { whole };
+    found
+        .into_iter()
+        .take(most)
+        .map(|id| row(connection, id))
+        .collect()
+}
+
+/// Folders with exactly this name.
+pub fn folders_called(connection: &Connection, name: &str, most: usize) -> Result<Vec<i64>> {
+    let wanted = name.to_lowercase();
+    Ok(
+        folders_named(connection, std::slice::from_ref(&wanted), usize::MAX)?
+            .into_iter()
+            .filter(|(_, name)| name.to_lowercase() == wanted)
+            .map(|(id, _)| id)
+            .take(most)
+            .collect(),
+    )
+}
+
+/// The places for files that go to a new folder. It is made beside them, or in the approved folder if they are not
+/// together.
+pub fn into_new_folder(
+    connection: &Connection,
+    files: &[i64],
+    name: &str,
+) -> Result<(i64, Vec<Place>)> {
+    if !neofile_rules::is_name(name) {
+        return Err(Error::invalid("A folder cannot have this name."));
+    }
+    let top = top_of(connection, files)?;
+    let mut around: Option<String> = None;
+    for file in files {
+        let here: String = connection
+            .prepare_cached(
+                "SELECT d.rel_path FROM files f JOIN directories d ON d.id = f.dir_id WHERE f.id = ?1",
+            )?
+            .query_row([file], |row| row.get(0))?;
+        if around.get_or_insert_with(|| here.clone()) != &here {
+            around = Some(String::new());
+            break;
+        }
+    }
+    let folder = match around.as_deref() {
+        None | Some("") => name.to_owned(),
+        Some(around) => organise::join(around, name),
+    };
+    let places = files
+        .iter()
+        .map(|file| Place {
+            file: *file,
+            folder: Some(folder.clone()),
+            name: None,
+        })
+        .collect();
+    Ok((top, places))
+}
+
 /// The approved folder that all of these files are in, as a folder that can be organised.
 pub fn top_of(connection: &Connection, files: &[i64]) -> Result<i64> {
     let mut top = None;
@@ -245,7 +344,7 @@ pub fn top_of(connection: &Connection, files: &[i64]) -> Result<i64> {
             .ok_or_else(not_listed)?;
         if *top.get_or_insert(found) != found {
             return Err(Error::invalid(
-                "The files are in different folders of Nearfold. Change them one folder at a time.",
+                "The files are in different folders of Neofile. Change them one folder at a time.",
             ));
         }
     }
@@ -258,7 +357,7 @@ pub fn into_folder(connection: &Connection, files: &[i64], to: i64) -> Result<(i
     let top = top_of(connection, files)?;
     if organise::folder(connection, top)?.root_id != target.root_id {
         return Err(Error::invalid(
-            "The files and that folder are in different folders of Nearfold. Files move only inside one of them.",
+            "The files and that folder are in different folders of Neofile. Files move only inside one of them.",
         ));
     }
     let places = files
@@ -291,6 +390,28 @@ pub fn folder_name(connection: &Connection, id: i64) -> Result<String> {
 /// The plan for places that a person was offered. The names are checked again here, whoever made them.
 /// Changes nothing.
 pub fn plan(connection: &Connection, id: i64, base: i64, places: &[Place]) -> Result<Draft> {
+    Ok(plan_by(connection, id, base, places, false)?.0)
+}
+
+/// The plan for files that the person named. They may be of any type, and it is true if other files or programs may
+/// need one of them where it is.
+pub fn plan_asked(
+    connection: &Connection,
+    id: i64,
+    base: i64,
+    places: &[Place],
+) -> Result<(Draft, bool)> {
+    plan_by(connection, id, base, places, true)
+}
+
+fn plan_by(
+    connection: &Connection,
+    id: i64,
+    base: i64,
+    places: &[Place],
+    asked: bool,
+) -> Result<(Draft, bool)> {
+    let mut needed = false;
     if places.is_empty() || places.len() > PLACES {
         return Err(Error::invalid("Choose which files to move."));
     }
@@ -348,20 +469,21 @@ pub fn plan(connection: &Connection, id: i64, base: i64, places: &[Place]) -> Re
             .rsplit_once('.')
             .is_some_and(|(stem, end)| !stem.is_empty() && end.to_lowercase() == extension);
         let named_well = place.folder.as_deref().is_none_or(|folder| {
-            folder.is_empty() || folder.split('/').all(nearfold_rules::is_name)
+            folder.is_empty() || folder.split('/').all(neofile_rules::is_name)
         }) && place
             .name
             .as_deref()
-            .is_none_or(|name| nearfold_rules::is_name(name) && same_type);
+            .is_none_or(|name| neofile_rules::is_name(name) && same_type);
         let problem = if !named_well {
             Some("bad_name")
         } else if platform::is_cloud_only(attributes) {
             Some("cloud_only")
-        } else if !organise::may_move(&extension) {
+        } else if !organise::may_move(&extension) && !asked {
             Some("keeps_place")
         } else {
             None
         };
+        needed |= problem.is_none() && !organise::may_move(&extension);
         let (mut new_name, mut renamed) = (wanted.to_owned(), false);
         if problem.is_none() {
             if !taken.contains_key(folder) {
@@ -395,7 +517,7 @@ pub fn plan(connection: &Connection, id: i64, base: i64, places: &[Place]) -> Re
             file_id,
         });
     }
-    Ok(Draft {
+    let draft = Draft {
         shown: Plan {
             id,
             folder: platform::display_folder(&base.root, &base.relative),
@@ -406,7 +528,8 @@ pub fn plan(connection: &Connection, id: i64, base: i64, places: &[Place]) -> Re
         root: base.root,
         volume: base.volume,
         moves,
-    })
+    };
+    Ok((draft, needed))
 }
 
 /// Every name in a folder that may not exist yet. No folder on the way may be a link.

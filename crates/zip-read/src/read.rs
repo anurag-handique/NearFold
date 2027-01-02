@@ -3,7 +3,7 @@
 use crate::guard::Guard;
 use crate::item::{Broken, Items, Next, Packed, list};
 use crate::types::{Limits, Reason};
-use nearfold_extract_office::{Kind, Part, Summary, ZipEntry, extract};
+use neofile_extract_office::{Kind, Part, Summary, ZipEntry, extract};
 use std::convert::Infallible;
 use std::io::{Cursor, Read, Seek};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -52,7 +52,7 @@ pub enum Pick {
 /// What [`read_documents`] hands over. `Start` comes first for each item and `End` last.
 #[derive(Debug)]
 pub enum Event<'a> {
-    /// `number` is the position in the list of [`list_zip`](nearfold_extract_office::list_zip), from 0.
+    /// `number` is the position in the list of [`list_zip`](neofile_extract_office::list_zip), from 0.
     /// It stays clear when two items share a name.
     Start {
         number: usize,

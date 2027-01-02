@@ -4,7 +4,7 @@
 
 use super::{chain, prepare};
 use crate::common::*;
-use nearfold_extract_worker::protocol::{Failure, Kind, Limits, PageProblem, PdfLimits, Place};
+use neofile_extract_worker::protocol::{Failure, Kind, Limits, PageProblem, PdfLimits, Place};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
@@ -138,7 +138,7 @@ impl Watch {
         }
         // Last, so that when their reports are there, those of the earlier crashes would be too.
         let controls = ["abort", "address"].map(|how| {
-            let name = format!("nearfold-control-{how}");
+            let name = format!("neofile-control-{how}");
             let copy = super::own_copy(folder, &name);
             assert!(!Command::new(copy).arg(how).status().unwrap().success());
             name
@@ -162,11 +162,14 @@ impl Watch {
             println!("Windows made no report of the controls either: reports are off here");
         }
         for file in self.new_files() {
-            for program in ["nearfold-extract", "nearfold-test-ocr"] {
+            for program in ["neofile-extract", "neofile-test-ocr"] {
                 assert!(!names(&file, program), "{} was made", file.display());
                 // Also when the report itself cannot be read.
                 let folder = file.to_string_lossy().to_lowercase();
-                assert!(!folder.contains(&program[..SHORTENED]), "{folder} was made");
+                assert!(
+                    !folder.contains(&program[..SHORTENED.min(program.len())]),
+                    "{folder} was made"
+                );
             }
             for who in ["worker", "reader", "tesseract"] {
                 assert!(!holds(&file, &mark(who)), "{} holds text", file.display());
@@ -225,12 +228,12 @@ fn report_names_are_read() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("Report.wer");
     let report = "\u{feff}Version=1\r\nSig[0].Name=Application Name\r\n\
-        Sig[0].Value=Nearfold-Control-Abort.exe\r\nAppPath=C:\\nearfold-extract-pdf\\a.exe\r\n";
+        Sig[0].Value=Neofile-Control-Abort.exe\r\nAppPath=C:\\neofile-extract-pdf\\a.exe\r\n";
     let bytes: Vec<u8> = report.encode_utf16().flat_map(u16::to_le_bytes).collect();
     fs::write(&path, bytes).unwrap();
-    assert!(names(&path, "nearfold-control-abort"));
-    assert!(!names(&path, "nearfold-control-address"));
-    assert!(!names(&path, "nearfold-extract-pdf"));
+    assert!(names(&path, "neofile-control-abort"));
+    assert!(!names(&path, "neofile-control-address"));
+    assert!(!names(&path, "neofile-extract-pdf"));
 }
 
 /// Whether a file holds the mark, as UTF-8 or as Windows' own UTF-16.

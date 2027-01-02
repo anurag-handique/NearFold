@@ -108,7 +108,7 @@ const [folder] = process.argv.slice(2);
 const system = () => /host: (.+)/.exec(execFileSync("rustc", ["-vV"], { encoding: "utf8" }))[1].trim();
 const to = folder ?? "target/readers";
 mkdirSync(join(to, "tessdata"), { recursive: true });
-copyFileSync(built, join(to, folder ? `nearfold-tesseract${end}` : `nearfold-tesseract-${system()}${end}`));
+copyFileSync(built, join(to, folder ? `neofile-tesseract${end}` : `neofile-tesseract-${system()}${end}`));
 for (const name of Object.keys(FILES).filter((file) => file.endsWith(".traineddata"))) {
   copyFileSync(join(work, name), join(to, "tessdata", name));
 }

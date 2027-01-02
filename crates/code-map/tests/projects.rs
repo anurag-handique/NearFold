@@ -1,4 +1,4 @@
-use nearfold_code_map::{Config, Ecosystem, Groups, Language, Role, group};
+use neofile_code_map::{Config, Ecosystem, Groups, Language, Role, group};
 
 fn folders(groups: &Groups) -> Vec<&str> {
     groups

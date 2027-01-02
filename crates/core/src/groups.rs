@@ -366,7 +366,7 @@ pub(crate) fn mark(connection: &Connection, file: i64) -> Result<i64> {
     Ok(connection.last_insert_rowid())
 }
 
-/// The files of a folder that leaves Nearfold leave their groups as well. Call it before the folder is
+/// The files of a folder that leaves Neofile leave their groups as well. Call it before the folder is
 /// deleted.
 pub fn forget_root(connection: &Connection, root: i64) -> Result<()> {
     connection.execute(

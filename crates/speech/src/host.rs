@@ -1,13 +1,13 @@
 //! Locks itself down, loads sherpa-onnx, and turns the sound it is sent into text, or text into sound.
 
-use nearfold_model_runner::{Failure, platform};
-use nearfold_speech::level::Leveller;
-use nearfold_speech::library::{Library, Line, Recognizer, SpeechFinder, Voice};
-use nearfold_speech::sound::{self, End};
-use nearfold_speech::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
-use nearfold_speech::words::english::Pronouncer;
-use nearfold_speech::words::{is_hindi, pieces, sentences, written};
-use nearfold_speech::{Kind, LONGEST_SECONDS, SPEECH_FINDER};
+use neofile_model_runner::{Failure, platform};
+use neofile_speech::level::Leveller;
+use neofile_speech::library::{Library, Line, Recognizer, SpeechFinder, Voice};
+use neofile_speech::sound::{self, End};
+use neofile_speech::wire::{MOST_BYTES, Reply, Request, Setup, read_line, write_line};
+use neofile_speech::words::english::Pronouncer;
+use neofile_speech::words::{is_hindi, pieces, sentences, written};
+use neofile_speech::{Kind, LONGEST_SECONDS, SPEECH_FINDER};
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;

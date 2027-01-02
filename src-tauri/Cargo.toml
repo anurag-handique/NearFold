@@ -1,6 +1,6 @@
 [package]
-name = "nearfold"
-description = "Nearfold desktop app"
+name = "neofile"
+description = "Neofile desktop app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,17 +19,17 @@ tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 cpal = "0.18.2"
-nearfold-assistant = { path = "../crates/assistant" }
-nearfold-core = { path = "../crates/core" }
-nearfold-extract-worker = { path = "../crates/extract-worker" }
-nearfold-hardware = { path = "../crates/hardware" }
-nearfold-model-download = { path = "../crates/model-download" }
-nearfold-model-runner = { path = "../crates/model-runner" }
-nearfold-model-store = { path = "../crates/model-store" }
-nearfold-speech = { path = "../crates/speech" }
-nearfold-suggest = { path = "../crates/suggest" }
-nearfold-tables = { path = "../crates/tables" }
-nearfold-vault = { path = "../crates/vault" }
+neofile-assistant = { path = "../crates/assistant" }
+neofile-core = { path = "../crates/core" }
+neofile-extract-worker = { path = "../crates/extract-worker" }
+neofile-hardware = { path = "../crates/hardware" }
+neofile-model-download = { path = "../crates/model-download" }
+neofile-model-runner = { path = "../crates/model-runner" }
+neofile-model-store = { path = "../crates/model-store" }
+neofile-speech = { path = "../crates/speech" }
+neofile-suggest = { path = "../crates/suggest" }
+neofile-tables = { path = "../crates/tables" }
+neofile-vault = { path = "../crates/vault" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tauri = { version = "2.13.1", features = [] }
@@ -38,17 +38,20 @@ tauri-plugin-dialog = "2.9.0"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39.1"
 windows = { version = "0.62.2", features = [
+    "ApplicationModel_DataTransfer",
+    "Foundation",
     "Security_Credentials_UI",
     "Win32_Foundation",
     "Win32_Media_Speech",
     "Win32_System_Com",
     "Win32_System_WinRT",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-future = "0.3.2"
 
 [dev-dependencies]
-nearfold-hostile-corpus = { path = "../crates/hostile-corpus" }
+neofile-hostile-corpus = { path = "../crates/hostile-corpus" }
 tempfile = "3"
 zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
 

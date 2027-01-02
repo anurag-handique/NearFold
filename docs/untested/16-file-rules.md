@@ -7,7 +7,7 @@ Features: ORG-06. Organise, Rules. Use a folder with copies or made-up files.
 - [ ] Approve, then undo from Activity. The file is back and is not suggested again.
 - [x] Make a rule for a new name and one that only tells you about a file. "Clear these suggestions" empties the list.
 - [x] Two rules that send a file back and forth show a warning.
-- [ ] A rule with "Text has one of" on documents, among them one that Nearfold has not read. That one is counted, not guessed.
+- [ ] A rule with "Text has one of" on documents, among them one that Neofile has not read. That one is counted, not guessed.
 
 ## What happened
 

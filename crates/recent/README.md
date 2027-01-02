@@ -7,7 +7,7 @@ comes back. No new data is needed for "changed" and "added".
 
 - `recent`: the latest thing that happened to each file in the past 30 days, grouped into today, yesterday, the past
   week and earlier. After a folder is copied, 5 of its files show and the rest are counted.
-- `often`: files opened from Nearfold at least twice, the most opened first.
+- `often`: files opened from Neofile at least twice, the most opened first.
 
 A file counts as **added** when the system says it was made after it was last written, as after a copy or a
 download, and otherwise as **changed**. Dates before 1980 or in the future are not used. The system's "last read"

@@ -76,7 +76,7 @@ impl Background {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| {
                 Err(Error::new(
                     ErrorCode::Internal,
-                    "The job stopped because of a fault in Nearfold.",
+                    "The job stopped because of a fault in Neofile.",
                 ))
             });
         let state = match (&result, self.control.wish()) {
@@ -390,9 +390,7 @@ impl Shared {
                     row.get(0)
                 })
                 .optional()?
-                .ok_or_else(|| {
-                    Error::new(ErrorCode::NotFound, "That folder is not in Nearfold.")
-                })?,
+                .ok_or_else(|| Error::new(ErrorCode::NotFound, "That folder is not in Neofile."))?,
             None => connection
                 .query_row("SELECT min(id) FROM scan_roots", [], |row| {
                     row.get::<_, Option<i64>>(0)

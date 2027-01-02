@@ -3,10 +3,10 @@
 mod common;
 
 use common::*;
-use nearfold_extract_worker::protocol::{
+use neofile_extract_worker::protocol::{
     Failure, Item, Kind, Limits, PageProblem, PdfLimits, Place, TablePlace, Task,
 };
-use nearfold_extract_worker::{Extractor, kind_of};
+use neofile_extract_worker::{Extractor, kind_of};
 use std::fs::File;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -362,12 +362,12 @@ fn workers_run_side_by_side() {
 #[test]
 fn a_missing_worker_or_reader_is_reported() {
     let folder = folder();
-    let missing = folder.path().join(program("nearfold-extract-worker"));
+    let missing = folder.path().join(program("neofile-extract-worker"));
     let mut extractor = Extractor::new(missing.clone(), Limits::default(), None);
     let result = read(&mut extractor, &file(b"x"), Kind::Text).0;
     assert_eq!(result, Err(Failure::NotAvailable));
 
-    let mut extractor = Extractor::new("nearfold-extract-worker".into(), Limits::default(), None);
+    let mut extractor = Extractor::new("neofile-extract-worker".into(), Limits::default(), None);
     let result = read(&mut extractor, &file(b"x"), Kind::Text).0;
     assert_eq!(result, Err(Failure::NotAvailable));
 

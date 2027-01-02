@@ -1,6 +1,6 @@
 [package]
-name = "nearfold-corpus"
-description = "Generates repeatable test folders for Nearfold. Never shipped with the app."
+name = "neofile-corpus"
+description = "Generates repeatable test folders for Neofile. Never shipped with the app."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

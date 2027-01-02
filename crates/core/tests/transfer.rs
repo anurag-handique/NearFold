@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, ExclusionKind};
+use neofile_core::{ErrorCode, ExclusionKind};
 use std::fs;
 
 fn set(setup: &Setup, key: &str, value: &str) {
@@ -78,7 +78,7 @@ fn an_import_protects_no_less_unless_that_is_allowed() {
     let file = setup.temp.path().join("weak.json");
     fs::write(
         &file,
-        r#"{"format":"nearfold-settings","version":1,"settings":
+        r#"{"format":"neofile-settings","version":1,"settings":
             {"scan.skipHidden":"off","privacy.redactLogs":"off","notify.showNames":"on","appearance.theme":"dark"}}"#,
     )
     .unwrap();
@@ -110,7 +110,7 @@ fn a_wrong_file_changes_nothing_and_an_old_file_survives_a_failed_export() {
     let bad = folder.join("bad.json");
     for text in [
         "not json",
-        r#"{"format":"nearfold-settings","version":1,"settings":{"appearance.theme":"dark","scan.onOpen":"maybe"}}"#,
+        r#"{"format":"neofile-settings","version":1,"settings":{"appearance.theme":"dark","scan.onOpen":"maybe"}}"#,
     ] {
         fs::write(&bad, text).unwrap();
         assert!(setup.engine.read_import(&bad).is_err());

@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-model-runner"
+name = "neofile-model-runner"
 description = "Runs llama.cpp as a separate, locked-down process: start, ask, cancel, limits and restart. No interface dependency."
 version.workspace = true
 edition.workspace = true
@@ -38,11 +38,11 @@ windows-sys = { version = "0.101.0", features = [
 ] }
 
 [dev-dependencies]
-nearfold-model-runner = { path = ".", features = ["test-models"] }
+neofile-model-runner = { path = ".", features = ["test-models"] }
 tempfile = "3"
 
 [[bin]]
-name = "nearfold-model-host"
+name = "neofile-model-host"
 path = "src/main.rs"
 
 # Has its own `main`, because copies of it play llama-server and an app that is killed.

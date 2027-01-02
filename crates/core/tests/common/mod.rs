@@ -1,6 +1,6 @@
 #![allow(dead_code)] // Each test file uses a different part.
 
-use nearfold_core::{Engine, FileRow, JobState, Root, ScanJob, SearchQuery, SystemFolders};
+use neofile_core::{Engine, FileRow, JobState, Root, ScanJob, SearchQuery, SystemFolders};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::fs;
@@ -32,7 +32,7 @@ impl Setup {
 
     pub fn with_corpus(count: usize) -> Self {
         let setup = Self::new();
-        nearfold_corpus::generate(&setup.files, count, 1).unwrap();
+        neofile_corpus::generate(&setup.files, count, 1).unwrap();
         setup
     }
 

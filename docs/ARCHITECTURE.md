@@ -1,6 +1,6 @@
 # Architecture
 
-How Nearfold fits together. Reasons for the main choices are in [PLAN.md](PLAN.md); threats are in
+How Neofile fits together. Reasons for the main choices are in [PLAN.md](PLAN.md); threats are in
 [THREAT-MODEL.md](THREAT-MODEL.md). Each picture has an editable Mermaid source of the same name in
 `diagrams/`. Change the source and export the picture again; do not edit the picture.
 
@@ -62,7 +62,7 @@ The last question is kept in memory only. The parts are `src-tauri/src/ai.rs`, `
 and `crates/model-runner`; summaries, suggestions and requests are in `src-tauri/src/ai/work.rs`, `crates/suggest` and
 `crates/core/src/assist.rs`. The model runs in a separate, locked-down process.
 
-Speech is turned into text the same way, in `nearfold-speech-host`, for requests by voice and for recordings (D-26). The only
+Speech is turned into text the same way, in `neofile-speech-host`, for requests by voice and for recordings (D-26). The only
 code that opens a connection is `crates/model-download`: a model the person asked for, and the check for a newer version.
 
 Checking that a citation exists does not prove that it supports the claim. QLT-04 measures that part.

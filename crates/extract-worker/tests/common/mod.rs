@@ -1,7 +1,7 @@
 #![allow(dead_code)] // Each test program uses its own part of this.
 
-use nearfold_extract_worker::Extractor;
-use nearfold_extract_worker::protocol::{Failure, Item, Kind, Limits, Ocr, Place, Summary, Task};
+use neofile_extract_worker::Extractor;
+use neofile_extract_worker::protocol::{Failure, Item, Kind, Limits, Ocr, Place, Summary, Task};
 use std::env::consts::EXE_SUFFIX;
 use std::fs::{self, File};
 use std::io::Write;
@@ -13,16 +13,16 @@ use std::sync::atomic::AtomicBool;
 /// The worker, with the PDF reader next to it.
 pub fn worker() -> PathBuf {
     static READER: Once = Once::new();
-    let worker = PathBuf::from(env!("CARGO_BIN_EXE_nearfold-extract-worker"));
+    let worker = PathBuf::from(env!("CARGO_BIN_EXE_neofile-extract-worker"));
     // `cargo test --workspace` has just built the reader. Cargo does not build the programs of other
     // packages for the tests of one package, so this helps when only these tests are run. An existing
     // one is used as it is: after changing the PDF crate, build it first.
     READER.call_once(|| {
-        let reader = worker.with_file_name(program("nearfold-extract-pdf"));
+        let reader = worker.with_file_name(program("neofile-extract-pdf"));
         if !reader.is_file() {
             let mut build = Command::new(env!("CARGO"));
             build.args(["build", "--quiet", "--locked", "--offline"]);
-            build.args(["-p", "nearfold-extract-pdf", "--bins"]);
+            build.args(["-p", "neofile-extract-pdf", "--bins"]);
             if !cfg!(debug_assertions) {
                 build.arg("--release");
             }
@@ -42,10 +42,10 @@ pub fn folder() -> tempfile::TempDir {
     tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap()
 }
 
-/// Puts the worker and the PDF reader in `folder`, as if Nearfold were installed there.
+/// Puts the worker and the PDF reader in `folder`, as if Neofile were installed there.
 pub fn install(folder: &Path) -> PathBuf {
     let worker = worker();
-    for name in ["nearfold-extract-pdf", "nearfold-extract-worker"] {
+    for name in ["neofile-extract-pdf", "neofile-extract-worker"] {
         place(
             &worker.with_file_name(program(name)),
             &folder.join(program(name)),

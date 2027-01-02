@@ -23,8 +23,8 @@ and it cannot take back copies that already exist elsewhere.
 | | Memory written to disk by the system (hibernation, page file) while it was unlocked |
 | | A weak password, against someone with the vault and time to guess |
 
-**App lock is not encryption.** The design also shows "Lock Nearfold when idle". A lock screen stops someone at the
-keyboard from looking in Nearfold; the index and the files stay readable on the disk. The screen text must not suggest
+**App lock is not encryption.** The design also shows "Lock Neofile when idle". A lock screen stops someone at the
+keyboard from looking in Neofile; the index and the files stay readable on the disk. The screen text must not suggest
 more.
 
 **The index is a second copy.** The index is not encrypted ([threat model](../../docs/THREAT-MODEL.md)) and can hold a
@@ -52,7 +52,7 @@ and a test that searches the database file for the words afterwards.
 ## A forgotten password
 
 The only other way in is the **recovery key**: 160 random bits, written as groups of letters and digits, shown once at
-setup. The person has to type part of it back before the vault is used. Nearfold keeps no copy, and there is no reset
+setup. The person has to type part of it back before the vault is used. Neofile keeps no copy, and there is no reset
 and no back door. **If both are lost, the files are gone**, and the setup screen says exactly that.
 
 The design shows "Recovery key: Show". That would mean the app can read the key back at any time while unlocked. This
@@ -102,7 +102,7 @@ Moving a file into a vault does **not** remove every trace of it. Likely places:
 - The Recycle Bin, File History, [shadow copies](https://learn.microsoft.com/en-us/windows-server/storage/file-server/volume-shadow-copy-service),
   OneDrive or other sync with its version history, e-mail attachments, other backups.
 - Temporary and autosave files of the program that edited it, thumbnails, recent-file lists, Windows Search.
-- The Nearfold index, unless removed as above.
+- The Neofile index, unless removed as above.
 
 So: **do not offer "secure delete" and do not promise it.** Say in the approval dialog that other copies may exist,
 and name these. For real protection of what was already on the disk, advise full-disk encryption (BitLocker or device
@@ -112,12 +112,12 @@ hardware only, which turns itself on with a Microsoft or work account and not wi
 already has them.
 
 **Opening a file in the vault** needs plain text somewhere. Handing it to another program leaves temporary files that
-Nearfold cannot control. The first version should only offer "Take out", plus Nearfold's own text preview, which stays
+Neofile cannot control. The first version should only offer "Take out", plus Neofile's own text preview, which stays
 in memory.
 
 ## Backups
 
-- The vault folder holds only encrypted data, so copying it anywhere is safe in the sense above. Nearfold should say
+- The vault folder holds only encrypted data, so copying it anywhere is safe in the sense above. Neofile should say
   where it is and that **deleting it deletes the files**.
 - A half-synced or half-copied vault must open with what is complete and list what is missing, not fail as a whole.
 - "Encrypted backup of the index and settings" (in the design) uses the same header and pieces. Stream it, so no plain

@@ -1,6 +1,6 @@
 [package]
-name = "nearfold-model-download"
-description = "Fetches an AI model file when the person asks for it. The only part of Nearfold that uses the network."
+name = "neofile-model-download"
+description = "Fetches an AI model file when the person asks for it. The only part of Neofile that uses the network."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -51,12 +51,12 @@ jobs:
           cp -r target/release/bundle "$RUNNER_TEMP/packages"
           echo '{"version":"0.0.1"}' > "$RUNNER_TEMP/older.json"
           npx tauri build --config src-tauri/bundle.conf.json --config src-tauri/ai.conf.json --config "$RUNNER_TEMP/older.json" --bundles nsis
-          node scripts/upgrade-test.mjs target/release/bundle/nsis/Nearfold_0.0.1_x64-setup.exe "$RUNNER_TEMP"/packages/nsis/*-setup.exe
-          rm target/release/bundle/nsis/Nearfold_0.0.1_x64-setup.exe
+          node scripts/upgrade-test.mjs target/release/bundle/nsis/Neofile_0.0.1_x64-setup.exe "$RUNNER_TEMP"/packages/nsis/*-setup.exe
+          rm target/release/bundle/nsis/Neofile_0.0.1_x64-setup.exe
           cp "$RUNNER_TEMP"/packages/nsis/*-setup.exe target/release/bundle/nsis/
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: nearfold-${{ runner.os }}
+          name: neofile-${{ runner.os }}
           retention-days: 14
           path: |
             target/release/bundle/nsis/*-setup.exe

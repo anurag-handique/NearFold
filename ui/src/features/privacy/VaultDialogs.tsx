@@ -113,7 +113,7 @@ function Make({ onClose }: { onClose(): void }) {
         </p>
         <div className="dialog-footer">
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" look="main" disabled={!ready || busy}>
+          <Button type="submit" look="main" busy={busy} disabled={!ready || busy}>
             Choose where to make it
           </Button>
         </div>
@@ -338,7 +338,7 @@ function RemoveOriginal({ added, onClose }: { added: Added; onClose(): void }) {
         <span className="path">{added.path}</span>
       </p>
       <p className="muted">
-        This deletes it for good, not to the Recycle Bin. Nearfold reads the encrypted copy once more first, and then also forgets the text, tags and notes of
+        This deletes it for good, not to the Recycle Bin. Neofile reads the encrypted copy once more first, and then also forgets the text, tags and notes of
         this file.
       </p>
       {added.synced && <p>This folder looks like one that is copied to a cloud service. That service may keep the file and its older versions.</p>}
@@ -353,7 +353,7 @@ function RemoveOriginal({ added, onClose }: { added: Added; onClose(): void }) {
         <Button disabled={busy} onClick={onClose}>
           Keep the original
         </Button>
-        <Button look="danger" disabled={busy} onClick={() => void remove()}>
+        <Button look="danger" busy={busy} disabled={busy} onClick={() => void remove()}>
           Delete the original
         </Button>
       </div>

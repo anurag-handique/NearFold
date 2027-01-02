@@ -1,6 +1,6 @@
 //! Reads the words of a text, so that they can be compared.
 
-use nearfold_fields::Span;
+use neofile_fields::Span;
 
 pub struct Word {
     pub span: Span,

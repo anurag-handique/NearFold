@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, Period, SavedChoices, SearchQuery, Sort};
+use neofile_core::{ErrorCode, Period, SavedChoices, SearchQuery, Sort};
 
 fn invoices(root: Option<i64>) -> SavedChoices {
     SavedChoices {

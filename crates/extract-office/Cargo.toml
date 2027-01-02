@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-extract-office"
+name = "neofile-extract-office"
 description = "Reads text out of text, code and Office files, and lists ZIP and RAR files. No interface dependency."
 version.workspace = true
 edition.workspace = true

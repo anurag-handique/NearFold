@@ -8,7 +8,7 @@
 mod common;
 
 use common::*;
-use nearfold_extract_pdf::{Limits, Ocr, Options, Problem};
+use neofile_extract_pdf::{Limits, Ocr, Options, Problem};
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -109,7 +109,7 @@ fn run_tests() {
     let worker = install(folder.path());
     let program = folder
         .path()
-        .join(format!("nearfold-test-ocr{}", env::consts::EXE_SUFFIX));
+        .join(format!("neofile-test-ocr{}", env::consts::EXE_SUFFIX));
     fs::copy(env::current_exe().unwrap(), &program).unwrap();
     let mut options = Options {
         picture: false,
@@ -196,7 +196,7 @@ impl Reports {
                 folders.push(Path::new(&env::var_os(variable).unwrap()).join(rest));
             }
         }
-        let control = folder.join(format!("nearfold-test-control{}", env::consts::EXE_SUFFIX));
+        let control = folder.join(format!("neofile-test-control{}", env::consts::EXE_SUFFIX));
         fs::copy(env::current_exe().unwrap(), &control).unwrap();
         let mut before = Vec::new();
         folders.iter().for_each(|folder| files(folder, &mut before));
@@ -213,7 +213,7 @@ impl Reports {
         }
         // Last, so that when their reports are there, those of the earlier crashes would be too.
         let controls = ["abort", "address"].map(|how| {
-            let name = format!("nearfold-control-{how}.exe");
+            let name = format!("neofile-control-{how}.exe");
             let copy = self.control.with_file_name(&name);
             fs::copy(&self.control, &copy).unwrap();
             let status = Command::new(&copy).args(["control", how]).status().unwrap();
@@ -237,7 +237,7 @@ impl Reports {
             self.new_files()
         );
         for file in self.new_files() {
-            for program in ["nearfold-extract-pdf", "nearfold-test-ocr"] {
+            for program in ["neofile-extract-pdf", "neofile-test-ocr"] {
                 assert!(!names(&file, program), "{} was made", file.display());
                 // Also when the report itself cannot be read.
                 let folder = file.to_string_lossy().to_lowercase();
@@ -303,12 +303,12 @@ fn report_names_are_read() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("Report.wer");
     let report = "\u{feff}Version=1\r\nSig[0].Name=Application Name\r\n\
-        Sig[0].Value=Nearfold-Control-Abort.exe\r\nAppPath=C:\\nearfold-extract-pdf\\a.exe\r\n";
+        Sig[0].Value=Neofile-Control-Abort.exe\r\nAppPath=C:\\neofile-extract-pdf\\a.exe\r\n";
     let bytes: Vec<u8> = report.encode_utf16().flat_map(u16::to_le_bytes).collect();
     fs::write(&path, bytes).unwrap();
-    assert!(names(&path, "nearfold-control-abort"));
-    assert!(!names(&path, "nearfold-control-address"));
-    assert!(!names(&path, "nearfold-extract-pdf"));
+    assert!(names(&path, "neofile-control-abort"));
+    assert!(!names(&path, "neofile-control-address"));
+    assert!(!names(&path, "neofile-extract-pdf"));
 }
 
 /// Whether a file holds the mark, as UTF-8 or as Windows' own UTF-16.

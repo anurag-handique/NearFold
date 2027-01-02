@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-vector-search"
+name = "neofile-vector-search"
 description = "Stores and searches vectors with sqlite-vec, for search by meaning. Runs no AI model. No interface dependency."
 version.workspace = true
 edition.workspace = true

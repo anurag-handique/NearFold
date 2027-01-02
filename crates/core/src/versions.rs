@@ -1,4 +1,4 @@
-//! DUP-04: likely versions of one document. The rules are in `nearfold_versions`; this hands it what the
+//! DUP-04: likely versions of one document. The rules are in `neofile_versions`; this hands it what the
 //! index knows and keeps what the person decided. No file is opened or changed.
 
 use crate::engine::Engine;
@@ -7,7 +7,7 @@ use crate::groups;
 use crate::search;
 use crate::similar;
 use crate::types::{FileRow, Page};
-use nearfold_versions::{Decision, File, Mark, Note, Stage, group};
+use neofile_versions::{Decision, File, Mark, Note, Stage, group};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -126,7 +126,7 @@ fn decisions(connection: &Connection) -> Result<Vec<Decision>> {
 }
 
 /// `None` when too many of its files have left the index while the list was made.
-fn show(connection: &Connection, group: nearfold_versions::Group) -> Result<Option<VersionGroup>> {
+fn show(connection: &Connection, group: neofile_versions::Group) -> Result<Option<VersionGroup>> {
     let mut select = connection.prepare_cached(search::ONE_FILE)?;
     let more = group.members.len().saturating_sub(MEMBERS) as i64;
     let members: Vec<VersionMember> = group

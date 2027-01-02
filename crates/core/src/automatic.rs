@@ -1,6 +1,6 @@
 //! Scans that start by themselves: when a watched folder changes (ADV-01), and at set times (IDX-13).
 //!
-//! `nearfold_watch` and `nearfold_schedule` decide when. A thread asks them and puts ordinary scans in the
+//! `neofile_watch` and `neofile_schedule` decide when. A thread asks them and puts ordinary scans in the
 //! queue, so nothing here reads a folder. It sleeps until something happens.
 
 use crate::error::Result;
@@ -11,10 +11,8 @@ use crate::policy::{self, ExclusionKind, SystemFolders};
 use crate::scanner::{Wish, lock};
 use crate::settings;
 use crate::types::{AutomaticStatus, HeldScan, JobKind, WatchState, WatchedFolder};
-use nearfold_schedule::{self as schedule, Config, Decision, Held, Record, Scheduler, Time};
-use nearfold_watch::{
-    Bell, CheckEnd, Ended as NotWatched, Ignore, Status, System, Timing, Watcher,
-};
+use neofile_schedule::{self as schedule, Config, Decision, Held, Record, Scheduler, Time};
+use neofile_watch::{Bell, CheckEnd, Ended as NotWatched, Ignore, Status, System, Timing, Watcher};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -479,7 +477,7 @@ fn end_of(connection: &Connection, job: i64) -> Result<Option<CheckEnd>> {
     })
 }
 
-/// What a scan of this folder skips. Nearfold's own folder is always in it: it changes with every scan.
+/// What a scan of this folder skips. Neofile's own folder is always in it: it changes with every scan.
 fn ignored(
     connection: &Connection,
     root: i64,

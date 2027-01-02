@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_extract_pdf::{Doubt, Failure, FoundTable, Limits, Options, Problem};
+use neofile_extract_pdf::{Doubt, Failure, FoundTable, Limits, Options, Problem};
 use std::fs::File;
 use std::time::{Duration, Instant};
 

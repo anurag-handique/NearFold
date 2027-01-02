@@ -1,10 +1,25 @@
-import { HardDrive, TriangleAlert } from "lucide-react";
+import {
+  ChartLine,
+  ChartPie,
+  Clock,
+  Copy,
+  File,
+  Files,
+  Folder,
+  HardDrive,
+  LayoutGrid,
+  Layers,
+  Lightbulb,
+  ListOrdered,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useApp, useAppState, useFormats, type StorageView } from "../../app/context";
 import type { Core } from "../../bridge/core";
 import type { FileRow, Page } from "../../bridge/types";
 import { Button, Message, Panel, Segments } from "../../shared/controls";
-import { FileIcon } from "../../shared/file-types";
+import { FILE_TYPES, FileIcon } from "../../shared/file-types";
 import { formatCount, formatDate, formatSize } from "../../shared/format";
 import { Filters } from "../files/Filters";
 import { NEW_SEARCH, NO_FILTERS, hasFilters, toQuery, type FileSearch } from "../files/query";
@@ -23,16 +38,16 @@ import { typeColors } from "../../shared/type-colors";
 import { byFolder, byType } from "./uses";
 
 const VIEWS = [
-  ["types", "By type"],
-  ["map", "Map"],
-  ["largest", "Largest files"],
-  ["duplicates", "Duplicates"],
-  ["similar", "Similar"],
-  ["versions", "Versions"],
-  ["old", "Old and empty"],
-  ["suggestions", "Suggestions"],
-  ["history", "History"],
-] as const;
+  ["types", "By type", ChartPie],
+  ["map", "Map", LayoutGrid],
+  ["largest", "Largest files", ListOrdered],
+  ["duplicates", "Duplicates", Copy],
+  ["similar", "Similar", Files],
+  ["versions", "Versions", Layers],
+  ["old", "Old and empty", Clock],
+  ["suggestions", "Suggestions", Lightbulb],
+  ["history", "History", ChartLine],
+] satisfies [StorageView, string, LucideIcon][];
 
 type StorageProps = { view: StorageView; onView(view: StorageView): void };
 
@@ -44,32 +59,44 @@ export function Storage({ view, onView }: StorageProps) {
     return <Compare key={`${pair.left} ${pair.right}`} pair={pair} onClose={() => setPair(null)} />;
   }
   return (
-    <div className="page">
-      <div className="spread storage-head">
-        <h1>Storage</h1>
-        <Segments label="Storage view" value={view} choices={VIEWS} onChange={(next) => onView(next as StorageView)} />
+    <div className="page storage">
+      <h1>
+        <ChartPie className="icon" aria-hidden />
+        Storage
+      </h1>
+      <div className="storage-body">
+        <div className="storage-nav">
+          <Segments
+            label="Storage view"
+            value={view}
+            choices={VIEWS}
+            onChange={(next) => onView(next as StorageView)}
+          />
+        </div>
+        <div className="storage-view">
+          {roots.length === 0 ? (
+            <Panel>
+              <Message icon={HardDrive} title="No folders added" text="Add a folder to see what uses space.">
+                <Button look="main" onClick={addFolder}>
+                  Add folders
+                </Button>
+              </Message>
+            </Panel>
+          ) : (
+            <>
+              {view === "types" && <Types />}
+              {view === "map" && <SpaceMap />}
+              {view === "largest" && <Largest />}
+              {view === "duplicates" && <Duplicates />}
+              {view === "similar" && <Similar onCompare={setPair} />}
+              {view === "versions" && <Versions onCompare={setPair} />}
+              {view === "old" && <OldAndEmpty />}
+              {view === "suggestions" && <Suggestions />}
+              {view === "history" && <History />}
+            </>
+          )}
+        </div>
       </div>
-      {roots.length === 0 ? (
-        <Panel>
-          <Message icon={HardDrive} title="No folders added" text="Add a folder to see what uses space.">
-            <Button look="main" onClick={addFolder}>
-              Add folders
-            </Button>
-          </Message>
-        </Panel>
-      ) : (
-        <>
-          {view === "types" && <Types />}
-          {view === "map" && <SpaceMap />}
-          {view === "largest" && <Largest />}
-          {view === "duplicates" && <Duplicates />}
-          {view === "similar" && <Similar onCompare={setPair} />}
-          {view === "versions" && <Versions onCompare={setPair} />}
-          {view === "old" && <OldAndEmpty />}
-          {view === "suggestions" && <Suggestions />}
-          {view === "history" && <History />}
-        </>
-      )}
     </div>
   );
 }
@@ -103,19 +130,41 @@ function Types() {
     note: connected ? undefined : "Not connected",
     files,
     bytes,
+    icon: HardDrive,
   }));
+  const types = byType(answer).map((use) => ({
+    ...use,
+    icon: FILE_TYPES.find(({ id }) => id === use.key)?.icon ?? File,
+  }));
+  const colors = typeColors(types.map(({ key }) => key));
+  // Where each part of the ring ends, in percent.
+  const ends = types.map(
+    (_, at) => (types.slice(0, at + 1).reduce((sum, use) => sum + use.bytes, 0) / Math.max(1, answer.bytes)) * 100,
+  );
+  const slices = types.map(({ key }, at) => `${colors.get(key)} ${ends[at - 1] ?? 0}% ${ends[at]}%`);
   return (
     <>
       <p className="muted">
         {`${formatSize(answer.bytes)} in ${formatCount(answer.files, "file")}. These are file sizes added up; the space they take on the drive can differ.`}
         {answer.cloudBytes > 0 && ` ${formatSize(answer.cloudBytes)} of it is only in the cloud.`}
       </p>
-      <Panel title="By type">
-        <Bars uses={byType(answer)} colors={typeColors(byType(answer).map(({ key }) => key))} />
-      </Panel>
+      <div className="storage-types">
+        <div
+          aria-hidden
+          className="storage-donut"
+          style={{
+            background: `conic-gradient(${slices.join(", ")}, var(--chart-rest) 0)`,
+          }}
+        >
+          <strong>{formatSize(answer.bytes)}</strong>
+        </div>
+        <Panel title="By type">
+          <Bars uses={types} colors={colors} />
+        </Panel>
+      </div>
       <div className="columns">
         <Panel title="By folder">
-          <Bars uses={byFolder(answer)} />
+          <Bars uses={byFolder(answer).map((use) => ({ ...use, icon: Folder }))} />
         </Panel>
         <Panel title="By drive">
           <Bars uses={drives} />
@@ -170,7 +219,7 @@ function LargestList({ search, onClear }: { search: FileSearch; onClear(): void 
     <>
       <p className="muted">
         {answer.nextCursor ? `The ${LARGEST} largest${hasFilters(search) ? " matching" : ""} files. ` : ""}
-        Nearfold does not say that a large file is safe to delete.
+        Neofile does not say that a large file is safe to delete.
       </p>
       <table className="list list-largest">
         <thead>
@@ -198,7 +247,7 @@ function LargestList({ search, onClear }: { search: FileSearch; onClear(): void 
                 </span>
               </td>
               <td className="muted cut" title={file.displayFolder}>
-                {file.displayFolder}
+                <span className="folder-short">{file.displayFolder}</span>
               </td>
               <td className="end">{formatSize(file.size)}</td>
               <td className="end">{formatDate(file.modifiedMs, formats)}</td>

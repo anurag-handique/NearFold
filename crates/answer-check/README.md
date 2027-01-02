@@ -1,6 +1,6 @@
 # Answer check
 
-Checks an AI answer against the passages it cites, before Nearfold shows it (part of AI-03). It returns
+Checks an AI answer against the passages it cites, before Neofile shows it (part of AI-03). It returns
 `Supported`, or `NotEnough` with a reason. It uses fixed rules: no AI model, no network, no files and no
 dependencies. It is not connected to the app yet.
 
@@ -21,11 +21,11 @@ An answer is held back at the first of these that fails.
 | `no_citation`, `unknown_citation` | No source, or one that the AI was not given |
 | `link` | The answer holds a link, a picture or a tag |
 | `other_language` | The question, the answer and the passages are not in one language |
-| `value_not_in_passage` | A number, date, time or amount is not there, or counts something else: `90 m` is not `90 cm` |
+| `value_not_in_passage` | A number, date, time or amount is not there, or counts something else: `90 m` is not `90 cm`, and "4 spoons of ghee and cashew" is not "4 spoons of cashew" |
 | `name_not_in_passage`, `words_not_in_passage` | A name, or too many other words, are not there |
 | `only_in_order` | It is only in a sentence that gives the AI orders |
 | `question_not_covered` | The passages do not mention what was asked, or are about another month |
-| `wrong_kind` | No date for "when", no amount for "how much", or the answer repeats the question |
+| `wrong_kind` | No date for "when", no amount for "how much", no company for "which company", or the answer repeats the question |
 | `not_worked_out` | A difference was asked for, and the answer does not show both values |
 | `mixed` | One statement joins facts of two passages |
 | `another_fits` | Another value or sentence fits the question better |
@@ -39,9 +39,9 @@ can change what the check does.
 
 ## How well it works
 
-Measured on 31 December 2026. "Caught" counts wrong answers that were held back, and "blocked" counts right
+Measured on 2 January 2027. "Caught" counts wrong answers that were held back, and "blocked" counts right
 answers that were held back by mistake. Run it again with
-`cargo run -p nearfold-answer-check --example measure_answers`, and add `-- list` for every single answer.
+`cargo run -p neofile-answer-check --example measure_answers`, and add `-- list` for every single answer.
 
 | Answers | | Wrong ones caught | Right ones blocked |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ answers that were held back by mistake. Run it again with
 | **2. Written for `crates/answer-eval`**, first run | English | 60 of 65 | 20 of 50 |
 | | Hindi | 44 of 51 | 12 of 40 |
 | The same, after rules were corrected with its help | English | 65 of 65 | 10 of 50 |
-| | Hindi | 45 of 51 | 8 of 40 |
+| | Hindi | 47 of 51 | 8 of 40 |
 | **3. Given by nine real models** in `research/local-ai`. The rules were made with these | English | 43 of 47 | 28 of 151 |
 | | Hindi | 69 of 71 | 61 of 174 |
 
@@ -63,7 +63,7 @@ answer and passage are in one language, 6 of 78 and 29 of 265 right answers were
 answers in English to a question in Hindi.
 
 **The made-up answers** to questions that the papers do not answer: all 52 different ones in set 3 were caught, and
-30 of 32 in set 2. By model, in the reply form that is planned for the app:
+32 of 32 in set 2. By model, in the reply form that is planned for the app:
 
 | Model | Wrong answers caught | Right answers blocked | of these, documents in the other language |
 | --- | --- | --- | --- |

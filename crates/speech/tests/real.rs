@@ -1,12 +1,12 @@
 //! The real sherpa-onnx, models and recordings. Set these, as docs/HANDOVER.md says; without them the tests that
 //! need them are skipped:
-//! - `NEARFOLD_SPEECH`: the folder that `scripts/speech.mjs` fills with the libraries and the speech finder.
-//! - `NEARFOLD_SPEECH_MODELS`: a folder with one folder for each model of the list.
-//! - `NEARFOLD_VOICES`: the same for the list of voices.
-//! - `NEARFOLD_SPEECH_SOUNDS`: a folder with `en.wav` and `hi.wav`, 16 bits and one channel, and what is said
+//! - `NEOFILE_SPEECH`: the folder that `scripts/speech.mjs` fills with the libraries and the speech finder.
+//! - `NEOFILE_SPEECH_MODELS`: a folder with one folder for each model of the list.
+//! - `NEOFILE_VOICES`: the same for the list of voices.
+//! - `NEOFILE_SPEECH_SOUNDS`: a folder with `en.wav` and `hi.wav`, 16 bits and one channel, and what is said
 //!   in them in `en.txt` and `hi.txt`.
 
-use nearfold_speech::{
+use neofile_speech::{
     Failure, LONGEST_SECONDS, Limits, Listener, MODELS, Programs, Talker, VOICES,
 };
 use std::fs;
@@ -25,7 +25,7 @@ fn folder(name: &str) -> Option<PathBuf> {
 }
 
 fn host() -> PathBuf {
-    env!("CARGO_BIN_EXE_nearfold-speech-host").into()
+    env!("CARGO_BIN_EXE_neofile-speech-host").into()
 }
 
 fn listener(language: &str, libraries: PathBuf, models: &Path) -> Listener {
@@ -59,9 +59,9 @@ fn words(text: &str) -> Vec<String> {
 #[test]
 fn speech_becomes_text_in_both_languages() {
     let (Some(libraries), Some(models), Some(sounds)) = (
-        folder("NEARFOLD_SPEECH"),
-        folder("NEARFOLD_SPEECH_MODELS"),
-        folder("NEARFOLD_SPEECH_SOUNDS"),
+        folder("NEOFILE_SPEECH"),
+        folder("NEOFILE_SPEECH_MODELS"),
+        folder("NEOFILE_SPEECH_SOUNDS"),
     ) else {
         return;
     };
@@ -116,7 +116,7 @@ fn speech_becomes_text_in_both_languages() {
 #[test]
 fn a_changed_model_or_library_is_refused() {
     let (Some(libraries), Some(models)) =
-        (folder("NEARFOLD_SPEECH"), folder("NEARFOLD_SPEECH_MODELS"))
+        (folder("NEOFILE_SPEECH"), folder("NEOFILE_SPEECH_MODELS"))
     else {
         return;
     };
@@ -146,7 +146,7 @@ fn nothing_starts_without_the_libraries_or_the_model() {
     };
     assert_eq!(start(empty.path()), Failure::NotAvailable);
     assert_eq!(start(Path::new("speech")), Failure::NotAvailable);
-    fs::write(empty.path().join(nearfold_speech::SPEECH_FINDER), "x").unwrap();
+    fs::write(empty.path().join(neofile_speech::SPEECH_FINDER), "x").unwrap();
     assert_eq!(start(empty.path()), Failure::ModelUnreadable);
 }
 
@@ -179,9 +179,9 @@ fn the_host_ends_when_it_is_told_nonsense() {
 #[test]
 fn a_recording_becomes_text_with_times() {
     let (Some(libraries), Some(models), Some(sounds)) = (
-        folder("NEARFOLD_SPEECH"),
-        folder("NEARFOLD_SPEECH_MODELS"),
-        folder("NEARFOLD_SPEECH_SOUNDS"),
+        folder("NEOFILE_SPEECH"),
+        folder("NEOFILE_SPEECH_MODELS"),
+        folder("NEOFILE_SPEECH_SOUNDS"),
     ) else {
         return;
     };
@@ -251,9 +251,9 @@ fn a_recording_becomes_text_with_times() {
 #[test]
 fn what_is_read_aloud_is_understood() {
     let (Some(libraries), Some(models), Some(voices)) = (
-        folder("NEARFOLD_SPEECH"),
-        folder("NEARFOLD_SPEECH_MODELS"),
-        folder("NEARFOLD_VOICES"),
+        folder("NEOFILE_SPEECH"),
+        folder("NEOFILE_SPEECH_MODELS"),
+        folder("NEOFILE_VOICES"),
     ) else {
         return;
     };
@@ -337,4 +337,73 @@ fn what_is_read_aloud_is_understood() {
         assert_eq!(stopped, Err(Failure::Cancelled));
         talker.say("2", 48_000, &GO, &mut |_| {}).unwrap();
     }
+}
+
+/// From a voice to the right file: requests are spoken, heard, cleaned up and compared with names.
+#[test]
+fn a_spoken_request_finds_the_file() {
+    let (Some(libraries), Some(models), Some(voices)) = (
+        folder("NEOFILE_SPEECH"),
+        folder("NEOFILE_SPEECH_MODELS"),
+        folder("NEOFILE_VOICES"),
+    ) else {
+        return;
+    };
+    let voice = VOICES.iter().find(|m| m.language == "en").unwrap();
+    let programs = Programs {
+        host: host(),
+        libraries: libraries.clone(),
+    };
+    let mut talker = Talker::new(programs, voice, voices.join(voice.id), Limits::default());
+    let mut ears = listener("en", libraries, &models);
+    let names = [
+        "06tables.md",
+        "Boiler receipt 2026.pdf",
+        "HousePlan-final.docx",
+        "Invoice-0412-Harbour-Print.pdf",
+        "Insurance policy.pdf",
+        "holiday_photos.zip",
+        "salary_march.xlsx",
+        "README.md",
+    ];
+    let mut wrong = Vec::new();
+    for (said, meant) in [
+        ("zero six tables dot M D", 0),
+        ("oh six tables", 0),
+        ("boiler receipt twenty twenty six", 1),
+        ("house plan final", 2),
+        ("invoice harbour print", 3),
+        ("insurance policy dot P D F", 4),
+        ("holiday photos", 5),
+        ("salary march", 6),
+        ("read me dot M D", 7),
+    ] {
+        let mut samples = Vec::new();
+        talker
+            .say(&format!("Find {said}."), 16_000, &GO, &mut |part| {
+                samples.extend(part);
+            })
+            .unwrap();
+        let begun = Instant::now();
+        let heard: Vec<String> = ears
+            .hear(16_000, &samples, &GO)
+            .unwrap()
+            .into_iter()
+            .map(|part| part.text)
+            .collect();
+        let took = begun.elapsed();
+        let heard = heard.join(" ");
+        let text = neofile_name_match::typed(&neofile_name_match::file_words(&heard));
+        let (_, name) = text.split_once(' ').unwrap_or(("", &text));
+        let wanted = neofile_name_match::Wanted::new(name);
+        let best = names
+            .iter()
+            .filter_map(|name| Some((wanted.as_ref()?.score(name)?, *name)))
+            .max();
+        println!("{said} | {heard} | {text} | {best:?} | {took:.1?}");
+        if best.is_none_or(|(_, name)| name != names[meant]) {
+            wrong.push(said);
+        }
+    }
+    assert!(wrong.len() <= 1, "{wrong:?}");
 }

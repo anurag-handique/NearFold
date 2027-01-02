@@ -1,4 +1,4 @@
--- Nearfold schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
+-- Neofile schema v1. docs/schema.sql holds every file in crates/core/migrations, in order;
 -- a test compares them. Once released, never edit this: add a forward-only migration instead.
 -- The program sets user_version, WAL mode and foreign keys itself, outside these statements.
 -- All times are Unix epoch nanoseconds (UTC). Paths are stored once per directory.

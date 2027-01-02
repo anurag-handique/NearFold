@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, GroupKind, Root, SearchQuery};
+use neofile_core::{ErrorCode, GroupKind, Root, SearchQuery};
 use std::fs;
 use std::path::Path;
 
@@ -221,7 +221,7 @@ fn removing_a_folder_forgets_which_files_had_tags() {
 
 fn note(setup: &Setup, name: &str, note: &str) {
     let file = id(setup, name);
-    let set = |index: &nearfold_core::Index| index.set_file_groups(file, &[], &[], note);
+    let set = |index: &neofile_core::Index| index.set_file_groups(file, &[], &[], note);
     setup.engine.with(set).unwrap();
 }
 

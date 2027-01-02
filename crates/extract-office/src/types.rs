@@ -52,7 +52,7 @@ pub enum Reason {
     Cancelled,
     /// The system reported an error while reading.
     Unreadable,
-    /// A mistake in Nearfold.
+    /// A mistake in Neofile.
     Internal,
 }
 

@@ -103,7 +103,7 @@ fn make_folder() -> io::Result<PathBuf> {
     let mut random = [0; 16];
     getrandom::fill(&mut random).map_err(io::Error::other)?;
     let name: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-    let folder = base.join(format!("nearfold-{name}"));
+    let folder = base.join(format!("neofile-{name}"));
     DirBuilder::new().mode(0o700).create(&folder)?;
     Ok(folder)
 }

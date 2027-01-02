@@ -25,12 +25,12 @@ use crate::similar;
 use crate::texts::DocumentReader;
 use crate::transfer::{self, Import};
 use crate::types::{
-    ArchivePage, Change, ChangeItem, Comparison, ContentHit, EmptyFolder, ExportChoices, FoundText,
-    ImportPreview, LooseFolder, ModelRule, Page, Plan, RebuildResult, ReportFormat, RuleChoices,
-    RulePlace, RulePreview, RuleSuggestions, ScanJob, SearchQuery, SimilarGroup, SortBy,
-    StorageSummary,
+    ArchivePage, Change, ChangeItem, CompareOptions, Comparison, ContentHit, EmptyFolder,
+    ExportChoices, FileRow, FoundText, ImportPreview, LooseFolder, ModelRule, Page, Plan,
+    RebuildResult, ReportFormat, RuleChoices, RulePlace, RulePreview, RuleSuggestions, ScanJob,
+    SearchQuery, SimilarGroup, SortBy, StorageSummary, Within,
 };
-use nearfold_watch::Timing as WatchTiming;
+use neofile_watch::Timing as WatchTiming;
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ pub struct Engine {
     /// The same for the last plan. Locked for as long as the journal is used from here.
     draft: Mutex<(i64, Option<Draft>)>,
     /// The same for the last preview of a file rule, and how to stop the one that runs.
-    preview: Mutex<(i64, Option<nearfold_rules::Preview>)>,
+    preview: Mutex<(i64, Option<neofile_rules::Preview>)>,
     stop_preview: Mutex<Option<Arc<AtomicBool>>>,
     /// How to stop the export that runs.
     export: Mutex<Option<Arc<Stop>>>,
@@ -100,11 +100,11 @@ impl Engine {
         let only_copy = File::create(data.join("index.lock"))?;
         only_copy.try_lock().map_err(|error| match error {
             TryLockError::WouldBlock => {
-                Error::new(ErrorCode::AlreadyRunning, "Nearfold is already open.")
+                Error::new(ErrorCode::AlreadyRunning, "Neofile is already open.")
             }
             TryLockError::Error(error) => error.into(),
         })?;
-        let log = Arc::new(Log::new(data.join("logs").join("nearfold.log")));
+        let log = Arc::new(Log::new(data.join("logs").join("neofile.log")));
         let index = open_index(&data, &system, &parts, &log);
         Ok(Self {
             data,
@@ -137,7 +137,7 @@ impl Engine {
             .index
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-            Err(Error::new(ErrorCode::Unavailable, "Nearfold is closing."));
+            Err(Error::new(ErrorCode::Unavailable, "Neofile is closing."));
     }
 
     pub(crate) fn knowledge(&self) -> &Knowledge {
@@ -156,7 +156,7 @@ impl Engine {
         self.parts.only.as_deref()
     }
 
-    /// Nearfold's own folder.
+    /// Neofile's own folder.
     pub(crate) fn data(&self) -> &Path {
         &self.data
     }
@@ -214,12 +214,17 @@ impl Engine {
     }
 
     /// The differences between the text of two documents, as it is in the index.
-    pub fn compare_files(&self, left: i64, right: i64) -> Result<Comparison> {
+    pub fn compare_files(
+        &self,
+        left: i64,
+        right: i64,
+        options: CompareOptions,
+    ) -> Result<Comparison> {
         let documents = [
             self.with(|index| index.document(left))?,
             self.with(|index| index.document(right))?,
         ];
-        let changes = compare::compare(&documents[0], &documents[1]);
+        let changes = compare::compare(&documents[0], &documents[1], options);
         self.with(|index| index.comparison([left, right], &documents, changes))
     }
 
@@ -286,7 +291,7 @@ impl Engine {
         &self,
         question: &str,
         expression: Option<&str>,
-        root: Option<i64>,
+        within: &Within,
         limit: usize,
         cancel: &AtomicBool,
     ) -> Result<Vec<FoundText>> {
@@ -297,7 +302,7 @@ impl Engine {
             None => None,
         };
         let by_meaning = model.as_deref().zip(vector.as_deref());
-        self.with(|index| index.text_for_question(expression, by_meaning, root, limit))
+        self.with(|index| index.text_for_question(expression, by_meaning, within, limit))
     }
 
     /// Saves the settings in a file. The path comes from the system's dialog, never from the interface.
@@ -306,7 +311,7 @@ impl Engine {
         transfer::save(path, &text, &self.data)
     }
 
-    /// Writes what Nearfold holds to a ZIP file. The path comes from the system's dialog, never from the
+    /// Writes what Neofile holds to a ZIP file. The path comes from the system's dialog, never from the
     /// interface. Returns false when it was cancelled, and then leaves nothing behind.
     pub fn export_data(&self, path: &Path, choices: ExportChoices) -> Result<bool> {
         self.with(|index| {
@@ -413,6 +418,51 @@ impl Engine {
         let (top, places) =
             self.with(|index| assist::into_folder(&index.own_reader()?, files, folder))?;
         self.plan_places(top, &places)
+    }
+
+    /// The plan for what the person asked for in their own words: files into a folder that is there. It is true if
+    /// something else may need one of the files where it is. Changes nothing.
+    pub fn plan_asked_into(&self, files: &[i64], folder: i64) -> Result<(Plan, bool)> {
+        let (top, places) =
+            self.with(|index| assist::into_folder(&index.own_reader()?, files, folder))?;
+        self.plan_asked(top, &places)
+    }
+
+    /// The same for a folder that approval would make, beside the files.
+    pub fn plan_asked_into_new(&self, files: &[i64], name: &str) -> Result<(Plan, bool)> {
+        let (top, places) =
+            self.with(|index| assist::into_new_folder(&index.own_reader()?, files, name))?;
+        self.plan_asked(top, &places)
+    }
+
+    /// The same for a new name.
+    pub fn plan_asked_name(&self, file: i64, name: String) -> Result<(Plan, bool)> {
+        let top = self.with(|index| assist::top_of(&index.own_reader()?, &[file]))?;
+        let place = NewPlace {
+            file,
+            folder: None,
+            name: Some(name),
+        };
+        self.plan_asked(top, &[place])
+    }
+
+    fn plan_asked(&self, folder: i64, places: &[NewPlace]) -> Result<(Plan, bool)> {
+        let mut last = lock(&self.draft);
+        let (draft, needed) = self
+            .with(|index| assist::plan_asked(&index.own_reader()?, last.0 + 1, folder, places))?;
+        let shown = draft.shown.clone();
+        *last = (shown.id, Some(draft));
+        Ok((shown, needed))
+    }
+
+    /// Files with exactly this name, with or without their type.
+    pub fn files_called(&self, name: &str, root: Option<i64>, most: usize) -> Result<Vec<FileRow>> {
+        self.with(|index| assist::files_called(&index.own_reader()?, name, root, most))
+    }
+
+    /// Folders with exactly this name.
+    pub fn folders_called(&self, name: &str, most: usize) -> Result<Vec<i64>> {
+        self.with(|index| assist::folders_called(&index.own_reader()?, name, most))
     }
 
     /// Folders with one of these words in their name, for a request in the person's own words.
@@ -559,7 +609,7 @@ impl Engine {
         }
         Err(Error::new(
             ErrorCode::AlreadyRunning,
-            "Nearfold is already moving files. Wait until that has finished.",
+            "Neofile is already moving files. Wait until that has finished.",
         ))
     }
 
@@ -610,7 +660,7 @@ impl Engine {
         Ok(result)
     }
 
-    /// Deletes the index and starts an empty one. Removes only Nearfold's own index files; the
+    /// Deletes the index and starts an empty one. Removes only Neofile's own index files; the
     /// folders that were scanned are not touched.
     pub fn reset_index(&self, confirmed: bool) -> Result<()> {
         if !confirmed {

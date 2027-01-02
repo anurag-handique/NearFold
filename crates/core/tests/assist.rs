@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{ErrorCode, JobState, NewPlace, Plan, ScanJob, SortBy, TextOf};
+use neofile_core::{ErrorCode, JobState, NewPlace, Plan, ScanJob, SortBy, TextOf};
 use std::fs;
 use std::time::{Duration, Instant};
 

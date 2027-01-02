@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     Engine, Hold, JobKind, JobState, Notice, Parts, Root, ScanJob, Surroundings, SystemFolders,
 };
 use std::fs;
@@ -289,7 +289,7 @@ fn settings_changed_while_the_index_is_written_wait_their_turn() {
     let file = setup.temp.path().join("settings.json");
     fs::write(
         &file,
-        r#"{"format":"nearfold-settings","version":1,"settings":{"appearance.theme":"dark"}}"#,
+        r#"{"format":"neofile-settings","version":1,"settings":{"appearance.theme":"dark"}}"#,
     )
     .unwrap();
     let preview = setup.engine.read_import(&file).unwrap();
@@ -406,7 +406,7 @@ fn a_full_screen_app_holds_work_unless_that_is_switched_off() {
 fn only_real_times_are_quiet_hours() {
     let setup = Setup::new();
     let set = |value: &str| {
-        let set = |index: &nearfold_core::Index| index.set_setting("performance.quietHours", value);
+        let set = |index: &neofile_core::Index| index.set_setting("performance.quietHours", value);
         setup.engine.with(set).is_ok()
     };
     for good in ["off", "09:00-18:00", "22:30-06:15", "00:00-23:59"] {

@@ -2,7 +2,7 @@
 
 use super::on_this_pc;
 use crate::profile::{Picture, Profile, Profiles, read_picture};
-use nearfold_core::Result;
+use neofile_core::Result;
 use tauri::ipc::Response;
 use tauri::{State, WebviewWindow, command};
 use tauri_plugin_dialog::DialogExt;

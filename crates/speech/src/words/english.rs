@@ -157,7 +157,7 @@ impl Pronouncer {
             let letters: Vec<String> = letters.iter().take(12).map(char::to_string).collect();
             return self.join(letters.iter().map(String::as_str));
         }
-        // NearFold, AnnualReport.
+        // Neofile, AnnualReport.
         if let Some(at) = hump(word) {
             return format!("{} {}", self.word(&word[..at]), self.word(&word[at..]));
         }
@@ -389,7 +389,7 @@ mod tests {
             ("the folder, the apple", "ðə fˈOldəɹ, ði ˈæpəl"),
             ("a new download to move", "ɐ nˈu dˈWnlˌOd tə mˈuv"),
             ("PDF a.pdf", "pˈi dˈi ˈɛf ɐ dˈɑt pˈi dˈi ˈɛf"),
-            ("NearFold nearfold", "nˈɪɹ fˈOld nˈɪɹfˌOld"),
+            ("NewFold newfold", "nˈu fˈOld nˈufˌOld"),
             ("boxes moved listed moving", "bˈɑksᵻz mˈuvd lˈɪstᵻd mˈuvɪŋ"),
             ("Anurag Darsana", "ˈænuɹæɡ dˈɑɹsɑnə"),
             ("Müller", "mˈʌləɹ"),

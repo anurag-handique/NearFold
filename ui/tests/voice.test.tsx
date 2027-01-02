@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { App } from "../src/app/App";
 import { Store } from "../src/app/store";
 import { SampleCore, allSettings } from "./sample-core";
@@ -88,8 +88,8 @@ test("the button works without holding anything, and problems are told", async (
   const core = sample();
   const user = await open(core);
   await user.click(button("Talk"));
-  await screen.findByText("Press Stop when you are done.");
-  await user.click(button("Stop"));
+  await screen.findByText("Press Done when you have finished.");
+  await user.click(button("Done"));
   await screen.findByText(/You said/);
   core.voiceProblem = "No microphone was found. Connect one and try again.";
   await user.click(button("Talk"));
@@ -97,6 +97,53 @@ test("the button works without holding anything, and problems are told", async (
   await expectAccessible();
   await user.click(within(panel()!).getByRole("button", { name: "Close" }));
   expect(panel()).toBeNull();
+});
+
+test("the microphone in the question box listens, and words that may still change are paler", async () => {
+  const core = sample({ "assistant.on": "on" });
+  core.giveAi("Gemma 4 E2B");
+  const user = await open(core);
+  await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Ask" }));
+  const heard = ["Find the bell", "Find the bill from", "Find the bill from October"];
+  const gate: { open?: () => void } = {};
+  const looked = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  // Somebody still speaks, so that no pause ends it while the page is checked.
+  core.voiceLevel = async () => 60;
+  core.hearSoFar = async () => {
+    // The last words wait until the paler ones were looked at.
+    if (heard.length === 1) await looked;
+    return heard.shift() ?? "Find the bill from October";
+  };
+  await user.type(await screen.findByLabelText("Your question"), "rent");
+  await user.click(button("Speak"));
+  await waitFor(() => expect(core.microphone).toBe("open"));
+  expect((await within(panel()!).findByText("bill from", undefined, { timeout: 3000 })).className).toBe("muted");
+  gate.open?.();
+  const words = () => panel()!.querySelector(".talk-box-words")!;
+  await waitFor(() => expect(words().textContent).toBe("Find the bill from October"), { timeout: 3000 });
+  await waitFor(() => expect(words().querySelector(".muted")).toBeNull(), { timeout: 3000 });
+  await expectAccessible();
+  // The words are in the box alone, and what was written before is there again after Cancel.
+  expect(screen.getAllByText("Listening")).toHaveLength(1);
+  await user.click(button("Cancel"));
+  await waitFor(() => expect(core.microphone).toBe("closed"));
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Your question").value).toBe("rent");
+  await user.click(button("Speak"));
+  await waitFor(() => expect(core.microphone).toBe("open"));
+  await user.click(button("Send"));
+  await waitFor(() => expect(core.microphone).toBe("closed"));
+});
+
+test("before voice is set up, the microphone in the question box leads to its settings", async () => {
+  const core = sample({ "voice.on": "off", "assistant.on": "on" });
+  core.giveAi("Gemma 4 E2B");
+  const user = await open(core);
+  await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Ask" }));
+  await user.click(await screen.findByRole("button", { name: "Set up voice" }));
+  await screen.findByRole("switch", { name: "Use voice" });
+  expect(core.microphone).toBe("closed");
 });
 
 test("nothing listens while voice is off, has no model, or a dialog is open", async () => {
@@ -141,7 +188,7 @@ test("with a model for answers, a spoken question is answered and read aloud", a
   core.reply = { state: "answered", statements: [{ text: "The rent is 18,500 a month.", sources: [] }] };
   const user = await open(core);
   await user.click(button("Talk"));
-  await user.click(await screen.findByRole("button", { name: "Stop" }));
+  await user.click(await screen.findByRole("button", { name: "Done" }));
   await waitFor(() => expect(core.question?.question).toBe("How much is the rent?"), { timeout: 4000 });
   expect(core.tasks.at(-1)).toEqual({ kind: "request", text: "How much is the rent?" });
   await waitFor(() => expect(core.readTexts).toEqual(["The rent is 18,500 a month."]), { timeout: 4000 });
@@ -149,18 +196,18 @@ test("with a model for answers, a spoken question is answered and read aloud", a
   // The same words again are a new request, also from the same screen.
   const before = core.tasks.length;
   await user.click(button("Talk"));
-  await user.click(await screen.findByRole("button", { name: "Stop" }));
+  await user.click(await screen.findByRole("button", { name: "Send" }));
   await waitFor(() => expect(core.tasks.length).toBeGreaterThan(before));
 }, 15_000);
 
-test("a spoken question about Nearfold is answered in place, with and without a model", async () => {
+test("a spoken question about Neofile is answered in place, with and without a model", async () => {
   const core = sample({ "voice.read": "on" });
-  core.heard = { text: "What can you do?", words: "What can you do?", about: "I can:\n• find files\n• answer questions" };
+  core.heard = { text: "What can you do?", words: "What can you do?", about: "I can:\n1. Find files: by name\n2. Answer questions: from your documents" };
   const user = await open(core);
   await user.click(button("Talk"));
-  await user.click(await screen.findByRole("button", { name: "Stop" }));
-  await screen.findByText(/• find files/);
-  expect(core.readTexts).toEqual(["I can:\nfind files\nanswer questions"]);
+  await user.click(await screen.findByRole("button", { name: "Done" }));
+  expect((await screen.findAllByText(/^(Find files|Answer questions):$/)).map((title) => title.closest("li")?.textContent)).toEqual(["Find files: by name", "Answer questions: from your documents"]);
+  expect(core.readTexts).toEqual(["I can:\nFind files: by name.\nAnswer questions: from your documents."]);
   expect(screen.queryByLabelText<HTMLInputElement>("Search files by name or folder")?.value ?? "").toBe("");
   expect(core.tasks).toEqual([]);
   await expectAccessible();
@@ -176,10 +223,12 @@ test("a spoken change only leads to a plan", async () => {
     plan: core.makePlan("D:\\Documents", [
       { number: 0, name: "lease.pdf", folder: "", newFolder: "", newName: "Lease.pdf", renamed: false, problem: null },
     ]),
+    newFolder: null,
+    needed: false,
   });
   const user = await open(core);
   await user.click(button("Talk"));
-  await user.click(await screen.findByRole("button", { name: "Stop" }));
+  await user.click(await screen.findByRole("button", { name: "Done" }));
   await screen.findByRole("heading", { name: "What would change" }, { timeout: 4000 });
   expect(core.changes).toEqual([]);
 }, 15_000);
@@ -246,3 +295,74 @@ test("a voice for reading aloud is added after its rules were shown, and never c
   await user.click(button("Download Kokoro"));
   expect(within(await screen.findByRole("dialog")).queryByText("Rules of this licence")).toBeNull();
 });
+
+test("a message and its answer can be copied, shared, read aloud, changed and asked again", async () => {
+  const core = new SampleCore({ folders: ["D:\\Documents"], files: 5 });
+  Object.assign(core.settings, allSettings, { "assistant.on": "on", "voice.on": "on", "voice.read": "on" });
+  core.giveAi("Gemma 4 E2B");
+  const file = core.files[0]!;
+  const place = { kind: "page", number: 2, label: null, confidence: null, inside: null } as const;
+  core.reply = { state: "answered", statements: [{ text: "The rent is 900.", sources: [1] }], sources: [{ number: 1, passageId: 1, file, place, quote: "Rent: 900" }] };
+  const user = await open(core);
+  await user.click(within(screen.getByRole("navigation", { name: "Screens" })).getByRole("button", { name: "Ask" }));
+  await user.type(await screen.findByLabelText("Your question"), "What is the rent?{Enter}");
+  const answer = within(await screen.findByLabelText("This answer", undefined, { timeout: 4000 }));
+  const mine = within(screen.getByLabelText("Your message"));
+  await user.click(mine.getByRole("button", { name: "Copy" }));
+  expect(await navigator.clipboard.readText()).toBe("What is the rent?");
+  expect(mine.getByRole("button", { name: "Copied" })).toBeTruthy();
+  await user.click(answer.getByRole("button", { name: "Copy" }));
+  const text = await navigator.clipboard.readText();
+  expect(text).toBe(`The rent is 900. [1]\n\nSources:\n[1] ${file.name}, Page 2`);
+  // The folder can name the person.
+  expect(text).not.toContain(file.displayFolder);
+  await user.click(answer.getByRole("button", { name: "Share" }));
+  expect(core.shared).toEqual([text]);
+  await user.click(answer.getByRole("button", { name: "Read aloud" }));
+  expect(core.readTexts).toEqual(["The rent is 900."]);
+  await expectAccessible();
+  await user.click(mine.getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Your question").value).toBe("What is the rent?");
+  await user.click(answer.getByRole("button", { name: "Ask again" }));
+  await waitFor(() => expect(screen.getAllByText("What is the rent?", { selector: "h2" })).toHaveLength(2));
+}, 15_000);
+
+test("without a share panel there is no button for it", async () => {
+  const core = sample({});
+  core.canShare = async () => false;
+  core.giveAi("Gemma 4 E2B");
+  core.reply = { state: "answered", statements: [{ text: "Yes.", sources: [] }] };
+  Object.assign(core.settings, { "assistant.on": "on" });
+  const user = await open(core);
+  await user.click(within(screen.getByRole("navigation", { name: "Screens" })).getByRole("button", { name: "Ask" }));
+  await user.type(await screen.findByLabelText("Your question"), "Well?{Enter}");
+  await screen.findByLabelText("This answer", undefined, { timeout: 4000 });
+  expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+});
+
+test("the chat moves to the newest question, and stays where the person scrolls", async () => {
+  const core = sample({ "assistant.on": "on" });
+  core.giveAi("Gemma 4 E2B");
+  core.reply = { state: "answered", statements: [{ text: "Yes.", sources: [] }] };
+  // There is no layout in a test: a talk of 1000 in a view of 400, in which the last turn begins at 500.
+  const sizes = [vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000), vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400)];
+  const place = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function at(this: Element) {
+    const view = this.closest(".chat");
+    return new DOMRect(0, this.matches(".ask-result") && view ? 500 - view.scrollTop : 0, 0, 0);
+  });
+  try {
+    const user = await open(core);
+    await user.click(within(screen.getByRole("navigation", { name: "Screens" })).getByRole("button", { name: "Ask" }));
+    await user.type(await screen.findByLabelText("Your question"), "First?{Enter}");
+    await screen.findByLabelText("This answer", undefined, { timeout: 4000 });
+    const view = document.querySelector(".chat")!;
+    expect(view.scrollTop).toBe(500);
+    view.scrollTop = 0;
+    await user.type(screen.getByLabelText("Your question"), "Second?");
+    expect(view.scrollTop).toBe(0);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(view.scrollTop).toBe(500));
+  } finally {
+    for (const spy of [...sizes, place]) spy.mockRestore();
+  }
+}, 15_000);

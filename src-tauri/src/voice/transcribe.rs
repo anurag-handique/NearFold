@@ -3,8 +3,8 @@
 //! meanwhile. The program is locked down and gets bytes, never a name or a path.
 
 use super::{Voice, lock, not_understood, unavailable};
-use nearfold_core::{Error, ErrorCode, Recording, Result, Spoken};
-use nearfold_speech::{Failure, Listener, MODELS, Model};
+use neofile_core::{Error, ErrorCode, Recording, Result, Spoken};
+use neofile_speech::{Failure, Listener, MODELS, Model};
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -247,7 +247,7 @@ fn write_down(
             }
             other => not_understood(other),
         })?
-        .ok_or_else(|| unavailable("It has no sound that Nearfold can read."))?;
+        .ok_or_else(|| unavailable("It has no sound that Neofile can read."))?;
     let spoken: Vec<Spoken> = found
         .heard
         .into_iter()
@@ -273,7 +273,7 @@ fn write_down(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nearfold_core::{DocumentReader, Engine, Parts, Passage, SearchQuery, SystemFolders};
+    use neofile_core::{DocumentReader, Engine, Parts, Passage, SearchQuery, SystemFolders};
     use std::fs::{self, File};
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
@@ -330,11 +330,11 @@ mod tests {
     fn recordings_are_written_down_one_after_the_other() {
         let set = |name: &str| std::env::var_os(name).map(PathBuf::from);
         let (Some(libraries), Some(models), Some(sounds)) = (
-            set("NEARFOLD_SPEECH"),
-            set("NEARFOLD_SPEECH_MODELS"),
-            set("NEARFOLD_SPEECH_SOUNDS"),
+            set("NEOFILE_SPEECH"),
+            set("NEOFILE_SPEECH_MODELS"),
+            set("NEOFILE_SPEECH_SOUNDS"),
         ) else {
-            println!("skipped: NEARFOLD_SPEECH is not set");
+            println!("skipped: NEOFILE_SPEECH is not set");
             return;
         };
         let host = std::env::current_exe().unwrap();
@@ -342,9 +342,9 @@ mod tests {
             .ancestors()
             .map(|folder| folder.join(super::super::host_name()))
             .find(|host| host.is_file())
-            .expect("build nearfold-speech first");
+            .expect("build neofile-speech first");
         let temp = tempfile::tempdir().unwrap();
-        let programs = nearfold_speech::Programs { host, libraries };
+        let programs = neofile_speech::Programs { host, libraries };
         let voice = Voice(Some(super::super::Inner::new(programs, models)));
         let files = temp.path().join("files");
         fs::create_dir(&files).unwrap();
@@ -419,7 +419,7 @@ mod tests {
         };
         let hits = engine.with(|index| index.search_contents(&query)).unwrap();
         assert_eq!(hits.items.len(), 1);
-        assert_eq!(hits.items[0].place.kind, nearfold_core::PlaceKind::Time);
+        assert_eq!(hits.items[0].place.kind, neofile_core::PlaceKind::Time);
         assert!(files.join("one.wav").is_file());
     }
 

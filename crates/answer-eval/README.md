@@ -37,7 +37,7 @@ each answer into an `Answer` and calls `score`. If the app cuts documents into o
 Answers from any other program can be scored from a file, one JSON object a line:
 
 ```
-cargo run -p nearfold-answer-eval --example score -- answers.jsonl
+cargo run -p neofile-answer-eval --example score -- answers.jsonl
 ```
 
 ## How it scores

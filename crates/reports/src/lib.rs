@@ -8,7 +8,7 @@ mod pdf;
 mod word;
 
 pub use gather::{Include, Point, from_files, from_group};
-pub use nearfold_export::Overwrite;
+pub use neofile_export::Overwrite;
 
 use std::io::Write;
 use std::path::Path;
@@ -69,7 +69,7 @@ pub enum Error {
     /// A source is no longer in the index, for example because the file changed. Make the summary again.
     StaleSource,
     Database(rusqlite::Error),
-    Save(nearfold_export::Error),
+    Save(neofile_export::Error),
 }
 
 impl std::fmt::Display for Error {
@@ -100,8 +100,8 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
-impl From<nearfold_export::Error> for Error {
-    fn from(error: nearfold_export::Error) -> Self {
+impl From<neofile_export::Error> for Error {
+    fn from(error: neofile_export::Error) -> Self {
         Self::Save(error)
     }
 }
@@ -143,7 +143,7 @@ pub fn render(report: &Report, format: Format) -> Result<Vec<u8>> {
     }
 }
 
-/// Writes the report to a place that the person chose, with the rules of `nearfold_export::save_file`.
+/// Writes the report to a place that the person chose, with the rules of `neofile_export::save_file`.
 pub fn save(
     report: &Report,
     format: Format,
@@ -152,7 +152,7 @@ pub fn save(
     overwrite: Overwrite,
 ) -> Result<()> {
     let bytes = render(report, format)?;
-    nearfold_export::save_file(path, format.extension(), data_folder, overwrite, |file| {
+    neofile_export::save_file(path, format.extension(), data_folder, overwrite, |file| {
         Ok(file.write_all(&bytes)?)
     })?;
     Ok(())
@@ -169,11 +169,11 @@ enum Block {
 }
 
 fn blocks(report: &Report) -> Vec<Block> {
-    let date = |ns| nearfold_export::utc(ns)[..10].to_owned();
+    let date = |ns| neofile_export::utc(ns)[..10].to_owned();
     let mut blocks = vec![
         Block::Title(report.title.clone()),
         Block::Text(format!(
-            "Made with Nearfold on {} (UTC). File details are as of the last scan.",
+            "Made with Neofile on {} (UTC). File details are as of the last scan.",
             date(report.made_ns)
         )),
     ];

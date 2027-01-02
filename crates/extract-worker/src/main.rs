@@ -1,4 +1,4 @@
-//! The worker program. Started by `nearfold_extract_worker::Extractor`; not meant to be run by hand.
+//! The worker program. Started by `neofile_extract_worker::Extractor`; not meant to be run by hand.
 
 // No console window on Windows.
 #![windows_subsystem = "windows"]

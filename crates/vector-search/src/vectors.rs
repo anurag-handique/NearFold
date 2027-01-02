@@ -151,6 +151,29 @@ impl Vectors {
         limit: usize,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Vec<Hit>> {
+        self.find(connection, query, None, limit, cancelled)
+    }
+
+    /// The same among these passages alone, however far down they are in the whole list.
+    pub fn search_among(
+        self,
+        connection: &Connection,
+        query: &[f32],
+        ids: &[i64],
+        limit: usize,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Vec<Hit>> {
+        self.find(connection, query, Some(ids), limit, cancelled)
+    }
+
+    fn find(
+        self,
+        connection: &Connection,
+        query: &[f32],
+        among: Option<&[i64]>,
+        limit: usize,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Vec<Hit>> {
         let query = self.prepare(query)?;
         if limit > MAX_RESULTS {
             return Err(Error::TooMany);
@@ -158,14 +181,23 @@ impl Vectors {
         if cancelled() {
             return Err(Error::Cancelled);
         }
-        if limit == 0 {
+        if limit == 0 || among.is_some_and(<[i64]>::is_empty) {
             return Ok(Vec::new());
         }
+        // Numbers only, as a list that SQLite reads.
+        let among = among.map(|ids| {
+            let ids: Vec<String> = ids.iter().map(i64::to_string).collect();
+            format!("[{}]", ids.join(","))
+        });
         let found = watched(connection, cancelled, || -> Result<Vec<Hit>> {
-            let mut statement = connection.prepare_cached(
-                "SELECT rowid, distance FROM passage_vectors WHERE vector MATCH ?1 AND k = ?2",
-            )?;
-            let rows = statement.query_map(params![query, limit as i64], |row| {
+            let mut statement = connection.prepare_cached(if among.is_some() {
+                "SELECT rowid, distance FROM passage_vectors
+                 WHERE vector MATCH ?1 AND k = ?2 AND rowid IN (SELECT value FROM json_each(?3))"
+            } else {
+                "SELECT rowid, distance FROM passage_vectors
+                 WHERE vector MATCH ?1 AND k = ?2 AND ?3 IS NULL"
+            })?;
+            let rows = statement.query_map(params![query, limit as i64, among], |row| {
                 let distance: f64 = row.get(1)?;
                 Ok(Hit {
                     id: row.get(0)?,
@@ -296,9 +328,9 @@ fn all_or_nothing<T>(connection: &Connection, work: impl FnOnce() -> Result<T>) 
         ("BEGIN IMMEDIATE", "COMMIT", "ROLLBACK")
     } else {
         (
-            "SAVEPOINT nearfold_vectors",
-            "RELEASE nearfold_vectors",
-            "ROLLBACK TO nearfold_vectors; RELEASE nearfold_vectors",
+            "SAVEPOINT neofile_vectors",
+            "RELEASE neofile_vectors",
+            "ROLLBACK TO neofile_vectors; RELEASE neofile_vectors",
         )
     };
     connection.execute_batch(start)?;

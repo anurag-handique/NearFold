@@ -1,6 +1,6 @@
 //! Scores made-up AIs whose mistakes are known.
 
-use nearfold_answer_eval::{
+use neofile_answer_eval::{
     Answer, Citation, Kind, Language, MAX_ANSWER_BYTES, MAX_CITATIONS, Question, QuestionResult,
     Reason, TestSet, Totals, Verdict, score,
 };

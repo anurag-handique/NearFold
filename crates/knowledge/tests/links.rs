@@ -3,7 +3,7 @@
 mod common;
 
 use common::{day, facts, with_passages};
-use nearfold_knowledge::{
+use neofile_knowledge::{
     Basis, Because, Correction, DateCorrection, DateFix, Document, Facts, Group, Item, Kind,
     Library, Meaning, Node, SourceState, State, When, check, deadlines, due, is_real, look,
     timeline,
@@ -182,7 +182,7 @@ fn the_timeline_is_in_order_and_can_be_corrected() {
     let open = timeline(&facts, &[], false).open;
     assert_eq!(open.len(), 2);
 
-    let fix = |found: &nearfold_knowledge::FoundDate, fix| DateCorrection {
+    let fix = |found: &neofile_knowledge::FoundDate, fix| DateCorrection {
         file: found.source.file,
         key: found.key,
         fix,

@@ -26,12 +26,12 @@ const UNSAFE: &[(&str, &str, &str)] = &[
     ),
     (
         "zip/path-absolute.zip",
-        "/nearfold-does-not-exist/outside.txt",
+        "/neofile-does-not-exist/outside.txt",
         "starts at the root of the disk",
     ),
     (
         "zip/path-drive.zip",
-        "C:\\nearfold-does-not-exist\\outside.txt",
+        "C:\\neofile-does-not-exist\\outside.txt",
         "names a Windows drive",
     ),
     (
@@ -41,12 +41,12 @@ const UNSAFE: &[(&str, &str, &str)] = &[
     ),
     (
         "zip/path-network.zip",
-        "\\\\nearfold.invalid\\share\\outside.txt",
+        "\\\\neofile.invalid\\share\\outside.txt",
         "names another computer",
     ),
     (
         "zip/path-device.zip",
-        "\\\\?\\C:\\nearfold-does-not-exist\\outside.txt",
+        "\\\\?\\C:\\neofile-does-not-exist\\outside.txt",
         "uses the Windows device form",
     ),
     (
@@ -336,7 +336,7 @@ pub fn add(files: &mut Vec<HostileFile>) {
         UnsafePath,
         zip,
         zip::build(&[
-            Entry::link("link", "../../nearfold-does-not-exist"),
+            Entry::link("link", "../../neofile-does-not-exist"),
             Entry::stored("link/outside.txt", ORDINARY.as_bytes()),
         ]),
         "A link that points outside, followed by a file that would be written through it.",

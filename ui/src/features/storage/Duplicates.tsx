@@ -56,7 +56,7 @@ export function Duplicates() {
               : `${
                   unfinished
                     ? "Go on to continue where it stopped."
-                    : "Nearfold reads files of the same size on this PC and compares their contents. It changes nothing and can take a while."
+                    : "Neofile reads files of the same size on this PC and compares their contents. It changes nothing and can take a while."
                 } ${waits ?? ""}`
           }
         >
@@ -80,7 +80,7 @@ export function Duplicates() {
         {summary.groups > 0
           ? `${formatCount(summary.groups, "group")} of exact copies. The extra copies use ${formatSize(summary.extraBytes)}. `
           : ""}
-        Nearfold never deletes files; open a location to decide yourself.
+        Neofile never deletes files; open a location to decide yourself.
       </p>
       <Panel>
         <Line
@@ -93,7 +93,11 @@ export function Duplicates() {
       </Panel>
       {summary.groups === 0 ? (
         <Panel>
-          <Message icon={CopyCheck} title="No exact copies found" text="No two files in your folders have the same contents." />
+          <Message
+            icon={CopyCheck}
+            title="No exact copies found"
+            text="No two files in your folders have the same contents."
+          />
         </Panel>
       ) : (
         // A fresh list starts at its first page again.
@@ -233,7 +237,10 @@ function Places({ fileId }: { fileId: number }) {
   const more = (cursor: string) =>
     store.attempt(async () => {
       const page = await store.core.listCopies(fileId, cursor);
-      setLater((before) => ({ items: [...(before?.items ?? []), ...page.items], nextCursor: page.nextCursor }));
+      setLater((before) => ({
+        items: [...(before?.items ?? []), ...page.items],
+        nextCursor: page.nextCursor,
+      }));
     });
   return (
     <ul className="places">

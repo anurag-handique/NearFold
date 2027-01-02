@@ -2,7 +2,7 @@
 
 Features: SRC-08.
 
-- [ ] A file opened from Nearfold appears in Recent. "Clear" empties the list, and so does switching it off.
+- [ ] A file opened from Neofile appears in Recent. "Clear" empties the list, and so does switching it off.
 - [x] A private folder stays out of Recent, and search still finds what is in it.
 
 ## What happened

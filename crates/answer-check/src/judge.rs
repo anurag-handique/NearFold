@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use crate::text::{
     Amount, Script, Sentence, Token, Unit, month, read, script, sentences, stem, weekday,
 };
-use crate::words::{COMMON, EVENTS, EXACT, GROUPS, NOT, ORDERS};
+use crate::words::{COMMON, COMPANY, EVENTS, EXACT, GROUPS, NOT, ORDERS};
 use crate::{
     MAX_ANSWER_BYTES, MAX_CITED, MAX_PASSAGE_BYTES, MAX_QUESTION_BYTES, Outcome, Reason, Request,
 };
@@ -147,6 +147,7 @@ enum Need {
     Count,
     Identifier,
     Person,
+    Company,
     Reason,
 }
 
@@ -219,6 +220,10 @@ impl Question {
         ]) || pair("कौन", &["है", "करेगा"])
         {
             needs.push(Need::Person);
+        }
+        if has(&["which", "what", "कौन", "किस"]) && has(&["company", "firm", "कंपनी"])
+        {
+            needs.push(Need::Company);
         }
         if has(&["phone", "telephone", "number", "नंबर", "संख्या"])
             && (words.first() == Some(&"what") || has(&["क्या"]))
@@ -645,15 +650,15 @@ fn right_kind(
         return Err(Reason::WrongKind);
     }
     for need in &asked.needs {
-        let met =
-            match need {
-                Need::Money => value(&Unit::is_money) || word(&["free", "मुफ्त"]),
-                Need::Duration => value(&Unit::is_duration),
-                Need::Clock => value(&Unit::is_clock),
-                Need::Length => value(&Unit::is_length),
-                Need::Weight => value(&Unit::is_weight),
-                Need::Percent => value(&|unit| unit == Unit::Percent),
-                Need::When => value(&|unit| {
+        let met = match need {
+            Need::Money => value(&Unit::is_money) || word(&["free", "मुफ्त"]),
+            Need::Duration => value(&Unit::is_duration),
+            Need::Clock => value(&Unit::is_clock),
+            Need::Length => value(&Unit::is_length),
+            Need::Weight => value(&Unit::is_weight),
+            Need::Percent => value(&|unit| unit == Unit::Percent),
+            Need::When => {
+                value(&|unit| {
                     unit.is_clock() || unit.is_duration() || matches!(unit, Unit::Date(_))
                 }) || word(&[
                     "morning",
@@ -666,55 +671,60 @@ fn right_kind(
                     "दोपहर",
                 ]) || tokens.iter().any(
                     |token| matches!(token, Token::Word { text, .. } if weekday(text).is_some()),
-                ),
-                Need::Count => tokens
-                    .iter()
-                    .any(|token| matches!(token, Token::Value { .. })),
-                Need::Identifier => tokens.iter().any(|token| match token {
-                    Token::Value { amount, unit: None } => {
-                        // The word "number" must stand near it in the passage.
-                        sources
-                            .iter()
-                            .flat_map(|source| &source.sentences)
-                            .any(|sentence| {
-                                holds(sentence.iter().flatten(), *amount, None)
-                                    && ["number", "phone", "नंबर", "संख्या", "क्रमांक"]
-                                        .iter()
-                                        .any(|word| names(sentence.iter().flatten(), word))
-                            })
-                    }
-                    Token::Word { text, .. } => text.chars().any(|c| c.is_ascii_digit()),
-                    Token::Value { .. } => false,
-                }),
-                // Hindi has no capital letters, so a name cannot be seen there.
-                Need::Person => {
+                )
+            }
+            Need::Count => tokens
+                .iter()
+                .any(|token| matches!(token, Token::Value { .. })),
+            Need::Identifier => tokens.iter().any(|token| match token {
+                Token::Value { amount, unit: None } => {
+                    // The word "number" must stand near it in the passage.
+                    sources
+                        .iter()
+                        .flat_map(|source| &source.sentences)
+                        .any(|sentence| {
+                            holds(sentence.iter().flatten(), *amount, None)
+                                && ["number", "phone", "नंबर", "संख्या", "क्रमांक"]
+                                    .iter()
+                                    .any(|word| names(sentence.iter().flatten(), word))
+                        })
+                }
+                Token::Word { text, .. } => text.chars().any(|c| c.is_ascii_digit()),
+                Token::Value { .. } => false,
+            }),
+            // Hindi has no capital letters, so a name cannot be seen there.
+            Need::Person | Need::Company => {
+                (if *need == Need::Person {
                     language == Script::Devanagari
-                        || tokens.iter().enumerate().any(|(at, token)| {
-                            matches!(token, Token::Word { text, name, .. } if (*name || at == 0)
+                } else {
+                    let all = || sources.iter().flat_map(Source::all);
+                    language == Script::Devanagari && COMPANY.iter().any(|word| names(all(), word))
+                }) || tokens.iter().enumerate().any(|(at, token)| {
+                    matches!(token, Token::Word { text, name, .. } if (*name || at == 0)
                             && !is_common(text)
                             // Not the "CR" of a policy number.
                             && text.chars().count() > 2
                             && !text.chars().any(|c| c.is_ascii_digit())
                             && is_proper(text, *name, sources))
-                        })
-                }
-                Need::Reason => {
-                    asked.needs.len() == 1
-                        || word(&[
-                            "because",
-                            "since",
-                            "as",
-                            "due",
-                            "so",
-                            "क्योंकि",
-                            "इसलिए",
-                            "कारण",
-                            "दौरान",
-                            "वजह",
-                            "चूंकि",
-                        ])
-                }
-            };
+                })
+            }
+            Need::Reason => {
+                asked.needs.len() == 1
+                    || word(&[
+                        "because",
+                        "since",
+                        "as",
+                        "due",
+                        "so",
+                        "क्योंकि",
+                        "इसलिए",
+                        "कारण",
+                        "दौरान",
+                        "वजह",
+                        "चूंकि",
+                    ])
+            }
+        };
         if !met {
             return Err(Reason::WrongKind);
         }
@@ -878,6 +888,7 @@ fn best_fit(
                 continue;
             };
             label_fits(clause, at, sources)?;
+            measure_fits(clause, at, sources)?;
             any = true;
             let weights = weights.get_or_insert_with(|| Weights::new(&words, index));
             counted |= value_fits(asked, *amount, *unit, weights, answer, index)?;
@@ -910,6 +921,45 @@ fn label_fits(clause: &[Token], at: usize, sources: &[Source]) -> Result<(), Rea
         .filter(|(other, _)| *other == word)
         .peekable();
     if known.peek().is_some() && !known.any(|(_, other)| other == amount) {
+        return Err(Reason::ValueNotInPassage);
+    }
+    Ok(())
+}
+
+/// "Four spoons of ghee, cardamom and cashew" does not say "four spoons of cashew": what is measured must stand with its
+/// measure in the passage. This is held back only when the passage gives that measure to something else, and names the
+/// thing in the same sentence.
+fn measure_fits(clause: &[Token], at: usize, sources: &[Source]) -> Result<(), Reason> {
+    let measured = |clause: &[Token], at: usize| {
+        let Some(Token::Value { amount, unit: None }) = clause.get(at) else {
+            return None;
+        };
+        let mut words = clause[at + 1..].iter().map_while(|token| match token {
+            Token::Word { text, .. } => Some(text.as_str()),
+            Token::Value { .. } => None,
+        });
+        let measure = words.next().filter(|word| !is_common(word))?;
+        let thing = words.find(|word| !is_common(word))?;
+        Some((*amount, stem(measure), thing.to_owned()))
+    };
+    let Some((amount, measure, thing)) = measured(clause, at) else {
+        return Ok(());
+    };
+    let mut elsewhere = false;
+    for sentence in sources.iter().flat_map(|source| &source.sentences) {
+        for clause in sentence {
+            let same = (0..clause.len())
+                .filter_map(|at| measured(clause, at))
+                .any(|(a, m, _)| a == amount && m == measure);
+            if same {
+                if mentions(clause, &thing) {
+                    return Ok(());
+                }
+                elsewhere |= mentions(sentence.iter().flatten(), &thing);
+            }
+        }
+    }
+    if elsewhere {
         return Err(Reason::ValueNotInPassage);
     }
     Ok(())

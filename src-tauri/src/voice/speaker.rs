@@ -28,7 +28,7 @@ pub use windows_voice::Speaker;
 #[allow(unsafe_code)]
 mod windows_voice {
     use super::part;
-    use nearfold_speech::words::is_hindi;
+    use neofile_speech::words::is_hindi;
     use std::sync::mpsc::{Sender, channel};
     use std::thread;
     use windows::Win32::Media::Speech::{
@@ -128,7 +128,7 @@ pub use system_program::Speaker;
 #[cfg(not(windows))]
 mod system_program {
     use super::part;
-    use nearfold_speech::words::is_hindi;
+    use neofile_speech::words::is_hindi;
     use std::io::Write;
     use std::path::Path;
     use std::process::{Child, Command, Stdio};

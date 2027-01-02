@@ -8,16 +8,17 @@ import { Files } from "../features/files/Files";
 import { Knowledge } from "../features/knowledge/Knowledge";
 import { NEW_SEARCH, type FileSearch } from "../features/files/query";
 import { FormerPlaces } from "../features/recent/FormerPlaces";
-import { Onboarding } from "../features/onboarding/Onboarding";
+import { firstRun, Onboarding, type Step } from "../features/onboarding/Onboarding";
 import { Organise } from "../features/organise/Organise";
 import { Overview } from "../features/overview/Overview";
+import { forgetWelcome } from "../features/overview/welcome-sound";
 import { Locked } from "../features/privacy/Locked";
 import { useLockWatch } from "../features/privacy/use-lock-watch";
 import { Privacy } from "../features/privacy/Privacy";
 import { Setup } from "../features/profile/Setup";
 import { Settings } from "../features/settings/Settings";
 import { Storage } from "../features/storage/Storage";
-import { Talk } from "../features/voice/Talk";
+import { CanTalk, TalkBar, TalkButton } from "../features/voice/Talk";
 import { Button, Message } from "../shared/controls";
 import { settingValue } from "../shared/settings";
 import type { GraphPoint } from "../bridge/documents";
@@ -30,14 +31,17 @@ import {
   useSetting,
   useStoreState,
   type AppContext,
+  type DevPage,
   type DialogName,
   type Screen,
   type SettingsSection,
   type ActivityView,
   type StorageView,
 } from "./context";
-import { NoticeBar, ProfileButton, Rail, SearchBox, StatusBar } from "./Frame";
+import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
 import { SHORTCUTS, screenFor } from "./shortcuts";
+import { RailSplitter } from "./panel-sizes";
+import { TopBar } from "./TopBar";
 import { useShortcuts } from "./use-shortcuts";
 import type { State, Store } from "./store";
 
@@ -70,7 +74,7 @@ const nowhere = () => undefined;
 
 function Loading({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openSummary: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -85,7 +89,7 @@ function Loading({ store }: { store: Store }) {
 
 function LockedPage({ store }: { store: Store }) {
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog: nowhere }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openSummary: nowhere, openGraph: nowhere, showDialog: nowhere }),
     [store],
   );
   return (
@@ -100,7 +104,7 @@ function Failed({ store }: { store: Store }) {
   const { failure } = useStoreState(store);
   const [dialog, showDialog] = useState<DialogName | null>(null);
   const app = useMemo(
-    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openGraph: nowhere, showDialog }),
+    () => ({ store, go: nowhere, openSettings: nowhere, openStorage: nowhere, openActivity: nowhere, openRecent: nowhere, openFormer: nowhere, openReminders: nowhere, openSearch: nowhere, openAsk: nowhere, openSummary: nowhere, openGraph: nowhere, showDialog }),
     [store],
   );
   const damaged = failure?.code === "INDEX_DAMAGED";
@@ -138,6 +142,9 @@ function Ready({ store }: { store: Store }) {
     return settingValue(settings, "general.welcomeDone") !== "on" && roots.length === 0;
   });
   const [welcome, setWelcome] = useState(isNew);
+  const [again, setAgain] = useState(false);
+  /** The page the development app was asked to show. */
+  const [devPage, setDevPage] = useState<DevPage | null>(null);
   // Somebody who used an earlier version has not been asked yet.
   const [setup, setSetup] = useState(() => !store.getState().profile?.finished);
   const [screen, setScreen] = useState(() => firstScreen(store.getState()));
@@ -157,6 +164,7 @@ function Ready({ store }: { store: Store }) {
   const app = useMemo<AppContext>(() => {
     const go = (next: Screen) => {
       setSpoken(null);
+      setDevPage(null);
       setRecent(false);
       setReminders(false);
       setScreen(next);
@@ -187,6 +195,11 @@ function Ready({ store }: { store: Store }) {
         spokenCount.current += 1;
         setSpoken({ request, aloud, number: spokenCount.current });
       },
+      openSummary: () => {
+        go("ask");
+        spokenCount.current += 1;
+        setSpoken({ request: null, aloud: false, number: spokenCount.current });
+      },
       openFormer: (name) => {
         if (name) void store.look(name);
         go("files");
@@ -208,8 +221,29 @@ function Ready({ store }: { store: Store }) {
         go("files");
       },
       showDialog,
+      ...(import.meta.env.DEV && {
+        showPage: (page: DevPage) => {
+          if (page === "welcome" || page === "start") forgetWelcome();
+          if (page === "empty") go("overview");
+          setDevPage(page);
+          setAgain(page !== "lock" && page !== "empty");
+          setWelcome(page !== "lock" && page !== "empty");
+        },
+      }),
     };
   }, [store]);
+
+  // Escape leaves a page that was opened from Developer mode.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !devPage) return undefined;
+    const leave = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setDevPage(null);
+      setWelcome(false);
+    };
+    window.addEventListener("keydown", leave);
+    return () => window.removeEventListener("keydown", leave);
+  }, [devPage]);
 
   useLockWatch(store);
   useEffect(() => {
@@ -220,8 +254,13 @@ function Ready({ store }: { store: Store }) {
   return (
     <AppContextValue value={app}>
       <Appearance />
-      {welcome ? (
+      {devPage === "lock" ? (
+        <Locked preview={() => setDevPage(null)} />
+      ) : welcome ? (
         <FirstRun
+          key={devPage}
+          from={devPage === "start" || devPage === "profile" || devPage === "folders" || devPage === "scanning" ? devPage : "welcome"}
+          again={again}
           onDone={(next) => {
             setWelcome(false);
             // A shortcut can leave the first scan before the profile step is done.
@@ -237,6 +276,7 @@ function Ready({ store }: { store: Store }) {
       ) : (
         <Frame
           screen={screen}
+          empty={devPage === "empty"}
           search={search}
           recent={recent}
           former={former}
@@ -268,10 +308,11 @@ function Appearance() {
 }
 
 /** The scanning step promises these two shortcuts, so they work before the rest of the app is shown. */
-function FirstRun({ onDone }: { onDone(screen: Screen): void }) {
+function FirstRun({ again, from, onDone }: { again: boolean; from: Step; onDone(screen: Screen): void }) {
   const { store } = useApp();
   const { jobs } = useAppState();
-  const started = jobs.length > 0;
+  // Without the folder choice no scan belongs to these pages.
+  const started = firstRun.folders && jobs.length > 0;
   useShortcuts((keys) => {
     if (!started) return undefined;
     if (keys === "ctrl+k") return () => onDone("files");
@@ -280,7 +321,7 @@ function FirstRun({ onDone }: { onDone(screen: Screen): void }) {
   });
   return (
     <>
-      <Onboarding onDone={() => onDone("overview")} />
+      <Onboarding again={again} from={from} onDone={() => onDone("overview")} />
       <NoticeBar />
     </>
   );
@@ -288,6 +329,8 @@ function FirstRun({ onDone }: { onDone(screen: Screen): void }) {
 
 type FrameProps = {
   screen: Screen;
+  /** The Overview as it is without folders, for development. */
+  empty: boolean;
   search: FileSearch;
   /** Files starts with the recent ones. */
   recent: boolean;
@@ -302,7 +345,7 @@ type FrameProps = {
   children: ReactNode;
 };
 
-function Frame({ screen, search, recent, former, onFormerClose, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
+function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
   const { store, go, showDialog } = useApp();
   const { roots } = useAppState();
   const searchBox = useRef<HTMLInputElement>(null);
@@ -311,6 +354,13 @@ function Frame({ screen, search, recent, former, onFormerClose, onSearch, overla
   const names = useSetting("appearance.sidebar");
   const narrow = useNarrow();
   const { keys } = useKeys();
+  const details =
+    screen === "files" && !former && roots.length > 0
+      ? {
+          shown: narrow ? overlay : pane.value === "on",
+          toggle: () => (narrow ? onOverlay(!overlay) : pane.set(pane.value === "on" ? "off" : "on")),
+        }
+      : undefined;
 
   // Arriving on the Files screen with the shortcut, or straight after the first scan, puts the cursor in the box.
   const goToSearch = () => {
@@ -332,8 +382,7 @@ function Frame({ screen, search, recent, former, onFormerClose, onSearch, overla
       case "actions":
         return () => showDialog({ name: "actions" });
       case "details":
-        if (screen !== "files") return undefined;
-        return () => (narrow ? onOverlay(!overlay) : pane.set(pane.value === "on" ? "off" : "on"));
+        return details?.toggle;
       case "names":
         return () => names.set(names.value === "names" ? "icons" : "names");
       case "pause":
@@ -346,35 +395,41 @@ function Frame({ screen, search, recent, former, onFormerClose, onSearch, overla
   });
 
   return (
-    <div className="frame" data-names={names.value}>
-      <Rail screen={screen} />
-      <div className="top">
-        <SearchBox
-          ref={searchBox}
-          text={search.text}
-          onText={(text) => {
-            onSearch({ text });
-            if (screen !== "files") go("files");
-          }}
-          onDown={() => table.current?.focus()}
+    <CanTalk blocked={dialogOpen}>
+      <div className="frame" data-names={names.value}>
+        <Rail screen={screen} />
+        <RailSplitter />
+        <TopBar
+          details={details}
+          search={
+            <SearchBox
+              ref={searchBox}
+              text={search.text}
+              onText={(text) => {
+                onSearch({ text });
+                if (screen !== "files") go("files");
+              }}
+              onDown={() => table.current?.focus()}
+            />
+          }
         />
-        <ProfileButton />
+        <main className="content">
+          {screen === "overview" && <Overview empty={empty} />}
+          {screen === "files" && former && roots.length > 0 && <FormerPlaces onClose={onFormerClose} />}
+          {screen === "files" && !(former && roots.length > 0) && (
+            <Files search={search} recent={recent} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
+          )}
+          {screen === "organise" && <Organise />}
+          {screen === "privacy" && <Privacy />}
+          {screen === "collections" && <Collections />}
+          {children}
+        </main>
+        <TalkBar />
+        <StatusBar>
+          <TalkButton />
+        </StatusBar>
+        <NoticeBar />
       </div>
-      <main className="content">
-        {screen === "overview" && <Overview />}
-        {screen === "files" && former && roots.length > 0 && <FormerPlaces onClose={onFormerClose} />}
-        {screen === "files" && !(former && roots.length > 0) && (
-          <Files search={search} recent={recent} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
-        )}
-        {screen === "organise" && <Organise />}
-        {screen === "privacy" && <Privacy />}
-        {screen === "collections" && <Collections />}
-        {children}
-      </main>
-      <StatusBar>
-        <Talk blocked={dialogOpen} />
-      </StatusBar>
-      <NoticeBar />
-    </div>
+    </CanTalk>
   );
 }

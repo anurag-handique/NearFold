@@ -454,7 +454,7 @@ pub enum Failure {
     Unreadable,
     /// The reader stopped on this document: a crash, or more memory than allowed.
     Crashed,
-    /// A mistake in Nearfold.
+    /// A mistake in Neofile.
     Internal,
     /// The worker, or a program it needs, is missing or cannot run safely. This says nothing about
     /// the document.

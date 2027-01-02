@@ -1,4 +1,4 @@
--- The record of files that Nearfold moved, in a file of its own beside the index, so that rebuilding or
+-- The record of files that Neofile moved, in a file of its own beside the index, so that rebuilding or
 -- upgrading the index can never lose the way back. Paths are relative to `root` and use '/'.
 CREATE TABLE changes (
     id         INTEGER PRIMARY KEY,
@@ -26,7 +26,7 @@ CREATE TABLE items (
 );
 CREATE INDEX items_change ON items(change_id, id);
 
--- Folders that Nearfold made. Undo removes them again if they are empty.
+-- Folders that Neofile made. Undo removes them again if they are empty.
 CREATE TABLE folders (
     id        INTEGER PRIMARY KEY,
     change_id INTEGER NOT NULL REFERENCES changes(id) ON DELETE CASCADE,

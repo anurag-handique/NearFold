@@ -9,7 +9,7 @@ after a test on a [real Windows PC](#on-a-real-windows-pc).
 
 | Decision | Recommendation | Main reason | Main doubt |
 |---|---|---|---|
-| D-05 | **sqlite-vec 0.1.9, exact search, next to FTS5** | Keyword search missed 11 of 21 reworded English searches and every search across languages. Search by meaning found nearly all of them. sqlite-vec builds from Rust with the SQLite version Nearfold already uses | It is the slowest engine tested, and its last stable release was in March |
+| D-05 | **sqlite-vec 0.1.9, exact search, next to FTS5** | Keyword search missed 11 of 21 reworded English searches and every search across languages. Search by meaning found nearly all of them. sqlite-vec builds from Rust with the SQLite version Neofile already uses | It is the slowest engine tested, and its last stable release was in March |
 | D-08 | **llama.cpp with GGUF, as a separate process** | On the same two models it answered a little over twice as fast as ONNX Runtime and used less memory | Nine security holes, mostly in how it opens model files, were published in December |
 
 **Answer models, chosen by Darsana on 31 December 2026:** Gemma 4 E2B as the default and Qwen3.5 4B as an optional

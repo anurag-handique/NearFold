@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-export"
+name = "neofile-export"
 description = "Writes the person's own data from the index into a file they choose, and never replaces a file without their yes. No interface dependency."
 version.workspace = true
 edition.workspace = true

@@ -2,7 +2,7 @@
 
 Features: IDX-13.
 
-- [x] A scan starts by itself at the set time while Nearfold is open, and can be paused.
+- [x] A scan starts by itself at the set time while Neofile is open, and can be paused.
 - [ ] "Only when I am away for" waits, and the scan stops when the person returns. This works on Windows only.
 - [ ] Real sleep and waking, a change of the clock, and running on battery.
 

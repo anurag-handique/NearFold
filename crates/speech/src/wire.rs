@@ -1,10 +1,10 @@
 //! What the app and the host say to each other: a line of JSON, after some of them raw sound.
 
 use crate::models::Kind;
-use nearfold_model_runner::Failure;
+use neofile_model_runner::Failure;
 use serde::{Deserialize, Serialize};
 
-pub use nearfold_model_runner::wire::{read_line, write_line};
+pub use neofile_model_runner::wire::{read_line, write_line};
 
 /// For one answer with bytes.
 pub const MOST_BYTES: usize = 256 << 10;

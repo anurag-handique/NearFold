@@ -5,7 +5,7 @@ use std::fmt;
 #[derive(Debug, Clone)]
 pub struct Limits {
     /// The limits of the document reader. `output_bytes` counts the text of all tables together.
-    pub file: nearfold_extract_office::Limits,
+    pub file: neofile_extract_office::Limits,
     /// Cells of all tables together, blank ones included.
     pub cells: usize,
     pub tables: usize,
@@ -14,7 +14,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            file: nearfold_extract_office::Limits::default(),
+            file: neofile_extract_office::Limits::default(),
             cells: 2_000_000,
             tables: 1_000,
         }

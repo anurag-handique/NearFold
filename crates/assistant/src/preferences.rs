@@ -8,8 +8,9 @@ pub const MAX_PREFERENCE_CHARS: usize = 2_000;
 /// How long an answer is. The setting `assistant.style`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Style {
-    Short,
+    /// The fastest: on a processor, writing takes most of the time.
     #[default]
+    Short,
     Normal,
     Detailed,
 }

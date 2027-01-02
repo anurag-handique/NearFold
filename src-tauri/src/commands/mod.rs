@@ -8,17 +8,17 @@ pub mod profile;
 pub mod vault;
 pub mod voice;
 
-use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Task, WorkView};
+use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Scope, Task, WorkView};
 use crate::hardware::ThisPc;
 use crate::voice::Voice;
-use nearfold_core::{
-    AddedRoots, ArchivePage, Change, ChangeItem, Comparison, ContentHit, CopyRow, DuplicateGroup,
-    DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind, ExportChoices,
-    FileDates, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview, LooseFolder,
-    MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result, Root,
-    SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy, SpaceLevel,
-    SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry, SuggestionKind,
-    SystemLauncher, TextPage, TextSummary,
+use neofile_core::{
+    AddedRoots, ArchivePage, Change, ChangeItem, CompareOptions, Comparison, ContentHit, CopyRow,
+    DuplicateGroup, DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind,
+    ExportChoices, FileDates, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview,
+    LooseFolder, MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result,
+    Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy,
+    SpaceLevel, SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry,
+    SuggestionKind, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -64,7 +64,7 @@ pub fn add_roots(app: State<'_, App>, window: WebviewWindow) -> Result<Option<Ad
 fn on_this_pc(picked: FilePath) -> Result<PathBuf> {
     picked.into_path().map_err(|_| {
         Error::new(
-            nearfold_core::ErrorCode::InvalidInput,
+            neofile_core::ErrorCode::InvalidInput,
             "That place is not on this PC.",
         )
     })
@@ -124,6 +124,12 @@ pub fn search_files(app: State<'_, App>, query: SearchQuery) -> Result<Page<File
 #[command(async)]
 pub fn search_contents(app: State<'_, App>, query: SearchQuery) -> Result<Page<ContentHit>> {
     app.engine()?.with(|index| index.search_contents(&query))
+}
+
+/// Files with nearly this name, for a search that found nothing.
+#[command(async)]
+pub fn close_names(app: State<'_, App>, query: SearchQuery) -> Result<Vec<FileRow>> {
+    app.engine()?.with(|index| index.close_names(&query))
 }
 
 #[command(async)]
@@ -279,14 +285,33 @@ pub fn reveal_file(app: State<'_, App>, file_id: i64) -> Result<()> {
     app.engine()?.reveal_file(file_id, &SystemLauncher)
 }
 
+/// Whether this system has a share panel.
+#[command(async)]
+pub fn can_share() -> bool {
+    crate::share::is_possible()
+}
+
+/// Opens the share panel of the system for a text that is on the screen. The person chooses there where it goes.
+#[command(async)]
+pub fn share_text(window: tauri::WebviewWindow, app: State<'_, App>, text: String) -> Result<()> {
+    app.engine()?;
+    crate::share::text(&window, text)
+}
+
 #[command(async)]
 pub fn list_similar(app: State<'_, App>, cursor: Option<String>) -> Result<Page<SimilarGroup>> {
     app.engine()?.list_similar(cursor.as_deref())
 }
 
 #[command(async)]
-pub fn compare_files(app: State<'_, App>, file_id: i64, other_id: i64) -> Result<Comparison> {
-    app.engine()?.compare_files(file_id, other_id)
+pub fn compare_files(
+    app: State<'_, App>,
+    file_id: i64,
+    other_id: i64,
+    options: Option<CompareOptions>,
+) -> Result<Comparison> {
+    app.engine()?
+        .compare_files(file_id, other_id, options.unwrap_or_default())
 }
 
 #[command(async)]
@@ -338,7 +363,7 @@ pub fn export_settings(
         .file()
         .set_parent(&window)
         .set_title("Save settings")
-        .set_file_name(format!("{} settings.json", nearfold_core::PRODUCT_NAME))
+        .set_file_name(format!("{} settings.json", neofile_core::PRODUCT_NAME))
         .add_filter("Settings", &["json"])
         .blocking_save_file();
     let Some(picked) = picked else {
@@ -388,7 +413,7 @@ pub fn reset_settings(
 ) -> Result<Settings> {
     if !confirm {
         return Err(Error::new(
-            nearfold_core::ErrorCode::InvalidInput,
+            neofile_core::ErrorCode::InvalidInput,
             "Resetting the settings must be confirmed.",
         ));
     }
@@ -468,8 +493,8 @@ fn organiser(app: &App) -> Result<&Engine> {
         return app.engine();
     }
     Err(Error::new(
-        nearfold_core::ErrorCode::NotAllowed,
-        "This version of Nearfold does not move files.",
+        neofile_core::ErrorCode::NotAllowed,
+        "This version of Neofile does not move files.",
     ))
 }
 
@@ -517,18 +542,23 @@ pub fn list_change_items(
 pub fn get_hardware(app: AppHandle) -> Result<ThisPc> {
     let data = app.path().app_local_data_dir().map_err(|_| {
         Error::new(
-            nearfold_core::ErrorCode::Unavailable,
+            neofile_core::ErrorCode::Unavailable,
             "The app's folder could not be found.",
         )
     })?;
-    Ok(nearfold_hardware::detect(&data).into())
+    Ok(neofile_hardware::detect(&data).into())
 }
 
 // What uses space, and copies of the person's own data. None of these moves or deletes a file of theirs.
 
 #[command(async)]
-pub fn get_space_map(app: State<'_, App>, level: SpaceLevel) -> Result<SpaceMap> {
-    app.engine()?.with(|index| index.space_map(level))
+pub fn get_space_map(
+    app: State<'_, App>,
+    level: SpaceLevel,
+    skip: Option<u32>,
+) -> Result<SpaceMap> {
+    app.engine()?
+        .with(|index| index.space_map_from(level, skip.unwrap_or(0) as usize))
 }
 
 #[command(async)]
@@ -536,12 +566,12 @@ pub fn get_storage_history(app: State<'_, App>) -> Result<StorageHistory> {
     app.engine()?.with(|index| index.storage_history())
 }
 
-/// Deletes only what Nearfold measured. The interface asks first.
+/// Deletes only what Neofile measured. The interface asks first.
 #[command(async)]
 pub fn delete_storage_history(app: State<'_, App>, confirm: bool) -> Result<()> {
     if !confirm {
         return Err(Error::new(
-            nearfold_core::ErrorCode::InvalidInput,
+            neofile_core::ErrorCode::InvalidInput,
             "Deleting the storage history must be confirmed.",
         ));
     }
@@ -576,7 +606,7 @@ pub fn export_data(
         .file()
         .set_parent(&window)
         .set_title("Export data")
-        .set_file_name("nearfold-export.zip")
+        .set_file_name("neofile-export.zip")
         .add_filter("ZIP file", &["zip"])
         .blocking_save_file();
     let Some(picked) = picked else {
@@ -686,12 +716,12 @@ pub fn cancel_adding_model(ai: State<'_, Arc<Ai>>, model_id: String) -> Result<(
     ai.cancel_adding(&model_id)
 }
 
-/// Deletes Nearfold's own copy of a model. The interface asks first.
+/// Deletes Neofile's own copy of a model. The interface asks first.
 #[command(async)]
 pub fn remove_model(ai: State<'_, Arc<Ai>>, model_id: String, confirm: bool) -> Result<()> {
     if !confirm {
         return Err(Error::new(
-            nearfold_core::ErrorCode::InvalidInput,
+            neofile_core::ErrorCode::InvalidInput,
             "Removing a model must be confirmed.",
         ));
     }
@@ -721,9 +751,16 @@ pub fn ask_question(
     ai: State<'_, Arc<Ai>>,
     question: String,
     root_id: Option<i64>,
+    file_id: Option<i64>,
+    plain: Option<bool>,
 ) -> Result<QuestionView> {
     let settings = app.engine()?.with(|index| index.get_settings())?;
-    ai.ask(&question, root_id, &settings, move |work| {
+    let about_what = Scope {
+        root: root_id,
+        file: file_id,
+        plain: plain.unwrap_or(false),
+    };
+    ai.ask(&question, about_what, &settings, move |work| {
         if let Ok(engine) = handle.state::<App>().engine() {
             work(engine);
         }

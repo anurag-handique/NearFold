@@ -37,7 +37,7 @@ export type AddReport = {
 /** "notSetUp" means that Windows could do it, but the person has not set it up there. */
 export type Hello = "ready" | "notSetUp" | "none";
 
-/** The encrypted vault and the lock of the window. While Nearfold is locked, only the first three work. Part of `Core`. */
+/** The encrypted vault and the lock of the window. While Neofile is locked, only the first three work. Part of `Core`. */
 export type VaultCore = {
   /** `who` is there only while it is locked. */
   getLock(): Promise<{ locked: boolean; on: boolean; hello: boolean; sharesPassword: boolean; who: Who | null }>;

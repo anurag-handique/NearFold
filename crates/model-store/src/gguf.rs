@@ -23,7 +23,7 @@ pub struct Licence {
     /// Usually an SPDX name such as `apache-2.0`, or `other`.
     pub id: Option<String>,
     pub name: Option<String>,
-    /// Show it as text. Nearfold does not open it.
+    /// Show it as text. Neofile does not open it.
     pub link: Option<String>,
 }
 

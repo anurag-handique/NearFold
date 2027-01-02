@@ -139,7 +139,7 @@ function Row({ saved, onRun, onRename, onRemove }: RowProps) {
   const search = useMemo(() => fromSaved(saved.search), [saved]);
   const unreadable = search.inside && !texts;
   const detail = saved.folderGone
-    ? "Its folder is no longer in Nearfold, so it can’t be run."
+    ? "Its folder is no longer in Neofile, so it can’t be run."
     : unreadable
       ? "Text inside files can’t be searched right now."
       : describe(search, roots);

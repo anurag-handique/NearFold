@@ -1,8 +1,8 @@
 //! Makes a data folder with one approved folder and Welcome already done, for a test copy of the app.
 //!
-//! cargo run --release -p nearfold-core --example seed -- <new data folder> <folder to approve>
+//! cargo run --release -p neofile-core --example seed -- <new data folder> <folder to approve>
 
-use nearfold_core::{Engine, Result, SystemFolders};
+use neofile_core::{Engine, Result, SystemFolders};
 use std::path::Path;
 
 fn main() -> Result<()> {

@@ -124,8 +124,8 @@
 
 .graph-node[aria-pressed="true"] {
   z-index: 1;
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 

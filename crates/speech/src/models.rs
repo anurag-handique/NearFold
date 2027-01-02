@@ -1,6 +1,6 @@
 //! The models that may be used, and the check of their files.
 
-use nearfold_model_runner::{Failure, platform};
+use neofile_model_runner::{Failure, platform};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};

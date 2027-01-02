@@ -5,7 +5,7 @@ Paste everything below the line into the Claude on the Windows PC. The script wa
 ---
 
 Test two small AI models on this Windows PC and give me the results to copy. Work only in the new folder
-`%USERPROFILE%\nearfold-model-test`. Do not touch any project or other files, do not install anything, and do not
+`%USERPROFILE%\neofile-model-test`. Do not touch any project or other files, do not install anything, and do not
 use administrator rights. If something is missing or fails, stop and tell me. Do not work around it.
 
 The test compares Gemma 4 E2B and Qwen3.5 4B with 18 made-up questions in English and Hindi. It runs on this PC only,
@@ -44,4 +44,4 @@ background. It took about 15 minutes on a cloud machine and may take longer here
 can copy it. Do not judge the answers or choose a model.
 
 **7. Clean up.** Ask me whether to delete everything. After my yes, check that no `llama-server.exe` from this folder is
-still running, then delete only the folder `%USERPROFILE%\nearfold-model-test`. Nothing else was changed.
+still running, then delete only the folder `%USERPROFILE%\neofile-model-test`. Nothing else was changed.

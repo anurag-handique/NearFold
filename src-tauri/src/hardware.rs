@@ -1,6 +1,6 @@
 //! What the interface is told about this PC. `None` means that the system did not say.
 
-use nearfold_hardware::{Hardware, Status};
+use neofile_hardware::{Hardware, Status};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -28,7 +28,7 @@ struct Card {
 
 impl From<Hardware> for ThisPc {
     fn from(found: Hardware) -> Self {
-        let card = |card: nearfold_hardware::Graphics| Card {
+        let card = |card: neofile_hardware::Graphics| Card {
             name: card.name.or_else(|| card.vendor.map(str::to_owned)),
             memory: card.dedicated_memory,
             status: card.status.map(|status| match status {
@@ -55,7 +55,7 @@ impl From<Hardware> for ThisPc {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nearfold_hardware::{Disk, Graphics, Memory, Processor};
+    use neofile_hardware::{Disk, Graphics, Memory, Processor};
 
     #[test]
     fn what_the_system_did_not_say_stays_unknown() {
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn this_pc_says_something() {
-        let told = ThisPc::from(nearfold_hardware::detect(&std::env::temp_dir()));
+        let told = ThisPc::from(neofile_hardware::detect(&std::env::temp_dir()));
         assert!(told.memory.is_some() && told.threads.is_some() && told.disk_free.is_some());
     }
 }

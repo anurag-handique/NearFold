@@ -26,7 +26,7 @@ pub use facts::{Facts, FoundDate, How, Kind, Limits, Named, read};
 pub use library::{
     Because, Correction, Edge, Entity, Graph, Group, Library, Node, Related, Shared,
 };
-pub use nearfold_fields::{Reason, Span, Value, When};
+pub use neofile_fields::{Reason, Span, Value, When};
 pub use reminders::{Deadline, Notice, Reminder, SourceState, deadlines, due};
 pub use timeline::{DateCorrection, DateFix, Event, Timeline, is_real, timeline};
 

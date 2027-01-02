@@ -4,7 +4,7 @@
 it, each with its exact place in bytes. It uses fixed rules and word lists for English and Hindi. There is no
 AI model, no dependency, no file access and no network code.
 
-Try it on a text file: `cargo run -p nearfold-fields --example fields -- notes.txt`
+Try it on a text file: `cargo run -p neofile-fields --example fields -- notes.txt`
 
 ## What is found
 

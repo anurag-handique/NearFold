@@ -1,4 +1,4 @@
-use nearfold_rules::*;
+use neofile_rules::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 

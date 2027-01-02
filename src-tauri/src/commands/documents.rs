@@ -1,7 +1,7 @@
 //! What the interface can ask about single documents beyond their text: tables, ZIP files, versions and links.
 
 use super::{App, on_this_pc};
-use nearfold_core::{
+use neofile_core::{
     CheckItem, CheckResult, CodeHit, CodeMap, CodeSearch, ConfigFile, Deadlines, Entities,
     Evidence, ExtractPlan, ExtractProgress, ExtractReport, FileFacts, GraphPoint, GraphView, Page,
     Result, SystemLauncher, TableExport, TableList, TimelineList, VersionGroup,

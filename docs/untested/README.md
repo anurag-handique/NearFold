@@ -20,7 +20,7 @@ Each merge into `main` adds its lines here. What a feature must do is in [FEATUR
     npm run build
     node scripts/readers.mjs target/release
 
-The app is then `target/release/nearfold.exe`. Use copies or made-up files.
+The app is then `target/release/neofile.exe`. Use copies or made-up files.
 
 | Part | Still open | Ticked |
 |---|---|---|

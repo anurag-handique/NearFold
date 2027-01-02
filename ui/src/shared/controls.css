@@ -6,6 +6,26 @@
   box-sizing: border-box;
 }
 
+/* One slim grey scrollbar, wherever something scrolls. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
 button,
 input,
 select {
@@ -167,19 +187,45 @@ strong {
   opacity: 0.45;
 }
 
+/* Still clearly at work, so less faded than a button that cannot be used. */
+.button[aria-busy="true"]:disabled {
+  opacity: 0.75;
+}
+
+.spinner {
+  fill: currentColor;
+  animation: spin 0.8s steps(8) infinite;
+}
+
+:root[data-reduce-motion="on"] .spinner {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .button-main {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--on-accent);
   font-weight: 600;
 }
 
 .button-main:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .button-main:active:not(:disabled) {
-  background: var(--accent-pressed);
+  background: var(--accent-fill-pressed);
 }
 
 .button-danger {
@@ -341,6 +387,21 @@ kbd {
   background: var(--border);
 }
 
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.75rem;
+  white-space: nowrap;
+}
+
+.progress-row > .progress {
+  flex: 1;
+}
+
 .progress-part {
   width: 34%;
   height: 100%;
@@ -407,8 +468,8 @@ kbd {
 }
 
 .switch:checked {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
 }
 
 .switch:checked::after {
@@ -582,6 +643,7 @@ kbd {
   width: 100%;
   min-height: 1.875rem;
   padding: 0 0.625rem;
+  text-align: start; /* A button would centre a name that is narrower than its place. */
   border-radius: var(--radius);
 }
 
@@ -607,6 +669,10 @@ kbd {
 
 .menu button:not([aria-checked="true"]) > .menu-check {
   visibility: hidden;
+}
+
+.menu .menu-more {
+  margin-inline-start: auto;
 }
 
 .menu-keys {
@@ -705,4 +771,25 @@ input::placeholder {
     background: Highlight;
     forced-color-adjust: none;
   }
+}
+
+/* An arrow over text, a hand over what can be clicked, and the text cursor only where one types. */
+body {
+  cursor: default;
+}
+
+button:not(:disabled),
+select:not(:disabled),
+summary,
+label:has(input[type="radio"], input[type="checkbox"]),
+[role="button"],
+[role="menuitem"],
+a[href] {
+  cursor: pointer;
+}
+
+input:not([type="radio"], [type="checkbox"]),
+textarea,
+[contenteditable="true"] {
+  cursor: text;
 }

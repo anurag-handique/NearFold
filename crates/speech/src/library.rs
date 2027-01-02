@@ -5,7 +5,7 @@
 
 use crate::VERSION;
 use crate::models::Kind;
-use nearfold_model_runner::Failure;
+use neofile_model_runner::Failure;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::mem::zeroed;
 use std::path::Path;

@@ -1,9 +1,9 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     CANCELLED, DocumentReader, Engine, ErrorCode, JobKind, JobState, MeaningModel, NOT_AVAILABLE,
-    Parts, Passage, Place, PlaceKind, ScanJob, SearchQuery, SystemFolders, TOO_LONG,
+    Parts, Passage, Place, PlaceKind, ScanJob, SearchQuery, SystemFolders, TOO_LONG, Within,
 };
 use rusqlite::Connection;
 use std::fs::{self, File};
@@ -214,7 +214,7 @@ fn summary(setup: &Setup) -> (bool, bool, i64, i64) {
     (summary.on, summary.model, summary.documents, summary.ready)
 }
 
-/// What is really stored: parts and vectors.
+/// What is really stored: pieces that the model has read, and vectors.
 fn stored(setup: &Setup) -> (i64, i64) {
     let index = Connection::open(setup.temp.path().join("data").join("index.db")).unwrap();
     let count = |table: &str| {
@@ -224,7 +224,10 @@ fn stored(setup: &Setup) -> (i64, i64) {
             })
             .unwrap_or(-1)
     };
-    (count("passage_parts"), count("passage_vectors_rowids"))
+    (
+        count("pieces WHERE meaning = 1"),
+        count("passage_vectors_rowids"),
+    )
 }
 
 #[test]
@@ -366,12 +369,13 @@ fn long_text_is_covered_to_its_end() {
         .find(|hit| hit.file.name == "long.doc")
         .unwrap();
     assert_eq!(hit.place.number, Some(1));
-    assert!(hit.snippet[0].text.contains("and so on"));
+    assert!(hit.snippet[0].text.contains("for a while"));
     assert!(names(&setup, "sun").contains(&"odd.doc".to_owned()));
     let (parts, vectors) = stored(&setup);
-    assert_eq!(parts, vectors + 1);
+    assert_eq!(parts, vectors);
     let all = model.seen.lock().unwrap().concat();
-    assert_eq!(all.matches("and so on, for a while.").count(), 600);
+    // All of it, and some sentences twice, where one piece goes on from another.
+    assert!(all.matches("while.").count() >= 600);
 }
 
 #[test]
@@ -433,9 +437,13 @@ fn a_question_gets_text_by_words_and_by_meaning() {
     settle(&setup, true);
     let ask = |words: Option<&str>| {
         let go = AtomicBool::new(false);
-        let found = setup
-            .engine
-            .text_for_question("what does the dog cost", words, None, 10, &go);
+        let found = setup.engine.text_for_question(
+            "what does the dog cost",
+            words,
+            &Within::default(),
+            10,
+            &go,
+        );
         let mut found: Vec<_> = found
             .unwrap()
             .into_iter()
@@ -445,19 +453,16 @@ fn a_question_gets_text_by_words_and_by_meaning() {
         found
     };
     let own = |name: &str, title: &str, text: &str| (name.into(), title.into(), text.into());
-    // With search by meaning switched off, words alone.
+    // With search by meaning switched off, words alone. Neighbours come together.
+    let whole = "Garden notes\nthe price of seeds\nseeds need rain";
     assert_eq!(
         ask(Some("\"seeds\"")),
-        [
-            own("notes.txt", "Garden notes", "seeds need rain"),
-            own("notes.txt", "Garden notes", "the price of seeds"),
-        ]
+        [own("notes.txt", "Garden notes", whole)]
     );
     assert!(ask(None).is_empty());
     switch(&setup, "on");
     settle(&setup, false);
     // The same text is not given twice, and what words alone would miss is there.
-    let whole = "Garden notes\nthe price of seeds\nseeds need rain";
     assert_eq!(
         ask(Some("\"seeds\"")),
         [
@@ -466,4 +471,55 @@ fn a_question_gets_text_by_words_and_by_meaning() {
             own("pets.txt", "a cat", "a cat\na dog"),
         ]
     );
+}
+
+#[test]
+fn a_chosen_type_is_found_however_many_closer_texts_there_are() {
+    let (setup, _) = setup();
+    // More than one search gives, each closer than the one that is wanted.
+    let many: String = (0..1100).map(|at| format!("a dog {at}\n")).collect();
+    setup.write("many.doc", &many);
+    setup.write("one.txt", "a dog and the rent\n");
+    switch(&setup, "on");
+    settle(&setup, true);
+    let of_type = |extension: &str| {
+        let query = SearchQuery {
+            extensions: vec![extension.into()],
+            ..query("dog")
+        };
+        let page = setup.engine.search_meaning(&query).unwrap();
+        let names: Vec<String> = page.items.into_iter().map(|hit| hit.file.name).collect();
+        names
+    };
+    assert_eq!(of_type("txt"), ["pets.txt", "one.txt"]);
+    assert_eq!(of_type("doc").len(), 50);
+    let found = setup.engine.text_for_question(
+        "dog",
+        Some("\"rent\""),
+        &Within {
+            extensions: vec!["txt".into()],
+            ..Within::default()
+        },
+        10,
+        &AtomicBool::new(false),
+    );
+    // How close each one is, and 0 for what was compared and is too far away.
+    let mut similar: Vec<(String, f32)> = found
+        .unwrap()
+        .into_iter()
+        .map(|one| (one.file.name, one.similarity.unwrap()))
+        .collect();
+    similar.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(similar[0], ("flat.txt".into(), 0.0));
+    assert!((similar[1].1 - 0.707).abs() < 0.01 && similar[1].0 == "one.txt");
+    assert!((similar[2].1 - 1.0).abs() < 0.01 && similar[2].0 == "pets.txt");
+}
+
+#[test]
+fn a_text_that_several_files_have_is_listed_once() {
+    let (setup, _) = setup();
+    setup.write("copy/pets.txt", "a cat\na dog\n");
+    switch(&setup, "on");
+    settle(&setup, true);
+    assert_eq!(names(&setup, "cat"), ["pets.txt"]);
 }

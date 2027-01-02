@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_extract_pdf::{Failure, Limits, Options, Problem, Source};
+use neofile_extract_pdf::{Failure, Limits, Options, Problem, Source};
 use std::fs::{self, File};
 
 #[test]

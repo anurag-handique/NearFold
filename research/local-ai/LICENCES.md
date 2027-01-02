@@ -33,7 +33,7 @@ Google's own, would need its own speed and answer test.
 
 ### The two chosen models
 
-Both allow Nearfold's use, including passing the files on, by their makers' own pages. Read on 31 December 2026; not legal advice.
+Both allow Neofile's use, including passing the files on, by their makers' own pages. Read on 31 December 2026; not legal advice.
 
 | | Gemma 4 E2B | Qwen3.5 4B |
 |---|---|---|
@@ -41,7 +41,7 @@ Both allow Nearfold's use, including passing the files on, by their makers' own 
 | Extra rules on use | None on those pages | None on those pages |
 | File tested, made by Unsloth | [`apache-2.0`](https://huggingface.co/unsloth/gemma-4-e2b-it-qat-GGUF); label inside the file: `gemma` | [`apache-2.0`](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF); label inside the file: `apache-2.0` |
 
-If Nearfold passes a model file on, Apache-2.0 asks it to include the licence text, keep existing notices and say that the
+If Neofile passes a model file on, Apache-2.0 asks it to include the licence text, keep existing notices and say that the
 file was changed from the original (Unsloth made it smaller). It gives no right to use the makers' trademarks beyond naming
 where the model comes from. If people download the file themselves, show them its licence and source first.
 

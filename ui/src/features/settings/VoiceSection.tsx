@@ -19,7 +19,7 @@ export function VoiceSection() {
         <Panel>
           <SettingLine
             setting="voice.on"
-            detail="Say what you would type. Nearfold listens only while you hold the key, and shows it."
+            detail="Say what you would type. Neofile listens only while you hold the key, and shows it."
             control="switch"
           />
           {on && (
@@ -44,7 +44,7 @@ export function VoiceSection() {
           )}
         </Panel>
         <p className="small muted">
-          The sound stays on this PC and is not kept. Nearfold uses the microphone and speaker that your system uses.
+          The sound stays on this PC and is not kept. Neofile uses the microphone and speaker that your system uses.
           Nothing is renamed or moved by voice alone: you still see and approve each change.
         </p>
       </section>

@@ -3,7 +3,7 @@
 mod common;
 
 use common::{dates, facts, names, with_passages};
-use nearfold_knowledge::{Document, Kind, Limits, Reason, read};
+use neofile_knowledge::{Document, Kind, Limits, Reason, read};
 use std::time::{Duration, Instant};
 
 #[test]

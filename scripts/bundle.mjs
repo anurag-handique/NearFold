@@ -1,7 +1,7 @@
 // Builds the installer for Windows, or the DEB and AppImage packages on Linux, with every licence text inside, and a
 // list of their checksums.
 // Usage: npm run bundle
-// To sign on Windows, set NEARFOLD_SIGN_COMMAND to the command of the certificate's maker, with %1 for the file.
+// To sign on Windows, set NEOFILE_SIGN_COMMAND to the command of the certificate's maker, with %1 for the file.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -17,10 +17,10 @@ const made = (folder) => join("target/release/bundle", folder);
 // Packages of an earlier version would be taken for new ones.
 for (const folder of folders) rmSync(made(folder), { recursive: true, force: true });
 
-const sign = windows ? process.env.NEARFOLD_SIGN_COMMAND : undefined;
+const sign = windows ? process.env.NEOFILE_SIGN_COMMAND : undefined;
 const configs = ["src-tauri/bundle.conf.json", ...(windows ? ["src-tauri/ai.conf.json"] : [])];
 if (sign) {
-  if (!sign.includes("%1")) throw new Error("NEARFOLD_SIGN_COMMAND needs %1 in the place of the file.");
+  if (!sign.includes("%1")) throw new Error("NEOFILE_SIGN_COMMAND needs %1 in the place of the file.");
   mkdirSync("target/signing", { recursive: true });
   writeFileSync("target/signing/sign.conf.json", JSON.stringify({ bundle: { windows: { signCommand: sign } } }));
   configs.push("target/signing/sign.conf.json");

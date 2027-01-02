@@ -1,7 +1,7 @@
 //! ARC-03: takes files out of a ZIP, into a new folder that the person chose, after they saw the plan.
 //!
 //! The ZIP is opened and unpacked only in the separate process that reads documents. It is told which items by
-//! number and sends their bytes; this writes them, with `nearfold_zip_read::Writer`, which never replaces,
+//! number and sends their bytes; this writes them, with `neofile_zip_read::Writer`, which never replaces,
 //! follows or runs anything.
 
 use crate::archive;
@@ -14,8 +14,8 @@ use crate::policy;
 use crate::scanner::lock;
 use crate::texts::DocumentReader;
 use crate::types::ArchiveItem;
-use nearfold_extract_office::{Reason, ZipEntry};
-use nearfold_zip_read::{Failure, Mark, Plan, Problem, Start, Writer, plan_listed};
+use neofile_extract_office::{Reason, ZipEntry};
+use neofile_zip_read::{Failure, Mark, Plan, Problem, Start, Writer, plan_listed};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -377,7 +377,7 @@ impl Engine {
             .map_err(|_| Error::new(ErrorCode::Unavailable, "That folder cannot be used."))?;
         let refused = |message| Err(Error::new(ErrorCode::NotAllowed, message));
         if policy::is_same_or_inside(&into, self.data()) {
-            return refused("Choose a folder outside Nearfold's own folder.");
+            return refused("Choose a folder outside Neofile's own folder.");
         }
         if self
             .system()
@@ -392,7 +392,7 @@ impl Engine {
             .is_some_and(|only| !policy::is_same_or_inside(&into, only))
         {
             return refused(
-                "This version of Nearfold can only write inside its own folder of made-up files.",
+                "This version of Neofile can only write inside its own folder of made-up files.",
             );
         }
         Ok(into)

@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-extract-pdf"
+name = "neofile-extract-pdf"
 description = "Reads text from PDF files, page by page, in a separate process. OCR for scanned pages."
 version.workspace = true
 edition.workspace = true

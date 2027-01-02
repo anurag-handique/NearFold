@@ -7,7 +7,7 @@ Features: DOC-08.
 - [ ] The tables of real PDFs, such as a bank statement, a price list and an invoice, have the right cells.
 - [ ] A table without lines between its columns has the note to compare it with the PDF, on the screen and in the CSV file.
 - [ ] A scanned PDF says that tables on pictures are not found.
-- [ ] A PDF of several hundred pages: it takes at most two minutes and Nearfold can be used meanwhile.
+- [ ] A PDF of several hundred pages: it takes at most two minutes and Neofile can be used meanwhile.
 
 Known: in Hindi tables made with some fonts, a word can get a space too many.
 

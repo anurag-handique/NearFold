@@ -50,7 +50,7 @@ function rustPackages() {
   );
   const packages = new Map(metadata.packages.map((one) => [one.id, one]));
   const nodes = new Map(metadata.resolve.nodes.map((one) => [one.id, one]));
-  const app = metadata.packages.find((one) => one.name === "nearfold");
+  const app = metadata.packages.find((one) => one.name === "neofile");
   const inside = new Set();
   const open = [app.id];
   while (open.length > 0) {
@@ -124,7 +124,7 @@ for (const one of all) {
 }
 const list = (file, pattern) => [...readFileSync(file, "utf8").matchAll(pattern)].map(([, ...found]) => found);
 
-/** The models are not inside Nearfold. They are read from the lists the app offers, so that none is forgotten. */
+/** The models are not inside Neofile. They are read from the lists the app offers, so that none is forgotten. */
 function models() {
   const speech = list("crates/speech/src/models.rs", /name: "([^"]+)",\s*language: "[^"]+",\s*maker: "([^"]+)",\s*licence: "([^"]+)"/g);
   const answers = list("src-tauri/src/ai.rs", /maker: "([^"]+)",\s*file: "([^"]+)",\s*licence: "([^"]+)"/g).map(([maker, file, licence]) => [file, maker, licence]);
@@ -134,11 +134,11 @@ function models() {
 const mozilla = all.filter((one) => one.licence.includes("MPL-2.0"));
 const line = "=".repeat(78);
 const report = [
-  "Nearfold contains the software listed here. Nearfold itself is available under the MIT licence or the\nApache License 2.0, at your choice.",
-  `These parts are covered by the Mozilla Public License 2.0. Nearfold uses them unchanged. Their source code is at:\n${mozilla.map((one) => `  ${one.name} ${one.version}: ${one.source}`).join("\n")}`,
+  "Neofile contains the software listed here. Neofile itself is available under the MIT licence or the\nApache License 2.0, at your choice.",
+  `These parts are covered by the Mozilla Public License 2.0. Neofile uses them unchanged. Their source code is at:\n${mozilla.map((one) => `  ${one.name} ${one.version}: ${one.source}`).join("\n")}`,
   "SQLite is in the public domain: https://www.sqlite.org/copyright.html\nThe Rust standard library is available under MIT or Apache-2.0: https://github.com/rust-lang/rust",
   `Everything, with its licence:\n${all.map((one) => `  ${one.name} ${one.version}: ${one.licence}`).join("\n")}`,
-  ...(target.includes("windows") ? [`These models are not inside Nearfold. It downloads one only when you ask, under its own licence:\n${models()}\n\nThe licence of Supertonic 3, with its rules for use:\n\n${kept("supertonic-3.txt").trim()}`] : []),
+  ...(target.includes("windows") ? [`These models are not inside Neofile. It downloads one only when you ask, under its own licence:\n${models()}\n\nThe licence of Supertonic 3, with its rules for use:\n\n${kept("supertonic-3.txt").trim()}`] : []),
   ...[...groups.values()].map(({ text, names }) => `${line}\n${names.join(", ")}\n${line}\n\n${text}`),
 ].join("\n\n");
 mkdirSync(dirname(output), { recursive: true });

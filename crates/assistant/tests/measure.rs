@@ -5,9 +5,9 @@ mod common;
 
 use std::collections::HashMap;
 
-use common::{GO, Script, complete};
-use nearfold_answer_eval::{Kind, Question, TestSet};
-use nearfold_assistant::{MAX_PASSAGES, Passage, Preferences, Reply, ask, search_query};
+use common::{GO, Script};
+use neofile_answer_eval::{Kind, Question, TestSet};
+use neofile_assistant::{MAX_PASSAGES, Passage, Preferences, Reply, ask, search_query};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -135,39 +135,6 @@ fn the_search_finds_the_proof() {
 /// most questions of the test set with their documents. The rest share too few words with them, mostly because the
 /// document is in the other language, and there only the model's own "not sure" stands in the way.
 #[test]
-fn questions_about_the_documents_get_no_general_knowledge() {
-    let index = Index::new();
-    let mut general = Vec::new();
-    for question in &index.set.questions {
-        let mut model = Script::new([
-            complete(r#"{"answer":"","sources":[],"found":false}"#),
-            complete(r#"{"answer":"I made this up.","known":true}"#),
-        ]);
-        let found = index.search(&question.question);
-        let reply = ask(
-            &mut model,
-            &question.question,
-            &found,
-            &Preferences::default(),
-            &GO,
-        );
-        if matches!(reply, Ok(Reply::General(_))) {
-            general.push(format!("{} {}", question.id, question.question));
-        }
-    }
-    let ids: Vec<&str> = general
-        .iter()
-        .filter_map(|line| line.split(' ').next())
-        .collect();
-    assert_eq!(
-        ids,
-        ["hi-13", "en-17", "en-18", "en-19", "hi-17", "en-27"],
-        "{general:?}"
-    );
-}
-
-/// A model that always gives the correct answer with the right sources.
-#[test]
 fn correct_answers_are_shown() {
     let index = Index::new();
     let mut shown = (0, 0);
@@ -189,7 +156,6 @@ fn correct_answers_are_shown() {
         shown.1 += 1;
         match result.unwrap() {
             Reply::Answer(_) => shown.0 += 1,
-            Reply::General(_) => panic!("{}: not from the documents", question.id),
             Reply::NotEnough { why, .. } => println!("{} {}", question.id, why.code()),
         }
     }

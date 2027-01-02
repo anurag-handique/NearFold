@@ -106,7 +106,7 @@ for copies can still read files on two drives together.
 | Reminders from documents | On, off | Off | 6 | `notify.reminders` |
 
 Notifications name a folder only when the person allows it, because they can appear on a locked screen.
-They never hold a file name. There is at most one for each run of the queue, and none while Nearfold's
+They never hold a file name. There is at most one for each run of the queue, and none while Neofile's
 window is in front. "Long" means the jobs took a minute or more together. "Needs attention" means items that
 could not be read and are more than at the last scan of that folder, a job that failed, or a damaged index.
 
@@ -141,18 +141,18 @@ The Privacy screen shows the facts. This section holds the controls, and each li
 
 Every shortcut is listed. Enter and Esc cannot be changed. New keys need Ctrl, and keys that another action
 or text editing uses are refused with the reason. The value names only what was changed, such as
-`search:ctrl+j`. Shortcuts work only while Nearfold is in front.
+`search:ctrl+j`. Shortcuts work only while Neofile is in front.
 
 ## Voice (stage 5)
 
 | Setting | Choices | Default | Key |
 |---|---|---|---|
-| Talk to Nearfold | On, off; needs a speech model | Off | `voice.on` |
+| Talk to Neofile | On, off; needs a speech model | Off | `voice.on` |
 | Language you speak | English, Hindi; one at a time | English | `voice.language` |
 | Read answers aloud | On, off; uses a downloaded voice, or else one of this PC | Off | `voice.read` |
 
 The microphone and speaker are the ones the system uses by default. Talking starts with the Talk button or Ctrl+Space,
-only while Nearfold is in front, and that shortcut cannot be changed. Downloading a speech model is not a setting: each
+only while Neofile is in front, and that shortcut cannot be changed. Downloading a speech model is not a setting: each
 download is asked for, like other models.
 
 ## Assistant (stage 3)

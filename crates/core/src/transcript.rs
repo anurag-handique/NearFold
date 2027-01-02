@@ -6,6 +6,7 @@
 use crate::copies::Peek;
 use crate::engine::Engine;
 use crate::error::{Error, ErrorCode, Result};
+use crate::pieces;
 use crate::settings;
 use crate::similar;
 use crate::texts::{READ_AGAIN, clean};
@@ -193,6 +194,7 @@ fn store(
     drop(insert);
     similar::store(&transaction, file, &print)?;
     add(&transaction, file, passages)?;
+    pieces::store(&transaction, file)?;
     transaction.commit()?;
     Ok(())
 }

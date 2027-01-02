@@ -1,6 +1,6 @@
 //! Shows what is found in a text file: `fields <file>`. Reads that one file only.
 
-use nearfold_fields::{Limits, Value, find};
+use neofile_fields::{Limits, Value, find};
 use std::fmt::Display;
 
 fn main() {

@@ -2,7 +2,7 @@
 
 use crate::guard::{Result, Stop};
 use crate::table::{Limits, MAX_COLUMNS, Out, Place, Table};
-use nearfold_extract_office::{Kind, Place as TextPlace, extract};
+use neofile_extract_office::{Kind, Place as TextPlace, extract};
 use std::io::{Read, Seek};
 
 pub fn read(

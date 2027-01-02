@@ -1,6 +1,6 @@
 [package]
-name = "nearfold-answer-check"
-description = "Checks an AI answer against the passages it cites, with fixed rules, before Nearfold shows it"
+name = "neofile-answer-check"
+description = "Checks an AI answer against the passages it cites, with fixed rules, before Neofile shows it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
-nearfold-answer-eval = { path = "../answer-eval" }
+neofile-answer-eval = { path = "../answer-eval" }
 serde_json = "1"
 
 [lints]

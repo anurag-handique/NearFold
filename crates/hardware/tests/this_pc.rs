@@ -1,6 +1,6 @@
 //! Runs against the real computer, so it checks what must hold on any of them.
 
-use nearfold_hardware::{Disk, detect, disk};
+use neofile_hardware::{Disk, detect, disk};
 use std::path::Path;
 
 #[test]

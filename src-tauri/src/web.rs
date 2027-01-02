@@ -20,6 +20,8 @@ const ARGUMENTS: &[&str] = &[
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
     "--disable-background-networking",
     "--disable-component-update",
+    // The sound of the start page plays before anybody has clicked.
+    "--autoplay-policy=no-user-gesture-required",
     // Without this it looks for a proxy with a name lookup on the local network.
     "--no-proxy-server",
     // Whatever is left finds no computer to talk to. The app's own pages never come from the network.
@@ -35,12 +37,23 @@ pub fn environment(data: &Path) -> webview2_com::Result<ICoreWebView2Environment
     let options = CoreWebView2EnvironmentOptions::default();
     // SAFETY: nothing else has the options yet.
     unsafe {
-        options.set_additional_browser_arguments(ARGUMENTS.join(" "));
+        let mut arguments = ARGUMENTS.join(" ");
+        // `npm run dev` serves the pages from this computer, under this one name. A built app never does.
+        if tauri::is_dev() {
+            arguments = arguments.replace("~NOTFOUND", "~NOTFOUND, EXCLUDE localhost");
+        }
+        options.set_additional_browser_arguments(arguments);
         // Microsoft's words: when set, Windows does not send crash data to Microsoft. It could hold file names.
         options.set_is_custom_crash_reporting_enabled(true);
     }
     let options = ICoreWebView2EnvironmentOptions::from(options);
-    let data = HSTRING::from(data);
+    // The component lets only programs with the same switches share a folder, so `npm run dev` has its own
+    // and starts even while an installed Neofile is open.
+    let data = if tauri::is_dev() {
+        HSTRING::from(data.join("dev-webview").as_path())
+    } else {
+        HSTRING::from(data)
+    };
     let (send, receive) = std::sync::mpsc::channel();
     CreateCoreWebView2EnvironmentCompletedHandler::wait_for_async_operation(
         Box::new(move |handler| {
@@ -91,11 +104,11 @@ pub fn settle(controller: &ICoreWebView2Controller) {
 /// Without WebView2 there is no window that could explain it.
 pub fn explain_missing() {
     let text = HSTRING::from(
-        "Nearfold needs Microsoft Edge WebView2, which is part of Windows 11 and of most Windows 10 PCs. It \
+        "Neofile needs Microsoft Edge WebView2, which is part of Windows 11 and of most Windows 10 PCs. It \
          is missing here or did not start.\n\nInstall \"WebView2 Runtime\" from Microsoft's website, then \
-         open Nearfold again.",
+         open Neofile again.",
     );
-    let title = HSTRING::from(nearfold_core::PRODUCT_NAME);
+    let title = HSTRING::from(neofile_core::PRODUCT_NAME);
     // SAFETY: both texts live until the person has closed the message.
     unsafe { MessageBoxW(None, &text, &title, MB_OK | MB_ICONERROR) };
 }

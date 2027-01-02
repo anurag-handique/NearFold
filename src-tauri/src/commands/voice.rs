@@ -3,7 +3,7 @@
 use super::App;
 use crate::ai::Ai;
 use crate::voice::{Files, Said, Transcribing, Voice, VoiceStatus};
-use nearfold_core::{Error, ErrorCode, Recording, Result, Spoken};
+use neofile_core::{Error, ErrorCode, Recording, Result, Spoken};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State, command};
 
@@ -20,6 +20,19 @@ pub fn get_voice(voice: Held<'_>) -> Option<VoiceStatus> {
 pub fn start_listening(app: State<'_, App>, voice: Held<'_>) -> Result<()> {
     let settings = app.engine()?.with(|index| index.get_settings())?;
     voice.listen(&settings)
+}
+
+/// How loud it is now, to draw it while the person speaks. One number, never the sound.
+#[command(async)]
+pub fn voice_level(voice: Held<'_>) -> u8 {
+    voice.level()
+}
+
+/// What was said up to now, while the microphone stays open. Only the text, never the sound.
+#[command(async)]
+pub fn hear_so_far(app: State<'_, App>, voice: Held<'_>) -> Result<String> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    voice.so_far(&settings)
 }
 
 /// Closes the microphone and returns what was said.
@@ -71,7 +84,7 @@ pub fn cancel_voice_download(voice: Held<'_>, model_id: String) -> Result<()> {
     voice.cancel_download(&model_id)
 }
 
-/// Deletes Nearfold's copy of the model, or what a stopped download left.
+/// Deletes Neofile's copy of the model, or what a stopped download left.
 #[command(async)]
 pub fn remove_voice_model(voice: Held<'_>, model_id: String, confirm: bool) -> Result<()> {
     if !confirm {

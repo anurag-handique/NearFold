@@ -48,11 +48,16 @@
 .avatar-button {
   flex: none;
   margin-inline-start: auto;
-  padding: 0;
-  border: 0;
+  /* A ring with a gap, so that a photo of any colour stands apart from the top bar. */
+  padding: 2px;
+  border: 2px solid var(--accent);
   border-radius: 50%;
-  background: none;
+  background: var(--surface);
   cursor: pointer;
+}
+
+.avatar-button:hover {
+  background: var(--accent-soft);
 }
 
 .top .search-box {
@@ -117,15 +122,10 @@ input.profile-input,
   font: inherit;
 }
 
-.locked-name {
-  font-size: var(--size-heading);
-  font-weight: 600;
-}
-
 /* The first steps, like the Welcome page: words on the left, fields on the blue side. */
 .profile-page,
 .profile-page > form {
-  height: 100vh;
+  height: calc(100vh - var(--title-bar, 0px));
 }
 
 .profile-page > form {
@@ -215,7 +215,7 @@ input.profile-input,
 }
 
 .profile-steps [data-done] span {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The main window may call Nearfold's own commands and nothing else. Add one only with the feature that needs it.",
+  "description": "The main window may call Neofile's own commands and what its title bar needs, and nothing else. Add one only with the feature that needs it.",
   "windows": [
     "main"
   ],
@@ -48,6 +48,7 @@
     "allow-read-documents",
     "allow-list-archive",
     "allow-count-files",
+    "allow-close-names",
     "allow-list-saved-searches",
     "allow-save-search",
     "allow-rename-saved-search",
@@ -80,6 +81,8 @@
     "allow-ask-question",
     "allow-get-question",
     "allow-drop-question",
+    "allow-can-share",
+    "allow-share-text",
     "allow-start-ai-work",
     "allow-get-ai-work",
     "allow-drop-ai-work",
@@ -165,6 +168,8 @@
     "allow-remove-from-vault",
     "allow-get-voice",
     "allow-start-listening",
+    "allow-voice-level",
+    "allow-hear-so-far",
     "allow-finish-listening",
     "allow-stop-voice",
     "allow-read-aloud",
@@ -177,6 +182,12 @@
     "allow-get-about",
     "allow-read-licences",
     "allow-check-for-update",
-    "allow-open-releases"
+    "allow-open-releases",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
   ]
 }

@@ -1,4 +1,4 @@
-# Nearfold: technical plan
+# Neofile: technical plan
 
 Status, 1 January 2027:
 
@@ -58,7 +58,7 @@ baseline. The P620 is an entry-level GPU, so plan for CPU inference in Phase 3.
 | WebView2 and Linux WebKitGTK differences | Layout and behaviour drift | Test both; no engine-specific features |
 | PDF, OCR and office parsing (Phase 2) | Crashes or memory blow-ups on bad input | Separate worker process with memory and time limits (built) |
 | Linux is tested only in a cloud container | A real desktop can behave differently | Try a virtual machine or PC before calling it supported |
-| Name "Nearfold" | Web addresses and trademark registers not checked | Check both before publishing |
+| Name "Neofile" | The owner has neofile.online. Other apps with the name and trademark registers not checked | Check both before publishing |
 
 "99.9% accuracy" applies where it can be measured: index completeness against the disk, duplicate
 detection (exact by full hash) and search recall on a test corpus. OCR and AI answers cannot promise
@@ -105,7 +105,7 @@ filepilot/
   Cargo.toml                  workspace
   crates/
     core/                     policy, scanner, db, search, organise, platform/  (no UI dependency)
-      migrations/             0001_init.sql to 0015_code.sql
+      migrations/             0001_init.sql to 0016_pieces.sql
       tests/                  scan, rescan, search, copies, texts, recovery, privacy, organise and more
     protocol/                 messages between the app and the reading process
     extract-worker/           the separate process that reads documents
@@ -117,6 +117,7 @@ filepilot/
     tables/ zip-read/ versions/ fields/ knowledge/   tables, ZIP files, versions, names and dates
     suggest/                                         names, tags and folders that a model suggests
     code-map/                                        projects, definitions and comments of code files
+    pieces/                                          cleaned text, cut into pieces for answers
     vault/                                           encrypted copies of files, and their format
     speech/                                          speech to text, in a process of its own
     rules/ watch/                                    file rules, and folders that are watched
@@ -176,7 +177,7 @@ same size, so this is a hard case for the number of files and an easy one for th
 
 One and two letter searches took 77 ms at 100,000 files in stage 1a. They now stop at the first full page
 of matches. Repeat with
-`cargo run --release -p nearfold-core --example measure -- <folder made by nearfold-corpus>`.
+`cargo run --release -p neofile-core --example measure -- <folder made by neofile-corpus>`.
 
 Measured again on 1 January 2027, on Linux in a cloud container with 30,000 generated files, two runs each: the app before
 and after the parts of that night (watching, rules, code, vault, voice, transcripts, PDF tables). First scan 1.0 to
@@ -199,7 +200,7 @@ processor working, and the share is how much of its speed it keeps while copies 
 
 On a PC with nothing else to do, Performance was not faster than Balanced here. It helps when other
 programs are busy: Balanced then waits for them almost completely. Repeat with
-`cargo run --release -p nearfold-core --example load -- <folder> <mode>`; processor use was read from outside.
+`cargo run --release -p neofile-core --example load -- <folder> <mode>`; processor use was read from outside.
 The load on Linux and on battery has not been measured.
 
 ## 8. Decisions still open
@@ -210,7 +211,7 @@ None of these blocks milestone 1; each has a default. Options and trade-offs are
 | Decision | Options | Default for now |
 |---|---|---|
 | App licence | settled 30 December 2026 | MIT/Apache-2.0 dual (D-02) |
-| Product name | settled 30 December 2026 | Nearfold (was FilePilot; that name belongs to another app) |
+| Product name | settled 2 January 2027 | Neofile (was FilePilot, then Nearfold; both names belong to others) |
 | Minimum Windows | settled 30 December 2026 | Windows 11 supported; Windows 10 best effort until tested (D-03) |
 | Linux targets and testing | settled 30 December 2026 | CI plus one Ubuntu LTS virtual machine; DEB and AppImage first, RPM later (D-04) |
 | Vector search | settled 31 December 2026 | sqlite-vec with exact search, next to FTS5 (D-05). Built and measured on a Windows server; an ordinary PC is still to be measured |

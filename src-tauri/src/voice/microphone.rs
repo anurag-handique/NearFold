@@ -32,6 +32,8 @@ pub struct Sound {
 pub struct Recording {
     stop: Sender<()>,
     sound: Receiver<Sound>,
+    rate: u32,
+    kept: Arc<Mutex<Vec<i16>>>,
 }
 
 impl Recording {
@@ -41,27 +43,46 @@ impl Recording {
         let (give_start, start) = channel();
         let (give_sound, sound) = channel();
         // A stream must stay on the thread that made it.
-        thread::spawn(move || {
-            let kept = Arc::new(Mutex::new(Vec::new()));
-            match open(&kept, longest_seconds) {
-                Ok((stream, rate)) => {
-                    if give_start.send(Ok(())).is_err() {
-                        return;
-                    }
-                    let _ = stopped.recv_timeout(Duration::from_secs(longest_seconds as u64));
-                    drop(stream);
-                    let samples = std::mem::take(&mut *held(&kept));
-                    let _ = give_sound.send(Sound { rate, samples });
+        let kept = Arc::new(Mutex::new(Vec::new()));
+        let heard = Arc::clone(&kept);
+        thread::spawn(move || match open(&kept, longest_seconds) {
+            Ok((stream, rate)) => {
+                if give_start.send(Ok(rate)).is_err() {
+                    return;
                 }
-                Err(problem) => {
-                    let _ = give_start.send(Err(problem));
-                }
+                let _ = stopped.recv_timeout(Duration::from_secs(longest_seconds as u64));
+                drop(stream);
+                let samples = std::mem::take(&mut *held(&kept));
+                let _ = give_sound.send(Sound { rate, samples });
+            }
+            Err(problem) => {
+                let _ = give_start.send(Err(problem));
             }
         });
         match start.recv_timeout(OPENING) {
-            Ok(started) => started.map(|()| Self { stop, sound }),
+            Ok(started) => started.map(|rate| Self {
+                stop,
+                sound,
+                rate,
+                kept: heard,
+            }),
             Err(_) => Err(Problem::NotWorking),
         }
+    }
+
+    /// A copy of what was said up to now. The microphone stays open.
+    pub fn so_far(&self) -> Sound {
+        Sound {
+            rate: self.rate,
+            samples: held(&self.kept).clone(),
+        }
+    }
+
+    /// How loud the last tenth of a second was, from 0 to 100, to draw it.
+    pub fn level(&self) -> u8 {
+        let kept = held(&self.kept);
+        let last = &kept[kept.len().saturating_sub(self.rate as usize / 10)..];
+        loudness(last)
     }
 
     /// Closes the microphone.
@@ -71,6 +92,23 @@ impl Recording {
             .recv_timeout(OPENING)
             .unwrap_or_else(|_| Sound::default())
     }
+}
+
+/// The loudest sample. Ordinary speech stays far below the most a microphone takes, so it is drawn larger.
+fn loudness(samples: &[i16]) -> u8 {
+    let peak = samples
+        .iter()
+        .map(|one| one.unsigned_abs())
+        .max()
+        .unwrap_or(0);
+    (u32::from(peak) * 300 / u32::from(i16::MAX.unsigned_abs())).min(100) as u8
+}
+
+/// Whether nobody spoke after this sample. Compared with the speech before it, because every room has its own noise.
+pub fn is_quiet_after(samples: &[i16], at: usize) -> bool {
+    let (before, after) = samples.split_at(at.min(samples.len()));
+    let (before, after) = (loudness(before), loudness(after));
+    after <= (before / 6).max(2)
 }
 
 fn held(kept: &Mutex<Vec<i16>>) -> std::sync::MutexGuard<'_, Vec<i16>> {
@@ -144,6 +182,21 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loudness_is_nothing_in_silence_and_stops_at_the_top() {
+        assert_eq!(loudness(&[]), 0);
+        assert_eq!(loudness(&[0, 0]), 0);
+        assert_eq!(loudness(&[100, -3277]), 30);
+        assert_eq!(loudness(&[i16::MIN]), 100);
+    }
+
+    #[test]
+    fn silence_is_judged_by_the_speech_before_it() {
+        assert!(is_quiet_after(&[9000, 100], 1));
+        assert!(is_quiet_after(&[9000], 5));
+        assert!(!is_quiet_after(&[9000, 8000], 1));
+    }
 
     #[test]
     fn channels_become_one_and_nothing_is_kept_past_the_end() {

@@ -1,7 +1,7 @@
 //! Runs an AI model with llama.cpp in a separate, locked-down process (AI-02).
 //!
 //! ```text
-//! app: Runner --pipes--> nearfold-model-host --local connection, access key--> llama-server
+//! app: Runner --pipes--> neofile-model-host --local connection, access key--> llama-server
 //!                        `------------------- locked down together ----------------------'
 //! ```
 //!
@@ -9,7 +9,7 @@
 //! vectors for search by meaning ([`Runner::vectors`]).
 //!
 //! A [`Runner`] opens only model files whose SHA-256 is on the shipped list ([`TRUSTED`]). It starts
-//! `nearfold-model-host`, built by this crate, which locks itself down and then starts llama-server
+//! `neofile-model-host`, built by this crate, which locks itself down and then starts llama-server
 //! inside. The app itself opens no connection: questions and answers go through pipes, and only the
 //! host talks to llama-server. A crash or a stall costs one answer; the next question starts anew.
 //!
@@ -27,7 +27,7 @@
 //! Landlock (5.13 or later). On Windows, files on drives without access rights, such as many USB sticks,
 //! may be readable; this was not tested.
 //!
-//! Windows keeps two things for the user: a profile of the AppContainer, "Nearfold.ModelRunner", and the
+//! Windows keeps two things for the user: a profile of the AppContainer, "Neofile.ModelRunner", and the
 //! right of that container to read the two programs and the model file.
 //!
 //! Questions, answers and paths are never logged. There is no log, llama-server's own is off, `Debug`

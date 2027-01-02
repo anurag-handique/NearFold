@@ -117,7 +117,7 @@ fn compose(ended: &[Ended], damaged: bool, choices: &Choices) -> Option<Notice> 
         if damaged {
             return notice(
                 "The index is damaged".into(),
-                "Your files are not affected. Open Nearfold to rebuild it.".into(),
+                "Your files are not affected. Open Neofile to rebuild it.".into(),
             );
         }
         let failed: Vec<_> = ended.iter().filter(|one| one.state == "failed").collect();
@@ -133,7 +133,7 @@ fn compose(ended: &[Ended], damaged: bool, choices: &Choices) -> Option<Notice> 
                 JobKind::Texts => "Reading documents could not finish".into(),
                 JobKind::Meaning => "Preparing search by meaning could not finish".into(),
             };
-            return notice(title, "Open Activity in Nearfold to see why.".into());
+            return notice(title, "Open Activity in Neofile to see why.".into());
         }
         let unread: Vec<_> = ended
             .iter()
@@ -168,7 +168,7 @@ fn compose(ended: &[Ended], damaged: bool, choices: &Choices) -> Option<Notice> 
         [] if done.is_empty() => None,
         [] => notice(
             "Finished looking for copies".into(),
-            "Open Storage in Nearfold to see them.".into(),
+            "Open Storage in Neofile to see them.".into(),
         ),
         [first, rest @ ..] => {
             let files = scans.iter().map(|one| one.files).sum();

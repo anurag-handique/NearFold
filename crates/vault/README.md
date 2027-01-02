@@ -41,7 +41,7 @@ big-endian counter and a last-piece byte. The key is the file's own. Associated 
 
 ## What the tests show
 
-`cargo test -p nearfold-vault`. A second program is stopped at **every** step of adding, saving a copy, changing the
+`cargo test -p neofile-vault`. A second program is stopped at **every** step of adding, saving a copy, changing the
 password and deleting; after each stop the vault opens, every file in it is whole, and no half-written readable copy
 is left. Changed, cut, longer, mixed up and swapped files are refused. Not tested: a real power cut, and a drive that
 runs full in the middle.
@@ -49,5 +49,5 @@ runs full in the middle.
 On a drive without hard links, such as many memory sticks, a stop in one short moment can leave an empty file with the
 final name. It never replaces a file.
 
-`cargo run --release -p nearfold-vault --example speed`, on 4 cores of a cloud machine: making or unlocking a vault
+`cargo run --release -p neofile-vault --example speed`, on 4 cores of a cloud machine: making or unlocking a vault
 takes 0.15 seconds, adding 500 MB and checking it 2.0 seconds, saving a copy of it 1.2 seconds.

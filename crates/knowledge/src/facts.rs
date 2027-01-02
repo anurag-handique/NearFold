@@ -2,7 +2,7 @@
 
 use crate::events::{self, Meaning};
 use crate::{Document, Source, Span, names, topics, words};
-use nearfold_fields::{self as fields, Reason, Value, When};
+use neofile_fields::{self as fields, Reason, Value, When};
 use std::collections::HashMap;
 use std::fmt;
 use std::time::{Duration, Instant};
@@ -40,7 +40,7 @@ pub enum Kind {
 /// Why something was taken for a name or topic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum How {
-    /// An organisation, found by the rules of `nearfold-fields`.
+    /// An organisation, found by the rules of `neofile-fields`.
     Organisation(fields::Basis),
     /// It stands after a title, such as "Mr." or "श्री".
     Title,

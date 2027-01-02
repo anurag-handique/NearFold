@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     ChangeState, Engine, ErrorCode, JobKind, JobState, Parts, Plan, ScanJob, SearchQuery, SortBy,
     SystemFolders,
 };
@@ -291,8 +291,8 @@ fn undoing_never_replaces_a_file_either() {
     // Edited and deleted since.
     let edited = setup.write("Documents/Notes äöü 語.txt", "edited after the move");
     fs::remove_file(setup.files.join("Audio/song.mp3")).unwrap();
-    // Somebody else's file in a folder that Nearfold made.
-    let guest = setup.write("Pictures/guest.png", "not moved by Nearfold");
+    // Somebody else's file in a folder that Neofile made.
+    let guest = setup.write("Pictures/guest.png", "not moved by Neofile");
     let job = undo(&setup.engine, change);
     assert_eq!((job.files_seen, job.errors), (3, 2));
     assert_eq!(fs::read(&newer).unwrap(), b"a new one with the old name");
@@ -510,7 +510,7 @@ fn a_stop_at_any_step_loses_nothing_and_can_be_undone() {
 #[test]
 #[ignore = "run by the test below, in a process of its own"]
 fn worker_moves() {
-    let Some(folder) = std::env::var_os("NEARFOLD_WORKER").map(PathBuf::from) else {
+    let Some(folder) = std::env::var_os("NEOFILE_WORKER").map(PathBuf::from) else {
         return;
     };
     let engine = open(&folder);
@@ -552,7 +552,7 @@ fn a_killed_process_leaves_every_file_and_can_be_undone() {
     for round in 0..12_u64 {
         let mut child = Command::new(std::env::current_exe().unwrap())
             .args(["worker_moves", "--exact", "--ignored"])
-            .env("NEARFOLD_WORKER", temp.path())
+            .env("NEOFILE_WORKER", temp.path())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -647,7 +647,7 @@ fn a_move_waits_for_other_jobs_and_they_wait_for_it() {
     let plan = plan(engine, SortBy::Type);
     let before = snapshot(&setup.files);
     // Enough new files that the scan does not end before it is paused.
-    nearfold_corpus::generate(&setup.files.join("more"), 2000, 1).unwrap();
+    neofile_corpus::generate(&setup.files.join("more"), 2000, 1).unwrap();
     let scan = engine.with(|index| index.start_scan(root)).unwrap();
     engine.with(|index| index.pause_scan(scan.id)).unwrap();
     let copies = engine.with(|index| index.find_duplicates()).unwrap();

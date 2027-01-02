@@ -1,6 +1,6 @@
 //! The query runs against the index as the core's migrations make it.
 
-use nearfold_recent::CANDIDATES_SQL;
+use neofile_recent::CANDIDATES_SQL;
 use rusqlite::Connection;
 
 #[test]

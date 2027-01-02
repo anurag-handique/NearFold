@@ -57,7 +57,7 @@ export function Confirm({ title, text, action, look = "danger", wide = false, re
         <Button disabled={busy && !stop} onClick={close}>
           Cancel
         </Button>
-        <Button look={look} disabled={busy || !ready} onClick={() => void confirm()}>
+        <Button look={look} busy={busy && !stop} disabled={busy || !ready} onClick={() => void confirm()}>
           {action}
         </Button>
       </div>

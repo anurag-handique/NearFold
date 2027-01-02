@@ -139,6 +139,6 @@ speech models listened to them. That says nothing about how pleasant they sound:
 - Kokoro with 8-bit numbers (114 MB) took about 1.0 s for 1 s of sound. With 16-bit numbers (163 MB) the sound was broken for
   1 of 13 sentences. Neither is used.
 - Supertonic's ten voices read four Hindi sentences; between 0 and 6 % of the words were heard wrong. The first voice had none.
-- Digits in Hindi text were read in English or garbled, so Nearfold writes them as Hindi words first.
-- Kokoro in sherpa-onnx leaves out words that are not in its list, without a sign. Nearfold sounds them out itself.
+- Digits in Hindi text were read in English or garbled, so Neofile writes them as Hindi words first.
+- Kokoro in sherpa-onnx leaves out words that are not in its list, without a sign. Neofile sounds them out itself.
 - Not measured: Windows, a slow PC, a real speaker.

@@ -9,9 +9,9 @@ mod inherited;
 mod reports;
 
 use common::*;
-use nearfold_extract_worker::Extractor;
-use nearfold_extract_worker::platform::Input;
-use nearfold_extract_worker::protocol::{
+use neofile_extract_worker::Extractor;
+use neofile_extract_worker::platform::Input;
+use neofile_extract_worker::protocol::{
     Failure, Item, Kind, Limits, Part, PdfLimits, Place, Reply, Request, Summary, read_line,
     write_line,
 };
@@ -27,13 +27,13 @@ use std::{env, hint};
 fn main() {
     let this = env::current_exe().unwrap();
     let name = this.file_stem().unwrap().to_string_lossy().into_owned();
-    if let Some(how) = name.strip_prefix("nearfold-fake-") {
+    if let Some(how) = name.strip_prefix("neofile-fake-") {
         play_worker(how);
-    } else if name == "nearfold-test-ocr" {
+    } else if name == "neofile-test-ocr" {
         play_tesseract();
-    } else if name == "nearfold-test-app" {
+    } else if name == "neofile-test-app" {
         play_app(this.parent().unwrap());
-    } else if name.starts_with("nearfold-control") {
+    } else if name.starts_with("neofile-control") {
         reports::play_control();
     } else if env::args().nth(1).as_deref() == Some("run") {
         run_tests();
@@ -177,7 +177,7 @@ fn play_worker(how: &str) {
 
 fn one_file_only() {
     let folder = folder();
-    let program = own_copy(folder.path(), "nearfold-fake-inspects");
+    let program = own_copy(folder.path(), "neofile-fake-inspects");
     let path = folder.path().join("document");
     fs::write(&path, "one file").unwrap();
     // The app should open it for reading only. This makes sure that it does not matter.
@@ -217,7 +217,7 @@ fn broken_workers() {
         ..Limits::default()
     };
     let check = |how: &str, expected: Failure| {
-        let program = own_copy(folder.path(), &format!("nearfold-fake-{how}"));
+        let program = own_copy(folder.path(), &format!("neofile-fake-{how}"));
         let mut extractor = Extractor::new(program, limits, None);
         let started = Instant::now();
         let (result, items) = read(&mut extractor, &file(b"x"), Kind::Text);
@@ -271,13 +271,13 @@ fn play_tesseract() {
 
 fn prepare(folder: &Path) -> PathBuf {
     fs::write(folder.join("how"), "stuck").unwrap();
-    own_copy(folder, "nearfold-test-ocr");
+    own_copy(folder, "neofile-test-ocr");
     install(folder)
 }
 
 fn chain(folder: &Path, limits: Limits) -> Extractor {
-    let program = folder.join(program("nearfold-extract-worker"));
-    let ocr = ocr(folder.join(common::program("nearfold-test-ocr")), folder);
+    let program = folder.join(program("neofile-extract-worker"));
+    let ocr = ocr(folder.join(common::program("neofile-test-ocr")), folder);
     Extractor::new(program, limits, Some(ocr))
 }
 
@@ -411,7 +411,7 @@ fn play_app(folder: &Path) {
 
 fn start_app(folder: &Path) -> Child {
     prepare(folder);
-    let app = own_copy(folder, "nearfold-test-app");
+    let app = own_copy(folder, "neofile-test-app");
     let app = Command::new(app).stdout(Stdio::null()).spawn().unwrap();
     wait_for("Tesseract was not started", || is_running(folder));
     app

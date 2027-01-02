@@ -1,17 +1,21 @@
 //! Compares the text of two documents, as it was read into the index. Layout and pictures are not compared.
 
-use crate::error::{Error, ErrorCode, Result};
+use crate::error::Result;
 use crate::search;
 use crate::texts;
-use crate::types::{CompareRow, CompareSide, Comparison, Place, PlaceKind, TextPart};
+use crate::types::{
+    CompareOptions, CompareRow, CompareSide, Comparison, Place, PlaceKind, TextPart,
+};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashMap;
 
 /// Rows given to the interface, and the most text in them.
-const MAX_ROWS: usize = 2000;
-const MAX_TEXT: usize = 512 * 1024;
-/// Unchanged pieces shown around a change.
-const AROUND: usize = 2;
+const MAX_ROWS: usize = 20_000;
+const MAX_TEXT: usize = 4 * 1024 * 1024;
+/// Unchanged pieces kept around a change when there is too much to give all of it.
+const AROUND: usize = 3;
+/// Up to this many pairs of lines in one change, the lines that are alike are put beside each other.
+const ALIKE: usize = 40_000;
 /// Letters in one piece.
 const PIECE: usize = 1000;
 /// Up to this many pairs are compared one by one. Larger parts are first split where both agree.
@@ -29,15 +33,18 @@ struct Piece {
 pub struct Document {
     pieces: Vec<Piece>,
     partial: bool,
+    /// The index has its text.
+    readable: bool,
 }
 
 pub fn load(connection: &Connection, file: i64) -> Result<Document> {
     let state = texts::state_of(connection, file)?;
     let Some(state) = state.filter(|state| state.problem.is_none()) else {
-        return Err(Error::new(
-            ErrorCode::NotFound,
-            "The text of one of these files is not in the index.",
-        ));
+        return Ok(Document {
+            pieces: Vec::new(),
+            partial: false,
+            readable: false,
+        });
     };
     let mut select = connection.prepare_cached(
         "SELECT id, kind, number, label, confidence, inside, text FROM passages WHERE file_id = ?1 ORDER BY id",
@@ -56,6 +63,7 @@ pub fn load(connection: &Connection, file: i64) -> Result<Document> {
     Ok(Document {
         pieces,
         partial: state.partial,
+        readable: true,
     })
 }
 
@@ -223,38 +231,287 @@ fn table<T: PartialEq>(one: &[T], other: &[T], mut found: impl FnMut(usize, usiz
     }
 }
 
-fn plain(words: &[String]) -> Vec<&str> {
-    words.iter().map(|word| word.trim_end()).collect()
+/// Runs of letters and digits, runs of space, and every other sign by itself.
+fn tokens(text: &str) -> Vec<&str> {
+    let kind = |letter: char| match letter {
+        _ if letter.is_alphanumeric() => 1,
+        _ if letter.is_whitespace() => 2,
+        _ => 0,
+    };
+    let mut found = Vec::new();
+    let (mut start, mut before) = (0, None);
+    for (at, letter) in text.char_indices() {
+        let now = kind(letter);
+        if before.is_some_and(|before| before != now || now == 0) {
+            found.push(&text[start..at]);
+            start = at;
+        }
+        before = Some(now);
+    }
+    if start < text.len() {
+        found.push(&text[start..]);
+    }
+    found
 }
 
-/// Marks the words that differ. Without much in common, marking single words would only confuse.
-fn mark(one: &str, other: &str) -> (Vec<TextPart>, Vec<TextPart>) {
-    let words = |text: &str| -> Vec<String> {
-        text.split_inclusive(char::is_whitespace)
-            .map(str::to_owned)
-            .collect()
-    };
-    let (left, right) = (words(one), words(other));
+fn blank(token: &str) -> bool {
+    token.chars().all(char::is_whitespace)
+}
+
+/// A token as it is compared.
+fn plain(token: &str, options: CompareOptions) -> String {
+    if options.ignore_space && blank(token) {
+        " ".to_owned()
+    } else if options.ignore_case {
+        token.to_lowercase()
+    } else {
+        token.to_owned()
+    }
+}
+
+/// Marks what differs. Without much in common, marking small parts would only confuse.
+fn mark(one: &str, other: &str, options: CompareOptions) -> (Vec<TextPart>, Vec<TextPart>) {
+    let (left, right) = (tokens(one), tokens(other));
+    let keys =
+        |side: &[&str]| -> Vec<String> { side.iter().map(|token| plain(token, options)).collect() };
+    let (a, b) = (keys(&left), keys(&right));
     let mut same = (vec![false; left.len()], vec![false; right.len()]);
-    let mut count = 0;
-    table(&plain(&left), &plain(&right), |a, b| {
-        same.0[a] = true;
-        same.1[b] = true;
-        count += 1;
-    });
-    let much = 3 * count >= left.len().max(right.len());
-    let parts = |words: Vec<String>, same: &[bool]| {
-        let mut parts: Vec<TextPart> = Vec::new();
-        for (word, same) in words.into_iter().zip(same) {
-            let hit = much && !same;
-            match parts.last_mut() {
-                Some(last) if last.hit == hit => last.text.push_str(&word),
-                _ => parts.push(TextPart { text: word, hit }),
+    // What both start and end with needs no table.
+    let start = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let end = a[start..]
+        .iter()
+        .rev()
+        .zip(b[start..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    same.0[..start].fill(true);
+    same.1[..start].fill(true);
+    same.0[a.len() - end..].fill(true);
+    same.1[b.len() - end..].fill(true);
+    table(
+        &a[start..a.len() - end],
+        &b[start..b.len() - end],
+        |x, y| {
+            same.0[start + x] = true;
+            same.1[start + y] = true;
+        },
+    );
+    let count = |side: &[&str], same: &[bool], all: bool| -> usize {
+        side.iter()
+            .zip(same)
+            .filter(|(token, same)| !blank(token) && (all || **same))
+            .map(|(token, _)| token.chars().count())
+            .sum()
+    };
+    let much = 3 * count(&left, &same.0, false)
+        >= count(&left, &same.0, true).max(count(&right, &same.1, true));
+    (
+        parts(&left, &hits(&left, &same.0, much)),
+        parts(&right, &hits(&right, &same.1, much)),
+    )
+}
+
+/// Which tokens to mark. A mark neither starts nor ends with a space, and when it holds words, not with
+/// the comma or semicolon that only sets them apart either.
+fn hits(side: &[&str], same: &[bool], much: bool) -> Vec<bool> {
+    let mut hit: Vec<bool> = same.iter().map(|same| much && !same).collect();
+    // A space between two words that differ belongs to them.
+    for at in 1..side.len().saturating_sub(1) {
+        if blank(side[at]) && hit[at - 1] && !same[at + 1] {
+            hit[at] = much;
+        }
+    }
+    let mut start = 0;
+    while start < side.len() {
+        if !hit[start] {
+            start += 1;
+            continue;
+        }
+        let mut end = start;
+        while end < side.len() && hit[end] {
+            end += 1;
+        }
+        let words = side[start..end]
+            .iter()
+            .any(|token| token.chars().any(char::is_alphanumeric));
+        let edge = |token: &str| blank(token) || (words && matches!(token, "," | ";"));
+        let (mut from, mut to) = (start, end);
+        while from < to && edge(side[from]) {
+            hit[from] = false;
+            from += 1;
+        }
+        while to > from && edge(side[to - 1]) {
+            to -= 1;
+            hit[to] = false;
+        }
+        start = end;
+    }
+    hit
+}
+
+fn parts(side: &[&str], hit: &[bool]) -> Vec<TextPart> {
+    let mut parts: Vec<TextPart> = Vec::new();
+    for (token, &hit) in side.iter().zip(hit) {
+        match parts.last_mut() {
+            Some(last) if last.hit == hit => last.text.push_str(token),
+            _ => parts.push(TextPart {
+                text: (*token).to_owned(),
+                hit,
+            }),
+        }
+    }
+    parts
+}
+/// How alike two lines are, from 0 to 100, by the words and signs they both have.
+fn alike(one: &HashMap<String, usize>, other: &HashMap<String, usize>) -> u32 {
+    let size = |words: &HashMap<String, usize>| words.values().sum::<usize>();
+    let both: usize = one
+        .iter()
+        .map(|(word, count)| other.get(word).map_or(0, |there| *count.min(there)))
+        .sum();
+    (200 * both / (size(one) + size(other)).max(1)) as u32
+}
+
+/// Which lines of one change stand beside each other. Lines that are alike are paired first, and what is
+/// between them is paired in order.
+fn beside(
+    one: &[Piece],
+    other: &[Piece],
+    options: CompareOptions,
+) -> Vec<(Option<usize>, Option<usize>)> {
+    let mut anchors = Vec::new();
+    let (m, n) = (one.len(), other.len());
+    if m > 0 && n > 0 && m.saturating_mul(n) <= ALIKE {
+        let words = |pieces: &[Piece]| -> Vec<HashMap<String, usize>> {
+            pieces
+                .iter()
+                .map(|piece| {
+                    let mut words = HashMap::new();
+                    for token in tokens(&piece.text)
+                        .into_iter()
+                        .filter(|token| !blank(token))
+                    {
+                        *words.entry(plain(token, options)).or_default() += 1;
+                    }
+                    words
+                })
+                .collect()
+        };
+        let (a, b) = (words(one), words(other));
+        let width = n + 1;
+        let mut score = vec![0_u32; m * n];
+        let mut best = vec![0_u32; (m + 1) * width];
+        for x in (0..m).rev() {
+            for y in (0..n).rev() {
+                score[x * n + y] = alike(&a[x], &b[y]);
+                let pair = match score[x * n + y] {
+                    likeness if likeness >= 50 => likeness + best[(x + 1) * width + y + 1],
+                    _ => 0,
+                };
+                best[x * width + y] = pair
+                    .max(best[(x + 1) * width + y])
+                    .max(best[x * width + y + 1]);
             }
         }
-        parts
+        let (mut x, mut y) = (0, 0);
+        while x < m && y < n {
+            let likeness = score[x * n + y];
+            if likeness >= 50 && best[x * width + y] == likeness + best[(x + 1) * width + y + 1] {
+                anchors.push((x, y));
+                x += 1;
+                y += 1;
+            } else if best[x * width + y] == best[(x + 1) * width + y] {
+                x += 1;
+            } else {
+                y += 1;
+            }
+        }
+    }
+    anchors.push((m, n));
+    let mut rows = Vec::new();
+    let (mut x, mut y) = (0, 0);
+    for (next_x, next_y) in anchors {
+        for at in 0..(next_x - x).max(next_y - y) {
+            rows.push((
+                (x + at < next_x).then_some(x + at),
+                (y + at < next_y).then_some(y + at),
+            ));
+        }
+        if next_x < m && next_y < n {
+            rows.push((Some(next_x), Some(next_y)));
+        }
+        (x, y) = (next_x + 1, next_y + 1);
+    }
+    rows
+}
+
+/// The attributes of every tag that opens and ends on this line, in one order.
+fn ordered(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(open) = rest.find('<') {
+        let (before, tag) = rest.split_at(open);
+        out.push_str(before);
+        let (mut quote, mut depth, mut end) = (None, 0_i32, None);
+        let mut words = vec![String::new()];
+        for (at, letter) in tag.char_indices().skip(1) {
+            match letter {
+                _ if quote == Some(letter) => quote = None,
+                '"' | '\'' | '`' if quote.is_none() => quote = Some(letter),
+                '{' if quote.is_none() => depth += 1,
+                '}' if quote.is_none() => depth -= 1,
+                '>' if quote.is_none() && depth <= 0 => {
+                    end = Some(at);
+                    break;
+                }
+                _ if letter.is_whitespace() && quote.is_none() && depth <= 0 => {
+                    words.push(String::new());
+                    continue;
+                }
+                _ => {}
+            }
+            if let Some(word) = words.last_mut() {
+                word.push(letter);
+            }
+        }
+        let named = tag[1..].starts_with(|letter: char| letter.is_ascii_alphabetic());
+        let Some(end) = end.filter(|_| named) else {
+            out.push('<');
+            rest = &tag[1..];
+            continue;
+        };
+        words.retain(|word| !word.is_empty());
+        let closed = words.last().is_some_and(|word| word.ends_with('/'));
+        if let Some(last) = words.last_mut().filter(|_| closed) {
+            last.pop();
+        }
+        words.retain(|word| !word.is_empty());
+        if words.len() > 1 {
+            words[1..].sort();
+        }
+        out.push('<');
+        out.push_str(&words.join(" "));
+        out.push_str(if closed { "/>" } else { ">" });
+        rest = &tag[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A line as it is compared: what does not count is taken out.
+fn key(text: &str, options: CompareOptions) -> String {
+    let mut key = if options.ignore_attribute_order {
+        ordered(text)
+    } else {
+        text.to_owned()
     };
-    (parts(left, &same.0), parts(right, &same.1))
+    if options.ignore_space {
+        key.retain(|letter| !letter.is_whitespace());
+    }
+    if options.ignore_case {
+        key = key.to_lowercase();
+    }
+    key
 }
 
 fn side(piece: &Piece, text: Option<Vec<TextPart>>) -> CompareSide {
@@ -271,12 +528,12 @@ fn side(piece: &Piece, text: Option<Vec<TextPart>>) -> CompareSide {
 }
 
 /// Gives equal pieces the same number, in both documents.
-fn number<'a>(pieces: &'a [Piece], known: &mut HashMap<&'a str, u32>) -> Vec<u32> {
+fn number(pieces: &[Piece], known: &mut HashMap<String, u32>, options: CompareOptions) -> Vec<u32> {
     pieces
         .iter()
         .map(|piece| {
             let next = known.len() as u32;
-            *known.entry(&piece.text).or_insert(next)
+            *known.entry(key(&piece.text, options)).or_insert(next)
         })
         .collect()
 }
@@ -288,11 +545,26 @@ pub struct Changes {
     pub cut: bool,
 }
 
-/// Every change, with a little of what is around it.
-pub fn compare(one: &Document, other: &Document) -> Changes {
+/// Every change with the text around it. All of the text, unless there is too much of it: then only a
+/// little around each change.
+pub fn compare(one: &Document, other: &Document, options: CompareOptions) -> Changes {
+    let all = rows(one, other, options, None);
+    if all.cut {
+        rows(one, other, options, Some(AROUND))
+    } else {
+        all
+    }
+}
+
+fn rows(
+    one: &Document,
+    other: &Document,
+    options: CompareOptions,
+    around: Option<usize>,
+) -> Changes {
     let mut known = HashMap::new();
-    let left = number(&one.pieces, &mut known);
-    let right = number(&other.pieces, &mut known);
+    let left = number(&one.pieces, &mut known, options);
+    let right = number(&other.pieces, &mut known, options);
     let mut pairs = matches(&left, &right);
     // One pair past the end closes the last part.
     pairs.push((left.len(), right.len()));
@@ -329,8 +601,12 @@ pub fn compare(one: &Document, other: &Document) -> Changes {
     for (next_a, next_b) in pairs {
         if next_a > a || next_b > b {
             // What follows the change before, a gap, and what leads up to this one.
-            let after = if list.count > 0 { AROUND } else { 0 };
-            let hidden = run.len().saturating_sub(after + AROUND);
+            let after = if list.count > 0 {
+                around.unwrap_or(0)
+            } else {
+                0
+            };
+            let hidden = around.map_or(0, |around| run.len().saturating_sub(after + around));
             for (at, &(x, y)) in run.iter().enumerate() {
                 if hidden == 0 || at < after || at >= after + hidden {
                     add(&mut list, same(x, y));
@@ -341,15 +617,14 @@ pub fn compare(one: &Document, other: &Document) -> Changes {
             run.clear();
             list.count += 1;
             let change = Some(list.count);
-            for at in 0..(next_a - a).max(next_b - b) {
-                let x = one.pieces[a..next_a].get(at);
-                let y = other.pieces[b..next_b].get(at);
-                let row = match (x, y) {
+            let (x, y) = (&one.pieces[a..next_a], &other.pieces[b..next_b]);
+            for (at_x, at_y) in beside(x, y, options) {
+                let row = match (at_x.map(|at| &x[at]), at_y.map(|at| &y[at])) {
                     (Some(x), Some(y)) => {
-                        let (old, new) = mark(&x.text, &y.text);
+                        let (old, new) = mark(&x.text, &y.text, options);
                         (Some(side(x, Some(old))), Some(side(y, Some(new))))
                     }
-                    _ => (x.map(|x| side(x, None)), y.map(|y| side(y, None))),
+                    (x, y) => (x.map(|x| side(x, None)), y.map(|y| side(y, None))),
                 };
                 add(
                     &mut list,
@@ -371,11 +646,12 @@ pub fn compare(one: &Document, other: &Document) -> Changes {
         (a, b) = (next_a + 1, next_b + 1);
     }
     if list.count > 0 {
-        for &(x, y) in run.iter().take(AROUND) {
+        let shown = around.unwrap_or(run.len()).min(run.len());
+        for &(x, y) in run.iter().take(shown) {
             add(&mut list, same(x, y));
         }
-        if run.len() > AROUND {
-            add(&mut list, gap(run.len() - AROUND));
+        if run.len() > shown {
+            add(&mut list, gap(run.len() - shown));
         }
     }
     list
@@ -410,6 +686,7 @@ pub fn answer(
         rows,
         cut,
         partial: documents.iter().any(|document| document.partial),
+        unread: documents.iter().any(|document| !document.readable),
     })
 }
 
@@ -430,6 +707,7 @@ mod tests {
         Document {
             pieces,
             partial: false,
+            readable: true,
         }
     }
 
@@ -466,25 +744,31 @@ mod tests {
             .collect()
     }
 
+    fn compared(one: &Document, other: &Document) -> Changes {
+        compare(one, other, CompareOptions::default())
+    }
+
     #[test]
     fn changes_are_shown_side_by_side_with_a_little_around_them() {
         let one = "1 Goal\nBuild a tool.\na\nb\nc\nThe work ends in February.\n3 Budget\nNo paid services.";
         let other = "1 Goal\nBuild a tool.\na\nb\nc\nThe work ends in March.\n3 Budget\nNo paid services.\n4 Risks";
-        let changes = compare(&lines(one), &lines(other));
+        let changes = compared(&lines(one), &lines(other));
         assert_eq!(changes.count, 2);
         assert_eq!(
             shown(&changes),
             [
-                "~3",
+                "1 Goal | 1 Goal",
+                "Build a tool. | Build a tool.",
+                "a | a",
                 "b | b",
                 "c | c",
-                "1 The work ends in [February.] | The work ends in [March.]",
+                "1 The work ends in [February]. | The work ends in [March].",
                 "3 Budget | 3 Budget",
                 "No paid services. | No paid services.",
                 "2 - | 4 Risks",
             ]
         );
-        let changed = &changes.rows[3];
+        let changed = &changes.rows[5];
         assert_eq!(changed.left.as_ref().unwrap().place.number, Some(6));
         assert!(!changes.cut);
     }
@@ -494,10 +778,10 @@ mod tests {
         let one = "The rent is due in March. It is paid\nby bank transfer, not in cash.";
         let other = "The rent is due\nin March. It is paid by bank\ntransfer, not in cash.";
         let page = |text| document(PlaceKind::Page, text);
-        let changes = compare(&page(one), &page(other));
+        let changes = compared(&page(one), &page(other));
         assert_eq!((changes.count, changes.rows.len()), (0, 0));
-        assert_eq!(compare(&page(""), &page("")).count, 0);
-        assert_eq!(shown(&compare(&page(""), &page("New."))), ["1 - | New."]);
+        assert_eq!(compared(&page(""), &page("")).count, 0);
+        assert_eq!(shown(&compared(&page(""), &page("New."))), ["1 - | New."]);
     }
 
     #[test]
@@ -511,7 +795,7 @@ mod tests {
                 })
                 .collect()
         };
-        let changes = compare(&lines(&text(9_999)), &lines(&text(20_001)));
+        let changes = compared(&lines(&text(9_999)), &lines(&text(20_001)));
         assert_eq!(changes.count, 2);
     }
 
@@ -519,7 +803,7 @@ mod tests {
     fn nothing_in_common_ends_quickly_and_is_cut() {
         let text =
             |word: &str| -> String { (0..100_000).map(|at| format!("{word} {at}\n")).collect() };
-        let changes = compare(&lines(&text("old")), &lines(&text("new")));
+        let changes = compared(&lines(&text("old")), &lines(&text("new")));
         assert_eq!(changes.count, 1);
         assert!(changes.cut && changes.rows.len() <= MAX_ROWS);
         // Every line many times over gives nothing to split at.
@@ -529,7 +813,118 @@ mod tests {
                 .collect()
         };
         let started = std::time::Instant::now();
-        assert!(compare(&lines(&mixed(3)), &lines(&mixed(5))).count > 0);
+        assert!(compared(&lines(&mixed(3)), &lines(&mixed(5))).count > 0);
         assert!(started.elapsed().as_secs() < 5);
+    }
+
+    #[test]
+    fn a_removed_block_does_not_shift_what_follows() {
+        let one = "a\nfirst removed\nsecond removed\n<title>Admin panel</title>\nz";
+        let other = "a\n<title>Admin Panel 2</title>\nz";
+        let changes = compared(&lines(one), &lines(other));
+        assert_eq!(changes.count, 1);
+        assert_eq!(
+            shown(&changes),
+            [
+                "a | a",
+                "1 first removed | -",
+                "1 second removed | -",
+                "1 <title>Admin [panel]</title> | <title>Admin [Panel 2]</title>",
+                "z | z",
+            ]
+        );
+    }
+
+    #[test]
+    fn only_the_part_that_differs_is_marked() {
+        let one = "<link rel=\"icon\" href=\"/assets/favicon-4f2a9c.svg\" />";
+        let other = "<link rel=\"icon\" href=\"/assets/favicon-b81d03.svg\" />";
+        let changes = compared(&lines(one), &lines(other));
+        assert_eq!(changes.count, 1);
+        let marked = |side: &Option<CompareSide>| -> Vec<String> {
+            let parts = side.as_ref().into_iter().flat_map(|side| &side.text);
+            parts
+                .filter(|part| part.hit)
+                .map(|part| part.text.clone())
+                .collect()
+        };
+        assert_eq!(marked(&changes.rows[0].left), ["4f2a9c"]);
+        assert_eq!(marked(&changes.rows[0].right), ["b81d03"]);
+    }
+
+    #[test]
+    fn what_is_ignored_is_no_change() {
+        let count =
+            |one: &str, other: &str, options| compare(&lines(one), &lines(other), options).count;
+        let none = CompareOptions::default();
+        let space = CompareOptions {
+            ignore_space: true,
+            ..none
+        };
+        let case = CompareOptions {
+            ignore_case: true,
+            ..none
+        };
+        let order = CompareOptions {
+            ignore_attribute_order: true,
+            ..none
+        };
+        assert_eq!(count("a  =  1\r\n\r\n", "a  =  1", none), 0);
+        assert_eq!(
+            (count("a = 1", "a=1", none), count("a = 1", "a=1", space)),
+            (1, 0)
+        );
+        assert_eq!(
+            (count("Title", "title", none), count("Title", "title", case)),
+            (1, 0)
+        );
+        let one = "<img src=\"a.png\" alt=\"A > B\" onClick={() => go(1)}/>";
+        let other = "<img alt=\"A > B\" onClick={() => go(1)} src=\"a.png\" />";
+        assert_eq!((count(one, other, none), count(one, other, order)), (1, 0));
+        assert_eq!(count("if (a < b) { x }", "if (a < b) { y }", order), 1);
+    }
+
+    #[test]
+    fn a_document_too_long_to_give_whole_keeps_a_little_around_each_change() {
+        let text = |word: &str| -> String {
+            (0..30_000)
+                .map(|at| {
+                    if at == 15_000 {
+                        format!("{word}\n")
+                    } else {
+                        format!("line {at}\n")
+                    }
+                })
+                .collect()
+        };
+        let changes = compared(&lines(&text("old")), &lines(&text("new")));
+        assert_eq!(
+            (changes.count, changes.rows.len(), changes.cut),
+            (1, 9, false)
+        );
+        assert_eq!(changes.rows[0].skipped, 14_997);
+    }
+
+    #[test]
+    fn a_rewritten_line_beside_a_removed_one_is_one_changed_row() {
+        let one = "schema\nfloor: { type: Number },\narea: { type: String },\nend";
+        let other = "schema\narea: { type: String, required: true },\nend";
+        let changes = compared(&lines(one), &lines(other));
+        assert_eq!(changes.count, 1);
+        assert_eq!(
+            shown(&changes),
+            [
+                "schema | schema",
+                "1 floor: { type: Number }, | -",
+                "1 area: { type: String }, | area: { type: String, [required: true] },",
+                "end | end",
+            ]
+        );
+        let marked = &changes.rows[2].right.as_ref().unwrap().text;
+        assert!(
+            marked
+                .iter()
+                .any(|part| part.hit && part.text == "required: true")
+        );
     }
 }

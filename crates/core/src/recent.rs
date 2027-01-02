@@ -11,10 +11,10 @@ use crate::types::{
     FileRow, FormerPlace, FoundAgain, HowSure, PrivateFolder, RecentFile, RecentFiles, RecentGroup,
     RecentKind, RecentMore, RecentPeriod, WhereNow,
 };
-use nearfold_recent::{
+use neofile_recent::{
     self as recent, CANDIDATES_SQL, File, Ignore, Item, Kind, Options, Period, Rules,
 };
-use nearfold_watch::{self as trail, Evidence, Now};
+use neofile_watch::{self as trail, Evidence, Now};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -148,7 +148,7 @@ pub fn one_file(connection: &Connection, id: i64) -> Result<Option<FileRow>> {
         .optional()?)
 }
 
-/// Remembers that the person opened a file from Nearfold, if they want that. Nothing is noted about a file
+/// Remembers that the person opened a file from Neofile, if they want that. Nothing is noted about a file
 /// that these lists leave out.
 pub fn opened(connection: &Connection, system: &SystemFolders, file: i64) -> Result<()> {
     if settings::is_on(connection, settings::REMEMBER_OPENED)? {
@@ -277,7 +277,7 @@ pub fn add_private(connection: &Connection, system: &SystemFolders, chosen: &Pat
     }
     if real.to_str().is_none() {
         return Err(Error::invalid(
-            "That folder's name has characters Nearfold cannot use.",
+            "That folder's name has characters Neofile cannot use.",
         ));
     }
     let path = platform::display_path(&real);

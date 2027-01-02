@@ -1,7 +1,7 @@
 //! Where files went, with the real index and real scans.
 
-use nearfold_core::{Engine, ExclusionKind, JobState, SystemFolders};
-use nearfold_watch::*;
+use neofile_core::{Engine, ExclusionKind, JobState, SystemFolders};
+use neofile_watch::*;
 use rusqlite::Connection;
 use std::fs;
 use std::path::PathBuf;
@@ -296,7 +296,7 @@ fn watching_keeps_the_index_up_to_date() {
                 setup.wait(job.id);
                 watcher.finished(id, CheckEnd::Complete, Instant::now());
             }
-            let query = nearfold_core::SearchQuery {
+            let query = neofile_core::SearchQuery {
                 text: wanted.into(),
                 ..Default::default()
             };

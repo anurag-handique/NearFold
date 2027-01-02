@@ -3,7 +3,7 @@
 mod common;
 
 use common::{pairs, parts, read, read_with};
-use nearfold_extract_office::{Kind, Limits, Place, Reason, extract};
+use neofile_extract_office::{Kind, Limits, Place, Reason, extract};
 use std::io::Cursor;
 
 fn encoded(encoding: &'static encoding_rs::Encoding, text: &str) -> Vec<u8> {

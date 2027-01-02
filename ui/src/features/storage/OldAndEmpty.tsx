@@ -31,7 +31,7 @@ export function OldAndEmpty() {
   return (
     <>
       <p className="muted">Old or unused does not mean safe to delete. Open the folder and decide.</p>
-      <div className="columns">
+      <div className="columns old-columns">
         <EmptyFolders />
         <OldFiles />
       </div>

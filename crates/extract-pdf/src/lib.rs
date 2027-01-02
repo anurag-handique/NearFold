@@ -2,7 +2,7 @@
 //! pictures are read the same way, as a document with one page.
 //!
 //! Every file is untrusted, so nothing is parsed in the calling process. [`extract`] starts a small
-//! worker program (`nearfold-extract-pdf`, built by this crate), sends it the file and receives pages
+//! worker program (`neofile-extract-pdf`, built by this crate), sends it the file and receives pages
 //! back. If the worker crashes, stalls or uses too much memory on a page, that page is reported and
 //! reading goes on with the next one.
 //!

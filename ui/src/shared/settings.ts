@@ -116,9 +116,9 @@ export const SETTINGS = {
   },
   "assistant.style": {
     title: "Length of answers",
-    fallback: "normal",
+    fallback: "short",
     choices: [
-      ["short", "Short"],
+      ["short", "Short, fastest"],
       ["normal", "Normal"],
       ["detailed", "Detailed"],
     ],
@@ -152,7 +152,7 @@ export const SETTINGS = {
     ],
   },
   "scan.photos": { title: "Read text in photos", fallback: "off", choices: ON_OFF },
-  "scan.onOpen": { title: "Check for changes when Nearfold opens", fallback: "on", choices: ON_OFF },
+  "scan.onOpen": { title: "Check for changes when Neofile opens", fallback: "on", choices: ON_OFF },
   "scan.skipSystem": { title: "Skip system, program and cache folders", fallback: "on", choices: ON_OFF },
   "scan.skipHidden": { title: "Skip hidden files", fallback: "on", choices: ON_OFF },
   "scan.schedule": { title: "Scan by itself", fallback: "off", choices: [["off", "Off"]] },
@@ -201,6 +201,8 @@ export const SETTINGS = {
   // Remembered by the app and not shown as settings.
   "general.welcomeDone": { title: "Welcome is done", fallback: "off", choices: ON_OFF },
   "general.askHintDone": { title: "The note about AI on the Overview is closed", fallback: "off", choices: ON_OFF },
+  "appearance.railWidth": { title: "Width of the navigation", fallback: "auto", choices: [["auto", "Usual"]] },
+  "appearance.detailsWidth": { title: "Width of the details pane", fallback: "auto", choices: [["auto", "Usual"]] },
   "general.fileDetails": { title: "The details of a file are unfolded", fallback: "on", choices: ON_OFF },
   "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
 } as const satisfies Record<string, { title: string; fallback: string; choices: Choices }>;

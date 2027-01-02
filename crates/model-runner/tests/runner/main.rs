@@ -1,13 +1,13 @@
 //! Tests with a fake llama-server, which needs no AI model.
 //!
 //! This program has its own `main` because copies of it play other programs. The name of the copy
-//! says which. With `NEARFOLD_LLAMA_SERVER` and `NEARFOLD_TINY_MODEL` set to full paths, it also tests
+//! says which. With `NEOFILE_LLAMA_SERVER` and `NEOFILE_TINY_MODEL` set to full paths, it also tests
 //! the real llama-server with that model.
 
 mod fake;
 mod real;
 
-use nearfold_model_runner::{
+use neofile_model_runner::{
     Answer, Failure, Limits, MAX_TEXTS, Message, Programs, Purpose, Question, Role, Runner,
     TrustedModel,
 };
@@ -152,7 +152,7 @@ impl Place {
 }
 
 fn host() -> PathBuf {
-    env!("CARGO_BIN_EXE_nearfold-model-host").into()
+    env!("CARGO_BIN_EXE_neofile-model-host").into()
 }
 
 fn trust(model: &Path) -> &'static [TrustedModel] {
@@ -412,11 +412,11 @@ fn locked_down() {
     }
 }
 
-/// Uses the internet, so it runs only if `NEARFOLD_NAME_SERVER` is set to the address and port of a name
+/// Uses the internet, so it runs only if `NEOFILE_NAME_SERVER` is set to the address and port of a name
 /// server that this PC can reach.
 fn outside() {
-    let Ok(server) = env::var("NEARFOLD_NAME_SERVER") else {
-        println!("     skipped: NEARFOLD_NAME_SERVER is not set");
+    let Ok(server) = env::var("NEOFILE_NAME_SERVER") else {
+        println!("     skipped: NEOFILE_NAME_SERVER is not set");
         return;
     };
     let place = Place::new();

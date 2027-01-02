@@ -1,19 +1,26 @@
 # Assistant
 
 The part of Ask My Files between the search and the screen. The app uses it in `src-tauri/src/ai.rs` and
-`ai/work.rs`. Only the answers have run with a real model (`examples/real_model.rs`): the other tests use made-up answers and saved ones.
+`ai/work.rs`. Most tests use made-up answers and saved ones. `examples/real_model.rs` asks a real model.
 
 | Function | Feature | What it does |
 | --- | --- | --- |
-| `about` | AI-03 | Answers questions about Nearfold itself with fixed texts, without a model |
+| `about` | AI-03 | Answers questions about Neofile itself with fixed texts, without a model |
+| `lookup` | AI-03 | Recognises "my latest invoice" and "what is due?", which the app answers from the index without a model |
 | `search_query`, `ask` | AI-03 | Chooses passages, asks the model, reads its sources, and returns an answer only if `answer-check` supports it |
 | `summarise` | AI-05 | Key points of a file or a folder, each with one checked source |
-| `propose` | AI-06 | Turns a request into one action from a fixed list |
+| `sum` | AI-06 | Works out a plain sum, without a model |
+| `listing`, `is_live` | AI-06 | Reads a request for a list, a count or a search, and a question that only the internet could answer, without a model |
+| `looks_for`, `on_file` | AI-06 | Reads which file somebody looks for, and what to do with the file they chose, without a model |
+| `quick` | AI-06 | Recognises a clear request to find, open or summarise one file, without a model |
+| `want` | AI-06 | Reads a clear wish to move or rename files, also as it is spoken, without a model |
+| `beyond` | AI-06 | Says what Neofile cannot do, in place of searching the documents for it |
+| `propose` | AI-06 | Turns any other request into one action from a fixed list |
 | `Preferences`, `Style` | AI-09 | Tone, format and length |
 
 It reads no files, opens no connections and changes nothing.
 
-## Questions about Nearfold
+## Questions about Neofile
 
 "What can you do?", "who built you?" and about 15 other subjects get a text from `src/about.rs`. No model writes it, so it
 is there at once and cannot be made up. The app asks `about` first, for typed and spoken questions.
@@ -24,15 +31,9 @@ is there at once and cannot be made up. The app asks `about` first, for typed an
 - It reads English, Hindi, and Hindi in English letters, and forgives slips in long words. Hindi letters get a Hindi answer
   for the main subjects and an English one for the others. No Hindi speaker has checked them.
 
-## General knowledge
+## Files only
 
-If the documents give no answer, `ask` asks the model once more without them, and returns `Reply::General`. The app
-must mark it "not from your files" and "may be wrong". `src/general.rs` says which questions never get one: about the
-person's own things, about device codes, about what a found passage speaks of, and about what changes from day to day
-(`Why::NeedsCurrent`). If the model says it is not sure, the reply is `Why::DoNotKnow`.
-
-With the real Gemma 4 E2B on 1 January 2027, 11 general questions in English and Hindi with no documents were answered
-rightly, and 5 that nobody can answer were refused.
+If the documents give no answer, there is none. The model is never asked without them.
 
 ## Asking
 
@@ -47,6 +48,8 @@ let reply = ask(&mut runner, question, &found, &preferences, &cancel)?;
   are held back.
 - Show `Reply::NotEnough` as "not enough evidence", with `closest` as the files to look at. Each has the sentence that
   is closest to the question, in the document's own words. It is not an answer. `why.code()` is for the log.
+- `closest` is the best of what was given, which can still have nothing to do with the question. `Related` says which
+  passages do (D-38). Name only those.
 - Nothing is shown while the model writes, because it is not checked yet. Show that it is working.
 - Show all text as plain text.
 - If the named passage does not support an answer of three or more words, but another one that was given does, that one
@@ -90,6 +93,9 @@ is corrected.
 **The whole way with the real Gemma 4 E2B**, on 1 January 2027, with the 61 questions of `answer-eval` and without the
 search by meaning. `examples/real_model.rs` runs it again, in about 7 minutes:
 
+Run again on Windows on 2 January 2027 with short answers: the same 35, 10 and 2, in 367 s. With passages filled up to
+2,600 letters, at most 900 letters of each are read: 31 questions took 336 s in place of 467 s.
+
 | | Before | With the second try and the repaired source |
 | --- | --- | --- |
 | Right, of the 45 that have an answer | 33 | 35 |
@@ -127,8 +133,8 @@ ways that a repair was free. The same passage says that a needle was free, and t
 ## What it does not do
 
 - **Other languages than English and Hindi are always held back**, because `answer-check` cannot read them.
-- The wording for summaries and actions has never been tried with a real model. The one for answers is the
-  measured one, and a test compares the two.
+- The wording for summaries and actions was tried with Gemma on 2 January 2027, with ten requests on four made-up files
+  (`a_real_model_does_what_is_asked` in `src-tauri/src/ai/work.rs`). That shows that it works, not how often.
 - It answers one question at a time and does not remember the last one.
 - It cannot tell that a file changed since it was indexed. The app must check that before it opens a source.
 - No Hindi speaker has checked the Hindi word lists.

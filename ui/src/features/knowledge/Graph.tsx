@@ -35,7 +35,7 @@ function Starts({ onMiddle }: { onMiddle(middle: GraphPoint): void }) {
     ...answer.organisations.items.map(({ name, key }) => ({ label: name, point: { kind: "name", of: "organisation", key } as const })),
     ...answer.people.items.map(({ name, key }) => ({ label: name, point: { kind: "name", of: "person", key } as const })),
   ];
-  if (starts.length === 0) return <p>There is nothing to connect yet. Give files a tag, or let Nearfold read documents that name organisations or people.</p>;
+  if (starts.length === 0) return <p>There is nothing to connect yet. Give files a tag, or let Neofile read documents that name organisations or people.</p>;
   return (
     <Panel title="Start with">
       <ul className="knowledge-list">

@@ -12,7 +12,7 @@ export type Profile = {
 };
 export type Who = Pick<Profile, "name" | "picture">;
 
-/** Who uses Nearfold. Kept on this PC only. Part of `Core`. */
+/** Who uses Neofile. Kept on this PC only. Part of `Core`. */
 export type ProfileCore = {
   getProfile(): Promise<Profile | null>;
   saveProfile(profile: Omit<Profile, "finished">): Promise<Profile>;

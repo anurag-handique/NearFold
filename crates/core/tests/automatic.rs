@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{
+use neofile_core::{
     AutomaticStatus, Engine, ExclusionKind, HeldScan, JobState, Launcher, Parts, RecentKind,
     ScanJob, SystemFolders, Time, WatchState, WatchTiming, WhereNow,
 };
@@ -245,7 +245,7 @@ fn a_scan_the_person_cancels_is_not_repeated_before_the_next_time() {
     let (time, parts) = clock();
     let setup = with(parts);
     let engine = &setup.engine;
-    nearfold_corpus::generate(&setup.files, 3000, 1).unwrap();
+    neofile_corpus::generate(&setup.files, 3000, 1).unwrap();
     setup.add();
     set(engine, "scan.schedule", "hours:1");
     later(engine, &time, HOUR + 1);

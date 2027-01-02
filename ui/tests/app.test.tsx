@@ -2,12 +2,14 @@ import { fireEvent, act, cleanup, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 import page from "../index.html?raw";
 import { App } from "../src/app/App";
 import { keyNames, readKeys, writeKeys } from "../src/app/shortcuts";
 import { Store } from "../src/app/store";
+import { TITLE_BAR_SLOT } from "../src/app/TitleBar";
+import { firstRun } from "../src/features/onboarding/Onboarding";
 import { onlyLetters } from "../src/shared/tags";
 import { PRODUCT_NAME } from "../src/shared/product";
 import { SampleCore, allSettings, fail } from "./sample-core";
@@ -44,8 +46,14 @@ test("the name is the same in the interface, the page title and the app config",
   expect(page).toContain(`<title>${PRODUCT_NAME}</title>`);
 });
 
+// The folder choice in the first run is hidden for now. Its tests bring it back for themselves.
+afterEach(() => {
+  firstRun.folders = false;
+});
+
 /** From Welcome, through the three steps, to the choice of folders. Nothing moves here, so nothing has to be waited for. */
 async function toFolders(user: Awaited<ReturnType<typeof open>>) {
+  firstRun.folders = true;
   await user.click(button("Get started"));
   await user.click(button("Continue"));
   await user.click(button("Continue"));
@@ -54,20 +62,55 @@ async function toFolders(user: Awaited<ReturnType<typeof open>>) {
 
 test("Welcome shows only features that this build has", async () => {
   await open(new SampleCore());
-  expect(screen.queryByText("Private AI on your PC")).toBeNull();
+  expect(screen.queryByText(/Ask your documents/)).toBeNull();
   cleanup();
   const core = new SampleCore();
   core.documents = new Map();
   core.giveAi();
   await open(core);
   // Ask and Summarise. Organise needs the organiser as well.
-  expect(screen.getAllByText("Private AI on your PC")).toHaveLength(2);
+  for (const words of [/Ask your documents/, /Long documents/]) screen.getByText(words);
+  expect(screen.queryByText(/Describe the order/)).toBeNull();
 });
 
-test("a new person gets from Welcome to a finished scan of every folder", async () => {
+test("the three steps tell about AI only when this build has it, and the start page always does", async () => {
+  for (const has of [true, false]) {
+    const core = new SampleCore();
+    core.documents = new Map();
+    if (has) core.giveAi();
+    const user = await open(core);
+    await user.click(button("Get started"));
+    screen.getByRole("heading", { name: has ? "Search, or just ask" : "Find what you need" });
+    cleanup();
+    core.settings["general.welcomeDone"] = "on";
+    await open(core);
+    await screen.findByRole("heading", { name: "Choose the folders to search" });
+    screen.getByText("AI assistant");
+    cleanup();
+  }
+});
+
+test("a new person gets from Welcome to the Overview, and adds the first folder there", async () => {
   const core = new SampleCore();
   const user = await open(core);
-  screen.getByRole("heading", { name: "Welcome to Nearfold" });
+  await user.click(button("Get started"));
+  await user.click(button("Continue"));
+  await user.click(button("Continue"));
+  await user.click(button("Continue"));
+  await screen.findByRole("heading", { name: "Choose the folders to search" });
+  expect(core.settings["general.welcomeDone"]).toBe("on");
+  expect(core.jobs).toHaveLength(0);
+  await expectAccessible();
+  await user.click(button("Add folders"));
+  await screen.findByText(/^Everything is up to date\./, {}, { timeout: 4000 });
+  expect(core.jobs.map((job) => job.state)).toEqual(["completed"]);
+});
+
+test("with the folder choice shown, a new person gets from Welcome to a finished scan of every folder", async () => {
+  firstRun.folders = true;
+  const core = new SampleCore();
+  const user = await open(core);
+  screen.getByRole("heading", { name: "Welcome to Neofile" });
   await expectAccessible();
   await user.click(button("Get started"));
   screen.getByRole("heading", { name: "Ready in three steps" });
@@ -100,7 +143,7 @@ test("the first page tells the version, and what privacy and the licence mean", 
   const user = await open(new SampleCore());
   await screen.findByText("Version 0.1.0");
   await user.click(button("Privacy"));
-  const notice = within(await screen.findByRole("dialog", { name: "Privacy in Nearfold" }));
+  const notice = within(await screen.findByRole("dialog", { name: "Privacy in Neofile" }));
   notice.getByText(/never sent from this PC/);
   notice.getByText(/It is not encrypted/);
   await expectAccessible();
@@ -111,7 +154,7 @@ test("the first page tells the version, and what privacy and the licence mean", 
   await user.click(button("Show the licences of parts by others"));
   await screen.findByRole("textbox", { name: "Licences" });
   await user.click(button("Close"));
-  screen.getByRole("heading", { name: "Welcome to Nearfold" });
+  screen.getByRole("heading", { name: "Welcome to Neofile" });
 });
 
 test("reading the text of scanned files does not count them twice", async () => {
@@ -338,6 +381,75 @@ test("a scan can be paused, resumed and cancelled, and cancelling stops the ones
   expect(await screen.findAllByText("Scan not finished")).toHaveLength(2);
 });
 
+test("the menus of the title bar open when pointed at, and Actions has what can be started", async () => {
+  const slot = document.body.appendChild(document.createElement("div"));
+  slot.id = TITLE_BAR_SLOT;
+  try {
+    const core = new SampleCore({ folders: [DOCUMENTS], settings: { ...quiet, "assistant.on": "on" }, speed: 1 });
+    core.giveAi("Gemma 4 E2B");
+    core.organise = true;
+    const user = await open(core);
+    // The Overview does not repeat what the bar has, so there is one of each.
+    button("Scan now");
+    expect(screen.queryByRole("button", { name: "Add folders" })).toBeNull();
+    const search = screen.getByPlaceholderText(/^Search files/);
+    await user.click(search);
+    await user.hover(button("Actions"));
+    const actions = within(screen.getByRole("menu", { name: "Actions" }));
+    for (const name of ["Add folders…", "Ask a question", "Summarise a folder", "Organise files", "Find copies"]) {
+      actions.getByRole("menuitem", { name });
+    }
+    // Typing still goes to the search box.
+    expect(document.activeElement).toBe(search);
+    await user.hover(button("View"));
+    screen.getByRole("menu", { name: "View" });
+    await user.unhover(button("View"));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await user.click(button("Actions"));
+    await user.click(screen.getByRole("menuitem", { name: "Scan all folders now" }));
+    await screen.findByText(/^Scanning Documents/, { selector: ".working" });
+    await user.click(button("Pause"));
+    await user.click(await screen.findByRole("button", { name: "Resume" }));
+    await user.click(button("Actions"));
+    await user.click(screen.getByRole("menuitem", { name: "Summarise a folder" }));
+    await screen.findByRole("heading", { level: 1, name: "Ask" });
+    // Every button at the end of the bar does what it says.
+    // One button: each press gives the next size, and it says which one is there now.
+    for (const [look, sidebar, width] of [["small, names below", "names", "192"], ["full, names beside", "icons", "192"], ["icons only", "names", "auto"]]) {
+      await user.click(await screen.findByRole("button", { name: `Side menu: ${look}` }));
+      await waitFor(() => expect([core.settings["appearance.sidebar"], core.settings["appearance.railWidth"]]).toEqual([sidebar, width]));
+    }
+    // Only Files has a details pane.
+    expect(screen.queryByRole("button", { name: /details pane$/ })).toBeNull();
+    await user.click(rail().getByRole("button", { name: "Files" }));
+    await user.click(await screen.findByRole("button", { name: "Hide the details pane" }));
+    await waitFor(() => expect(core.settings["appearance.detailsPane"]).toBe("off"));
+    // Something to reset is only there once a width was changed.
+    expect(screen.queryByRole("button", { name: "Reset panel widths" })).toBeNull();
+    screen.getByRole("separator", { name: "Width of the navigation" }).focus();
+    await user.keyboard("{End}");
+    await user.click(await screen.findByRole("button", { name: "Reset panel widths" }));
+    await waitFor(() => expect(core.settings["appearance.railWidth"]).toBe("auto"));
+    expect(screen.queryByRole("button", { name: "Reset panel widths" })).toBeNull();
+    await user.click(button("Switch to dark theme"));
+    await user.click(await screen.findByRole("button", { name: "Switch to light theme" }));
+    await user.click(button(/^Alerts/));
+    await waitFor(() => expect((screen.getByRole("radio", { name: /^Alerts/ }) as HTMLInputElement).checked).toBe(true));
+    await user.click(button("Open Settings"));
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    await user.click(button("Quick actions"));
+    // A press inside leaves it open, and one outside closes it.
+    const list = await screen.findByRole("dialog");
+    await user.click(screen.getByText("Go to"));
+    screen.getByRole("dialog");
+    await user.click(list);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  } finally {
+    cleanup();
+    slot.remove();
+  }
+});
+
 test("Activity shows what runs and waits, and each job can be cancelled", async () => {
   const core = new SampleCore({ folders: [DOCUMENTS, DOWNLOADS], settings: quiet, speed: 1 });
   const user = await open(core);
@@ -519,7 +631,7 @@ test("a damaged index is explained, and deleting it leads back to Welcome", asyn
   screen.getByRole("heading", { level: 1, name: "The index is damaged" });
   await user.click(button("Delete index…"));
   await user.click(button("Delete index"));
-  await screen.findByRole("heading", { name: "Welcome to Nearfold" });
+  await screen.findByRole("heading", { name: "Welcome to Neofile" });
 });
 
 const names = () =>
@@ -650,11 +762,23 @@ test("the overview leads to the assistant, and its note about AI can be closed f
 
   const ready = new SampleCore({ folders: [DOCUMENTS], settings: { ...quiet, "assistant.on": "on" } });
   ready.giveAi("Gemma 4 E2B");
+  ready.organise = true;
   await open(ready);
   await expectAccessible();
   await first.type(await screen.findByRole("textbox", { name: /^Ask about your documents/ }), "When is it due?{Enter}");
   await screen.findByRole("heading", { level: 1, name: "Ask" });
-  await screen.findByDisplayValue("When is it due?");
+  await screen.findByRole("heading", { name: "When is it due?" });
+
+  await first.click(rail().getByRole("button", { name: "Overview" }));
+  await first.click(await screen.findByRole("button", { name: "Summarise a folder" }));
+  await screen.findByRole("combobox", { name: "Folder to summarise" });
+  await first.click(rail().getByRole("button", { name: "Overview" }));
+  await first.click(await screen.findByRole("button", { name: "Organise files" }));
+  await screen.findByRole("heading", { level: 1, name: "Organise" });
+  await first.click(rail().getByRole("button", { name: "Overview" }));
+  await first.click(await screen.findByRole("button", { name: "Find copies" }));
+  await screen.findByRole("heading", { level: 1, name: "Storage" });
+  expect(screen.getByRole("radio", { name: "Duplicates" })).toHaveProperty("checked", true);
 });
 
 test("one bar goes on over all folders of a scan", async () => {
@@ -991,7 +1115,7 @@ test("settings the core does not support are not shown", async () => {
   await user.keyboard("{Control>},{/Control}");
   const sections = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("button");
   expect(sections.map((each) => each.textContent)).toEqual(["Profile and lock", "Folders and scans", "Privacy and data", "Shortcuts", "About"]);
-  expect(screen.queryByText("Check for changes when Nearfold opens")).toBeNull();
+  expect(screen.queryByText("Check for changes when Neofile opens")).toBeNull();
   // A shortcut for an unsupported setting still works until the window closes.
   await user.keyboard("{Control>}b{/Control}{Control>}b{/Control}{Control>}b{/Control}");
   expect(document.querySelector(".frame")?.getAttribute("data-names")).toBe("icons");
@@ -1036,10 +1160,37 @@ test("folders are removed from the overview, and after the last one it starts ag
   await expectAccessible();
 });
 
+test("the navigation and the details pane can be made wider, and go back to their usual width", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: quiet });
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Files" }));
+  const navigation = screen.getByRole("separator", { name: "Width of the navigation" });
+  navigation.focus();
+  await user.keyboard("{End}");
+  await waitFor(() => expect(core.settings["appearance.railWidth"]).toBe("240"));
+  // Past its narrowest, only the icons stay.
+  await user.keyboard("{Home}");
+  await waitFor(() => expect(core.settings["appearance.sidebar"]).toBe("icons"));
+  const details = await screen.findByRole("separator", { name: "Width of the details pane" });
+  details.focus();
+  await user.keyboard("{ArrowLeft}");
+  await waitFor(() => expect(core.settings["appearance.detailsWidth"]).toBe("240"));
+  await expectAccessible();
+  await user.dblClick(details);
+  await waitFor(() => expect(core.settings["appearance.detailsWidth"]).toBe("auto"));
+  await user.dblClick(navigation);
+  await waitFor(() => expect(core.settings["appearance.railWidth"]).toBe("auto"));
+  expect(core.settings["appearance.sidebar"]).toBe("names");
+});
+
 test("quick actions run what is typed", async () => {
   const user = await open(new SampleCore({ folders: [DOCUMENTS], settings: quiet }));
   await user.keyboard("{Control>}{Shift>}k{/Shift}{/Control}");
   await expectAccessible();
+  // What starts a word comes before what is inside one, as in "question".
+  await user.type(screen.getByRole("combobox"), "st");
+  expect(screen.getAllByRole("option").map(({ textContent }) => textContent)).toEqual(["StorageCtrl+3", "Storage suggestions"]);
+  await user.clear(screen.getByRole("combobox"));
   await user.type(screen.getByRole("combobox"), "priv{Enter}");
   screen.getByRole("heading", { name: "Privacy" });
 });
@@ -1240,14 +1391,19 @@ test("similar documents are called likely, with the reason, and compared side by
   await expectAccessible();
 
   await user.click(button("Compare notes.md with Invoice-template.docx"));
-  await screen.findByText(/^2 changes found/);
-  screen.getByText("12 parts the same");
+  await screen.findByText("Change 1 of 2");
+  screen.getByText("12 unchanged lines hidden");
   await expectAccessible();
+  expect(button("Previous change")).toHaveProperty("disabled", true);
   await user.click(button("Next change"));
-  expect(document.activeElement?.textContent).toContain("The work ends in March.");
-  await user.click(button("Next change"));
+  screen.getByText("Change 2 of 2");
   expect(document.activeElement?.textContent).toContain("Not in this file");
   expect(button("Next change")).toHaveProperty("disabled", true);
+  // The keys do what the buttons do.
+  await user.keyboard("p");
+  expect(document.activeElement?.textContent).toContain("The work ends in March.");
+  await user.keyboard("{F7}");
+  screen.getByText("Change 2 of 2");
   // Each difference leads to both originals.
   await user.click(button("Page 2: open notes.md"));
   await user.click(button("Page 2: open Invoice-template.docx"));
@@ -1319,7 +1475,7 @@ test("nothing moves before it is approved, taken names are left out, and moves c
   await expectAccessible();
   expect(core.changes).toEqual([]);
   expect(box(taken)).toHaveProperty("checked", false);
-  screen.getByText(/Nearfold never overwrites/);
+  screen.getByText(/Neofile never overwrites/);
   const possible = loose.filter((file) => !file.cloudOnly && file.name !== taken);
   // One is taken out by hand.
   const left = possible[0]?.name ?? "";
@@ -1577,11 +1733,13 @@ test("a request leads to a search, a question or a plan, and a question can stay
   const core = assistant();
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Ask" }));
-  await user.selectOptions(screen.getByRole("combobox", { name: "Folder to look in" }), DOWNLOADS);
+  await user.click(button("Folder to look in: All folders"));
+  await user.click(screen.getByRole("menuitemradio", { name: DOWNLOADS }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "How much?");
   await user.click(button("Get answer"));
   await waitFor(() => expect(core.askedIn).toBe(core.roots[1]!.id));
-  await user.click(screen.getByRole("radio", { name: "Do something" }));
+  await user.click(button("What to do: Answer a question"));
+  await user.click(screen.getByRole("menuitemradio", { name: "Do something" }));
   await expectAccessible();
 
   core.outcome = () => ({ kind: "nothing", why: "change_not_asked" });
@@ -1594,7 +1752,10 @@ test("a request leads to a search, a question or a plan, and a question can stay
     plan: core.makePlan(DOCUMENTS, [
       { number: 0, name: "lease.pdf", folder: "", newFolder: "", newName: "Lease.pdf", renamed: false, problem: null },
     ]),
+    newFolder: null,
+    needed: false,
   });
+  await user.type(screen.getByRole("textbox", { name: "Your request" }), "Tidy the names");
   await user.click(button("Go"));
   await screen.findByRole("heading", { name: "What would change" }, { timeout: 4000 });
   expect(core.changes).toEqual([]);
@@ -1607,13 +1768,78 @@ test("a request leads to a search, a question or a plan, and a question can stay
   expect(screen.getByRole("textbox", { name: "Search files by name or folder" })).toHaveProperty("value", "lease");
 }, 15_000);
 
+const questionBox = () => screen.getByRole("textbox", { name: "Your question" });
+
+test("a found file is chosen in the chat, and then it is opened, asked about and moved", async () => {
+  const core = assistant();
+  core.organise = true;
+  core.settings["assistant.suggestChanges"] = "ask";
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: /^Ask/ }));
+  const [first, second] = core.files;
+  const found = (file: typeof first) => ({ file: file!, day: null, meaning: null, line: "" });
+  core.reply = { state: "answered", statements: [{ text: "I found 2 files for “.env”.", sources: [] }], files: [found(first), found(second)] };
+  await user.type(questionBox(), "Can you find a file named .env?");
+  await user.click(button("Get answer"));
+  await user.click(await screen.findByRole("button", { name: `Choose ${second!.name}` }, { timeout: 4000 }));
+  await screen.findByText(`What do you want to do with ${second!.name}?`);
+  await expectAccessible();
+
+  // Without the mouse, the cursor is already in the box.
+  expect(document.activeElement).toBe(questionBox());
+  await user.keyboard("Open it{Enter}");
+  await waitFor(() => expect(core.opened).toContain(second!.id));
+
+  core.reply = { state: "answered", statements: [{ text: "It is 12.", sources: [] }], files: [found(second)] };
+  await user.type(questionBox(), "What is the total?{Enter}");
+  await waitFor(() => expect(core.askedAbout).toBe(second!.id));
+  await screen.findByText("It is 12.", undefined, { timeout: 4000 });
+
+  core.outcome = () => ({ kind: "nothing", why: "unclear_change" });
+  await user.type(questionBox(), "Move it to ENV{Enter}");
+  await screen.findByText(/did not understand which file/, undefined, { timeout: 4000 });
+  expect(core.tasks.at(-1)).toEqual({ kind: "request", text: "Move it to ENV", aboutId: second!.id });
+  await user.click(button(`Take ${second!.name} out`));
+  await user.type(screen.getByRole("textbox", { name: "Your request" }), "Move it to ENV{Enter}");
+  await waitFor(() => expect(core.tasks.at(-1)).toEqual({ kind: "request", text: "Move it to ENV" }));
+}, 20_000);
+
+test("a change asked for as a question is a request, and the person chooses between several files", async () => {
+  const core = assistant();
+  core.organise = true;
+  core.settings["assistant.suggestChanges"] = "ask";
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: /^Ask/ }));
+  const [first, second] = core.files;
+  core.outcome = (task) => {
+    if (task.kind !== "request") return { kind: "nothing", why: "no_tool" };
+    if (!task.fileIds) return { kind: "which", files: [first!, second!], folders: [], more: false };
+    if (!task.folderId) return { kind: "which", files: [], folders: [{ id: 7, path: "D:\\Documents\\ENV" }, { id: 8, path: "D:\\Old\\ENV" }], more: false };
+    const item = { number: 0, name: second!.name, folder: "", newFolder: "ENV", newName: second!.name, renamed: false, problem: null };
+    return { kind: "changes", plan: core.makePlan(DOCUMENTS, [item]), newFolder: "ENV", needed: true };
+  };
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "Can you move the .env to ENV?");
+  await user.click(button("Get answer"));
+  await screen.findByText(/Which one do you mean/, undefined, { timeout: 4000 });
+  await expectAccessible();
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${second!.name.replaceAll(".", "\\.")}`) }));
+  await user.click(await screen.findByRole("button", { name: "D:\\Documents\\ENV" }, { timeout: 4000 }));
+  await screen.findByRole("heading", { name: "What would change" }, { timeout: 4000 });
+  expect(core.tasks.at(-1)).toEqual({ kind: "request", text: "Can you move the .env to ENV?", fileIds: [second!.id], folderId: 7 });
+  screen.getByText("A new folder named “ENV” will be made.");
+  screen.getByText(/may look for this file/);
+  expect(core.changes).toEqual([]);
+  await expectAccessible();
+}, 15_000);
+
 test("a summary says what it covers, and a failure says why", async () => {
   const core = assistant();
   core.write("notes.md", "The rent is 18,500 rupees.");
   const file = core.files.find(({ name }) => name === "notes.md")!;
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Ask" }));
-  await user.click(screen.getByRole("radio", { name: "Summarise a folder" }));
+  await user.click(button("What to do: Answer a question"));
+  await user.click(screen.getByRole("menuitemradio", { name: "Summarise a folder" }));
   await user.click(await screen.findByRole("button", { name: "Summarise" }));
   await screen.findByText("The model took too long.", undefined, { timeout: 4000 });
   core.outcome = () => ({
@@ -1634,6 +1860,7 @@ test("a summary says what it covers, and a failure says why", async () => {
     more: false,
     heldBack: 1,
   });
+  await user.click(button("Summarise another folder"));
   await user.click(button("Summarise"));
   await screen.findByText("This covers only a part: 2 of 9 parts of the text.", undefined, { timeout: 4000 });
   screen.getByText(/1 point left out/);
@@ -1898,7 +2125,7 @@ test("asking is off at first, and an answer is always shown with its sources", a
     sources: [{ number: 1, passageId: 7, file, place, quote: "The price is 40 euros." }],
   };
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "What does it cost?{Enter}");
-  await screen.findByText(/^Looking for passages/);
+  await screen.findByText(/^Searching your files/);
   expect(button("Stop")).toBeTruthy();
   const quote = await screen.findByText("The price is 40 euros.", undefined, { timeout: 3000 });
   expect(quote.closest(".line")?.textContent).toContain("Page 2");
@@ -1911,7 +2138,7 @@ test("asking is off at first, and an answer is always shown with its sources", a
   await user.click(rail().getByRole("button", { name: "Overview" }));
   await user.click(rail().getByRole("button", { name: "Ask" }));
   await screen.findByText("The price is 40 euros.");
-  await user.click(button("Clear"));
+  await user.click(button("New conversation"));
   expect(core.question).toBeNull();
   expect(screen.queryByText("The price is 40 euros.")).toBeNull();
 });
@@ -1929,37 +2156,59 @@ test("without enough evidence the app says so and names the closest documents", 
   expect(button(`Open ${file.name}`)).toBeTruthy();
   await expectAccessible();
   core.reply = { state: "failed", problem: "The model did not start." };
-  await user.click(button("Get answer"));
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "Who won?{Enter}");
   await screen.findByText("The model did not start.", undefined, { timeout: 3000 });
 });
 
-test("a question about Nearfold gets its answer alone, without sources", async () => {
+test("a question about Neofile gets its answer alone, without sources", async () => {
   const { core } = withQuestions("Gemma 4 E2B");
   core.settings["assistant.on"] = "on";
-  core.reply = { state: "answered", about: true, model: null, statements: [{ text: "Nearfold was built by people.", sources: [] }] };
+  core.reply = { state: "answered", about: true, model: null, statements: [{ text: "Neofile was built by people.", sources: [] }] };
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Ask" }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Who built you?{Enter}");
-  await screen.findByText("Nearfold was built by people.", undefined, { timeout: 3000 });
+  await screen.findByText("Neofile was built by people.", undefined, { timeout: 3000 });
   expect(screen.queryByText("From your documents")).toBeNull();
   expect(screen.queryByText(/It can be wrong/)).toBeNull();
   await expectAccessible();
 });
 
-test("general knowledge is marked as not from the files, and what cannot be answered is said kindly", async () => {
+test("a name that is nearly right is offered when nothing matches", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS] });
+  core.close = [core.files[0]!];
+  const user = await open(core);
+  await user.type(screen.getByPlaceholderText(/^Search files/), "zzzz dot qq");
+  await screen.findByRole("heading", { name: "Did you mean this file?" }, { timeout: 3000 });
+  screen.getByRole("button", { name: `Open ${core.files[0]!.name}` });
+  await expectAccessible();
+});
+
+test("a question that is not about the files is refused", async () => {
   const { core } = withQuestions("Gemma 4 E2B");
   core.settings["assistant.on"] = "on";
-  core.reply = { state: "answered", general: true, statements: [{ text: "Paris.", sources: [] }] };
+  core.reply = { state: "notEnough", why: "nothing_found" };
   const user = await open(core);
   await user.click(rail().getByRole("button", { name: "Ask" }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Capital of France?{Enter}");
-  await screen.findByText("Paris.", undefined, { timeout: 3000 });
-  screen.getByText("Not from your files.");
-  expect(screen.queryByText("From your documents")).toBeNull();
+  await screen.findByText(/I can help with your files only/, undefined, { timeout: 3000 });
   await expectAccessible();
-  core.reply = { state: "notEnough", why: "needs_current" };
-  await user.click(button("Get answer"));
-  await screen.findByText("I work offline, so I can’t check that.", undefined, { timeout: 3000 });
+});
+
+test("Stop ends the question at once and says so", async () => {
+  const { core, file, place } = withQuestions("Gemma 4 E2B");
+  core.settings["assistant.on"] = "on";
+  core.reply = { state: "answered", statements: [{ text: "Never shown.", sources: [1] }], sources: [{ number: 1, passageId: 7, file, place, quote: "x" }] };
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Ask" }));
+  await user.type(screen.getByRole("textbox", { name: "Your question" }), "What does it cost?{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Stop" }));
+  await screen.findByText("Response stopped");
+  expect(core.question).toBeNull();
+  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  await new Promise((done) => setTimeout(done, 900));
+  expect(screen.queryByText(/Never shown/)).toBeNull();
+  await user.click(button("Ask again"));
+  await screen.findByRole("button", { name: "Stop" });
 });
 
 test("asking needs a model for answers, not one for search", async () => {
@@ -2025,7 +2274,7 @@ test("the storage history shows what was measured, and can be deleted", async ()
     ],
   };
   await user.click(screen.getByRole("radio", { name: "History" }));
-  await screen.findByText("Feb 2026");
+  await screen.findAllByText("Feb 2026");
   screen.getByText(/^Not every folder was scanned in Jan 2026,/);
   screen.getByText("10 Jan 2026 to 09 Feb 2026. −2 files. Videos changed the most: +1.0 GB");
   await expectAccessible();
@@ -2166,3 +2415,60 @@ test("a schedule is chosen, paused and resumed, and its scans show up by themsel
   await user.click(rail().getByRole("button", { name: "Activity" }));
   await screen.findByText(/Started by the schedule/, undefined, { timeout: 9000 });
 }, 15_000);
+
+/** One line of a text file, in parts, of which the marked ones differ. */
+const comparedLine = (number: number, ...text: [string, boolean][]) => ({
+  passageId: number,
+  place: { kind: "lines" as const, number, label: null, confidence: null, inside: null },
+  text: text.map(([part, hit]) => ({ text: part, hit })),
+});
+
+test("compare: a rewritten line is one row, the options say what they hide, and no change says so", async () => {
+  const core = new SampleCore({ folders: [DOCUMENTS], settings: allSettings({ "scan.onOpen": "off", "search.contents": "off" }) });
+  core.write("notes.md", "Goal");
+  core.write("Invoice-template.docx", "Goal");
+  core.similar = [["notes.md", "Invoice-template.docx", 85]];
+  const real = core.compareFiles;
+  const asked: boolean[] = [];
+  core.compareFiles = async (one, two, options) => {
+    asked.push(options.ignoreCase);
+    const answer = await real(one, two, options);
+    if (options.ignoreCase) return { ...answer, changes: 0, rows: [] };
+    return {
+      ...answer,
+      changes: 1,
+      rows: [
+        { change: 1, left: comparedLine(11, ["floor: Number,", false]), right: null, skipped: 0 },
+        {
+          change: 1,
+          left: comparedLine(12, ["area: { type: String },", false]),
+          right: comparedLine(11, ["area: { type: String, ", false], ["required: true", true], [" },", false]),
+          skipped: 0,
+        },
+      ],
+    };
+  };
+  const user = await open(core);
+  await user.click(rail().getByRole("button", { name: "Storage" }));
+  await user.click(screen.getByRole("radio", { name: "Similar" }));
+  await user.click(button("Read my documents"));
+  await user.click(await screen.findByRole("button", { name: "Compare notes.md with Invoice-template.docx" }));
+
+  await screen.findByText("1 change (1 changed line, 1 removed line)");
+  screen.getByText("Change 1 of 1");
+  expect(button("Previous change")).toHaveProperty("disabled", true);
+  expect(button("Next change")).toHaveProperty("disabled", true);
+  const changed = [...document.querySelectorAll("td.compare-changed:not(.compare-number)")];
+  expect(changed).toHaveLength(2);
+  expect(changed[1]?.querySelector("mark")?.textContent).toBe("required: true");
+  screen.getByText("Text only; layout and pictures are not compared.");
+  expect(screen.queryByText(/is on:/)).toBeNull();
+  await expectAccessible();
+
+  await user.click(screen.getByRole("checkbox", { name: "Ignore case" }));
+  await screen.findByText("No differences");
+  screen.getByText("Ignore case is on: 'Home' and 'home' are treated as equal.");
+  screen.getByText("Text only; layout and pictures are not compared. Differences in letter case are ignored.");
+  expect([asked[0], asked.at(-1)]).toEqual([false, true]);
+});
+

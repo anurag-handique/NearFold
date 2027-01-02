@@ -1,8 +1,8 @@
 mod common;
 
 use common::*;
-use nearfold_storage_insights::map::{Level, Target, space_map};
-use nearfold_storage_insights::{Category, Error};
+use neofile_storage_insights::map::{Level, Target, space_map};
+use neofile_storage_insights::{Category, Error};
 
 fn made_up() -> rusqlite::Connection {
     let index = index();
@@ -36,7 +36,8 @@ fn a_folder_counts_everything_below_it() {
         let rect = map.items[i].rect.unwrap();
         rect.width * rect.height
     };
-    assert!((area(0) - 9000.0).abs() < 1e-6);
+    // The note is 10 of 1000 bytes, and is drawn as a twenty-fifth: 900 of 1030 are left for the films.
+    assert!((area(0) - 10_000.0 * 900.0 / 1030.0).abs() < 1e-6);
 }
 
 #[test]

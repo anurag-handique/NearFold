@@ -24,7 +24,7 @@ proof that the rule is right. It has only been tried with made-up answers, not w
 
 ## For the connection
 
-- Give `File::happened` as `New` also for a file that was moved into the folder, but not for one that Nearfold itself
+- Give `File::happened` as `New` also for a file that was moved into the folder, but not for one that Neofile itself
   moved, renamed or put back by undo.
 - `Facts::name_taken` must look at the disk, not only at the index. Whoever carries out a suggestion must check the
   file and its new place again.

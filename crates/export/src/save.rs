@@ -15,7 +15,7 @@ pub enum Overwrite {
 }
 
 /// Writes `path` as a whole or not at all: `write` fills a new file beside it, which takes the name only
-/// when it is complete. `extension` is the ending the name must have, and `data_folder` is Nearfold's own
+/// when it is complete. `extension` is the ending the name must have, and `data_folder` is Neofile's own
 /// folder, where nothing may be saved.
 pub fn save_file<T>(
     path: &Path,
@@ -51,7 +51,7 @@ fn check(path: &Path, extension: &str, data_folder: &Path, overwrite: Overwrite)
     // A data folder that is not there holds nothing.
     if fs::canonicalize(data_folder).is_ok_and(|data| parent.starts_with(data)) {
         return Err(Error::Refused(
-            "Choose a place outside Nearfold's own folder.",
+            "Choose a place outside Neofile's own folder.",
         ));
     }
     match fs::symlink_metadata(path) {
@@ -102,7 +102,7 @@ impl Unfinished {
     fn create(target: &Path) -> Result<(Self, File)> {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         let name = format!(
-            ".nearfold-{}-{}.part",
+            ".neofile-{}-{}.part",
             std::process::id(),
             NUMBER.fetch_add(1, Ordering::Relaxed)
         );

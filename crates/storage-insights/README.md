@@ -30,13 +30,13 @@ and has no function that moves or deletes one.
 - Show `items` as the table too, in the same order; arrow keys can follow that order. Colour must not be the
   only sign of heat.
 - A month with `folders_measured < folders_known` leaves a folder out. Mark it; do not draw it as a fall.
-- Show `Kind::Backup` with its reason: Nearfold cannot see backups outside the approved folders.
+- Show `Kind::Backup` with its reason: Neofile cannot see backups outside the approved folders.
 
 ## Limits
 
 - Sizes are the sizes files have, not the space on the disk.
 - "Not changed" goes by dates. It does not mean unused; the app does not know when a file was last opened.
-- The drawing shows "not opened from Nearfold" for Downloads. That is not recorded, so this uses the dates.
+- The drawing shows "not opened from Neofile" for Downloads. That is not recorded, so this uses the dates.
 - "Downloads" is found by that folder name only.
 - Extra copies and backups are only as new as the last check for copies.
 - Each call reads the whole part of the index it needs. With 100,000 made-up files on a

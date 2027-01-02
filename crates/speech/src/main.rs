@@ -1,4 +1,4 @@
-//! `nearfold-speech-host`. Started by `nearfold_speech::Listener`; not meant to be run by hand.
+//! `neofile-speech-host`. Started by `neofile_speech::Listener`; not meant to be run by hand.
 
 // No console window on Windows.
 #![windows_subsystem = "windows"]

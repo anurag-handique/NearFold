@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-hardware"
+name = "neofile-hardware"
 description = "Reports memory, processor, graphics and free disk space. No Tauri or interface dependency."
 version.workspace = true
 edition.workspace = true

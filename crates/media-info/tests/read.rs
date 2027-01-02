@@ -1,6 +1,6 @@
 //! Ordinary files, made by FFmpeg. The expected values are what FFmpeg was told to make.
 
-use nearfold_media_info::{Format, Limits, MediaInfo, Reason, Tags, read};
+use neofile_media_info::{Format, Limits, MediaInfo, Reason, Tags, read};
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;

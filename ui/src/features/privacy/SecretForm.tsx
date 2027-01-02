@@ -35,8 +35,8 @@ type FormProps = {
   onCancel?(): void;
 };
 
-/** Asks for the password, or for the recovery key when the password is lost. */
-export function SecretForm({ action, run, children, ready = true, passwordOnly, onCancel }: FormProps) {
+/** What was typed, the password or the recovery key, and how opening with it went. */
+export function useSecret(run: FormProps["run"]) {
   const [kind, setKind] = useState<SecretKind>("password");
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,18 @@ export function SecretForm({ action, run, children, ready = true, passwordOnly, 
     }
     setBusy(false);
   };
-  const other = kind === "password" ? "recovery" : "password";
+  const other: SecretKind = kind === "password" ? "recovery" : "password";
+  const swap = () => {
+    setKind(other);
+    setSecret("");
+    setProblem(null);
+  };
+  return { kind, other, swap, secret, setSecret, busy, problem, submit };
+}
+
+/** Asks for the password, or for the recovery key when the password is lost. */
+export function SecretForm({ action, run, children, ready = true, passwordOnly, onCancel }: FormProps) {
+  const { kind, other, swap, secret, setSecret, busy, problem, submit } = useSecret(run);
   return (
     <form
       className="secret-form"
@@ -70,17 +81,13 @@ export function SecretForm({ action, run, children, ready = true, passwordOnly, 
           <Button
             look="link"
             className="secret-other"
-            onClick={() => {
-              setKind(other);
-              setSecret("");
-              setProblem(null);
-            }}
+            onClick={swap}
           >
             {other === "recovery" ? "Use the recovery key" : "Use the password"}
           </Button>
         )}
         {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-        <Button type="submit" look="main" disabled={busy || !ready || secret === ""}>
+        <Button type="submit" look="main" busy={busy} disabled={busy || !ready || secret === ""}>
           {action}
         </Button>
       </div>

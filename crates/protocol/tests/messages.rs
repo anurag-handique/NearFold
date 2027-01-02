@@ -1,4 +1,4 @@
-use nearfold_protocol::*;
+use neofile_protocol::*;
 
 const SECRET: &str = "Quillfeather\nLedger \"7\"";
 

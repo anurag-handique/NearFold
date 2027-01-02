@@ -1,7 +1,7 @@
 //! Shows results as text: `Debug` of the values leaves them out on purpose.
 #![allow(dead_code)]
 
-use nearfold_fields::{Basis, Currency, Fields, Limits, Value, find};
+use neofile_fields::{Basis, Currency, Fields, Limits, Value, find};
 use std::fmt::Display;
 
 pub fn read(text: &str) -> Fields {

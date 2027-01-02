@@ -1,5 +1,5 @@
 [package]
-name = "nearfold-suggest"
+name = "neofile-suggest"
 description = "Suggests categories, tags, names and folders for files. It only proposes: it opens, moves and changes nothing. No interface dependency."
 version.workspace = true
 edition.workspace = true
@@ -8,8 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-nearfold-fields = { path = "../fields" }
-nearfold-model-runner = { path = "../model-runner" }
+neofile-fields = { path = "../fields" }
+neofile-model-runner = { path = "../model-runner" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 

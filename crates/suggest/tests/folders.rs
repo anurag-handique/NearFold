@@ -1,7 +1,7 @@
 //! ORG-05 with made-up files and made-up model answers. No model runs here.
 
-use nearfold_model_runner::Answer;
-use nearfold_suggest::{
+use neofile_model_runner::Answer;
+use neofile_suggest::{
     Blocked, Category, Confidence, DateFrom, File, Kind, Loose, MAX_REQUEST_BYTES, Matched,
     NameProblem, Problem, Proposal, Suggestion, WhyLeft, folder_question, read_file_answer,
     read_folder_answer,

@@ -11,7 +11,7 @@ const SHOWN = 5;
 /** Days in which a date stands out. */
 const SOON = 7;
 const DAY = 86_400_000;
-const MEANINGS: Readonly<Record<string, string>> = { due: "Due", ends: "Ends", renews: "Renews" };
+export const MEANINGS: Readonly<Record<string, string>> = { due: "Due", ends: "Ends", renews: "Renews" };
 const askDeadlines = (core: Core) => core.knowledgeDeadlines();
 
 /** From today here to `day`, such as "2027-01-04". */

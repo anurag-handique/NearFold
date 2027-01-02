@@ -1,12 +1,12 @@
 //! OCR with the real Tesseract. Left out of ordinary runs, because it has to be installed first:
 //!
-//! `NEARFOLD_TESSERACT=<program> NEARFOLD_TESSDATA=<folder with eng, hin and osd>
-//! cargo test -p nearfold-extract-pdf --test ocr -- --ignored`
+//! `NEOFILE_TESSERACT=<program> NEOFILE_TESSDATA=<folder with eng, hin and osd>
+//! cargo test -p neofile-extract-pdf --test ocr -- --ignored`
 
 mod common;
 
 use common::*;
-use nearfold_extract_pdf::{Ocr, Options, Page, Source};
+use neofile_extract_pdf::{Ocr, Options, Page, Source};
 use std::env;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -14,13 +14,13 @@ use std::path::{Path, PathBuf};
 /// Copies Tesseract into the worker's folder, as an installer would.
 fn options(folder: &Path) -> Options {
     let path = |name| PathBuf::from(env::var_os(name).unwrap_or_else(|| panic!("set {name}")));
-    let source = path("NEARFOLD_TESSERACT");
+    let source = path("NEOFILE_TESSERACT");
     let program = folder.join(source.file_name().unwrap());
     fs::copy(&source, &program).unwrap();
     Options {
         ocr: Some(Ocr {
             program,
-            data: path("NEARFOLD_TESSDATA"),
+            data: path("NEOFILE_TESSDATA"),
             temporary: folder.join("temporary"),
             languages: vec!["eng".into(), "hin".into()],
         }),

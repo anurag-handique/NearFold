@@ -1,7 +1,7 @@
 //! DOC-09, KNW-04, KNW-06, KNW-07 and ADV-03: names, dates and amounts in documents, what is due, and checks
 //! of a set of documents against the person's own list.
 //!
-//! The rules are in `nearfold_knowledge` and `nearfold_fields`. They read the text that is already in the
+//! The rules are in `neofile_knowledge` and `neofile_fields`. They read the text that is already in the
 //! index. What they find is kept in memory only, so nothing new about a document is stored; only the dates
 //! the person corrected and the reminders they made are.
 
@@ -11,8 +11,8 @@ use crate::groups;
 use crate::scanner::lock;
 use crate::search;
 use crate::types::FileRow;
-use nearfold_fields as fields;
-use nearfold_knowledge::{
+use neofile_fields as fields;
+use neofile_knowledge::{
     Because, DateCorrection, DateFix, Day, Document, Facts, FoundDate, Group, Item, Kind, Library,
     Limits, Meaning, Node, Passage, Reminder, Source, SourceState, State, Value, When, check,
     deadlines, due, look, timeline,
@@ -552,7 +552,7 @@ impl Engine {
                 Ok(checked
                     .into_iter()
                     .map(|one| {
-                        let files = |hits: &[nearfold_knowledge::Hit]| {
+                        let files = |hits: &[neofile_knowledge::Hit]| {
                             hits.iter()
                                 .take(20)
                                 .filter_map(|hit| row(connection, hit.file))
@@ -678,7 +678,7 @@ impl Engine {
         let mut all = Vec::new();
         for (file, newest) in files.into_iter().take(DOCUMENTS) {
             if state.closed.load(Ordering::Acquire) {
-                return Err(Error::invalid("Nearfold is closing."));
+                return Err(Error::invalid("Neofile is closing."));
             }
             let facts = match cache.remove(&file) {
                 Some((known, facts)) if known == newest => facts,
@@ -695,7 +695,7 @@ impl Engine {
                     };
                     let stop = || state.closed.load(Ordering::Acquire);
                     // A document that cannot be read has no facts.
-                    let facts = nearfold_knowledge::read(&document, &Limits::default(), &stop)
+                    let facts = neofile_knowledge::read(&document, &Limits::default(), &stop)
                         .unwrap_or_else(|_| Facts {
                             file,
                             names: Vec::new(),
@@ -739,7 +739,7 @@ fn show_graph(
     connection: &Connection,
     library: &Library<'_>,
     facts: &[Arc<Facts>],
-    graph: &nearfold_knowledge::Graph,
+    graph: &neofile_knowledge::Graph,
     cut: bool,
 ) -> Result<GraphView> {
     let mut steps = vec![usize::MAX; graph.nodes.len()];

@@ -180,7 +180,7 @@ impl Store {
 
     /// Bytes free where the models are, or `None` if the system does not say.
     pub fn free_space(&self) -> Option<u64> {
-        nearfold_hardware::disk(&self.models).free
+        neofile_hardware::disk(&self.models).free
     }
 
     /// Reads the start of the chosen file and compares its size with the free space. Changes nothing.
@@ -264,7 +264,7 @@ impl Store {
         self.place(staged, model, cancelled, progress)
     }
 
-    /// Takes a file that Nearfold itself downloaded into its own folder, on the same disk as the
+    /// Takes a file that Neofile itself downloaded into its own folder, on the same disk as the
     /// store, so that it is moved and no second copy is needed. It is read and compared with
     /// `expected` first. A file that does not match is deleted. A cancelled check leaves it in place.
     pub fn adopt(
@@ -415,7 +415,7 @@ impl Store {
         Space {
             model,
             reserve: RESERVE,
-            free: nearfold_hardware::disk(&self.models).free,
+            free: neofile_hardware::disk(&self.models).free,
         }
     }
 

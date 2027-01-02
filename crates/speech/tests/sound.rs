@@ -1,7 +1,7 @@
 //! Sound out of made-up files. ffmpeg made those in `sounds/`: a tone of 500 Hz for two seconds.
 
-use nearfold_speech::LONGEST_RECORDING_SECONDS;
-use nearfold_speech::sound::{Block, End, play};
+use neofile_speech::LONGEST_RECORDING_SECONDS;
+use neofile_speech::sound::{Block, End, play};
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::PathBuf;

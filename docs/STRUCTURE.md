@@ -33,6 +33,8 @@ filepilot/
     protocol/                   stage 2: messages shared with workers    DOCS and CORE
     extract-worker/             stage 2: separate process                DOCS
     assistant/ answer-check/    stage 3: retrieval, citations, tools     AI, reviewed by SAFE
+    name-match/                 spoken and misspelt names                CORE
+    pieces/                     cleans text and cuts it into pieces      CORE
     model-runner/               stage 3: separate process                AI
     model-store/ vector-search/ stage 3: model files, vectors            AI
     speech/                     speech to text, in a process of its own  AI, reviewed by SAFE

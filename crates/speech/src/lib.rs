@@ -1,12 +1,12 @@
 //! Turns speech into text on this PC (VOI-02), and text into speech (VOI-04), in English or Hindi.
 //!
 //! ```text
-//! app: Listener --pipes--> nearfold-speech-host, locked down --loads--> sherpa-onnx, ONNX Runtime
+//! app: Listener --pipes--> neofile-speech-host, locked down --loads--> sherpa-onnx, ONNX Runtime
 //! ```
 //!
 //! The model files and the libraries that read them come from outside, so they run only in
-//! `nearfold-speech-host`. Before it loads anything, it is locked down with the same means as the program for
-//! answers (see `nearfold-model-runner`): no network at all, no files but the libraries and the one model, a
+//! `neofile-speech-host`. Before it loads anything, it is locked down with the same means as the program for
+//! answers (see `neofile-model-runner`): no network at all, no files but the libraries and the one model, a
 //! limit on memory, and it ends with the app. If that cannot be set up, nothing is loaded.
 //!
 //! The same host also reads the sound out of recordings and videos (DOC-11, [`sound`]). It never gets the file or
@@ -28,7 +28,7 @@ pub mod words;
 
 pub use listener::{Heard, Limits, Listener, Programs, Talker, Transcript};
 pub use models::{Kind, MODELS, Model, ModelFile, VOICES, checked};
-pub use nearfold_model_runner::Failure;
+pub use neofile_model_runner::Failure;
 
 /// The only version of sherpa-onnx that is loaded, because the shapes in [`library`] are those of this one.
 pub const VERSION: &str = "2.0.4";

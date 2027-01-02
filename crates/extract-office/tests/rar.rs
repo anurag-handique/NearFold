@@ -1,6 +1,6 @@
 //! ARC-04: listing RAR files. The real files come from another project, see fixtures/rar/LICENSE.txt.
 
-use nearfold_extract_office::{Limits, Reason, ZipListing, list_rar};
+use neofile_extract_office::{Limits, Reason, ZipListing, list_rar};
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;

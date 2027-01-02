@@ -29,7 +29,7 @@ impl Default for Limits {
     }
 }
 
-/// Why a file was not read. The codes are the ones of `nearfold-protocol`.
+/// Why a file was not read. The codes are the ones of `neofile-protocol`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     /// Not an audio or video format that is supported.
@@ -41,7 +41,7 @@ pub enum Reason {
     Cancelled,
     /// The system reported an error while reading.
     Unreadable,
-    /// A mistake in Nearfold.
+    /// A mistake in Neofile.
     Internal,
 }
 

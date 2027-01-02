@@ -1,4 +1,4 @@
-//! "Export my data": what Nearfold holds about the person's files, in one ZIP file of plain text that any
+//! "Export my data": what Neofile holds about the person's files, in one ZIP file of plain text that any
 //! program can read. It reads the index and writes one new file. It opens none of the person's documents.
 
 mod data;

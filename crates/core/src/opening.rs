@@ -435,7 +435,7 @@ impl Place {
         if found.executable || !is_openable(&name) || !platform::is_plain(&found.path) {
             return Err(Error::new(
                 ErrorCode::NotOpenable,
-                "Nearfold does not open programs, scripts or unclear file types. Use Show in folder.",
+                "Neofile does not open programs, scripts or unclear file types. Use Show in folder.",
             ));
         }
         if platform::is_cloud_only(found.attributes) {

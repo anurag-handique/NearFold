@@ -3,18 +3,21 @@
 //! offered when the programs for it are not next to the app. A model is downloaded only when the person asks
 //! for that one model.
 
+mod listed;
+#[cfg(test)]
+mod quality;
 mod work;
 
 pub use work::{Task, WorkView};
 
-use nearfold_assistant::{self as assistant, Preferences, Reply};
-use nearfold_core::{
+use neofile_assistant::{self as assistant, Preferences, Reply};
+use neofile_core::{
     CANCELLED, Engine, Error, ErrorCode, FileRow, FoundText, MeaningModel, NOT_AVAILABLE, Place,
-    Result, TOO_LONG,
+    Result, SearchQuery, Sort, TOO_LONG, Within,
 };
-use nearfold_model_download as download;
-use nearfold_model_runner::{Failure, Limits, Programs, Purpose, Runner, TRUSTED, TrustedModel};
-use nearfold_model_store::{self as store, Checksum, Phase, Preview, Progress, Store};
+use neofile_model_download as download;
+use neofile_model_runner::{Failure, Limits, Programs, Purpose, Runner, TRUSTED, TrustedModel};
+use neofile_model_store::{self as store, Checksum, Phase, Preview, Progress, Store};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::env::consts::EXE_SUFFIX;
@@ -26,7 +29,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 /// A model takes gigabytes of memory, so it is ended when nobody has needed it for this long.
-const KEEP: Duration = Duration::from_secs(5 * 60);
+const KEEP: Duration = Duration::from_secs(15 * 60);
 /// What the search model reads before each text, as its maker says.
 const FOR_TEXT: &str = "search_document: ";
 const FOR_SEARCH: &str = "search_query: ";
@@ -35,12 +38,23 @@ const NUMBERS: usize = 256;
 /// Below this, texts have as good as nothing to do with a search. Measured with the test texts in
 /// research/local-ai: 83 of 87 right texts are above it, and 9 of 10 wrong ones are below or near it.
 const LEAST: f32 = 0.3;
+/// So many simple questions in one message are answered without a model.
+const MOST_AT_ONCE: usize = 5;
+/// What a list of results by meaning needs, because nobody can see there that a result is only the least bad one.
+/// Measured with `ai/quality.rs`: 6 of 7 wrong results go, and 6 of 7 right ones stay.
+const LEAST_ALONE: f32 = 0.33;
+/// The same beside the best result.
+const OF_BEST: f32 = 0.85;
 /// Raise it when texts are given to the model in another way, so that all vectors are made again.
 const WAY: u32 = 1;
 /// How many passages are found for a question. The assistant picks the best of them.
 const FOUND: usize = 20;
+/// Dates that are shown for "what is due?".
+const COMING: usize = 5;
 /// Files to look in when there is no answer.
 const CLOSEST: usize = 3;
+/// Files to choose from.
+const NAMED: usize = 12;
 
 /// `None` inside when this version comes without the programs for AI.
 pub struct Ai(Option<Arc<Inner>>);
@@ -172,13 +186,13 @@ struct Asked {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiStatus {
-    /// Every model that Nearfold can use.
+    /// Every model that Neofile can use.
     models: Vec<ModelView>,
     /// What is being downloaded or copied now, the oldest first.
     adding: Vec<AddingView>,
     /// Why models were not added.
     problems: Vec<ProblemView>,
-    /// Where Nearfold keeps the models.
+    /// Where Neofile keeps the models.
     folder: String,
 }
 
@@ -192,7 +206,7 @@ struct ModelView {
     /// The checksum of the only file with this name that is accepted.
     id: &'static str,
     purpose: &'static str,
-    /// A copy is in Nearfold's folder.
+    /// A copy is in Neofile's folder.
     here: bool,
     /// There is a copy, but it was changed or damaged from outside.
     broken: bool,
@@ -252,16 +266,20 @@ pub struct QuestionView {
     question: String,
     state: QuestionState,
     model: Option<&'static str>,
-    /// The answer is about Nearfold itself. It is a fixed text, so it has no sources.
+    /// The answer is about Neofile itself. It is a fixed text, so it has no sources.
     about: bool,
-    /// General knowledge of the model, not from the files and not checked.
-    general: bool,
+    /// Something to do and no question: "change", or "open", "show" and "summarise" for the chosen file. Nothing
+    /// was looked up.
+    act: Option<&'static str>,
     /// Checked against the sources. Plain text.
     statements: Vec<StatementView>,
     sources: Vec<SourceView>,
     /// Without an answer: a fixed word for the reason.
     why: Option<&'static str>,
+    /// While the model writes, and when there is no answer: where to look.
     closest: Vec<ClosestView>,
+    /// Files that answer the question by themselves, found without a model.
+    files: Vec<FoundFile>,
     /// What went wrong, for the person.
     problem: Option<String>,
 }
@@ -300,6 +318,18 @@ struct SourceView {
     file: FileRow,
     place: Place,
     quote: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FoundFile {
+    file: FileRow,
+    /// For a date that comes up, such as "2027-01-04".
+    day: Option<String>,
+    /// "due", "ends" or "renews".
+    meaning: Option<&'static str>,
+    /// What the document says there.
+    line: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -360,7 +390,7 @@ fn listed(id: &str) -> Result<&'static TrustedModel> {
     TRUSTED
         .iter()
         .find(|model| model.sha256 == id)
-        .ok_or_else(|| Error::new(ErrorCode::NotFound, "Nearfold does not know this model."))
+        .ok_or_else(|| Error::new(ErrorCode::NotFound, "Neofile does not know this model."))
 }
 
 /// `others` is what running downloads and copies still have to write to the same disk.
@@ -377,7 +407,7 @@ fn enough_space(store: &Store, missing: u64, others: u64) -> Result<()> {
 }
 
 fn not_downloadable() -> Error {
-    unavailable("Nearfold cannot download this file. Add it yourself.")
+    unavailable("Neofile cannot download this file. Add it yourself.")
 }
 
 fn not_written() -> Error {
@@ -387,7 +417,7 @@ fn not_written() -> Error {
 fn missing() -> Error {
     Error::new(
         ErrorCode::NotFound,
-        "This version of Nearfold comes without AI.",
+        "This version of Neofile comes without AI.",
     )
 }
 
@@ -395,7 +425,7 @@ impl Ai {
     /// The programs are next to the app or in `resources`, and never searched for anywhere else.
     pub fn beside(app: Option<&Path>, resources: Option<&Path>, data: &Path) -> Self {
         let found = app.and_then(|app| {
-            let host = app.with_file_name(format!("nearfold-model-host{EXE_SUFFIX}"));
+            let host = app.with_file_name(format!("neofile-model-host{EXE_SUFFIX}"));
             let server = [app.parent(), resources]
                 .into_iter()
                 .flatten()
@@ -545,7 +575,7 @@ impl Ai {
         inner.map_or(0, |inner| lock(&inner.adding).to_come())
     }
 
-    /// Deletes Nearfold's own copy. The file it was copied from stays.
+    /// Deletes Neofile's own copy. The file it was copied from stays.
     pub fn remove(&self, id: &str) -> Result<()> {
         let inner = self.inner()?;
         let id: Checksum = id.parse().map_err(refused)?;
@@ -563,7 +593,7 @@ impl Ai {
         removed
     }
 
-    /// The answer to a question about Nearfold itself, such as "what can you do?". It needs no model and no switch.
+    /// The answer to a question about Neofile itself, such as "what can you do?". It needs no model and no switch.
     pub fn about(
         &self,
         question: &str,
@@ -571,20 +601,14 @@ impl Ai {
     ) -> Option<String> {
         let choice = settings.get("assistant.model").map_or("", String::as_str);
         let usable = self.0.as_ref().and_then(|inner| inner.for_answers(choice));
-        assistant::about(
-            question,
-            &assistant::Facts {
-                version: env!("CARGO_PKG_VERSION"),
-                model: usable.map(|usable| usable.model.name),
-            },
-        )
+        fixed(question, usable.map(|usable| usable.model.name))
     }
 
     /// Starts on a question. An earlier one is stopped and forgotten.
     pub fn ask(
         &self,
         question: &str,
-        root: Option<i64>,
+        about_what: Scope,
         settings: &BTreeMap<&'static str, String>,
         engine: impl Fn(&dyn Fn(&Engine)) + Send + 'static,
     ) -> Result<QuestionView> {
@@ -603,7 +627,20 @@ impl Ai {
                 "Ask one question of up to a few sentences.",
             ));
         }
-        let about = self.about(question, settings);
+        let Scope { root, file, plain } = about_what;
+        let typed = neofile_core::typed_name(question);
+        // "Open it" is about the chosen file, and not about what Neofile can do.
+        let act = match file.and_then(|_| assistant::on_file(&typed)) {
+            Some(assistant::OnFile::Open) => Some("open"),
+            Some(assistant::OnFile::Show) => Some("show"),
+            Some(assistant::OnFile::Summarise) => Some("summarise"),
+            None => None,
+        };
+        let about = (act.is_none())
+            .then(|| self.about(question, settings))
+            .flatten();
+        let act =
+            act.or((about.is_none() && !plain && assistant::is_change(&typed)).then_some("change"));
         let usable = inner.for_answers(setting("assistant.model"));
         if usable.is_none() && about.is_none() {
             return Err(Error::new(
@@ -624,11 +661,12 @@ impl Ai {
             state: QuestionState::Searching,
             model: usable.as_ref().map(|usable| usable.model.name),
             about: false,
-            general: false,
+            act: None,
             statements: Vec::new(),
             sources: Vec::new(),
             why: None,
             closest: Vec::new(),
+            files: Vec::new(),
             problem: None,
         };
         let view = match about {
@@ -642,6 +680,11 @@ impl Ai {
                 }],
                 ..view
             },
+            None if act.is_some() => QuestionView {
+                state: QuestionState::Answered,
+                act,
+                ..view
+            },
             None => view,
         };
         *place = Some(Asked {
@@ -649,22 +692,54 @@ impl Ai {
             view: view.clone(),
         });
         drop(place);
-        let Some(usable) = usable.filter(|_| !view.about) else {
+        let Some(usable) = usable.filter(|_| !view.about && view.act.is_none()) else {
             return Ok(view);
         };
         let (inner, asked) = (Arc::clone(inner), view.clone());
         thread::spawn(move || {
             let _busy = Waiting::new(&inner.waiting);
             engine(&|engine| {
-                let found = engine.text_for_question(
-                    &asked.question,
-                    assistant::search_query(&asked.question).as_deref(),
-                    root,
-                    FOUND,
-                    &cancel,
-                );
+                // With a chosen file, only another file that is clearly named is looked for.
+                let other = assistant::names_a_file(&asked.question);
+                let done = (file.is_none() || other)
+                    .then(|| {
+                        several(engine, &asked, root, &cancel)
+                            .or_else(|| looked_up(engine, &asked, root, &cancel))
+                    })
+                    .flatten();
+                if let Some(done) = done {
+                    return inner.show(&cancel, done);
+                }
+                // Only a question that needs the model opens it, while its text is being found.
+                inner.open_for_answers(&usable);
+                let within = Within {
+                    root_id: root,
+                    file_id: file,
+                    ..Within::default()
+                };
+                let found = text_for(engine, &asked.question, &within, FOUND, &cancel);
+                let found = found.and_then(|(words, found)| {
+                    let found = match file {
+                        None => found,
+                        Some(file) => text_of(engine, file, found)?,
+                    };
+                    Ok((words, found))
+                });
                 let done = match found {
-                    Ok(found) => inner.answer(&usable, &asked, &found, &preferences, &cancel),
+                    Ok((words, found)) => {
+                        let related = related(&words, &found, assistant::Asked::Question);
+                        // In a chosen file, "what is this about?" shares no word with its text.
+                        if file.is_none() && related.is_hopeless() {
+                            QuestionView {
+                                state: QuestionState::NotEnough,
+                                why: Some(assistant::Why::NothingFound.code()),
+                                ..asked.clone()
+                            }
+                        } else {
+                            let related = related.nearest(&asked.question, &passages(&found));
+                            inner.answer(&usable, &asked, (&found, related), &preferences, &cancel)
+                        }
+                    }
                     Err(error) => failed(&asked, error.message),
                 };
                 inner.show(&cancel, done);
@@ -935,6 +1010,16 @@ impl Inner {
         there.into_iter().next()
     }
 
+    /// Opens the model for answers, without waiting for it. A failure is told by the answer.
+    fn open_for_answers(self: &Arc<Self>, usable: &Usable) {
+        let (inner, usable) = (Arc::clone(self), usable.clone());
+        thread::spawn(move || {
+            let _ = inner.with(&inner.answers, &usable, |runner| {
+                runner.start(&AtomicBool::new(false))
+            });
+        });
+    }
+
     /// Runs `work` with the model, which is started by its first use.
     fn with<T>(&self, seat: &Seat, usable: &Usable, work: impl FnOnce(&mut Runner) -> T) -> T {
         let mut place = lock(&seat.0);
@@ -958,11 +1043,15 @@ impl Inner {
     }
 
     fn state(&self, cancel: &AtomicBool, state: QuestionState) {
+        self.change(cancel, |view| view.state = state);
+    }
+
+    fn change(&self, cancel: &AtomicBool, change: impl FnOnce(&mut QuestionView)) {
         let mut place = lock(&self.question);
         if let Some(asked) = place.as_mut()
             && !cancel.load(Ordering::Relaxed)
         {
-            asked.view.state = state;
+            change(&mut asked.view);
         }
     }
 
@@ -981,11 +1070,17 @@ impl Inner {
         &self,
         usable: &Usable,
         asked: &QuestionView,
-        found: &[FoundText],
+        (found, related): (&[FoundText], Vec<assistant::Near>),
         preferences: &Preferences,
         cancel: &AtomicBool,
     ) -> QuestionView {
-        let passages: Vec<_> = found.iter().map(work::passage).collect();
+        let passages = passages(found);
+        let known: Vec<i64> = related.iter().map(|near| near.place.file).collect();
+        // The person can already open these while the model writes.
+        self.change(cancel, |view| {
+            view.state = QuestionState::Starting;
+            view.closest = nearest(found, related);
+        });
         let reply = self.with(&self.answers, usable, |runner| {
             if !passages.is_empty() {
                 self.state(cancel, QuestionState::Starting);
@@ -1019,40 +1114,323 @@ impl Inner {
                     ..asked.clone()
                 }
             }
-            Ok(Reply::General(text)) => QuestionView {
-                state: QuestionState::Answered,
-                general: true,
-                statements: vec![StatementView {
-                    text,
-                    sources: Vec::new(),
-                }],
-                ..asked.clone()
-            },
-            Ok(Reply::NotEnough { why, closest }) => {
-                let mut near: Vec<ClosestView> = Vec::new();
-                for one in closest {
-                    if near.len() < CLOSEST
-                        && near.iter().all(|other| other.file.id != one.place.file)
-                        && let Some(text) = found.iter().find(|text| text.id == one.place.id)
-                    {
-                        near.push(ClosestView {
-                            passage_id: text.id,
-                            file: text.file.clone(),
-                            place: text.place.clone(),
-                            quote: one.quote,
-                        });
-                    }
-                }
+            Ok(Reply::NotEnough { why, mut closest }) => {
+                // What the model was given is the best that there is, and can still have nothing to do with it.
+                closest.retain(|near| known.contains(&near.place.file));
                 QuestionView {
                     state: QuestionState::NotEnough,
                     why: Some(why.code()),
-                    closest: near,
+                    closest: nearest(found, closest),
                     ..asked.clone()
                 }
             }
             Err(error) => failed(asked, explained(error)),
         }
     }
+}
+
+fn nearest(found: &[FoundText], closest: Vec<assistant::Near>) -> Vec<ClosestView> {
+    let mut near: Vec<ClosestView> = Vec::new();
+    for one in closest {
+        if near.len() < CLOSEST
+            && near.iter().all(|other| other.file.id != one.place.file)
+            && let Some(text) = found.iter().find(|text| text.piece == one.place.id)
+        {
+            near.push(ClosestView {
+                passage_id: text.id,
+                file: text.file.clone(),
+                place: text.place.clone(),
+                quote: one.quote,
+            });
+        }
+    }
+    near
+}
+
+/// The answer that the index has by itself, such as the newest invoice. `None`: the model has to read.
+/// What a question is about.
+#[derive(Clone, Copy, Default)]
+pub struct Scope {
+    /// One approved folder, or all of them.
+    pub root: Option<i64>,
+    /// The file that the person has chosen.
+    pub file: Option<i64>,
+    /// It was read as a request before, and is a question after all.
+    pub plain: bool,
+}
+
+/// Text that may answer a question, and what the index knows of its words.
+fn text_for(
+    engine: &Engine,
+    question: &str,
+    within: &Within,
+    most: usize,
+    cancel: &AtomicBool,
+) -> Result<(Vec<assistant::Weighed>, Vec<FoundText>)> {
+    let roots = assistant::search_roots(question);
+    let known = engine.with(|index| index.known_words(&roots))?;
+    let words: Vec<assistant::Weighed> = assistant::search_words(question)
+        .into_iter()
+        .zip(known)
+        .map(|(word, known)| assistant::Weighed {
+            word,
+            weight: known.weight,
+            meant: known.meant,
+        })
+        .collect();
+    let query = assistant::search_query(question).map(|query| {
+        // "Recepit" finds nothing by words, so what it probably means is looked for as well.
+        let meant = words.iter().flat_map(|one| &one.meant);
+        meant.fold(query, |all, word| {
+            format!("{all} OR \"{}\"", word.replace('"', ""))
+        })
+    });
+    let found = engine.text_for_question(question, query.as_deref(), within, most, cancel)?;
+    Ok((words, found))
+}
+
+fn passages(found: &[FoundText]) -> Vec<assistant::Passage> {
+    found.iter().map(work::passage).collect()
+}
+
+fn related(
+    words: &[assistant::Weighed],
+    found: &[FoundText],
+    asked: assistant::Asked,
+) -> assistant::Related {
+    assistant::Related::new(words, &passages(found), &work::senses(found), asked)
+}
+
+/// The text of one file for a question: what fits best, and then the file from its beginning.
+fn text_of(
+    engine: &Engine,
+    file: i64,
+    mut found: Vec<neofile_core::FoundText>,
+) -> Result<Vec<neofile_core::FoundText>> {
+    let (all, _) = engine.read_for_summary(&neofile_core::TextOf::Files(vec![file]))?;
+    found.extend(all);
+    found.truncate(FOUND);
+    Ok(found)
+}
+
+/// Files that somebody looks for by name, to choose one of them.
+fn files_named(
+    engine: &Engine,
+    question: &str,
+    root: Option<i64>,
+) -> Option<(String, Vec<FileRow>)> {
+    let which = assistant::looks_for(&neofile_core::typed_name(question))?;
+    let (mut files, mut more) = work::files_of(engine, &which, root).ok()?;
+    more |= files.len() > NAMED;
+    files.truncate(NAMED);
+    // A file with a given name is there or it is not. What only comes near is called that.
+    let name = which.words.to_lowercase();
+    let exact = files.iter().any(|file| {
+        let file = file.name.to_lowercase();
+        file == name || file.rsplit_once('.').is_some_and(|(stem, _)| stem == name)
+    });
+    let named = assistant::gives_name(&neofile_core::typed_name(question));
+    let text = match files.as_slice() {
+        [] if named => format!(
+            "I did not find a file named \u{201c}{}\u{201d} in the folders you added. Check the name, or scan again if the file is new.",
+            which.words
+        ),
+        [] => return None,
+        [_] if named && !exact => format!(
+            "I did not find a file named \u{201c}{}\u{201d}. This name is close.",
+            which.words
+        ),
+        [..] if named && !exact => format!(
+            "I did not find a file named \u{201c}{}\u{201d}. These names are close.",
+            which.words
+        ),
+        [one] => format!("I found {}. Choose it to go on with it.", one.name),
+        several => format!(
+            "I found {}{} files for \u{201c}{}\u{201d}. Which one do you want to work with?",
+            if more { "more than " } else { "" },
+            several.len(),
+            which.words
+        ),
+    };
+    Some((text, files))
+}
+
+/// The beginning of a passage, for a list.
+fn clipped(text: &str) -> String {
+    const MOST: usize = 200;
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(MOST) {
+        Some((end, _)) => format!("{}…", line[..end].trim_end()),
+        None => line,
+    }
+}
+
+/// What needs neither the files nor a model for answers: about Neofile, a sum, or what it cannot do.
+fn fixed(question: &str, model: Option<&str>) -> Option<String> {
+    let facts = assistant::Facts {
+        version: env!("CARGO_PKG_VERSION"),
+        model,
+    };
+    assistant::about(question, &facts)
+        .or_else(|| assistant::sum(question))
+        .or_else(|| assistant::beyond(question))
+}
+
+/// Several simple questions in one message, such as "What is 15% of 200? What is today's date?". Each is answered as if
+/// it were asked alone. `None` if one of them needs a model, which then reads the whole message.
+fn several(
+    engine: &Engine,
+    asked: &QuestionView,
+    root: Option<i64>,
+    cancel: &AtomicBool,
+) -> Option<QuestionView> {
+    let parts: Vec<&str> = asked
+        .question
+        .split_inclusive(['?', '!', '\u{964}', '\n'])
+        .flat_map(|part| part.split(". "))
+        .map(str::trim)
+        .filter(|part| part.contains(char::is_alphanumeric))
+        .collect();
+    if !(2..=MOST_AT_ONCE).contains(&parts.len()) {
+        return None;
+    }
+    let mut all = QuestionView {
+        state: QuestionState::Answered,
+        model: None,
+        about: true,
+        ..asked.clone()
+    };
+    for part in parts {
+        if let Some(text) = fixed(part, asked.model) {
+            all.statements.push(StatementView {
+                text,
+                sources: Vec::new(),
+            });
+            continue;
+        }
+        let one = QuestionView {
+            question: part.to_owned(),
+            ..asked.clone()
+        };
+        let one = looked_up(engine, &one, root, cancel)
+            .filter(|one| matches!(one.state, QuestionState::Answered))?;
+        all.statements.extend(one.statements);
+        all.files.extend(one.files);
+    }
+    all.about = all.files.is_empty();
+    Some(all)
+}
+
+fn looked_up(
+    engine: &Engine,
+    asked: &QuestionView,
+    root: Option<i64>,
+    cancel: &AtomicBool,
+) -> Option<QuestionView> {
+    if assistant::lookup(&asked.question).is_none() {
+        if let Some(listing) = assistant::listing(&neofile_core::typed_name(&asked.question)) {
+            let view = match listed::answer(engine, &listing, root, cancel) {
+                Ok(done) => QuestionView {
+                    state: QuestionState::Answered,
+                    model: None,
+                    // Without files there is only the sentence, and no source to show.
+                    about: done.files.is_empty(),
+                    statements: vec![StatementView {
+                        text: done.text,
+                        sources: Vec::new(),
+                    }],
+                    files: done.files,
+                    ..asked.clone()
+                },
+                Err(error) => failed(asked, error.message),
+            };
+            return Some(view);
+        }
+        let (text, files) = files_named(engine, &asked.question, root)?;
+        let files = files.into_iter().map(|file| FoundFile {
+            file,
+            day: None,
+            meaning: None,
+            line: String::new(),
+        });
+        return Some(QuestionView {
+            state: QuestionState::Answered,
+            // Without files there is only the sentence, and no source to show.
+            about: files.len() == 0,
+            model: None,
+            statements: vec![StatementView {
+                text,
+                sources: Vec::new(),
+            }],
+            files: files.collect(),
+            ..asked.clone()
+        });
+    }
+    let (text, files) = match assistant::lookup(&asked.question)? {
+        assistant::Lookup::Newest { words, extensions } => {
+            let query = SearchQuery {
+                text: words.join(" "),
+                root_id: root,
+                extensions: extensions.iter().map(|&one| one.to_owned()).collect(),
+                sort: Sort::Modified,
+                descending: true,
+                limit: Some(CLOSEST as u32),
+                ..SearchQuery::default()
+            };
+            let files = engine.with(|index| index.search_files(&query)).ok()?.items;
+            let newest = &files.first()?.name;
+            let text = if words.is_empty() {
+                format!("The newest one is {newest}.")
+            } else {
+                format!(
+                    "The newest file with \u{201c}{}\u{201d} in its name is {newest}.",
+                    words.join(" ")
+                )
+            };
+            let file = |file| FoundFile {
+                file,
+                day: None,
+                meaning: None,
+                line: String::new(),
+            };
+            (text, files.into_iter().map(file).collect())
+        }
+        // Dates are kept for all folders together.
+        assistant::Lookup::ComingUp if root.is_none() => {
+            let mut files: Vec<FoundFile> = Vec::new();
+            for row in engine.knowledge_deadlines().ok()?.upcoming {
+                // A document often says the same date twice.
+                let same =
+                    |one: &FoundFile| one.file.id == row.evidence.file.id && one.day == row.day;
+                if files.len() < COMING && row.day.is_some() && !files.iter().any(same) {
+                    files.push(FoundFile {
+                        file: row.evidence.file,
+                        day: row.day,
+                        meaning: row.meaning,
+                        line: row.evidence.line,
+                    });
+                }
+            }
+            (
+                "These dates come up next in your documents.".to_owned(),
+                files,
+            )
+        }
+        assistant::Lookup::ComingUp => return None,
+    };
+    if files.is_empty() {
+        return None;
+    }
+    Some(QuestionView {
+        state: QuestionState::Answered,
+        model: None,
+        statements: vec![StatementView {
+            text,
+            sources: Vec::new(),
+        }],
+        files,
+        ..asked.clone()
+    })
 }
 
 /// Ends the models that nobody has used for a while.
@@ -1134,6 +1512,10 @@ impl MeaningModel for Meaning {
         LEAST
     }
 
+    fn least_beside(&self, best: f32) -> f32 {
+        (best * OF_BEST).max(LEAST_ALONE)
+    }
+
     fn read(
         &self,
         texts: &[String],
@@ -1186,7 +1568,7 @@ fn explained(error: assistant::Error) -> String {
                 "This PC could not lock the AI model away from your files, so it was not started."
             }
             Failure::NotAvailable | Failure::ProgramTooOld => {
-                "The program that runs AI models is missing or damaged. Install Nearfold again."
+                "The program that runs AI models is missing or damaged. Install Neofile again."
             }
             Failure::TimedOut | Failure::Stalled => {
                 "The model took too long. Try a shorter question, or close other programs."
@@ -1202,7 +1584,7 @@ fn explained(error: assistant::Error) -> String {
 fn not_listed() -> Error {
     Error::new(
         ErrorCode::InvalidInput,
-        "This is not one of the model files that Nearfold can use. They are listed under AI in Settings.",
+        "This is not one of the model files that Neofile can use. They are listed under AI in Settings.",
     )
 }
 
@@ -1247,7 +1629,7 @@ fn refused(error: store::Error) -> Error {
             ErrorCode::Unavailable,
             "The model is in use. Try again in a moment.",
         ),
-        Store::NoSuchModel => (ErrorCode::NotFound, "That model is not in Nearfold."),
+        Store::NoSuchModel => (ErrorCode::NotFound, "That model is not in Neofile."),
         Store::UnexpectedFiles => (
             ErrorCode::Unavailable,
             "The model's folder holds other files, so nothing was removed.",
@@ -1263,7 +1645,7 @@ fn refused(error: store::Error) -> Error {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use nearfold_core::{JobKind, JobState, Parts, SearchQuery, SystemFolders};
+    use neofile_core::{JobKind, JobState, Parts, SearchQuery, SystemFolders};
     use std::fs;
 
     #[test]
@@ -1276,7 +1658,7 @@ pub mod tests {
     #[test]
     fn without_its_programs_nothing_is_offered() {
         let empty = tempfile::tempdir().unwrap();
-        let app = empty.path().join("nearfold");
+        let app = empty.path().join("neofile");
         let ai = Ai::beside(Some(&app), None, empty.path());
         assert!(ai.status().is_none() && ai.meaning().is_none());
         assert_eq!(ai.question().unwrap_err().code, ErrorCode::NotFound);
@@ -1285,9 +1667,9 @@ pub mod tests {
 
     /// Programs that are never started here.
     fn made_up(folder: &Path) -> Ai {
-        let app = folder.join(format!("nearfold{EXE_SUFFIX}"));
+        let app = folder.join(format!("neofile{EXE_SUFFIX}"));
         fs::create_dir(folder.join("llama")).unwrap();
-        for name in ["nearfold-model-host", "llama/llama-server"] {
+        for name in ["neofile-model-host", "llama/llama-server"] {
             fs::write(folder.join(format!("{name}{EXE_SUFFIX}")), "").unwrap();
         }
         Ai::beside(Some(&app), None, &folder.join("data"))
@@ -1373,7 +1755,7 @@ pub mod tests {
         let ai = made_up(temp.path());
         let ask = |on: &str, question: &str| {
             let settings = BTreeMap::from([("assistant.on", on.to_owned())]);
-            ai.ask(question, None, &settings, |_| ())
+            ai.ask(question, Scope::default(), &settings, |_| ())
                 .map(|_| ())
                 .unwrap_err()
                 .code
@@ -1386,12 +1768,12 @@ pub mod tests {
     }
 
     #[test]
-    fn questions_about_nearfold_need_no_model() {
+    fn questions_about_neofile_need_no_model() {
         let temp = tempfile::tempdir().unwrap();
         let ai = made_up(temp.path());
         let settings = BTreeMap::from([("assistant.on", "on".to_owned())]);
         let view = ai
-            .ask("Who built you?", None, &settings, |_| {
+            .ask("Who built you?", Scope::default(), &settings, |_| {
                 panic!("nothing is searched")
             })
             .unwrap();
@@ -1401,6 +1783,13 @@ pub mod tests {
         // Spoken, also with the switch off.
         assert!(ai.about("what can you do", &BTreeMap::new()).is_some());
         assert!(ai.about("find the lease", &settings).is_none());
+        for (said, reply) in [
+            ("Great, you have done it. Thanks!", "welcome"),
+            ("good morning", "Hello"),
+            ("what is 15% of 200?", "= 30"),
+        ] {
+            assert!(ai.about(said, &settings).unwrap().contains(reply), "{said}");
+        }
     }
 
     #[test]
@@ -1411,11 +1800,12 @@ pub mod tests {
             state: QuestionState::Answering,
             model: None,
             about: false,
-            general: false,
+            act: None,
             statements: Vec::new(),
             sources: Vec::new(),
             why: None,
             closest: Vec::new(),
+            files: Vec::new(),
             problem: None,
         };
         let shown = failed(&asked, explained(assistant::Error::Model(Failure::Crashed)));
@@ -1434,21 +1824,21 @@ pub mod tests {
         }
     }
 
-    /// Everything but the window: real programs, real models, made-up documents. Set `NEARFOLD_AI_APP` to a
-    /// folder with nearfold-model-host and `llama`, and `NEARFOLD_AI_MODELS` to files, separated like `PATH`.
+    /// Everything but the window: real programs, real models, made-up documents. Set `NEOFILE_AI_APP` to a
+    /// folder with neofile-model-host and `llama`, and `NEOFILE_AI_MODELS` to files, separated like `PATH`.
     #[test]
     #[ignore = "needs llama.cpp and model files of gigabytes"]
     fn real_models_find_and_answer() {
         let set = |name| std::env::var_os(name);
-        let (Some(programs), Some(files)) = (set("NEARFOLD_AI_APP"), set("NEARFOLD_AI_MODELS"))
+        let (Some(programs), Some(files)) = (set("NEOFILE_AI_APP"), set("NEOFILE_AI_MODELS"))
         else {
-            println!("skipped: NEARFOLD_AI_APP and NEARFOLD_AI_MODELS are not set");
+            println!("skipped: NEOFILE_AI_APP and NEOFILE_AI_MODELS are not set");
             return;
         };
         let programs = PathBuf::from(programs);
         let temp = tempfile::tempdir().unwrap();
         let data = temp.path().join("data");
-        let ai = Ai::beside(Some(&programs.join("nearfold")), None, &data);
+        let ai = Ai::beside(Some(&programs.join("neofile")), None, &data);
         for file in std::env::split_paths(&files) {
             let chosen = ai.examine(&file).unwrap();
             let done = Arc::new(AtomicBool::new(false));
@@ -1522,8 +1912,10 @@ pub mod tests {
         let settings = engine.with(|index| index.get_settings()).unwrap();
         let ask = |question: &str| {
             let engine = Arc::clone(&engine);
-            ai.ask(question, None, &settings, move |work| work(&engine))
-                .unwrap();
+            ai.ask(question, Scope::default(), &settings, move |work| {
+                work(&engine)
+            })
+            .unwrap();
             let start = Instant::now();
             let view = until(300, || {
                 let view = ai.question().unwrap().unwrap();
@@ -1552,9 +1944,12 @@ pub mod tests {
         assert!(missing.statements.is_empty() && missing.why.is_some());
         // Stopping one leaves nothing behind.
         let other = Arc::clone(&engine);
-        ai.ask("Who repairs the lift?", None, &settings, move |work| {
-            work(&other)
-        })
+        ai.ask(
+            "Who repairs the lift?",
+            Scope::default(),
+            &settings,
+            move |work| work(&other),
+        )
         .unwrap();
         ai.drop_question();
         assert!(ai.question().unwrap().is_none());
@@ -1572,7 +1967,7 @@ pub mod tests {
 
     pub struct PlainText;
 
-    impl nearfold_core::DocumentReader for PlainText {
+    impl neofile_core::DocumentReader for PlainText {
         fn version(&self, _name: &str) -> i64 {
             1
         }
@@ -1587,14 +1982,14 @@ pub mod tests {
             _name: &str,
             _languages: &[String],
             _cancel: &AtomicBool,
-            sink: &mut dyn FnMut(nearfold_core::Passage),
+            sink: &mut dyn FnMut(neofile_core::Passage),
         ) -> std::result::Result<bool, &'static str> {
             let mut text = String::new();
             std::io::Read::read_to_string(&mut file, &mut text).map_err(|_| "unreadable")?;
             for (number, line) in (1..).zip(text.lines()).filter(|(_, line)| !line.is_empty()) {
-                sink(nearfold_core::Passage {
+                sink(neofile_core::Passage {
                     place: Place {
-                        kind: nearfold_core::PlaceKind::Lines,
+                        kind: neofile_core::PlaceKind::Lines,
                         number: Some(number),
                         label: None,
                         confidence: None,

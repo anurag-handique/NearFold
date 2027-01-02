@@ -120,7 +120,7 @@ export function Reminders() {
   return (
     <>
       <p className="muted small">
-        There are no reminders until you make one. They are shown here while Nearfold is open; nothing runs in the background. Check the line: what a date means is a guess.
+        There are no reminders until you make one. They are shown here while Neofile is open; nothing runs in the background. Check the line: what a date means is a guess.
       </p>
       {answer.due.length > 0 && (
         <Panel title="Due now">

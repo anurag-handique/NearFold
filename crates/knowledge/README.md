@@ -2,9 +2,9 @@
 
 `read` takes the text of one document and returns its facts: people, organisations, topics and dates, each with
 its place in the text. Everything else works on the facts of many documents. It uses fixed rules and word lists.
-There is no AI model, no file access and no network code. The only dependency is `nearfold-fields`.
+There is no AI model, no file access and no network code. The only dependency is `neofile-fields`.
 
-Try it on text files: `cargo run -p nearfold-knowledge --example knowledge -- one.txt two.txt`
+Try it on text files: `cargo run -p neofile-knowledge --example knowledge -- one.txt two.txt`
 
 | Part | Feature | Gives |
 |---|---|---|
@@ -18,7 +18,7 @@ Try it on text files: `cargo run -p nearfold-knowledge --example knowledge -- on
 
 - **People** are only found after a title ("Mr.", "श्री") or a label with a colon ("Tenant:"). Other names are not
   found. After a label they are never sure.
-- **Organisations** come from `nearfold-fields`, with its limits. Only the spelling is evened out: "Pvt. Ltd." is
+- **Organisations** come from `neofile-fields`, with its limits. Only the spelling is evened out: "Pvt. Ltd." is
   "Private Limited", but "Harbour Print" without a legal form is another organisation until the person joins them.
 - **Two people with one name are one entry.** The person can take a file out of it with `NotInFile`.
 - **Topics** are pairs of words that a document repeats and that are in two files or more, but not in more than a

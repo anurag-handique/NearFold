@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neofile – Coming soon</title>
+<meta name="description" content="Every file, within reach. Neofile is coming soon to Windows and Linux.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Neofile">
+<meta property="og:description" content="Every file, within reach. Coming soon.">
+<meta property="og:url" content="https://neofile.online/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h8v24H4zM20 4h8v24h-8z' fill='%232b5f8f'/%3E%3Cpath d='M4 4h8l16 24h-8z' fill='%231b3f61'/%3E%3C/svg%3E">
+<style>
+  :root { --window: #f3f4f5; --text: #1b1f24; --muted: #545d67; --strip: #2b5f8f; --fold: #1b3f61; }
+  @media (prefers-color-scheme: dark) {
+    :root { --window: #1b1d20; --text: #eceef0; --muted: #a9b1b9; --strip: #8cbbe6; --fold: #4f86bb; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    display: grid; grid-template-rows: 1fr auto; min-height: 100vh; min-height: 100svh; padding: 1.5rem;
+    background: var(--window); color: var(--text); text-align: center;
+    font: 1rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  main, footer { position: relative; }
+  main { place-self: center; }
+  svg { display: block; width: 6rem; height: 6rem; margin: 0 auto 1rem; }
+  .strip { fill: var(--strip); }
+  .fold { fill: var(--fold); }
+  h1 { font-size: clamp(2.75rem, 9vw, 4.25rem); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
+  .motto { margin-top: .75rem; color: var(--muted); font-size: clamp(1.125rem, 3.5vw, 1.5rem); }
+  .soon { margin-top: 2.5rem; color: var(--strip); font-size: 1.125rem; font-weight: 600; }
+  footer { color: var(--muted); font-size: .875rem; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path class="strip" d="M4 4h8v24H4zM20 4h8v24h-8z"/><path class="fold" d="M4 4h8l16 24h-8z"/></svg>
+  <div>
+  <h1>Neofile</h1>
+  <p class="motto">Every file, within reach.</p>
+  <p class="soon">Coming soon</p>
+  </div>
+</main>
+<footer>© 2027 Neofile</footer>
+<script>(function(){function e(e){let t=Math.min(1,Math.max(0,(e-.5)/1.35))**1.6-1;return 1+2.2*t**3+1.2*t**2}let t=`
+uniform vec2 uCentre; uniform float uAspect;
+vec4 project(vec3 p) { float w = max(-p.z, 1e-3); return vec4(1.9 * p.x / uAspect + uCentre.x * w, 1.9 * p.y + uCentre.y * w, (w - 1.0) * 0.1 - 0.5 * w, w); }`,n=`#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aAt; // across from -1 to 1, and the row
+uniform float uTime; uniform float uHeight; uniform float uPoints; uniform vec3 uTouch; // across, away, and how strongly
+out float vShade; out float vAlpha; out float vBlur;
+${t}
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y) * 2.0 - 1.0;
+}
+// Water: long swells with sharp crests, and smaller ones that ride on them. All of it travels towards the viewer.
+float crest(float x) { return 1.0 - 2.0 * pow(abs(sin(x * 0.5)), 1.25); }
+float swell(vec2 q) { return 0.20 * crest(q.y * 1.75 + q.x * 0.45) + 0.13 * crest(q.y * 2.5 - q.x * 1.05 + uTime * 0.35); }
+// The height, and how steeply it rises towards the viewer. The large swells alone are near enough for the second.
+vec2 water(vec2 p) {
+  vec2 q = vec2(p.x, p.y - uTime * 0.95);
+  q += 0.45 * vec2(noise(q * 0.45 + 7.0), noise(q * 0.45 - uTime * 0.07));
+  float h = swell(q);
+  float rise = swell(q + vec2(0.0, 0.12)) - h;
+  return vec2(h + 0.17 * noise(q * vec2(0.75, 0.95) + vec2(0.0, uTime * 0.12)), rise);
+}
+void main() {
+  float s = (aAt.y - fract(uTime * 5.0)) / 130.0;
+  float z = -0.55 - 17.0 * pow(max(s, 0.0), 1.6);
+  float x = aAt.x * (2.1 + 1.35 * -z);
+  vec2 sea = water(vec2(x, z)) * 1.3;
+  float h = sea.x, slope = sea.y;
+  // The water rises a little under the pointer, and slow rings run out from there.
+  float far = length(vec2(x - uTouch.x, z + uTouch.y)) / (0.75 + 0.24 * uTouch.y);
+  float rise = exp(-far * far) * 0.15 + sin(far * 4.0 - uTime * 1.8) * exp(-far * 1.1) * 0.022;
+  h += rise * uTouch.z * (0.6 + 0.14 * uTouch.y);
+  vec3 p = vec3(x, -1.08 + h, z);
+  gl_Position = project(p);
+  float w = -z;
+  float near = smoothstep(2.4, 0.9, w);
+  vShade = clamp(0.50 + h * 0.95 + slope * 1.5 + 0.10 * uTouch.z * exp(-far * far), 0.0, 1.0);
+  vAlpha = smoothstep(17.0, 7.0, w) * mix(1.0, 0.62, near) * smoothstep(0.55, 0.95, w);
+  vBlur = mix(0.25, 1.0, near);
+  gl_PointSize = uPoints * clamp((0.0095 + 0.011 * vShade + 0.012 * near) * 1.9 * uHeight * 0.5 / w, 1.2, 30.0);
+}`,r=`#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aAt;
+uniform float uSize; uniform float uShown;
+out vec2 vAt;
+${t}
+void main() { vAt = aAt * 0.56; gl_Position = project(vec3((vAt - vec2(0.0, 0.14 * (1.0 - uShown))) * uSize, -5.0)); }`,i=matchMedia(`(prefers-reduced-motion: reduce)`),a=matchMedia(`(prefers-color-scheme: dark)`),o=document.querySelector(`main svg`),s=document.querySelector(`main div`),c=document.createElement(`canvas`);c.setAttribute(`aria-hidden`,`true`);let l=function(t){let i=t.getContext(`webgl2`,{alpha:!0,antialias:!1,depth:!1,premultipliedAlpha:!0,powerPreference:`low-power`});if(!i)return null;let a=(e,t)=>{let n=i.createProgram();for(let[r,a]of[[i.VERTEX_SHADER,e],[i.FRAGMENT_SHADER,t]]){let e=i.createShader(r);if(!e)return null;i.shaderSource(e,a),i.compileShader(e),i.attachShader(n,e),i.deleteShader(e)}if(i.linkProgram(n),!i.getProgramParameter(n,i.LINK_STATUS)){let e=(i.getAttachedShaders(n)??[]).map(e=>i.getShaderInfoLog(e));return console.warn(`The start page picture could not be made.`,i.getProgramInfoLog(n),...e),null}let r=/* @__PURE__ */ new Map;return{made:n,place:e=>(r.has(e)||r.set(e,i.getUniformLocation(n,e)),r.get(e)??null)}},o=a(n,`#version 300 es
+precision highp float;
+in float vShade; in float vAlpha; in float vBlur;
+uniform vec3 uAccent; uniform float uDark; uniform float uPoints; uniform float uStrength; uniform vec4 uText;
+out vec4 colour;
+void main() {
+  float a = vAlpha * uStrength;
+  if (uPoints > 0.0) {
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    a *= 1.0 - smoothstep(1.0 - 0.85 * vBlur, 1.0, d);
+  }
+  // Quiet behind the words.
+  vec2 t = abs(gl_FragCoord.xy - uText.xy) / uText.zw;
+  a *= mix(0.07, 1.0, smoothstep(0.92, 1.5, pow(pow(t.x, 4.0) + pow(t.y, 4.0), 0.25)));
+  vec3 light = mix(uAccent * 1.15 + vec3(0.06, 0.16, 0.24), uAccent * 0.90 + 0.06, vShade);
+  vec3 night = mix(uAccent * 0.50, uAccent * 0.85, vShade * vShade);
+  vec3 c = mix(light, night, uDark);
+  a *= mix(0.42 + 0.58 * vShade, 0.55 + 0.45 * vShade, uDark);
+  colour = vec4(clamp(c, 0.0, 1.0) * a, a * mix(1.0, 0.45, uDark));
+}`),s=a(r,`#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform vec3 uAccent; uniform vec3 uFold; uniform float uOpen; uniform float uShown;
+out vec4 colour;
+// The one lamp: on the left, a little above and in front.
+const vec3 LAMP = vec3(-0.760, 0.380, 0.527);
+// How far the diagonal stands off the two strips in the middle.
+const float LIFT = 0.04;
+// From the middle to each strip.
+#define APART (uOpen / 3.0)
+float strip(vec2 p, float middle) { vec2 d = abs(p - vec2(middle, 0.0)) - vec2(1.0 / 6.0, 0.5); return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+float fold(vec2 p) {
+  const float wide = 1.0 / 6.0; vec2 e = vec2(-APART, 0.5);
+  p = p.y < 0.0 ? -p : p;
+  vec2 w = p - e; w.x -= clamp(w.x, -wide, wide);
+  vec2 d = vec2(dot(w, w), -w.y);
+  float s = p.x * e.y - p.y * e.x;
+  p = s < 0.0 ? -p : p;
+  vec2 v = p - vec2(wide, 0.0); v -= e * clamp(dot(v, e) / dot(e, e), -1.0, 1.0);
+  d = min(d, vec2(dot(v, v), wide * e.y - abs(s)));
+  return sqrt(d.x) * sign(-d.y);
+}
+void main() {
+  float dot_ = fwidth(vAt.y);
+  float folded = fold(vAt), strips = min(strip(vAt, -APART), strip(vAt, APART));
+  float onFold = clamp(0.5 - folded / dot_, 0.0, 1.0);
+  float inside = clamp(0.5 - min(folded, strips) / dot_, 0.0, 1.0);
+
+  // Nothing at the two creases, most in the middle.
+  float y = clamp(vAt.y, -0.5, 0.5);
+  float high = 0.006 + LIFT * pow(cos(3.14159 * y), 2.0);
+  // What the diagonal keeps from the strips: the light of the lamp, and close to it the light of the room.
+  float lit = smoothstep(-0.01 - 0.8 * high, 0.012 + 1.1 * high, fold(vAt + LAMP.xy / LAMP.z * high));
+  float near = 1.0 - 0.45 * exp(-max(folded, 0.0) / (0.012 + 0.9 * high));
+  float shade = mix(0.40, 1.0, lit) * near;
+
+  float fall = 0.40 * clamp(0.5 - 0.62 * vAt.x + 0.30 * vAt.y, 0.0, 1.0);
+  vec3 bowed = normalize(vec3(0.0, LIFT * 3.14159 * sin(6.28318 * y), 1.0));
+  vec3 low = pow(uAccent, vec3(2.2)) * (0.30 + 0.92 * LAMP.z + fall) * shade;
+  vec3 top = pow(uFold, vec3(2.2)) * (0.30 + 0.92 * dot(bowed, LAMP) + fall);
+  vec3 c = pow(clamp(mix(low, top, onFold), 0.0, 1.0), vec3(1.0 / 2.2));
+  // Less than one step of colour, so that the soft shades have no bands.
+  c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+  colour = vec4(clamp(c, 0.0, 1.0), 1.0) * inside * uShown;
+}`),c=a(`#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aAt;
+out vec2 vAt;
+void main() { vAt = aAt * 0.5 + 0.5; gl_Position = vec4(aAt, 0.0, 1.0); }`,`#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform sampler2D uWaves; uniform vec2 uStep;
+out vec4 colour;
+void main() {
+  // Nearer water is less sharp.
+  vec2 reach = uStep * mix(3.4, 1.5, smoothstep(0.0, 0.6, vAt.y));
+  vec4 sum = texture(uWaves, vAt) * 0.20;
+  for (int i = 0; i < 6; i++) {
+    float turn = float(i) * 1.0472;
+    vec2 way = vec2(cos(turn), sin(turn));
+    sum += texture(uWaves, vAt + way * reach * 0.5) * 0.085;
+    sum += texture(uWaves, vAt + vec2(way.y, -way.x) * reach) * 0.0483;
+  }
+  colour = sum * 1.25;
+  colour.rgb = min(colour.rgb, vec3(1.0)); colour.a = min(colour.a, 1.0);
+}`);if(!o||!s||!c)return null;let l=(e,t)=>{let n=i.createVertexArray();i.bindVertexArray(n),i.bindBuffer(i.ARRAY_BUFFER,i.createBuffer()),i.bufferData(i.ARRAY_BUFFER,e,i.STATIC_DRAW);let r=t.reduce((e,t)=>e+t,0),a=0;for(let[e,n]of t.entries())i.enableVertexAttribArray(e),i.vertexAttribPointer(e,n,i.FLOAT,!1,r*4,a*4),a+=n;return{array:n,count:e.length/r}},u=/* @__PURE__ */ new Float32Array(49400);for(let e=0;e<130;e+=1)for(let t=0;t<190;t+=1){let n=(e*190+t)*2;u[n]=t/189*2-1,u[n+1]=e}let d=l(u,[2]),f=/* @__PURE__ */ new Uint16Array(98160),p=0;for(let e=0;e<130;e+=1)for(let t=0;t<190;t+=1){let n=e*190+t;t+1<190&&(f[p++]=n,f[p++]=n+1),e+1<130&&(f[p++]=n,f[p++]=n+190)}i.bindBuffer(i.ELEMENT_ARRAY_BUFFER,i.createBuffer()),i.bufferData(i.ELEMENT_ARRAY_BUFFER,f,i.STATIC_DRAW);let m=l(new Float32Array([-1,-1,1,-1,-1,1,1,1]),[2]);i.bindVertexArray(null);let h=i.createTexture();i.bindTexture(i.TEXTURE_2D,h);for(let[e,t]of[[i.TEXTURE_MIN_FILTER,i.LINEAR],[i.TEXTURE_MAG_FILTER,i.LINEAR],[i.TEXTURE_WRAP_S,i.CLAMP_TO_EDGE],[i.TEXTURE_WRAP_T,i.CLAMP_TO_EDGE]])i.texParameteri(i.TEXTURE_2D,e,t);let g=i.createFramebuffer();i.bindFramebuffer(i.FRAMEBUFFER,g),i.framebufferTexture2D(i.FRAMEBUFFER,i.COLOR_ATTACHMENT0,i.TEXTURE_2D,h,0),i.bindFramebuffer(i.FRAMEBUFFER,null);let _=1,v=1,y={x:0,y:0,strength:0},b={width:1,height:1},x=[0,0],S=[0,0,1,1],C=1,w={accent:[.17,.37,.56],fold:[.11,.25,.38],dark:!1},T=({made:e,place:t},n)=>{i.useProgram(e),i.uniform2f(t(`uCentre`),x[0],x[1]),i.uniform1f(t(`uAspect`),b.width/b.height),i.uniform1f(t(`uTime`),n),i.uniform1f(t(`uHeight`),v),i.uniform3f(t(`uAccent`),...w.accent),i.uniform1f(t(`uDark`),+!!w.dark),i.uniform4f(t(`uText`),...S)};return{look:e=>{w=e},resize:(e,n,r,a)=>{b={width:e,height:n},_=Math.max(1,Math.round(e*.8)),v=Math.max(1,Math.round(n*.8)),i.texImage2D(i.TEXTURE_2D,0,i.RGBA,_,v,0,i.RGBA,i.UNSIGNED_BYTE,null),t.width=Math.max(1,Math.round(e*r)),t.height=Math.max(1,Math.round(n*r));let{mark:o,text:s}=a;x=[(o.x+o.width/2)/e*2-1,1-(o.y+o.height/2)/n*2],C=2*o.height*5/(1.9*n),S=[s.x+s.width/2,n-s.y-s.height/2,s.width/2,s.height/2].map(e=>e*.8)},draw:(n,r,a)=>{let l=r?x[1]-r.y:0,u=l>0?2.052/l:1/0;if(r&&u<11){let e=Math.max(1,u),t=(r.x-x[0])*(b.width/b.height)*e/1.9,n=y.strength<.02?1:.045;y.x+=(t-y.x)*n,y.y+=(e-y.y)*n,y.strength+=(1-y.strength)*.025}else y.strength*=.97;if(i.clearColor(0,0,0,0),i.enable(i.BLEND),i.blendFunc(i.ONE,i.ONE_MINUS_SRC_ALPHA),i.bindFramebuffer(i.FRAMEBUFFER,g),i.viewport(0,0,_,v),i.clear(i.COLOR_BUFFER_BIT),T(o,n),i.uniform3f(o.place(`uTouch`),y.x,y.y,y.strength),i.bindVertexArray(d.array),i.uniform1f(o.place(`uPoints`),0),i.uniform1f(o.place(`uStrength`),w.dark?.15:.13),i.drawElements(i.LINES,f.length,i.UNSIGNED_SHORT,0),i.uniform1f(o.place(`uPoints`),1),i.uniform1f(o.place(`uStrength`),w.dark?.55:.58),i.drawArrays(i.POINTS,0,d.count),i.bindFramebuffer(i.FRAMEBUFFER,null),i.viewport(0,0,t.width,t.height),i.clear(i.COLOR_BUFFER_BIT),T(c,n),i.uniform2f(c.place(`uStep`),1/b.width,1/b.height),i.bindVertexArray(m.array),i.drawArrays(i.TRIANGLE_STRIP,0,m.count),a<0)return;let p=1-(1-Math.min(1,a/.45))**3;T(s,n),i.uniform1f(s.place(`uOpen`),e(a)),i.uniform1f(s.place(`uShown`),p),i.uniform1f(s.place(`uSize`),C),i.uniform3f(s.place(`uFold`),...w.fold),i.bindVertexArray(m.array),i.drawArrays(i.TRIANGLE_STRIP,0,m.count),i.bindVertexArray(null)},dispose:()=>i.getExtension(`WEBGL_lose_context`)?.loseContext()}}(c);if(l){let e=performance.now(),t=7,n=e,r=0,u=null,d=()=>l.draw(t,u,i.matches?2:(performance.now()-e)/1e3),f=e=>{t+=Math.min(.05,Math.max(0,e-n)/1e3)*.6,n=e,d(),r=requestAnimationFrame(f)},p=()=>{cancelAnimationFrame(r),i.matches||document.hidden?d():(n=performance.now(),r=requestAnimationFrame(f))},m=()=>{let e=a.matches?[.549,.733,.902]:[.169,.373,.561],[t,n,r]=e;l.look({accent:e,fold:a.matches?[t**1.8,n**1.8,r**1.8]:[.106,.247,.38],dark:a.matches}),d()},h=()=>{let{clientWidth:e,clientHeight:t}=c,n=o.getBoundingClientRect(),r=s.getBoundingClientRect(),i=n.height/8;l.resize(e,t,Math.min(1.5,devicePixelRatio),{mark:{x:n.x+i,y:n.y+i,width:n.width-2*i,height:n.height-2*i},text:r}),d()};c.addEventListener(`webglcontextlost`,()=>{cancelAnimationFrame(r),c.remove(),o.style.visibility=``}),addEventListener(`pointermove`,e=>{u={x:e.clientX/c.clientWidth*2-1,y:1-e.clientY/c.clientHeight*2}}),document.documentElement.addEventListener(`pointerleave`,()=>{u=null}),document.addEventListener(`visibilitychange`,p),i.addEventListener(`change`,p),a.addEventListener(`change`,m),document.body.prepend(c),o.style.visibility=`hidden`,m(),new ResizeObserver(h).observe(c),h(),p()}})();</script>
+</body>
+</html>

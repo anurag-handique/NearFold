@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use nearfold_core::{Engine, ErrorCode, Launcher, Root};
+use neofile_core::{Engine, ErrorCode, Launcher, Root};
 use std::cell::RefCell;
 use std::fs;
 use std::io;
@@ -183,7 +183,7 @@ fn a_file_or_folder_that_changed_since_the_scan_is_refused() {
     link_folder(&setup.files.join("deep"), &outside);
     assert_eq!(refused(&setup.engine, deep), ErrorCode::NotAllowed);
 
-    // A folder removed from Nearfold takes its files along.
+    // A folder removed from Neofile takes its files along.
     setup
         .engine
         .with(|index| index.remove_root(root.id))

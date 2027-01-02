@@ -3,9 +3,9 @@
 mod common;
 
 use common::*;
-use nearfold_extract_office::{Kind, Reason};
-use nearfold_hostile_corpus::{Expected, Format, all};
-use nearfold_tables::{Limits, read as read_tables};
+use neofile_extract_office::{Kind, Reason};
+use neofile_hostile_corpus::{Expected, Format, all};
+use neofile_tables::{Limits, read as read_tables};
 use std::io::Cursor;
 use std::time::Instant;
 
