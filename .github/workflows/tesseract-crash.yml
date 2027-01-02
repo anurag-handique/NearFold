@@ -1,0 +1,35 @@
+name: tesseract-crash
+
+on:
+  push:
+    branches: [test/tesseract-crash-reports]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build the real Tesseract as the app does
+        run: node scripts/tesseract.mjs target/debug
+      - name: Crash it and look for reports
+        shell: pwsh
+        run: |
+          $env:NEARFOLD_TESSERACT = "$PWD\target\debug\nearfold-tesseract.exe"
+          $env:NEARFOLD_TESSDATA = "$PWD\target\debug\tessdata"
+          cargo test --locked -p nearfold-extract-pdf --test crash_real -- --ignored --nocapture
+      - name: The existing crash test with the stand-in
+        run: cargo test --locked -p nearfold-extract-pdf --test crash
