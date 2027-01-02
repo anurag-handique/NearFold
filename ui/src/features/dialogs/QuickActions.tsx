@@ -24,8 +24,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { useTheme } from "../../app/appearance";
-import { useApp, useAppState, useKeys, useSetting } from "../../app/context";
+import { useSwitchTheme } from "../../app/appearance";
+import { useApp, useAppState, useKeys } from "../../app/context";
 import { isActive, openJobs } from "../../app/store";
 import { Dialog } from "../../shared/Dialog";
 import { PRODUCT_NAME } from "../../shared/product";
@@ -42,8 +42,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
   const { store, go, openStorage, openSummary, showDialog } = useApp();
   const { roots, jobs, ai, organise, vault } = useAppState();
   const { show } = useKeys();
-  const theme = useSetting("appearance.theme");
-  const dark = useTheme() === "dark";
+  const switchTheme = useSwitchTheme();
   const addFolder = useAddFolder();
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
@@ -80,7 +79,7 @@ export function QuickActions({ onClose }: { onClose(): void }) {
     { group: "Go to", label: "Privacy", icon: Shield, keys: show("privacy"), run: () => go("privacy") },
     { group: "Go to", label: "Collections", icon: Bookmark, keys: show("collections"), run: () => go("collections") },
     { group: "Go to", label: "Settings", icon: Settings, keys: show("settings"), run: () => go("settings") },
-    { group: "App", label: dark ? "Switch to light theme" : "Switch to dark theme", icon: SunMoon, run: () => theme.set(dark ? "light" : "dark") },
+    { group: "App", label: switchTheme.label, icon: SunMoon, run: switchTheme.change },
     { group: "App", label: "Export my data", icon: FileDown, run: () => showDialog({ name: "exportData" }) },
     vault?.appLock === true && {
       group: "App",

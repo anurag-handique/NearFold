@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { ACCENTS, accentTokens, chooseTheme, customTokens, isDay, readCustom, THEMES, USUAL_CUSTOM, writeCustom } from "../src/shared/theme";
 
 const tokens = readFileSync("src/shared/tokens.css", "utf8");
 const themes = readFileSync("src/shared/themes.css", "utf8");
@@ -25,7 +26,7 @@ const mix = (one: string, other: string, share: number) =>
 const LIGHT = ["paper", "sand", "snow", "contrast-light"];
 const DARK = ["midnight", "slate", "forest", "plum", "ember", "contrast-dark"];
 const cases = [...LIGHT.map((name) => [name, "light"]), ...DARK.map((name) => [name, "dark"])].flatMap(([name = "", base = ""]) =>
-  ["blue", "pine", "clay", "graphite"].map((accent) => [name, base, accent]),
+  Object.keys(ACCENTS).map((accent) => [name, base, accent]),
 );
 
 test.each(cases)("%s can be read (%s, %s)", (name, base, accent) => {
@@ -55,4 +56,57 @@ test.each(cases)("%s can be read (%s, %s)", (name, base, accent) => {
     for (const status of ["success", "warning", "danger"]) expect(contrast(get(status), get(behind)), `${status} on ${behind}`).toBeGreaterThanOrEqual(4.5);
   }
   expect(contrast(get("text"), selected), "text on a selected row").toBeGreaterThanOrEqual(4.5);
+});
+
+test("each small picture shows the colours of its theme", () => {
+  for (const { id, picture } of THEMES) {
+    if (id === "light" || id === "dark") continue;
+    const own = id.startsWith("contrast") ? block(themes, `[data-palette="${id}"][data-theme="${id.slice(9)}"]`) : block(themes, `[data-palette="${id}"]`);
+    expect([own.rail, own.surface, own.border], id).toEqual([picture.rail, picture.page, picture.line]);
+  }
+});
+
+const settings = { theme: "system", day: "sand", night: "midnight", hours: "07:00-19:00", custom: "none" };
+
+test("the system and the clock choose between the day and night themes", () => {
+  const noon = new Date(2027, 0, 2, 12, 0);
+  expect(chooseTheme(settings, false, noon)).toEqual({ base: "light", palette: "sand" });
+  expect(chooseTheme(settings, true, noon)).toEqual({ base: "dark", palette: "midnight" });
+  expect(chooseTheme({ ...settings, theme: "times" }, true, noon).palette).toBe("sand");
+  expect(chooseTheme({ ...settings, theme: "dark" }, false, noon)).toEqual({ base: "dark", palette: "" });
+  expect(isDay("22:00-06:00", new Date(2027, 0, 2, 23, 0))).toBe(true);
+  expect(isDay("22:00-06:00", noon)).toBe(false);
+});
+
+test("an own theme is written and read back, and anything else is refused", () => {
+  expect(readCustom(writeCustom(USUAL_CUSTOM.dark))).toEqual(USUAL_CUSTOM.dark);
+  expect(readCustom("dark #000000")).toBeNull();
+  expect(readCustom("blue #000000 #000000 #000000 #000000 #000000")).toBeNull();
+});
+
+const EXTREMES = ["#000000", "#ffffff", "#777777", "#ff0000", "#ffff00", "#00ff00", "#0000ff"];
+
+test.each(["light", "dark"] as const)("an own %s theme can be read whatever colours are picked", (base) => {
+  for (const ground of EXTREMES) {
+    for (const ink of EXTREMES) {
+      const made = customTokens({ base, window: ground, surface: ink, text: ground, border: ink, selection: ink }, ink);
+      const get = (name: string) => made[`--${name}`] ?? "";
+      for (const behind of ["window", "surface", "panel"]) {
+        for (const front of ["text", "text-muted", "accent", "danger"]) expect(contrast(get(front), get(behind)), `${front} ${ground} ${ink}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(get("control-border"), get(behind))).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrast(get("on-accent"), get("accent-fill")), `button ${ground} ${ink}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(get("text"), get("accent-soft")), `selection ${ground} ${ink}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test("any accent colour is readable on every theme", () => {
+  for (const { id, base, picture } of THEMES) {
+    for (const colour of EXTREMES) {
+      const made = accentTokens(colour, base, [picture.page], picture.page);
+      expect(contrast(made["--accent"] ?? "", picture.page), `${id} ${colour}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(made["--on-accent"] ?? "", made["--accent-fill"] ?? ""), `${id} ${colour}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });

@@ -1,4 +1,5 @@
 import type { Settings } from "../bridge/types";
+import { THEMES } from "./theme";
 
 type Choices = readonly (readonly [value: string, label: string])[];
 const ON_OFF: Choices = [
@@ -8,6 +9,8 @@ const ON_OFF: Choices = [
 
 /** Monday is 0 in `scan.schedule`. */
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+const THEME_CHOICES: Choices = [...THEMES.map(({ id, label }) => [id, label] as const), ["custom", "My own"]];
 
 /** Choices and defaults from docs/SETTINGS.md. */
 export const SETTINGS = {
@@ -43,10 +46,14 @@ export const SETTINGS = {
     fallback: "system",
     choices: [
       ["system", "Match the system"],
-      ["light", "Light"],
-      ["dark", "Dark"],
+      ["times", "By time of day"],
+      ...THEME_CHOICES,
     ],
   },
+  "appearance.dayTheme": { title: "Theme by day", fallback: "light", choices: THEME_CHOICES },
+  "appearance.nightTheme": { title: "Theme by night", fallback: "dark", choices: THEME_CHOICES },
+  "appearance.dayHours": { title: "Hours of the day", fallback: "07:00-19:00", choices: [["07:00-19:00", "07:00 to 19:00"]] },
+  "appearance.customTheme": { title: "My own theme", fallback: "none", choices: [["none", "Not made yet"]] },
   "appearance.accent": {
     title: "Accent colour",
     fallback: "blue",
@@ -55,6 +62,12 @@ export const SETTINGS = {
       ["pine", "Pine"],
       ["clay", "Clay"],
       ["graphite", "Graphite"],
+      ["plum", "Plum"],
+      ["berry", "Berry"],
+      ["teal", "Teal"],
+      ["indigo", "Indigo"],
+      ["olive", "Olive"],
+      ["amber", "Amber"],
     ],
   },
   "appearance.density": {
@@ -231,6 +244,8 @@ export function settingText(key: string, value: string): [title: string, value: 
   const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
   if (key === "shortcuts.keys" && !label) return ["Shortcuts", value.replaceAll(" ", ", ").replaceAll(":", " ")];
   if (key === "performance.quietHours" && !label) return ["Quiet hours", value.replace("-", " to ")];
+  if (key === "appearance.dayHours" && !label) return ["Hours of the day", value.replace("-", " to ")];
+  if (key === "appearance.customTheme" && !label) return ["My own theme", "My colours"];
   if (key === "scan.schedule" && !label) return ["Scan by itself", scheduleText(value)];
   return [setting?.title ?? key, label ?? value];
 }

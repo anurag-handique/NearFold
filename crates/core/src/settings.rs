@@ -71,6 +71,66 @@ const DETAILS_WIDTH: &str = "appearance.detailsWidth";
 /// Not a setting: never listed, and `set` refuses it.
 const WINDOW_PLACE: &str = "window.place";
 
+const THEME: &str = "appearance.theme";
+/// The themes that "system" and "times" use by day and by night.
+const DAY_THEME: &str = "appearance.dayTheme";
+const NIGHT_THEME: &str = "appearance.nightTheme";
+/// A start and an end of the day such as "07:00-19:00", for "times".
+const DAY_HOURS: &str = "appearance.dayHours";
+/// "none", or "light" or "dark" and five colours: window, panels, text, borders and selection.
+const CUSTOM_THEME: &str = "appearance.customTheme";
+/// A ready colour, or any colour such as "#3366cc".
+const ACCENT: &str = "appearance.accent";
+
+/// The default by day comes first here, and the default by night first below.
+const THEMES: [&str; 13] = [
+    "light",
+    "paper",
+    "sand",
+    "snow",
+    "dark",
+    "midnight",
+    "slate",
+    "forest",
+    "plum",
+    "ember",
+    "contrast-light",
+    "contrast-dark",
+    "custom",
+];
+const NIGHT_THEMES: &[&str] = &[
+    "dark",
+    "midnight",
+    "slate",
+    "forest",
+    "plum",
+    "ember",
+    "contrast-dark",
+    "light",
+    "paper",
+    "sand",
+    "snow",
+    "contrast-light",
+    "custom",
+];
+const THEMES_AND_WAYS: &[&str] = &[
+    "system",
+    "times",
+    "light",
+    "paper",
+    "sand",
+    "snow",
+    "dark",
+    "midnight",
+    "slate",
+    "forest",
+    "plum",
+    "ember",
+    "contrast-light",
+    "contrast-dark",
+    "custom",
+];
+
 const ON: &[&str] = &["on", "off"];
 const OFF: &[&str] = &["off", "on"];
 const SETTINGS: &[(&str, &[&str])] = &[
@@ -85,8 +145,17 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (LAST_SCREEN, &["overview"]),
     (RAIL_WIDTH, &["auto"]),
     (DETAILS_WIDTH, &["auto"]),
-    ("appearance.theme", &["system", "light", "dark"]),
-    ("appearance.accent", &["blue", "pine", "clay", "graphite"]),
+    (THEME, THEMES_AND_WAYS),
+    (DAY_THEME, &THEMES),
+    (NIGHT_THEME, NIGHT_THEMES),
+    (DAY_HOURS, &["07:00-19:00"]),
+    (CUSTOM_THEME, &["none"]),
+    (
+        ACCENT,
+        &[
+            "blue", "pine", "clay", "graphite", "plum", "berry", "teal", "indigo", "olive", "amber",
+        ],
+    ),
     ("appearance.density", &["comfortable", "compact"]),
     ("appearance.textSize", &["100", "115", "130", "150"]),
     ("appearance.detailsPane", ON),
@@ -188,7 +257,27 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         || key == PREFERENCES && value.chars().count() <= MOST_PREFERENCES
         || key == QUIET_HOURS && quiet_hours(value).is_some()
         || key == SCHEDULE && frequency(value).is_some()
+        || key == DAY_HOURS && quiet_hours(value).is_some()
+        || key == ACCENT && is_colour(value)
+        || key == CUSTOM_THEME && is_theme(value)
         || [RAIL_WIDTH, DETAILS_WIDTH].contains(&key) && is_width(value)
+}
+
+/// "#" and six digits in lower case, as the system's colour picker writes it.
+fn is_colour(value: &str) -> bool {
+    value.strip_prefix('#').is_some_and(|digits| {
+        digits.len() == 6
+            && digits
+                .bytes()
+                .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+    })
+}
+
+fn is_theme(value: &str) -> bool {
+    let mut parts = value.split(' ');
+    matches!(parts.next(), Some("light" | "dark"))
+        && parts.clone().count() == 5
+        && parts.all(is_colour)
 }
 
 fn is_width(value: &str) -> bool {
@@ -446,6 +535,38 @@ mod tests {
             assert!(!is_valid(SCHEDULE, bad), "{bad}");
         }
         assert!(is_weaker(REMEMBER_OPENED, "on") && !is_weaker(REMEMBER_MOVED, "off"));
+    }
+
+    #[test]
+    fn themes_and_colours_are_only_kept_when_they_are_whole() {
+        let own = "dark #101214 #1b1e22 #e8eaed #30353b #24405c";
+        for (key, good) in [
+            (THEME, "times"),
+            (THEME, "midnight"),
+            (THEME, "custom"),
+            (NIGHT_THEME, "paper"),
+            (DAY_HOURS, "22:00-06:00"),
+            (ACCENT, "olive"),
+            (ACCENT, "#3366cc"),
+            (CUSTOM_THEME, "none"),
+            (CUSTOM_THEME, own),
+        ] {
+            assert!(is_valid(key, good), "{key} {good}");
+        }
+        for (key, bad) in [
+            (THEME, "purple"),
+            (DAY_THEME, "system"),
+            (DAY_HOURS, "7:00-19:00"),
+            (ACCENT, "#3366CC"),
+            (ACCENT, "#36c"),
+            (ACCENT, "red;"),
+            (CUSTOM_THEME, "dark #101214"),
+            (CUSTOM_THEME, "blue #101214 #1b1e22 #e8eaed #30353b #24405c"),
+            (CUSTOM_THEME, &format!("{own} #000000")),
+            (CUSTOM_THEME, &own.replace(' ', "  ")),
+        ] {
+            assert!(!is_valid(key, bad), "{key} {bad}");
+        }
     }
 
     #[test]

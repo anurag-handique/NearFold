@@ -18,7 +18,7 @@ const contrast = (one: string, other: string) => {
   return (high + 0.05) / (low + 0.05);
 };
 
-test.each(["blue", "pine", "clay", "graphite"])("buttons and links can be read in light and dark: %s", (accent) => {
+test.each(["blue", "pine", "clay", "graphite", "plum", "berry", "teal", "indigo", "olive", "amber"])("buttons and links can be read in light and dark: %s", (accent) => {
   const own = accent === "blue" ? {} : block(`[data-accent="${accent}"]`);
   const ownDark = accent === "blue" ? {} : block(`[data-accent="${accent}"][data-theme="dark"]`);
   for (const colours of [{ ...light, ...own }, { ...light, ...block('[data-theme="dark"]'), ...ownDark }] as Colours[]) {

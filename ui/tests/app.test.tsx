@@ -1042,13 +1042,13 @@ test("settings apply at once, are stored, and go back if they were not stored", 
   await user.keyboard("{Control>},{/Control}");
   await user.click(button("Appearance"));
   const { dataset } = document.documentElement;
-  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await user.click(screen.getByRole("radio", { name: "Neofile Dark" }));
   await user.click(screen.getByRole("radio", { name: "Pine" }));
   await user.click(screen.getByRole("radio", { name: "Compact" }));
   expect(dataset).toMatchObject({ theme: "dark", accent: "pine", density: "compact" });
   expect(core.settings).toMatchObject({ "appearance.theme": "dark", "appearance.accent": "pine" });
   core.setSetting = () => Promise.reject(fail("UNAVAILABLE", "The index is busy."));
-  await user.click(screen.getByRole("radio", { name: "Light" }));
+  await user.click(screen.getByRole("radio", { name: "Neofile Light" }));
   await screen.findByText(/That setting was not saved/);
   expect(dataset.theme).toBe("dark");
 });
@@ -1076,7 +1076,7 @@ test("settings are exported, imported after a look, and reset", async () => {
   };
   await user.click(button("Import settings"));
   const dialog = within(await screen.findByRole("dialog", { name: "Import these settings?" }));
-  dialog.getByText("Match the system now, then Dark");
+  dialog.getByText("Match the system now, then Neofile Dark");
   dialog.getByText("*.bak");
   expect(core.settings["appearance.theme"]).toBe("system");
   await expectAccessible();

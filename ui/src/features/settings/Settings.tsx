@@ -1,6 +1,5 @@
 import { Bell, Bot, Folder, FolderSync, Gauge, Info, Keyboard, Mic, Search, Settings as Cog, Shield, SunMoon, UserRound, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useTheme } from "../../app/appearance";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
 import { Button, Line, Panel, Segments, Select, Switch, Status } from "../../shared/controls";
 import { formatCount, formatNumber } from "../../shared/format";
@@ -10,6 +9,7 @@ import { useAddFolder } from "../use-add-folder";
 import { RecentPrivacy } from "../recent/RecentPrivacy";
 import { ProfileSection } from "../profile/ProfileSection";
 import { About } from "./About";
+import { Appearance } from "./Appearance";
 import { AiSection } from "./AiSection";
 import { Schedule, useWatching } from "./Schedule";
 import { Shortcuts } from "./Shortcuts";
@@ -133,7 +133,7 @@ export function SettingLine({ setting, detail, control }: SettingLineProps) {
 }
 
 /** A titled panel that disappears when none of its settings are supported. */
-function Group({ title, lines }: { title: string; lines: readonly SettingLineProps[] }) {
+export function Group({ title, lines }: { title: string; lines: readonly SettingLineProps[] }) {
   const { settings } = useAppState();
   const shown = lines.filter(({ setting }) => isSupported(settings, setting));
   if (shown.length === 0) return null;
@@ -172,103 +172,6 @@ function General() {
         ]}
       />
     </>
-  );
-}
-
-function Appearance() {
-  const { settings } = useAppState();
-  return (
-    <>
-      {isSupported(settings, "appearance.theme") && <ThemeChoice />}
-      <section className="group">
-        <h2>Colour and size</h2>
-        <Panel>
-          {isSupported(settings, "appearance.accent") && <AccentChoice />}
-          <SettingLine
-            setting="appearance.density"
-            detail="Compact fits more files on screen"
-            control="segments"
-          />
-          <SettingLine setting="appearance.textSize" control="segments" />
-        </Panel>
-      </section>
-      <Group
-        title="Layout"
-        lines={[
-          { setting: "appearance.detailsPane", control: "switch" },
-          { setting: "appearance.sidebar", control: "segments" },
-          { setting: "appearance.reduceMotion", control: "select" },
-        ]}
-      />
-    </>
-  );
-}
-
-function ThemeChoice() {
-  const { value, choices, set } = useSetting("appearance.theme");
-  return (
-    <fieldset className="group themes">
-      <legend>Theme</legend>
-      {choices.map(([choice, label]) => (
-        <label key={choice}>
-          <span className="theme-picture" aria-hidden>
-            {(choice === "system" ? ["light", "dark"] : [choice]).map((theme) => (
-              <span key={theme} className={`theme-half theme-${theme}`}>
-                <span className="theme-rail">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="theme-page">
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </span>
-            ))}
-          </span>
-          <span className="theme-name">
-            <input
-              type="radio"
-              name="theme"
-              className="radio"
-              checked={choice === value}
-              onChange={() => set(choice)}
-            />
-            {label}
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-function AccentChoice() {
-  const { value, choices, set } = useSetting("appearance.accent");
-  const theme = useTheme();
-  return (
-    <Line title="Accent colour">
-      <span className="muted" aria-hidden>
-        {choices.find(([choice]) => choice === value)?.[1]}
-      </span>
-      <div className="accents" role="radiogroup" aria-label="Accent colour">
-        {choices.map(([choice, label]) => (
-          // The attributes give each circle the colour it stands for.
-          <input
-            key={choice}
-            type="radio"
-            name="accent"
-            data-accent={choice}
-            data-theme={theme}
-            aria-label={label}
-            title={label}
-            checked={choice === value}
-            onChange={() => set(choice)}
-          />
-        ))}
-      </div>
-    </Line>
   );
 }
 

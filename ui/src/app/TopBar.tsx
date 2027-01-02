@@ -7,8 +7,8 @@ import { PRODUCT_NAME } from "../shared/product";
 import { findAlerts } from "../features/activity/find-alerts";
 import { JOB_NAMES } from "../features/scan-text";
 import { useAddFolder } from "../features/use-add-folder";
-import { useTheme } from "./appearance";
-import { useApp, useAppState, useKeys, useSetting, type DevPage, type Screen } from "./context";
+import { useSwitchTheme } from "./appearance";
+import { useApp, useAppState, useKeys, type DevPage, type Screen } from "./context";
 import { ProfileButton, useScreens } from "./Frame";
 import { useRailMode, useUsualSizes } from "./panel-sizes";
 import { RailFull, RailIcons, RailSmall } from "./rail-icons";
@@ -88,12 +88,10 @@ function ScanButton() {
 function BarEnd({ details }: { details: DetailsPane }) {
   const { go, openActivity, showDialog } = useApp();
   const { roots, jobs } = useAppState();
-  const theme = useSetting("appearance.theme");
-  const dark = useTheme() === "dark";
+  const { dark, label: other, change } = useSwitchTheme();
   const alerts = findAlerts(roots, jobs).length;
   const { show } = useKeys();
   const pane = details?.shown ? "Hide the details pane" : "Show the details pane";
-  const other = dark ? "Switch to light theme" : "Switch to dark theme";
   const bell = alerts > 0 ? `Alerts (${alerts})` : "Alerts";
   return (
     <div className="bar-end" data-tauri-drag-region>
@@ -113,7 +111,7 @@ function BarEnd({ details }: { details: DetailsPane }) {
       <span className="bar-line" aria-hidden />
       {/* In a narrow window these two are only in the menus. */}
       <Button look="icon" className="bar-wide" icon={Zap} aria-label="Quick actions" title={`Quick actions (${show("actions")})`} onClick={() => showDialog({ name: "actions" })} />
-      <Button look="icon" className="bar-wide" icon={dark ? Sun : Moon} aria-label={other} title={other} onClick={() => theme.set(dark ? "light" : "dark")} />
+      <Button look="icon" className="bar-wide" icon={dark ? Sun : Moon} aria-label={other} title={other} onClick={change} />
       <Button look="icon" className="bar-bell" data-news={alerts > 0 || undefined} icon={Bell} aria-label={bell} title={bell} onClick={() => openActivity("alerts")} />
       <Button look="icon" icon={Settings} aria-label="Open Settings" title={`Settings (${show("settings")})`} onClick={() => go("settings")} />
       <span className="bar-line" aria-hidden />
@@ -140,8 +138,7 @@ function useMenus(details: DetailsPane): readonly (readonly [string, MenuGroups]
   const addFolder = useAddFolder();
   const rail = useRailChoices();
   const usualSizes = useUsualSizes();
-  const theme = useSetting("appearance.theme");
-  const dark = useTheme() === "dark";
+  const switchTheme = useSwitchTheme();
   const screens = useScreens();
   const job = jobs.find(isActive);
   const some = roots.length > 0;
@@ -196,7 +193,7 @@ function useMenus(details: DetailsPane): readonly (readonly [string, MenuGroups]
           ...(details ? [{ label: details.shown ? "Hide the details pane" : "Show the details pane", keys: show("details"), onSelect: details.toggle }] : []),
           ...(usualSizes ? [{ label: "Reset panel widths", onSelect: usualSizes }] : []),
         ],
-        [{ label: dark ? "Switch to light theme" : "Switch to dark theme", onSelect: () => theme.set(dark ? "light" : "dark") }],
+        [{ label: switchTheme.label, onSelect: switchTheme.change }],
         [{ label: "Appearance settings", onSelect: () => openSettings("appearance") }],
       ],
     ],

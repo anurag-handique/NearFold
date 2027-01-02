@@ -1795,8 +1795,8 @@ td .note {
 }
 
 .themes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+  gap: var(--space-3) var(--space-4);
 }
 
 .themes legend {
@@ -1840,7 +1840,7 @@ td .note {
 
 .theme-picture {
   display: flex;
-  height: 5.25rem;
+  height: 4.5rem;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -1869,19 +1869,11 @@ td .note {
 }
 
 .theme-light {
-  --picture-rail: #e9ebed;
-  --picture-page: #ffffff;
-  --picture-line: #c3c9d0;
   --picture-text: #1b1f24;
-  --picture-accent: #2b5f8f;
 }
 
 .theme-dark {
-  --picture-rail: #151719;
-  --picture-page: #232629;
-  --picture-line: #4a525a;
   --picture-text: #eceef0;
-  --picture-accent: #8cbbe6;
 }
 
 .theme-half i {
@@ -1934,6 +1926,7 @@ td .note {
 
 .accents {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.625rem;
 }
 
@@ -1954,6 +1947,16 @@ td .note {
 .accents input:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+.colour {
+  width: 2.25rem;
+  height: 1.75rem;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  forced-color-adjust: none;
 }
 
 /* Dialog contents */
