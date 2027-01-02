@@ -4,10 +4,12 @@
 //! Nothing here is offered when the programs for it are not next to the app.
 
 mod aloud;
+mod devices;
 mod microphone;
 mod speaker;
 mod transcribe;
 
+pub use devices::{Devices, all as all_devices};
 use microphone::{Problem, Recording, Sound};
 use neofile_core::{Error, ErrorCode, Result};
 use neofile_model_download as download;
@@ -45,6 +47,8 @@ struct Inner {
     /// One folder for each model, and one for files that are not complete.
     folder: PathBuf,
     speaker: Speaker,
+    /// The name of the speaker that the person chose.
+    output: Mutex<String>,
     recording: Mutex<Option<Recording>>,
     /// The words so far, and after how many samples. With silence since, they are the whole request.
     heard: Mutex<Option<(usize, String)>>,
@@ -238,7 +242,15 @@ impl Voice {
         // Closed before it is opened anew.
         *recording = None;
         *lock(&inner.heard) = None;
-        *recording = Some(Recording::start(LONGEST_SECONDS).map_err(no_sound)?);
+        *recording = Some(
+            Recording::start(
+                LONGEST_SECONDS,
+                settings
+                    .get("voice.microphone")
+                    .map_or("system", String::as_str),
+            )
+            .map_err(no_sound)?,
+        );
         drop(recording);
         let cancel = Arc::new(AtomicBool::new(false));
         std::mem::replace(&mut *lock(&inner.cancel), Arc::clone(&cancel))
@@ -315,6 +327,9 @@ impl Voice {
 
     /// Lets go of everything when voice is switched off.
     pub fn follow(&self, settings: &BTreeMap<&'static str, String>) {
+        if let (Some(inner), Some(name)) = (&self.0, settings.get("voice.speaker")) {
+            lock(&inner.output).clone_from(name);
+        }
         if settings.get("voice.on").is_none_or(|value| value != "on") {
             self.cancel();
             if let Some(inner) = self.0.clone() {
@@ -422,6 +437,7 @@ impl Inner {
             programs,
             folder,
             speaker: Speaker::new(),
+            output: Mutex::new("system".to_owned()),
             recording: Mutex::default(),
             heard: Mutex::default(),
             seat: Mutex::default(),

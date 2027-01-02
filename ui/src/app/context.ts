@@ -101,7 +101,8 @@ export function useSetting(key: SettingKey) {
 }
 
 export function useFormats(): Formats {
-  return useSetting("general.formats").value === "fixed" ? "fixed" : "system";
+  const { value, choices } = useSetting("general.formats");
+  return choices.some(([choice]) => choice === value) ? (value as Formats) : "system";
 }
 
 /** The keys of every shortcut as they are now, and as they are shown, such as "Ctrl+K". */

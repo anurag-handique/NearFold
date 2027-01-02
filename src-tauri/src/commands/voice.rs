@@ -2,7 +2,7 @@
 
 use super::App;
 use crate::ai::Ai;
-use crate::voice::{Files, Said, Transcribing, Voice, VoiceStatus};
+use crate::voice::{Devices, Files, Said, Transcribing, Voice, VoiceStatus};
 use neofile_core::{Error, ErrorCode, Recording, Result, Spoken};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State, command};
@@ -13,6 +13,12 @@ type Held<'a> = State<'a, Arc<Voice>>;
 #[command(async)]
 pub fn get_voice(voice: Held<'_>) -> Option<VoiceStatus> {
     voice.status()
+}
+
+/// The names of the microphones and speakers, to choose one. Opens none of them.
+#[command(async)]
+pub fn get_devices() -> Devices {
+    crate::voice::all_devices()
 }
 
 /// Opens the microphone. It closes by itself after a minute.

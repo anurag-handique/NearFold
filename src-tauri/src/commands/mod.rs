@@ -10,6 +10,8 @@ pub mod voice;
 
 use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Scope, Task, WorkView};
 use crate::hardware::ThisPc;
+use crate::system;
+use crate::talks::{Talk, Talks};
 use crate::voice::Voice;
 use neofile_core::{
     AddedRoots, ArchivePage, Change, ChangeItem, CompareOptions, Comparison, ContentHit, CopyRow,
@@ -334,19 +336,45 @@ pub fn get_settings(app: State<'_, App>) -> Result<Settings> {
     app.engine()?.with(|index| index.get_settings())
 }
 
+/// Everything outside the index that a setting changes. At the start of the app, and after each change.
+pub fn follow(app: &AppHandle, settings: &Settings) {
+    app.state::<Arc<Ai>>().follow(settings);
+    app.state::<Arc<Voice>>().follow(settings);
+    app.state::<Talks>().follow(settings);
+    system::follow(app, settings);
+}
+
+/// Questions and answers of earlier days, if the person keeps them.
+#[command(async)]
+pub fn get_talks(app: State<'_, App>, talks: State<'_, Talks>) -> Result<Vec<Talk>> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    Ok(talks.get(&settings))
+}
+
+#[command(async)]
+pub fn save_talks(app: State<'_, App>, kept: State<'_, Talks>, talks: Vec<Talk>) -> Result<()> {
+    let settings = app.engine()?.with(|index| index.get_settings())?;
+    kept.save(&settings, talks)
+}
+
 #[command(async)]
 pub fn set_setting(
     app: State<'_, App>,
-    ai: State<'_, Arc<Ai>>,
-    voice: State<'_, Arc<Voice>>,
+    handle: AppHandle,
     key: String,
     value: String,
 ) -> Result<Settings> {
-    let settings = app
-        .engine()?
-        .with(|index| index.set_setting(&key, &value))?;
-    ai.follow(&settings);
-    voice.follow(&settings);
+    let engine = app.engine()?;
+    if !neofile_core::is_setting(&key, &value) {
+        return Err(Error::new(
+            neofile_core::ErrorCode::InvalidInput,
+            "That is not a choice for this setting.",
+        ));
+    }
+    // What the PC cannot do is refused before it is stored.
+    system::prepare(&handle, &key, &value)?;
+    let settings = engine.with(|index| index.set_setting(&key, &value))?;
+    follow(&handle, &settings);
     Ok(settings)
 }
 
@@ -393,24 +421,17 @@ pub fn choose_import(app: State<'_, App>, window: WebviewWindow) -> Result<Optio
 #[command(async)]
 pub fn apply_import(
     app: State<'_, App>,
-    ai: State<'_, Arc<Ai>>,
-    voice: State<'_, Arc<Voice>>,
+    handle: AppHandle,
     import_id: i64,
     allow_weaker: bool,
 ) -> Result<Settings> {
     let settings = app.engine()?.apply_import(import_id, allow_weaker)?;
-    ai.follow(&settings);
-    voice.follow(&settings);
+    follow(&handle, &settings);
     Ok(settings)
 }
 
 #[command(async)]
-pub fn reset_settings(
-    app: State<'_, App>,
-    ai: State<'_, Arc<Ai>>,
-    voice: State<'_, Arc<Voice>>,
-    confirm: bool,
-) -> Result<Settings> {
+pub fn reset_settings(app: State<'_, App>, handle: AppHandle, confirm: bool) -> Result<Settings> {
     if !confirm {
         return Err(Error::new(
             neofile_core::ErrorCode::InvalidInput,
@@ -418,8 +439,7 @@ pub fn reset_settings(
         ));
     }
     let settings = app.engine()?.with(|index| index.reset_settings())?;
-    ai.follow(&settings);
-    voice.follow(&settings);
+    follow(&handle, &settings);
     Ok(settings)
 }
 
@@ -429,8 +449,14 @@ pub fn get_privacy_status(app: State<'_, App>) -> Result<PrivacyStatus> {
 }
 
 #[command(async)]
-pub fn reset_index(app: State<'_, App>, ai: State<'_, Arc<Ai>>, confirm: bool) -> Result<()> {
+pub fn reset_index(
+    app: State<'_, App>,
+    ai: State<'_, Arc<Ai>>,
+    talks: State<'_, Talks>,
+    confirm: bool,
+) -> Result<()> {
     app.engine()?.reset_index(confirm)?;
+    talks.forget()?;
     // An answer names files and holds text of them.
     ai.drop_question();
     ai.drop_work();

@@ -95,6 +95,7 @@ pub fn open_web_page(address: &'static str) -> Result<()> {
 }
 pub use policy::{ExclusionKind, SystemFolders};
 pub use scanner::{LookAround, Surroundings};
+pub use settings::is_valid as is_setting;
 pub use tables::{TableExport, TableList, TablePart, TableView};
 pub use texts::{CANCELLED, DocumentReader, NOT_AVAILABLE};
 pub use transcript::{Recording, Spoken};

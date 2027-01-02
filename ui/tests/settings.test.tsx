@@ -238,3 +238,32 @@ test("a tab in code is as wide as was chosen", () => {
   const items = [{ id: 1, place: { number: 1 }, text: [{ text: "\tx", hit: false }] }] as unknown as Parameters<typeof codeOf>[0];
   expect([codeOf(items, 2).longest, codeOf(items, 8).longest]).toEqual([3, 9]);
 });
+
+test("one click on a name opens the file, and elsewhere on the line it selects", async () => {
+  const { core, user } = await open("General");
+  await user.click(screen.getByRole("radio", { name: "One click on its name" }));
+  await user.keyboard("{Control>}2{/Control}");
+  const row = (await screen.findAllByRole("row"))[1] as HTMLElement;
+  const [name, folder] = within(row).getAllByRole("gridcell") as [HTMLElement, HTMLElement];
+  await user.click(folder);
+  expect(row.getAttribute("aria-selected")).toBe("true");
+  expect(core.asked).toEqual([]);
+  await user.click(name.querySelector(".name-link") as Element);
+  expect(core.asked).toHaveLength(1);
+});
+
+test("the keys from outside lead to the search box", async () => {
+  await open("General");
+  window.dispatchEvent(new Event("neofile-search"));
+  await screen.findByRole("grid");
+  await waitFor(() => expect(document.activeElement?.getAttribute("type") ?? document.activeElement?.tagName).toMatch(/search|text|INPUT/));
+});
+
+test("keys that another program has are refused, and the setting stays as it was", async () => {
+  const { core, user } = await open("General");
+  core.setSetting = () => Promise.reject({ code: "UNAVAILABLE", message: "Another program uses these keys already. Choose others." });
+  const box = screen.getByRole("combobox", { name: "Open the search from any program" });
+  await user.selectOptions(box, "Ctrl+Alt+N");
+  await screen.findByText(/Another program uses these keys already/);
+  expect(box).toHaveProperty("value", "off");
+});

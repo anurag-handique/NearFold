@@ -8,6 +8,8 @@ mod hardware;
 mod hello;
 mod profile;
 mod share;
+mod system;
+mod talks;
 mod vault;
 mod voice;
 #[cfg(windows)]
@@ -21,7 +23,15 @@ use std::sync::Arc;
 use tauri::{Manager, RunEvent, Url, WebviewWindowBuilder};
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Neofile may be by the clock without a window. Starting it again then shows that one.
+    #[cfg(windows)]
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            system::bring_up_main(app);
+        }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    builder
         // Used from Rust only: the window has no permission to call it.
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(unless_locked(Box::new(tauri::generate_handler![
@@ -49,6 +59,8 @@ fn main() {
             commands::reveal_folder,
             commands::get_settings,
             commands::set_setting,
+            commands::get_talks,
+            commands::save_talks,
             commands::get_privacy_status,
             commands::reset_index,
             commands::get_storage_summary,
@@ -186,6 +198,7 @@ fn main() {
             commands::vault::save_vault_copy,
             commands::vault::remove_from_vault,
             commands::voice::get_voice,
+            commands::voice::get_devices,
             commands::voice::start_listening,
             commands::voice::voice_level,
             commands::voice::hear_so_far,
@@ -245,6 +258,7 @@ fn main() {
             vaults.watch();
             app.manage(vaults);
             app.manage(profile::Profiles::new(&data));
+            app.manage(talks::Talks::new(&data));
 
             let place = window::saved_place(app.handle());
             let mut config = app.config().app.windows[0].clone();
@@ -280,6 +294,20 @@ fn main() {
                 window::restore(&window, place);
             }
             window::remember(&window, app.handle(), place);
+            let settings = app
+                .state::<commands::App>()
+                .engine()
+                .and_then(|engine| engine.with(|index| index.get_settings()));
+            if let Ok(settings) = settings {
+                commands::follow(app.handle(), &settings);
+            }
+            if system::is_quiet_start() {
+                // By the clock, or else waiting in the task bar.
+                if system::stays(app.handle()) {
+                    return Ok(());
+                }
+                window.minimize()?;
+            }
             window.show()?;
             Ok(())
         })
@@ -416,7 +444,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(own.len(), 177);
+        assert_eq!(own.len(), 180);
         assert!(capability.get("remote").is_none());
     }
 

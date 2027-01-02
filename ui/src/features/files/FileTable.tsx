@@ -187,6 +187,7 @@ function Row({ file, index, selected, top, height, text, onSelect, onDoubleClick
   const { roots } = useAppState();
   const formats = useFormats();
   const theme = useTheme();
+  const single = useSetting("general.clicks").value === "single";
   const looks = useSetting("appearance.folderLooks").value;
   const look = looks === "none" ? undefined : readLooks(looks).get(rootOf(file.displayFolder, roots)?.id ?? 0);
   const [start, end] = splitEnd(withinRoot(file.displayFolder, roots.map((root) => root.displayPath)));
@@ -201,7 +202,7 @@ function Row({ file, index, selected, top, height, text, onSelect, onDoubleClick
       className={file.missing ? "table-row table-row-missing" : "table-row"}
       style={{ height, transform: `translateY(${top}px)` }}
       onClick={() => onSelect(file)}
-      onDoubleClick={() => onDoubleClick(file)}
+      onDoubleClick={() => !single && onDoubleClick(file)}
       onContextMenu={(event) => {
         event.preventDefault();
         onSelect(file);
@@ -210,7 +211,9 @@ function Row({ file, index, selected, top, height, text, onSelect, onDoubleClick
     >
       <div role="gridcell" className="cell-name">
         <FileIcon extension={file.extension} />
-        <span className="cut">
+        {/* The keyboard opens the selected file with Enter, as before. */}
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+        <span className={single ? "cut name-link" : "cut"} onClick={single ? () => onDoubleClick(file) : undefined}>
           <FileName file={file} text={text} />
         </span>
       </div>

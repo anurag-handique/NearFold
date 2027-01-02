@@ -34,11 +34,53 @@ export const SETTINGS = {
   },
   "general.showExtensions": { title: "Show file extensions", fallback: "on", choices: ON_OFF },
   "general.formats": {
-    title: "Dates and sizes",
+    title: "Dates",
     fallback: "system",
     choices: [
       ["system", "Same as the system"],
-      ["fixed", "Fixed formats"],
+      ["fixed", "02 Jan 2027"],
+      ["dmy", "02/01/2027"],
+      ["mdy", "01/02/2027"],
+      ["ymd", "2027-01-02"],
+    ],
+  },
+  "general.clock": {
+    title: "Clock",
+    fallback: "system",
+    choices: [
+      ["system", "Same as the system"],
+      ["24", "19:30"],
+      ["12", "7:30 pm"],
+    ],
+  },
+  "general.sizeUnits": {
+    title: "Sizes of files",
+    fallback: "windows",
+    choices: [
+      ["windows", "KB and MB, as in Windows"],
+      ["decimal", "KB and MB of 1,000, as on drives"],
+      ["binary", "KiB and MiB"],
+    ],
+  },
+  "general.clicks": {
+    title: "Open a file with",
+    fallback: "double",
+    choices: [
+      ["double", "Double-click"],
+      ["single", "One click on its name"],
+    ],
+  },
+  "general.autostart": { title: "Start with Windows", fallback: "off", choices: ON_OFF },
+  "general.keepRunning": { title: "Keep running by the clock when the window closes", fallback: "off", choices: ON_OFF },
+  "general.openKeys": {
+    title: "Open the search from any program",
+    fallback: "off",
+    choices: [
+      ["off", "Off"],
+      ["ctrl+alt+space", "Ctrl+Alt+Space"],
+      ["ctrl+shift+space", "Ctrl+Shift+Space"],
+      ["ctrl+alt+n", "Ctrl+Alt+N"],
+      ["alt+shift+f", "Alt+Shift+F"],
     ],
   },
   "general.profiles": { title: "Profiles", fallback: "none", choices: [["none", "None"]] },
@@ -247,6 +289,27 @@ export const SETTINGS = {
       ["detailed", "Detailed"],
     ],
   },
+  "assistant.unload": {
+    title: "Free the model’s memory after",
+    fallback: "15",
+    choices: [
+      ["5", "5 minutes without use"],
+      ["15", "15 minutes"],
+      ["30", "30 minutes"],
+      ["60", "1 hour"],
+      ["never", "Only when Neofile closes"],
+    ],
+  },
+  "assistant.history": {
+    title: "Keep questions and answers",
+    fallback: "off",
+    choices: [
+      ["off", "Until Neofile closes"],
+      ["7", "7 days"],
+      ["30", "30 days"],
+      ["90", "90 days"],
+    ],
+  },
   "assistant.preferences": { title: "How answers should sound", fallback: "", choices: [["", "No wishes"]] },
   "assistant.suggestChanges": {
     title: "Suggest names and folders",
@@ -263,6 +326,18 @@ export const SETTINGS = {
     choices: [
       ["en", "English"],
       ["hi", "Hindi"],
+    ],
+  },
+  "voice.microphone": { title: "Microphone", fallback: "system", choices: [["system", "Same as the system"]] },
+  "voice.speaker": { title: "Speaker", fallback: "system", choices: [["system", "Same as the system"]] },
+  "voice.talkKeys": {
+    title: "Hold to talk",
+    fallback: "ctrl+space",
+    choices: [
+      ["ctrl+space", "Ctrl+Space"],
+      ["ctrl+shift+space", "Ctrl+Shift+Space"],
+      ["f8", "F8"],
+      ["f9", "F9"],
     ],
   },
   "voice.read": { title: "Read answers aloud", fallback: "off", choices: ON_OFF },

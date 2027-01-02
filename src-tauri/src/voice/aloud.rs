@@ -1,8 +1,8 @@
 //! Reads text aloud with a voice that the person has downloaded. A separate, locked-down process makes the sound,
-//! sentence by sentence, and the speaker that the system uses by default plays it. Neither text nor sound is kept.
+//! sentence by sentence, and the chosen speaker plays it. Neither text nor sound is kept.
 
 use super::{Inner, lock, speaker};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use neofile_speech::words::{is_devanagari, is_hindi};
 use neofile_speech::{Failure, Model, VOICES};
@@ -45,7 +45,7 @@ pub fn say(inner: &Arc<Inner>, text: &str) {
     let inner = Arc::clone(inner);
     let text = speaker::cut(text).to_owned();
     thread::spawn(move || {
-        let Some(output) = Output::open() else {
+        let Some(output) = Output::open(lock(&inner.output).clone()) else {
             return;
         };
         let mut is_heard = false;
@@ -101,13 +101,13 @@ struct Output {
 }
 
 impl Output {
-    fn open() -> Option<Self> {
+    fn open(name: String) -> Option<Self> {
         let sound = Arc::default();
         let (close, closed) = channel();
         let (give, rate) = channel();
         let to_play = Arc::clone(&sound);
         // A stream must stay on the thread that made it.
-        thread::spawn(move || play(&to_play, &give, &closed));
+        thread::spawn(move || play(&to_play, &name, &give, &closed));
         let rate = rate.recv_timeout(OPENING).ok()?;
         Some(Self {
             rate,
@@ -118,8 +118,8 @@ impl Output {
 }
 
 /// Gives the rate when the speaker is open.
-fn play(sound: &Arc<Mutex<VecDeque<i16>>>, give: &Sender<u32>, closed: &Receiver<()>) {
-    let Some((stream, rate)) = open(sound) else {
+fn play(sound: &Arc<Mutex<VecDeque<i16>>>, name: &str, give: &Sender<u32>, closed: &Receiver<()>) {
+    let Some((stream, rate)) = open(sound, name) else {
         return;
     };
     if stream.play().is_ok() && give.send(rate).is_ok() {
@@ -128,8 +128,8 @@ fn play(sound: &Arc<Mutex<VecDeque<i16>>>, give: &Sender<u32>, closed: &Receiver
     }
 }
 
-fn open(sound: &Arc<Mutex<VecDeque<i16>>>) -> Option<(Stream, u32)> {
-    let device = cpal::default_host().default_output_device()?;
+fn open(sound: &Arc<Mutex<VecDeque<i16>>>, name: &str) -> Option<(Stream, u32)> {
+    let device = super::devices::speaker(&cpal::default_host(), name)?;
     let usual = device.default_output_config().ok()?;
     let config: StreamConfig = usual.config();
     let stream = match usual.sample_format() {

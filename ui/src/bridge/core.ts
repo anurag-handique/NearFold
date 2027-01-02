@@ -31,6 +31,7 @@ import type {
   GroupFile,
   GroupKind,
   ImportPreview,
+  KeptTalk,
   LooseFolder,
   MeaningSummary,
   MovePlan,
@@ -79,6 +80,9 @@ export type AboutCore = {
 };
 
 export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCore & {
+  /** Questions and answers of earlier days. None when the person does not keep them. */
+  getTalks(): Promise<readonly KeptTalk[]>;
+  saveTalks(talks: readonly KeptTalk[]): Promise<void>;
   /** Opens the system's folder picker, where several can be selected. Null when cancelled. */
   addRoots(): Promise<AddedRoots | null>;
   listRoots(): Promise<Root[]>;
@@ -374,6 +378,8 @@ export const tauriCore: Core = {
   removeAppPassword: (kind, secret) => invoke("remove_app_password", { kind, secret }),
   getHello: () => invoke("get_hello"),
   setHello: (on) => invoke("set_hello", { on }),
+  getTalks: () => invoke("get_talks"),
+  saveTalks: (talks) => invoke("save_talks", { talks }),
   getProfile: () => invoke("get_profile"),
   saveProfile: ({ name, birthDate, picture }) => invoke("save_profile", { name, birthDate, picture }),
   finishSetup: () => invoke("finish_setup"),
@@ -396,6 +402,7 @@ export const tauriCore: Core = {
   saveVaultCopy: (itemId) => invoke("save_vault_copy", { itemId }),
   removeFromVault: (itemId) => invoke("remove_from_vault", { itemId, confirm: true }),
   getVoice: () => invoke("get_voice"),
+  getDevices: () => invoke("get_devices"),
   startListening: () => invoke("start_listening"),
   voiceLevel: () => invoke("voice_level"),
   hearSoFar: () => invoke("hear_so_far"),

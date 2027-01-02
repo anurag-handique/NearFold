@@ -135,7 +135,7 @@ pub fn remember(window: &WebviewWindow, app: &AppHandle, restored: Option<Window
                     .add(place);
             }
         }
-        WindowEvent::CloseRequested { .. } => {
+        WindowEvent::CloseRequested { api, .. } => {
             let maximized = handle.is_maximized().unwrap_or(false);
             let place = trail
                 .lock()
@@ -145,6 +145,10 @@ pub fn remember(window: &WebviewWindow, app: &AppHandle, restored: Option<Window
                 place.maximized = maximized;
                 // Losing the place is no reason to keep the app open.
                 let _ = engine.with(|index| index.set_window_place(&place));
+            }
+            if crate::system::stays(&app) {
+                api.prevent_close();
+                let _ = handle.hide();
             }
         }
         _ => {}
@@ -178,8 +182,7 @@ pub fn notify(app: &AppHandle, notice: Notice) {
             return;
         }
         neofile_core::show_notice(notice, move || {
-            let _ = window.unminimize();
-            let _ = window.set_focus();
+            crate::system::bring_up(&window);
         });
     });
 }

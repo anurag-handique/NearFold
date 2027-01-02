@@ -141,6 +141,12 @@ const THEMES_AND_WAYS: &[&str] = &[
     "custom",
 ];
 
+/// A name of a device as the system says it, or "system".
+const MICROPHONE: &str = "voice.microphone";
+const SPEAKER: &str = "voice.speaker";
+/// How many days questions and answers are kept. Only the app applies it.
+const HISTORY: &str = "assistant.history";
+
 /// "none", or JSON with a name for each set of settings, such as {"Night":{"appearance.theme":"dark"}}.
 const PROFILES: &str = "general.profiles";
 const MOST_PROFILES: usize = 12;
@@ -151,9 +157,28 @@ const OFF: &[&str] = &["off", "on"];
 const SETTINGS: &[(&str, &[&str])] = &[
     ("general.startScreen", &["overview", "files", "last"]),
     (REMEMBER_WINDOW, ON),
+    // Linux has no one way for these, so there they are not settings.
+    #[cfg(windows)]
+    ("general.autostart", OFF),
+    #[cfg(windows)]
+    ("general.keepRunning", OFF),
+    #[cfg(windows)]
+    (
+        "general.openKeys",
+        &[
+            "off",
+            "ctrl+alt+space",
+            "ctrl+shift+space",
+            "ctrl+alt+n",
+            "alt+shift+f",
+        ],
+    ),
+    ("general.clicks", &["double", "single"]),
     ("general.doubleClick", &["open", "reveal"]),
     ("general.showExtensions", ON),
-    ("general.formats", &["system", "fixed"]),
+    ("general.formats", &["system", "fixed", "dmy", "mdy", "ymd"]),
+    ("general.clock", &["system", "24", "12"]),
+    ("general.sizeUnits", &["windows", "decimal", "binary"]),
     (PROFILES, &["none"]),
     (WELCOME_DONE, OFF),
     (ASK_HINT_DONE, OFF),
@@ -214,8 +239,16 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("assistant.model", &["fast", "careful"]),
     ("assistant.style", &["short", "normal", "detailed"]),
     (PREFERENCES, &[""]),
+    ("assistant.unload", &["15", "5", "30", "60", "never"]),
+    (HISTORY, &["off", "7", "30", "90"]),
     (SUGGEST_CHANGES, &["never", "ask"]),
     (VOICE, OFF),
+    (MICROPHONE, &["system"]),
+    (SPEAKER, &["system"]),
+    (
+        "voice.talkKeys",
+        &["ctrl+space", "ctrl+shift+space", "f8", "f9"],
+    ),
     ("voice.language", &["en", "hi"]),
     ("voice.read", OFF),
     ("scan.onOpen", ON),
@@ -281,7 +314,7 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
         ]
         .contains(&key)
             && value == "on"
-        || key == SCANS && value != "off"
+        || [SCANS, HISTORY].contains(&key) && value != "off"
         || key == SUGGEST_CHANGES && value == "ask"
 }
 
@@ -303,6 +336,7 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         || key == PREFERENCES && value.chars().count() <= MOST_PREFERENCES
         || key == QUIET_HOURS && quiet_hours(value).is_some()
         || key == SCHEDULE && frequency(value).is_some()
+        || [MICROPHONE, SPEAKER].contains(&key) && is_device(value)
         || key == DAY_HOURS && quiet_hours(value).is_some()
         || key == ACCENT && is_colour(value)
         || key == CUSTOM_THEME && is_theme(value)
@@ -311,6 +345,10 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         || key == PROFILES && are_profiles(value)
         || key == FOLDER_LOOKS && are_looks(value)
         || [RAIL_WIDTH, DETAILS_WIDTH].contains(&key) && is_width(value)
+}
+
+fn is_device(value: &str) -> bool {
+    (1..=200).contains(&value.chars().count()) && !value.contains(char::is_control)
 }
 
 /// "#" and six digits in lower case, as the system's colour picker writes it.

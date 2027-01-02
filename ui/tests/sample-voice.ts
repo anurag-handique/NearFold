@@ -59,6 +59,8 @@ export class SampleVoice extends SampleVault implements VoiceCore, AboutCore {
     if (this.voiceProblem) throw { code: "UNAVAILABLE", message: this.voiceProblem };
   }
   getVoice = async () => this.voice;
+  devices = { microphones: ["Headset", "Webcam"], speakers: ["Headset"] };
+  getDevices = async () => this.devices;
   startListening = async () => {
     await this.opening;
     this.#check();

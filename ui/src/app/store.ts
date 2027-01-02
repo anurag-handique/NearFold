@@ -3,7 +3,7 @@ import type { AiStatus, AppError, FormerPlace, MeaningSummary, ModelProblem, Reb
 import type { Profile } from "../bridge/profile";
 import type { VaultView } from "../bridge/vault";
 import type { Transcribing, VoiceStatus } from "../bridge/voice";
-import { formatCount } from "../shared/format";
+import { chooseFormats, formatCount, type Clock, type SizeUnits } from "../shared/format";
 import { isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
@@ -129,6 +129,9 @@ export class Store {
 
   #set(change: Partial<State>): void {
     this.#state = { ...this.#state, ...change };
+    if (change.settings) {
+      chooseFormats(settingValue(change.settings, "general.clock") as Clock, settingValue(change.settings, "general.sizeUnits") as SizeUnits);
+    }
     for (const listener of this.#listeners) listener();
   }
 

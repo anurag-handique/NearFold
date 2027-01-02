@@ -366,3 +366,22 @@ test("the chat moves to the newest question, and stays where the person scrolls"
     for (const spy of [...sizes, place]) spy.mockRestore();
   }
 }, 15_000);
+
+test("the microphone and the keys to talk are chosen in Settings", async () => {
+  const core = sample({ "voice.microphone": "Old microphone" });
+  const user = await open(core);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(button("Voice"));
+  const microphone = await screen.findByRole("combobox", { name: "Microphone" });
+  await screen.findByText("Not connected now, so the one of the system is used");
+  await user.selectOptions(microphone, "Headset");
+  expect(core.settings["voice.microphone"]).toBe("Headset");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Hold to talk" }), "F8");
+  await expectAccessible();
+  hold();
+  expect(panel()).toBeNull();
+  fireEvent.keyDown(window, { code: "F8", key: "F8" });
+  await waitFor(() => expect(panel()).not.toBeNull());
+  fireEvent.keyUp(window, { code: "F8", key: "F8" });
+  await waitFor(() => expect(screen.queryByText("Listening")).toBeNull());
+});

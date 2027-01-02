@@ -1,4 +1,14 @@
-export type Formats = "system" | "fixed";
+export type Formats = "system" | "fixed" | "dmy" | "mdy" | "ymd";
+export type Clock = "system" | "24" | "12";
+export type SizeUnits = "windows" | "decimal" | "binary";
+
+/** What the person chose, for every size and time on the screen. The store sets it before anything is drawn. */
+let clock: Clock = "system";
+let units: SizeUnits = "windows";
+export function chooseFormats(nextClock: Clock, nextUnits: SizeUnits): void {
+  clock = nextClock;
+  units = nextUnits;
+}
 
 const whole = new Intl.NumberFormat();
 const oneDecimal = new Intl.NumberFormat(undefined, {
@@ -14,32 +24,47 @@ export function formatCount(count: number, one: string, many = `${one}s`): strin
   return `${whole.format(count)} ${count === 1 ? one : many}`;
 }
 
-/** 1 KB is 1,024 bytes, as in Windows. */
+const UNITS: Record<SizeUnits, { step: number; names: readonly string[] }> = {
+  windows: { step: 1024, names: ["KB", "MB", "GB", "TB"] },
+  decimal: { step: 1000, names: ["KB", "MB", "GB", "TB"] },
+  binary: { step: 1024, names: ["KiB", "MiB", "GiB", "TiB"] },
+};
+
+/** 1 KB is 1,024 bytes, as in Windows, unless the person chose otherwise. */
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return formatCount(bytes, "byte");
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
+  const { step, names } = UNITS[units];
+  if (bytes < step) return formatCount(bytes, "byte");
+  let value = bytes / step;
   let unit = 0;
   // 1,023.95 would be shown as 1,024.0, so it moves up a unit.
-  while (value >= 1023.95 && unit < units.length - 1) {
-    value /= 1024;
+  while (value >= step - 0.05 && unit < names.length - 1) {
+    value /= step;
     unit += 1;
   }
-  return `${unit === 0 ? whole.format(Math.round(value)) : oneDecimal.format(value)} ${units[unit]}`;
+  return `${unit === 0 ? whole.format(Math.round(value)) : oneDecimal.format(value)} ${names[unit]}`;
 }
 
-const dateFormats = {
+const numbers = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
+const dateFormats: Record<Formats, Intl.DateTimeFormat> = {
   system: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }),
   fixed: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+  dmy: new Intl.DateTimeFormat("en-GB", numbers),
+  mdy: new Intl.DateTimeFormat("en-US", numbers),
+  // Swedish writes dates as the international standard does.
+  ymd: new Intl.DateTimeFormat("sv-SE", numbers),
 };
 const timeFormats = {
   system: new Intl.DateTimeFormat(undefined, { timeStyle: "short" }),
-  fixed: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }),
+  "24": new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }),
+  "12": new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit", hour12: true }),
 };
 
 export function formatDate(ms: number | null, formats: Formats): string {
   return ms === null ? "Not known" : dateFormats[formats].format(ms);
 }
+
+/** Months are always written as words. */
+const named = (formats: Formats) => (formats === "system" ? "system" : "fixed");
 
 const monthFormats = {
   system: new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" }),
@@ -48,7 +73,7 @@ const monthFormats = {
 
 /** `month` starts at 1. */
 export function formatMonth(year: number, month: number, formats: Formats): string {
-  return monthFormats[formats].format(Date.UTC(year, month - 1));
+  return monthFormats[named(formats)].format(Date.UTC(year, month - 1));
 }
 
 const shortMonths = {
@@ -58,7 +83,7 @@ const shortMonths = {
 
 /** For an axis. `month` starts at 1. */
 export function formatShortMonth(month: number, formats: Formats): string {
-  return shortMonths[formats].format(Date.UTC(2024, month - 1));
+  return shortMonths[named(formats)].format(Date.UTC(2024, month - 1));
 }
 
 /** A change, with its sign in front of `text`, which is the amount without one. */
@@ -66,7 +91,8 @@ export const signed = (value: number, text: string) => (value === 0 ? text : `${
 export const signedSize = (bytes: number) => signed(bytes, formatSize(Math.abs(bytes)));
 
 export function formatTime(ms: number, formats: Formats): string {
-  return timeFormats[formats].format(ms);
+  // Before there was a choice of the clock, fixed formats had 24 hours.
+  return timeFormats[clock === "system" && formats === "fixed" ? "24" : clock].format(ms);
 }
 
 export function formatDateTime(ms: number | null, formats: Formats): string {

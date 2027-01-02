@@ -1,6 +1,7 @@
 import { LoaderCircle, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity } from "../features/activity/Activity";
+import { keepForDays } from "../features/ask/history";
 import { Ask, type Spoken } from "../features/ask/Ask";
 import { Collections } from "../features/collections/Collections";
 import { Dialogs } from "../features/dialogs/Dialogs";
@@ -248,6 +249,8 @@ function Ready({ store }: { store: Store }) {
   }, [devPage]);
 
   useLockWatch(store);
+  const keeps = settingValue(useStoreState(store).settings, "assistant.history") !== "off";
+  useEffect(() => (keeps ? keepForDays(store, store.core) : undefined), [store, keeps]);
   useEffect(() => {
     // A new person's folders have only just been scanned.
     if (!isNew) store.checkOnOpen();
@@ -371,6 +374,18 @@ function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch,
     searchBox.current?.focus();
     searchBox.current?.select();
   };
+
+  // The keys that work in every program. Rust has put the window in front.
+  const fromOutside = useEffectEvent(() => {
+    if (dialogOpen) return;
+    if (screen !== "files") go("files");
+    goToSearch();
+  });
+  useEffect(() => {
+    const listen = () => fromOutside();
+    window.addEventListener("neofile-search", listen);
+    return () => window.removeEventListener("neofile-search", listen);
+  }, []);
 
   useShortcuts((pressedKeys) => {
     if (dialogOpen) return undefined;

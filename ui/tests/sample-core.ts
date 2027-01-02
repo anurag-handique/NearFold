@@ -27,7 +27,7 @@ import type {
   FormerPlace,
   GroupKind,
   Hardware,
-  ImportPreview,
+  ImportPreview, KeptTalk,
   MovePlan,
   PlanItem,
   PrivateFolder,
@@ -1019,6 +1019,12 @@ export class SampleCore extends SampleVoice implements Core {
   getSettings = async () => {
     if (this.appLocked) throw fail("LOCKED", "Neofile is locked.");
     return { ...this.settings };
+  };
+  /** What is kept of the questions, as the file beside the index holds it. */
+  talks: readonly KeptTalk[] = [];
+  getTalks = async () => this.talks;
+  saveTalks = async (talks: readonly KeptTalk[]) => {
+    this.talks = talks;
   };
   setSetting = async (key: string, value: string) => {
     if (!(key in this.settings)) throw fail("INVALID_INPUT", "There is no setting with that name.");

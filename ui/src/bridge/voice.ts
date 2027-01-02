@@ -38,6 +38,8 @@ export type VoiceCore = {
   /** Null when this version comes without voice. */
   getVoice(): Promise<VoiceStatus | null>;
   /** Opens the microphone. It closes by itself after a minute. */
+  /** The names of what is connected. */
+  getDevices(): Promise<{ microphones: readonly string[]; speakers: readonly string[] }>;
   startListening(): Promise<void>;
   /** Closes the microphone and returns what was said. */
   /** How loud it is now, from 0 to 100. */

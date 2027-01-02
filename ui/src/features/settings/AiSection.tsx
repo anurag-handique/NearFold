@@ -53,7 +53,7 @@ export function AiSection() {
         <Panel>
           <SettingLine
             setting="assistant.on"
-            detail="Answers come from your documents, with the places they are from. Questions and answers are not kept."
+            detail="Answers come from your documents, with the places they are from."
             control="switch"
           />
           {asking.value === "on" && (
@@ -61,6 +61,8 @@ export function AiSection() {
               {answers.length === 0 && <Line title="A model for answers is missing" detail="Download one below" />}
               {answers.length > 1 && <SettingLine setting="assistant.model" control="select" />}
               <SettingLine setting="assistant.style" control="segments" />
+              <SettingLine setting="assistant.history" detail="On this PC, beside the index and not encrypted like it. Deleting the index deletes them." control="select" />
+              <SettingLine setting="assistant.unload" detail="A model takes gigabytes. The first question after that waits while it opens." control="select" />
               <Preferences />
               <SettingLine
                 setting="assistant.suggestChanges"

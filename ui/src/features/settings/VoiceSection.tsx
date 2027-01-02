@@ -1,9 +1,40 @@
 import { Download } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useApp, useAppState, useSetting } from "../../app/context";
 import type { VoiceModel } from "../../bridge/voice";
-import { Button, Line, Panel, Progress, Status } from "../../shared/controls";
+import { Button, Line, Panel, Progress, Select, Status } from "../../shared/controls";
 import { formatSize } from "../../shared/format";
-import { SettingLine } from "./Group";
+import { SETTINGS } from "../../shared/settings";
+import { PutBack, SettingLine } from "./Group";
+
+type DeviceLineProps = { setting: "voice.microphone" | "voice.speaker"; kind: "microphones" | "speakers"; detail?: string };
+
+/** One that is not connected now stays chosen, and the one of the system is used until it is back. */
+function DeviceLine({ setting, kind, detail }: DeviceLineProps) {
+  const { store } = useApp();
+  const { value, supported, set } = useSetting(setting);
+  const [names, setNames] = useState<readonly string[] | null>(null);
+  useEffect(() => {
+    let current = true;
+    store.core.getDevices().then(
+      (devices) => current && setNames(devices[kind]),
+      () => current && setNames([]),
+    );
+    return () => {
+      current = false;
+    };
+  }, [store, kind]);
+  if (!supported) return null;
+  const usual = "system";
+  const away = names !== null && value !== usual && !names.includes(value);
+  const choices = [[usual, "Same as the system"], ...(names ?? []).map((name) => [name, name] as const), ...(away || (names === null && value !== usual) ? [[value, value] as const] : [])] as const;
+  return (
+    <Line setting={setting} title={SETTINGS[setting].title} detail={away ? "Not connected now, so the one of the system is used" : detail}>
+      <PutBack setting={setting} />
+      <Select label={SETTINGS[setting].title} value={value} choices={choices} onChange={set} />
+    </Line>
+  );
+}
 
 /** Everything here is off until the person switches it on and downloads a model. */
 export function VoiceSection() {
@@ -26,26 +57,22 @@ export function VoiceSection() {
             <>
               <SettingLine setting="voice.language" control="segments" />
               {ready ? (
-                <Line title="Hold to talk" detail="Or press Talk at the bottom of the window">
-                  <span className="keys">
-                    <kbd>Ctrl</kbd>
-                    <kbd>Space</kbd>
-                  </span>
-                </Line>
+                <SettingLine setting="voice.talkKeys" detail="Or press Talk at the bottom of the window" control="select" />
               ) : (
                 <Line title="A model for this language is missing" detail="Download it below" />
               )}
+              <DeviceLine setting="voice.microphone" kind="microphones" />
               <SettingLine
                 setting="voice.read"
                 detail="Reads answers to spoken questions, with a voice from below or else with one of your system"
                 control="switch"
               />
+              <DeviceLine setting="voice.speaker" kind="speakers" detail="For the downloaded voices. Voices of the system use the speaker of the system." />
             </>
           )}
         </Panel>
         <p className="small muted">
-          The sound stays on this PC and is not kept. Neofile uses the microphone and speaker that your system uses.
-          Nothing is renamed or moved by voice alone: you still see and approve each change.
+          The sound stays on this PC and is not kept. Nothing is renamed or moved by voice alone: you still see and approve each change.
         </p>
       </section>
       <section className="group">

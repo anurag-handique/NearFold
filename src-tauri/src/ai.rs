@@ -23,13 +23,15 @@ use std::collections::BTreeMap;
 use std::env::consts::EXE_SUFFIX;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// A model takes gigabytes of memory, so it is ended when nobody has needed it for this long.
-const KEEP: Duration = Duration::from_secs(15 * 60);
+/// A model takes gigabytes of memory, so it is ended when nobody has needed it for so many minutes.
+const KEEP_MINUTES: u64 = 15;
+/// The person's choice of it: a number of minutes, or "never".
+const UNLOAD: &str = "assistant.unload";
 /// What the search model reads before each text, as its maker says.
 const FOR_TEXT: &str = "search_document: ";
 const FOR_SEARCH: &str = "search_query: ";
@@ -62,6 +64,8 @@ pub struct Ai(Option<Arc<Inner>>);
 struct Inner {
     programs: Programs,
     threads: u32,
+    /// Minutes without use after which a model is ended.
+    keep: AtomicU64,
     store: Option<Store>,
     /// Model files that are not complete yet, named by their SHA-256.
     downloads: PathBuf,
@@ -767,6 +771,9 @@ impl Ai {
     pub fn follow(&self, settings: &BTreeMap<&'static str, String>) {
         let Some(inner) = &self.0 else { return };
         let is_on = |key: &str| settings.get(key).is_some_and(|value| value == "on");
+        if let Some(choice) = settings.get(UNLOAD) {
+            inner.keep.store(minutes_to_keep(choice), Ordering::Relaxed);
+        }
         let mut off = Vec::new();
         if !is_on("assistant.on") {
             self.drop_question();
@@ -801,6 +808,7 @@ impl Inner {
             programs,
             // Two threads on one core get in each other's way here.
             threads: (threads / 2).clamp(2, 8) as u32,
+            keep: AtomicU64::new(KEEP_MINUTES),
             store: Store::open(folder).ok(),
             downloads: folder.join("downloads"),
             models: Mutex::default(),
@@ -1433,15 +1441,21 @@ fn looked_up(
     })
 }
 
+/// "never" and anything else that is no number: for as long as the app is open.
+fn minutes_to_keep(choice: &str) -> u64 {
+    choice.parse().unwrap_or(u64::MAX)
+}
+
 /// Ends the models that nobody has used for a while.
 fn end_unused(inner: &Weak<Inner>) {
     loop {
         thread::sleep(Duration::from_secs(20));
         let Some(inner) = inner.upgrade() else { return };
+        let keep = Duration::from_secs(inner.keep.load(Ordering::Relaxed).saturating_mul(60));
         for seat in [&inner.search, &inner.answers] {
             // In use when it cannot be locked.
             if let Ok(mut place) = seat.0.try_lock() {
-                place.take_if(|sitting| sitting.used.elapsed() > KEEP);
+                place.take_if(|sitting| sitting.used.elapsed() > keep);
             }
         }
     }

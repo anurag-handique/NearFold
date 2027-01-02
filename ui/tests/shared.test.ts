@@ -2,7 +2,7 @@ import { toAppError } from "../src/bridge/core";
 import { expect, test } from "vitest";
 import { readDates, readSizes } from "../src/features/files/Filters";
 import { MB, NEW_SEARCH, toQuery } from "../src/features/files/query";
-import { formatSize, formatWhen } from "../src/shared/format";
+import { chooseFormats, formatDate, formatSize, formatTime, formatWhen } from "../src/shared/format";
 import { highlight } from "../src/shared/highlight";
 import { joinPath, lastPart, pathParts, splitEnd, withinRoot } from "../src/shared/paths";
 
@@ -61,4 +61,17 @@ test("filters become a query", () => {
 test("every problem becomes a plain sentence", () => {
   expect(toAppError({ code: "NOT_FOUND", message: "Gone." }).message).toBe("Gone.");
   expect(toAppError(new TypeError("x is undefined")).message).not.toContain("undefined");
+});
+
+test("dates, the clock and sizes follow what was chosen", () => {
+  const evening = new Date(2027, 0, 2, 19, 5).getTime();
+  expect((["fixed", "dmy", "mdy", "ymd"] as const).map((formats) => formatDate(evening, formats))).toEqual(["02 Jan 2027", "02/01/2027", "01/02/2027", "2027-01-02"]);
+  expect(formatTime(evening, "fixed")).toBe("19:05");
+  chooseFormats("12", "decimal");
+  expect(formatTime(evening, "fixed")).toMatch(/^7:05\s?pm$/);
+  expect([999, 1000, 1_500_000].map(formatSize)).toEqual(["999 bytes", "1 KB", "1.5 MB"]);
+  chooseFormats("24", "binary");
+  expect(formatTime(evening, "dmy")).toBe("19:05");
+  expect(formatSize(1536 * 1024)).toBe("1.5 MiB");
+  chooseFormats("system", "windows");
 });

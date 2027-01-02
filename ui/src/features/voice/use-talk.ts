@@ -23,6 +23,12 @@ export function useCanTalk(): boolean {
   return on && Boolean(voice?.models.some((model) => model.here && model.language === language));
 }
 
+/** The keys to hold, as they are printed. */
+export function useTalkKeys(): string {
+  const { value, choices } = useSetting("voice.talkKeys");
+  return choices.find(([choice]) => choice === value)?.[1] ?? "";
+}
+
 /** So long a pause ends a request that was begun with the button. */
 const QUIET_MS = 1200;
 
@@ -38,13 +44,19 @@ function compare(before: Heard, text: string): Heard {
   return { text, sure: change < 0 ? text.length : words.slice(0, change).join(" ").length };
 }
 
-const isTalkKey = (event: KeyboardEvent) =>
-  event.code === "Space" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
+/** `keys` is a choice of the setting, such as "ctrl+space" or "f8". */
+const isTalkKey = (event: KeyboardEvent, keys: string) =>
+  event.code.toLowerCase() === keys.split("+").at(-1) &&
+  event.ctrlKey === keys.startsWith("ctrl+") &&
+  event.shiftKey === keys.includes("shift+") &&
+  !event.altKey &&
+  !event.metaKey;
 
-/** Hold Ctrl+Space, or press the button and press it again. What was said is treated like typed text. */
+/** Hold the keys, or press the button and press it again. What was said is treated like typed text. */
 export function useTalk(blocked: boolean) {
   const { store, openSearch, openAsk } = useApp();
   const can = useCanTalk();
+  const keys = useSetting("voice.talkKeys").value;
   const { helps } = useAssistant();
   const reads = useSetting("voice.read").value === "on";
   const [talk, setTalk] = useState<Talk | null>(null);
@@ -177,13 +189,14 @@ export function useTalk(blocked: boolean) {
       if (event.key === "Escape" && step.current !== null) {
         event.preventDefault();
         cancel();
-      } else if (isTalkKey(event) && !blocked) {
+      } else if (isTalkKey(event, keys) && !blocked) {
         event.preventDefault();
         if (!event.repeat) void start("key");
       }
     };
     const up = (event: KeyboardEvent) => {
-      if ((event.code === "Space" || event.key === "Control") && isOpen() && by.current === "key") void finish();
+      const ends = event.code.toLowerCase() === keys.split("+").at(-1) || (event.key === "Control" && keys.startsWith("ctrl+"));
+      if (ends && isOpen() && by.current === "key") void finish();
     };
     // In another window nobody would see that Neofile listens.
     const away = () => {
@@ -198,7 +211,7 @@ export function useTalk(blocked: boolean) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", away);
     };
-  }, [can, blocked, cancel, finish, start]);
+  }, [can, blocked, cancel, finish, keys, start]);
 
   return { can, talk, heard, start, finish, cancel };
 }

@@ -228,11 +228,15 @@ function General() {
         lines={[
           { setting: "general.startScreen", control: "select" },
           { setting: "general.rememberWindow", control: "switch" },
+          { setting: "general.autostart", detail: "With the next setting on, no window opens by itself", control: "switch" },
+          { setting: "general.keepRunning", detail: "Scheduled scans and watched folders go on. Quit with the icon by the clock.", control: "switch" },
+          { setting: "general.openKeys", detail: "Brings Neofile to the front, ready to type. It must be running.", control: "select" },
         ]}
       />
       <Group
         title="Files"
         lines={[
+          { setting: "general.clicks", detail: "With one click, press anywhere else on the line to select", control: "segments" },
           {
             setting: "general.doubleClick",
             detail: "Programs and scripts are always shown in their folder, never opened",
@@ -240,6 +244,8 @@ function General() {
           },
           { setting: "general.showExtensions", control: "switch" },
           { setting: "general.formats", control: "select" },
+          { setting: "general.clock", control: "select" },
+          { setting: "general.sizeUnits", control: "select" },
         ]}
       />
       <Profiles />

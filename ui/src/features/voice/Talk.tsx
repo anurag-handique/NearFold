@@ -4,7 +4,7 @@ import { useApp, useAppState, useSetting } from "../../app/context";
 import { Button } from "../../shared/controls";
 import { Typed } from "../../shared/Typed";
 import { Written } from "../../shared/Written";
-import { useTalk } from "./use-talk";
+import { useTalk, useTalkKeys } from "./use-talk";
 import { Wave } from "./Wave";
 import "./voice.css";
 
@@ -29,6 +29,7 @@ const isOpen = (talking: Shared) => talking.talk?.step === "opening" || talking.
 /** The button in the status bar. */
 export function TalkButton() {
   const talking = useContext(Talking);
+  const keys = useTalkKeys();
   if (!talking?.can) return null;
   const open = isOpen(talking);
   return (
@@ -36,7 +37,7 @@ export function TalkButton() {
       type="button"
       className="talk-button with-icon"
       aria-pressed={open}
-      title="Hold Ctrl+Space to talk, or press this"
+      title={`Hold ${keys} to talk, or press this`}
       onClick={() => void (open ? talking.finish() : talking.start("button"))}
     >
       <Mic className="icon" aria-hidden />
@@ -50,6 +51,7 @@ export function TalkIcon() {
   const { openSettings } = useApp();
   const { voice } = useAppState();
   const talking = useContext(Talking);
+  const keys = useTalkKeys();
   if (!voice || !talking) return null;
   const open = isOpen(talking);
   const label = !talking.can ? "Set up voice" : open ? "Finish speaking" : "Speak";
@@ -59,7 +61,7 @@ export function TalkIcon() {
       className="composer-icon composer-talk"
       aria-label={label}
       aria-pressed={talking.can ? open : undefined}
-      title={talking.can && !open ? "Speak (hold Ctrl+Space)" : label}
+      title={talking.can && !open ? `Speak (hold ${keys})` : label}
       onClick={() => void (!talking.can ? openSettings("voice") : open ? talking.finish() : talking.start("button"))}
     >
       <Mic className="icon" aria-hidden />

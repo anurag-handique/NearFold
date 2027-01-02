@@ -219,3 +219,14 @@
 [data-details-place="bottom"] .files:not([data-overlay]) .details :is(.button, button):not(.icon-button) {
   max-width: 14rem;
 }
+
+/* One click on a name opens the file */
+
+.name-link {
+  cursor: pointer;
+}
+
+.name-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}

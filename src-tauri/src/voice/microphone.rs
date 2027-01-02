@@ -1,7 +1,7 @@
-//! The microphone that the system uses by default. It is open only between [`Recording::start`] and the end of
+//! The microphone that the person chose, or the one that the system uses. It is open only between [`Recording::start`] and the end of
 //! the recording. The sound is kept in memory and in no other place.
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -38,14 +38,15 @@ pub struct Recording {
 
 impl Recording {
     /// Listens until [`finish`](Self::finish), for at most this many seconds, or until it is dropped.
-    pub fn start(longest_seconds: usize) -> Result<Self, Problem> {
+    pub fn start(longest_seconds: usize, name: &str) -> Result<Self, Problem> {
         let (stop, stopped) = channel::<()>();
         let (give_start, start) = channel();
         let (give_sound, sound) = channel();
         // A stream must stay on the thread that made it.
         let kept = Arc::new(Mutex::new(Vec::new()));
         let heard = Arc::clone(&kept);
-        thread::spawn(move || match open(&kept, longest_seconds) {
+        let name = name.to_owned();
+        thread::spawn(move || match open(&kept, longest_seconds, &name) {
             Ok((stream, rate)) => {
                 if give_start.send(Ok(rate)).is_err() {
                     return;
@@ -123,10 +124,8 @@ fn why(error: &cpal::Error) -> Problem {
     }
 }
 
-fn open(kept: &Arc<Mutex<Vec<i16>>>, seconds: usize) -> Result<(Stream, u32), Problem> {
-    let device = cpal::default_host()
-        .default_input_device()
-        .ok_or(Problem::Missing)?;
+fn open(kept: &Arc<Mutex<Vec<i16>>>, seconds: usize, name: &str) -> Result<(Stream, u32), Problem> {
+    let device = super::devices::microphone(&cpal::default_host(), name).ok_or(Problem::Missing)?;
     let usual = device.default_input_config().map_err(|error| why(&error))?;
     let config: StreamConfig = usual.config();
     let most = seconds * config.sample_rate as usize;

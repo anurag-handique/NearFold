@@ -571,6 +571,9 @@ export type PrivacyStatus = {
   networkFeatures: string[];
 };
 
+/** A conversation with the assistant that is kept for some days. */
+export type KeptTalk = { id: number; at: number; turns: readonly (Question & { stopped?: boolean })[] };
+
 /** Holds only the settings the core supports. The interface hides every other one. */
 export type Settings = Readonly<Record<string, string>>;
 

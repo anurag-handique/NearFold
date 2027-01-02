@@ -4,7 +4,7 @@ import { useApp, useAppState, useSetting } from "../../app/context";
 import { hasTitleBar } from "../../app/TitleBar";
 import { Button } from "../../shared/controls";
 import { READY } from "../ask/ready";
-import { useCanTalk } from "../voice/use-talk";
+import { useCanTalk, useTalkKeys } from "../voice/use-talk";
 import { AskIcon } from "../../shared/ask-icon";
 
 const MOST_LETTERS = 1000;
@@ -45,6 +45,7 @@ function AskBox() {
   const { go, openAsk, openStorage, openSummary } = useApp();
   const { organise } = useAppState();
   const canTalk = useCanTalk();
+  const talkKeys = useTalkKeys();
   const [text, setText] = useState("");
   const ask = (event: FormEvent) => {
     event.preventDefault();
@@ -75,7 +76,7 @@ function AskBox() {
             <span>{label}</span>
           </button>
         ))}
-        {canTalk && <span>Hold Ctrl+Space to talk</span>}
+        {canTalk && <span>Hold {talkKeys} to talk</span>}
       </div>
       {!hasTitleBar() && (
         <div className="buttons">

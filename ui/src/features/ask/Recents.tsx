@@ -1,11 +1,13 @@
 import { PanelRightClose, PanelRightOpen, SquarePen, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useSetting } from "../../app/context";
 import type { Talk } from "./history";
 
 type RecentsProps = { talks: readonly Talk[]; open: number | null; onShow(talk: Talk): void; onRemove(id: number): void; onNew(): void };
 
 /** The column of conversations on the right of every chat. It is closed to begin with. */
 export function Recents({ talks, open, onShow, onRemove, onNew }: RecentsProps) {
+  const days = useSetting("assistant.history").value;
   const [shut, setShut] = useState(true);
   const toggle = shut ? "Show history" : "Hide history";
   return (
@@ -34,7 +36,7 @@ export function Recents({ talks, open, onShow, onRemove, onNew }: RecentsProps) 
               </div>
             );
           })}
-          {talks.length === 0 && <p className="small muted">Kept until Neofile closes.</p>}
+          {talks.length === 0 && <p className="small muted">{days === "off" ? "Kept until Neofile closes." : `Kept for ${days} days.`}</p>}
         </>
       )}
     </nav>
