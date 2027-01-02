@@ -1,0 +1,54 @@
+/* Ready themes. Each one changes surfaces and text on top of light or dark (data-theme); the accent
+   stays the person's choice, except in high contrast. tests/themes.test.ts checks that all can be read. */
+
+[data-palette="paper"] {
+  --window: #f5f2ea; --rail: #ece7dc; --surface: #fffdf7; --panel: #f8f5ee; --surface-hover: #f1ede3;
+  --border: #ddd6c7; --control-border: #8a8273; --text: #26231d; --text-muted: #5b554a;
+}
+[data-palette="sand"] {
+  --window: #efe6d4; --rail: #e6dac2; --surface: #f9f3e6; --panel: #f2eadb; --surface-hover: #ebe1cc;
+  --border: #d6c8aa; --control-border: #82745a; --text: #2b2416; --text-muted: #554a36;
+}
+[data-palette="snow"] {
+  --window: #eef3f8; --rail: #e2ebf3; --surface: #fbfdff; --panel: #f3f7fb; --surface-hover: #eaf1f7;
+  --border: #d0dce8; --control-border: #728496; --text: #17202b; --text-muted: #4b5a6b;
+}
+[data-palette="midnight"] {
+  --window: #000000; --rail: #000000; --surface: #0d0e10; --panel: #141619; --surface-hover: #1a1d21;
+  --border: #272b30; --control-border: #6f7780; --text: #e8eaed; --text-muted: #9ea6ae;
+}
+[data-palette="slate"] {
+  --window: #1c222c; --rail: #161b23; --surface: #252d39; --panel: #262e3b; --surface-hover: #303a49;
+  --border: #3b4657; --control-border: #8592a6; --text: #e9edf3; --text-muted: #aeb9c8;
+}
+[data-palette="forest"] {
+  --window: #17201b; --rail: #111915; --surface: #1e2a23; --panel: #222f27; --surface-hover: #29382f;
+  --border: #34463b; --control-border: #7b9184; --text: #e8efe9; --text-muted: #a9baae;
+}
+[data-palette="plum"] {
+  --window: #201a26; --rail: #19141f; --surface: #2a2233; --panel: #322a3c; --surface-hover: #372e42;
+  --border: #453a52; --control-border: #94859f; --text: #efeaf3; --text-muted: #bbaec6;
+}
+[data-palette="ember"] {
+  --window: #221c19; --rail: #1b1614; --surface: #2c2521; --panel: #312925; --surface-hover: #3a312c;
+  --border: #483d36; --control-border: #97867a; --text: #f2ebe6; --text-muted: #c0b0a5;
+}
+[data-palette="contrast-light"][data-theme="light"] {
+  --window: #ffffff; --rail: #ffffff; --surface: #ffffff; --panel: #ffffff; --surface-hover: #ececec;
+  --border: #000000; --control-border: #000000; --text: #000000; --text-muted: #1f1f1f;
+  --accent: #00359e; --accent-hover: #002a7d; --accent-pressed: #001f5c; --accent-soft: #d6e4ff;
+  --accent-fill: #00359e; --accent-fill-hover: #002a7d; --accent-fill-pressed: #001f5c; --on-accent: #ffffff;
+  --success: #0b4f1f; --warning: #5c3a00; --danger: #8c0000;
+}
+[data-palette="contrast-dark"][data-theme="dark"] {
+  --window: #000000; --rail: #000000; --surface: #000000; --panel: #000000; --surface-hover: #222222;
+  --border: #ffffff; --control-border: #ffffff; --text: #ffffff; --text-muted: #e6e6e6;
+  --accent: #ffd60a; --accent-hover: #ffe04d; --accent-pressed: #ffea85; --accent-soft: #3d3300;
+  --accent-fill: #ffd60a; --accent-fill-hover: #ffe04d; --accent-fill-pressed: #ffea85; --on-accent: #000000;
+  --success: #7ee89a; --warning: #ffd60a; --danger: #ff9c94;
+}
+
+/* The selected row takes the accent over the theme's own panel, so it shows on tinted ones too. */
+[data-palette]:not([data-palette^="contrast"]):not([data-palette=""]) {
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}

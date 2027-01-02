@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { appWindow, type Core } from "../bridge/core";
 import "../shared/tokens.css";
+import "../shared/themes.css";
 import "../shared/controls.css";
 import "./app.css";
 import "../features/documents/documents.css";
