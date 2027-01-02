@@ -5,16 +5,17 @@ Open **Settings** with **Ctrl+,**.
 | Page | What you can change |
 |---|---|
 | **Profile and lock** | Name, date of birth, picture, password, Windows Hello |
-| **General** | Start screen, window position, what a double-click does, extensions, date formats, profiles |
+| **General** | Start screen, starting with Windows, running by the clock, keys that open the search from any program, one or two clicks, dates, clock, sizes, profiles |
 | **Appearance** | 12 themes, a theme by day and by night, your own theme, accent, chart and code colours, fonts, text size from 80% to 160%, spacing, corners, folder colours, easier reading |
 | **Layout** | Side of the navigation, place of the details pane, which screens, title bar buttons and Overview parts are shown, and their order |
-| **Search** | Sort order, offline drives, search inside documents, scanned pages, photos |
-| **AI** | Search by meaning, questions, models |
-| **Voice** | Voice, language, reading aloud, downloads |
+| **Files and previews** | List or pictures, groups, columns, tabs, two lists, previews, the right-click menu |
+| **Search** | While typing or on Enter, sort order, capital letters, whole words, what is remembered, offline drives, search inside documents, scanned pages, photos |
+| **AI** | Search by meaning, questions, how many places to answer from, how long questions are kept, models |
+| **Voice** | Voice, language, microphone, speaker, keys, reading aloud, downloads |
 | **Folders and scans** | Folders, watching, scheduled scans, what to skip |
-| **Performance** | **Eco**, **Balanced** or **Performance**, battery, full-screen apps, **Quiet hours**, memory |
-| **Notifications** | Long scan finished, problems, folder names in notifications |
-| **Privacy and data** | Recent files, logs, export or import settings, reset, delete index |
+| **Performance** | **Eco**, **Balanced** or **Performance**, battery, full-screen apps, **Quiet hours**, processor cores, size of the index, memory |
+| **Notifications** | Long scan finished, problems, folder names, sound, hours without notifications |
+| **Privacy and data** | Recent files, clearing at close, blurring, logs, export, import, copies or text of the settings, reset, delete index |
 | **Shortcuts** | Every shortcut, and changing them |
 | **About** | Version, licences, updates |
 
@@ -44,12 +45,14 @@ theme or a profile.
 | Ctrl+Shift+P | Pause or resume scanning |
 | Ctrl+1 to Ctrl+8 | Overview, Files, Storage, Activity, Privacy, Collections, Knowledge, Ask |
 | Ctrl+Shift+E | Recent files |
+| Ctrl+T, Ctrl+W, Ctrl+Tab | New tab, close it, next tab, when tabs are on |
+| Space | Show or hide the text or details of the selected file |
 | Ctrl+R | Scan all folders now |
 | Ctrl+Shift+L | Light or dark |
 | Ctrl and +, - or 0 | Larger, smaller or usual text |
 | Ctrl+, | Settings |
 
-Enter, Esc and Ctrl+Space cannot be changed. **Settings > Shortcuts** also has sets like VS Code, IntelliJ and File Explorer.
+Enter, Esc and Ctrl+Tab cannot be changed. The keys to talk are in **Settings > Voice**. **Settings > Shortcuts** also has sets like VS Code, IntelliJ and File Explorer.
 
 ## New versions
 

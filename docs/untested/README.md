@@ -49,7 +49,7 @@ The app is then `target/release/neofile.exe`. Use copies or made-up files.
 | [Transcripts](23-transcripts.md) | 6 | 1 |
 | [Profile, password and Windows Hello](25-profile-and-lock.md) | 11 | 0 |
 | [Overview and first run](26-overview-and-first-run.md) | 6 | 0 |
-| [Settings and themes](27-settings-and-themes.md) | 15 | 0 |
+| [Settings and themes](27-settings-and-themes.md) | 34 | 0 |
 | [Browser habits switched off](24-browser-habits.md) | 6 | 0 |
 
 ## Merged on 31 December 2026 without a trial build

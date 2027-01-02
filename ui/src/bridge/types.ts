@@ -29,6 +29,9 @@ export type ImportPreview = {
   rules: { kind: ExclusionKind; pattern: string }[];
 };
 
+/** A copy of the settings that was written on this PC. */
+export type SettingsBackup = { atMs: number };
+
 export type ScanJob = {
   id: number;
   /** "copies" and "texts" are about every folder, and their `rootId` is 0. "texts" reads documents. "meaning" prepares them for search by meaning. "moves" moves approved files. */
@@ -47,7 +50,7 @@ export type ScanJob = {
   /** Relative to the chosen folder and empty for that folder itself. Null when no scan is running. */
   currentFolder: string | null;
   /** Why it is paused, when the person did not do that. Resuming it lets work go on until the cause is over. */
-  held: "quietHours" | "fullScreen" | null;
+  held: "quietHours" | "fullScreen" | "lowBattery" | null;
   /** The schedule started it. */
   automatic: boolean;
 };
@@ -114,7 +117,13 @@ export type SearchQuery = {
   descending: boolean;
   cursor?: string;
   limit?: number;
+  /** Files of one group stand together. The order is the one inside each group. */
+  group?: GroupBy;
+  /** Only for names. */
+  matchCase?: boolean;
+  wholeWords?: boolean;
 };
+export type GroupBy = "none" | "type" | "date" | "folder";
 
 export type Period = "today" | "week" | "month" | "year";
 

@@ -10,8 +10,11 @@ import {
   FolderPlus,
   Folders,
   HardDrive,
+  LayoutGrid,
   Lightbulb,
+  List,
   ListFilter,
+  Rows4,
   SignalHigh,
   SignalLow,
   SignalMedium,
@@ -150,6 +153,33 @@ export function Filters({ search, onChange }: FiltersProps) {
         <DateDialog onClose={() => setCustom(null)} onApply={(date) => onChange({ date })} />
       )}
     </>
+  );
+}
+
+const VIEWS = [
+  ["list", List],
+  ["compact", Rows4],
+  ["grid", LayoutGrid],
+] as const;
+
+/** How the files are shown and grouped. The same choices as in Settings. */
+export function ViewMenu() {
+  const view = useSetting("files.view");
+  const size = useSetting("files.pictureSize");
+  const group = useSetting("files.group");
+  const label = (setting: typeof view, value: string) => setting.choices.find(([choice]) => choice === value)?.[1] ?? "";
+  if (!view.supported) return null;
+  return (
+    <MenuButton
+      label="View"
+      text="View"
+      icon={ChevronDown}
+      groups={[
+        VIEWS.map(([value, icon]) => ({ label: label(view, value), icon, checked: view.value === value, onSelect: () => view.set(value) })),
+        view.value === "grid" ? size.choices.map(([value, name]) => ({ label: `${name} pictures`, checked: size.value === value, onSelect: () => size.set(value) })) : [],
+        group.choices.map(([value, name]) => ({ label: value === "none" ? "No groups" : `Group by ${name.toLowerCase()}`, checked: group.value === value, onSelect: () => group.set(value) })),
+      ]}
+    />
   );
 }
 

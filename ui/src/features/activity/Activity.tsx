@@ -10,7 +10,7 @@ import { lastPart } from "../../shared/paths";
 import { Changes } from "../organise/Changes";
 import { heldText, skipReason } from "../scan-text";
 import { Alerts } from "./Alerts";
-import { findAlerts } from "./find-alerts";
+import { useAlerts } from "./use-alerts";
 
 /** A job in the list. Moves have a list of their own. */
 type Finished = ScanJob & { kind: Exclude<ScanJob["kind"], "moves"> };
@@ -76,8 +76,8 @@ type ActivityProps = { view: ActivityView; onView(view: ActivityView): void };
 
 export function Activity({ view, onView }: ActivityProps) {
   const { showDialog } = useApp();
-  const { roots, jobs, organise } = useAppState();
-  const alerts = findAlerts(roots, jobs);
+  const { roots, organise } = useAppState();
+  const alerts = useAlerts();
   const pathOf = (job: ScanJob) =>
     roots.find((root) => root.id === job.rootId)?.displayPath ?? "a folder that was removed";
   const views: [ActivityView, string][] = [

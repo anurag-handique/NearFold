@@ -488,3 +488,16 @@ Chosen while building, 1 January 2027. Nothing was bought.
 - **Quick actions change only looks and behaviour.** Everything else opens its place in Settings.
 - **New usual shortcuts** came for Knowledge, Ask, recent files, scanning, the theme and text size. Where a person had already used those keys for something else, the person's choice stays and the new action has no keys.
 - **Left out:** background pictures, animated backdrops, add-ons by others, and syncing between PCs.
+
+## D-40 Behaviour, views of the files, security and power (APP-10, APP-11)
+
+- **Built on 2 January 2027** as stages 4 to 6 of the plan that the owner approved. Everything starts as the app was, with one exception below.
+- **New at once: small pictures** of photos and PDFs in the details. They show what a file is without opening it. They are drawn in the separate program that already reads PDFs, with limits on memory and time, and are never stored. A switch turns them off.
+- **What is remembered starts off:** searches, filters, tabs, questions. Switching one off deletes what it kept. None of it is exported or goes into a copy of the settings.
+- **"Clear when Neofile closes" wins** over keeping tabs and filters. If the app was ended by force, it clears at the next start.
+- **The limit on the index only warns.** Removing text by itself would make files impossible to find without saying so.
+- **Blurring does not hide the window from Windows:** a screenshot tool that runs while Neofile is in front still sees it. It is for people who look at the screen.
+- **Keys for any program** are registered only when chosen, and only from a list of four, so that Neofile cannot take keys that other programs need.
+- **One copy of the app at a time.** A second start brings the first window to the front, which the icon by the clock needs.
+- **No setting for the language of answers.** It was in the plan. The check of each answer compares its words with the documents, so an answer in another language is held back. It can come with a check that works across languages.
+- **Left out:** a picture of video and Office files, because nothing in the app can draw them yet.

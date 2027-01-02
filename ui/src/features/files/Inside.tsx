@@ -19,6 +19,7 @@ import { placeName } from "./places";
 import { NO_FILTERS, hasFilters, toQuery } from "./query";
 import { SavedMenu } from "./Saved";
 import { useFileActions } from "./use-file-actions";
+import { useSearchChoices } from "./use-list";
 import { useResults } from "./use-results";
 
 /** What is not looked at, by the choice for scanned pages. */
@@ -34,7 +35,7 @@ const optionId = (hit: ContentHit) => `hit-${hit.id}`;
 type InsideProps = ListProps & { /** Look for documents that are about the text, whatever their words. */ byMeaning?: boolean };
 
 /** Places inside documents where the text was found, the best match first. */
-export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: InsideProps) {
+export function Inside({ byMeaning = false, split = false, active = true, search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: InsideProps) {
   const { store, openSettings } = useApp();
   const { jobs, texts, meaning } = useAppState();
   const pane = useSetting("appearance.detailsPane");
@@ -42,10 +43,11 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
   const languages = useSetting("scan.ocr").value;
   const photos = useSetting("scan.photos").value === "on";
   const scans = !texts?.scans ? "none" : languages === "off" ? "off" : photos ? "photos" : "on";
-  const narrow = useNarrow();
+  const narrow = useNarrow() || split;
   const actions = useFileActions();
   const { keys } = useKeys();
-  const query = useMemo(() => toQuery({ ...search, order: null }, "relevance"), [search]);
+  const limit = useSearchChoices().limit;
+  const query = useMemo(() => toQuery({ ...search, order: null }, "relevance", limit === undefined ? {} : { limit }), [search, limit]);
   const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(
     query,
     byMeaning ? store.core.searchMeaning : store.core.searchContents,
@@ -53,7 +55,7 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   useSayFound(
-    rows && text.trim()
+    active && rows && text.trim()
       ? `${more ? "First " : ""}${formatCount(rows.length, "result")} found for “${text.trim()}”`
       : "",
   );
@@ -77,7 +79,7 @@ export function Inside({ byMeaning = false, search, onChange, overlay, onOverlay
 
   const reading = jobs.some((job) => job.kind === "texts" && (job.state === "running" || job.state === "queued"));
   const waiting = byMeaning && meaning ? meaning.documents - meaning.ready : 0;
-  const showPane = selected !== undefined && (narrow ? overlay : pane.value === "on");
+  const showPane = selected !== undefined && (narrow ? overlay && active : pane.value === "on");
   return (
     <div className="files" data-pane={showPane ? "wide" : undefined} data-overlay={(showPane && narrow) || undefined}>
       <h1 className="hidden">Files</h1>

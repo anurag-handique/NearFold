@@ -487,7 +487,8 @@ dd {
 .table-row {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(11.875rem, 28%)) 5rem 7.25rem;
+  /* FileTable.tsx puts the chosen columns and their widths here. */
+  grid-template-columns: var(--columns);
 }
 
 .table-row > div {
@@ -497,10 +498,10 @@ dd {
 /* A list made narrow gives its room to the names. The folder is in the details beside it. */
 @container list (max-width: 38rem) {
   .table-row {
-    grid-template-columns: minmax(0, 1fr) 5rem 6.75rem;
+    grid-template-columns: var(--columns-narrow);
   }
 
-  .table-row > :nth-child(2) {
+  .table-row > :is([data-column="folder"], [data-column="type"]) {
     display: none;
   }
 
@@ -626,6 +627,8 @@ mark {
 
 .files[data-overlay] .details {
   position: absolute;
+  /* Over the headings of the list, which stay in view. */
+  z-index: 2;
   inset: 0 0 var(--space-4) auto;
   width: var(--details-now);
   box-shadow: var(--shadow-menu);
@@ -795,6 +798,10 @@ mark {
   padding-block: var(--space-2);
 }
 
+.preview-text:not(.code) {
+  font-size: calc(var(--size-body) * var(--preview-size, 1));
+}
+
 .preview-text h4 {
   margin: var(--space-2) 0 2px;
   color: var(--text-muted);
@@ -810,7 +817,7 @@ mark {
 /* A code file, as in an editor: every line has its number, and keeps its spaces. */
 .preview-text.code {
   padding: var(--space-2) 0;
-  font: var(--size-caption) / 1.25rem var(--mono);
+  font: calc(var(--size-caption) * var(--preview-size, 1)) / calc(1.25rem * var(--preview-size, 1)) var(--mono);
   tab-size: var(--tab, 4);
 }
 

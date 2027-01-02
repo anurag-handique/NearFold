@@ -8,8 +8,8 @@ export const LONGEST_NAME = 40;
 
 /** What a profile holds: how the app looks and behaves, and nothing about privacy or about what is read. */
 export const inProfile = (key: SettingKey): boolean =>
-  (/^(?:appearance|code|performance)\./.test(key) && !["appearance.railWidth", "appearance.detailsWidth", "appearance.folderLooks"].includes(key)) ||
-  ["search.sort", "notify.scanDone", "notify.problems"].includes(key);
+  (/^(?:appearance|code|performance|preview)\./.test(key) && !["appearance.railWidth", "appearance.detailsWidth", "appearance.folderLooks"].includes(key)) ||
+  ["files.view", "files.pictureSize", "files.columns", "files.group", "search.sort", "notify.scanDone", "notify.problems"].includes(key);
 
 export type Profiles = Readonly<Record<string, Settings>>;
 

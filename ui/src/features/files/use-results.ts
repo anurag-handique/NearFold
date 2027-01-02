@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AppError, Page, SearchQuery } from "../../bridge/types";
+import type { AppError, GroupBy, Page, SearchQuery } from "../../bridge/types";
 import { useApp, useAppState } from "../../app/context";
 
 /** Long enough to skip letters typed in a burst, too short to notice. */
@@ -14,6 +14,8 @@ export type Results<T extends Row> = {
   rows: readonly T[] | null;
   /** The search these rows answer, which can be older than what is typed. */
   text: string;
+  /** How they are grouped, which can be older than the setting too. */
+  group: GroupBy;
   more: boolean;
   error: AppError | null;
   /** The index changed behind a long list, which stays as it was until the person asks for a new one. */
@@ -24,7 +26,7 @@ export type Results<T extends Row> = {
   retry(): void;
 };
 
-type Answer<T> = { key: string; text: string; rows: readonly T[]; next: string | null };
+type Answer<T> = { key: string; text: string; group: GroupBy; rows: readonly T[]; next: string | null };
 
 /** Runs the search as the person types. Old rows stay until new ones arrive, and late answers are dropped. */
 export function useResults<T extends Row>(
@@ -72,7 +74,7 @@ export function useResults<T extends Row>(
               if (!current()) return;
               // Only now: if the index changes before the answer is here, the request still stands.
               triesShown.current = tries;
-              show({ key, text: asked.text, rows: page.items, next: page.nextCursor });
+              show({ key, text: asked.text, group: asked.group ?? "none", rows: page.items, next: page.nextCursor });
               setError(null);
               setOutdated(false);
             },
@@ -100,7 +102,9 @@ export function useResults<T extends Row>(
     if (!now?.next || loading.current || now.key !== key) return;
     loading.current = true;
     const mine = newest.current;
-    const asked = { ...(JSON.parse(key) as SearchQuery), cursor: now.next, limit: NEXT_PAGE };
+    const first = JSON.parse(key) as SearchQuery;
+    // Who wants fewer at first gets them in steps of that size.
+    const asked = { ...first, cursor: now.next, limit: first.limit ?? NEXT_PAGE };
     void store.attempt(async () => {
       try {
         const page = await find(asked);
@@ -120,6 +124,7 @@ export function useResults<T extends Row>(
   return {
     rows: answer?.rows ?? null,
     text: answer?.text ?? "",
+    group: answer?.group ?? "none",
     more: Boolean(answer?.next),
     error,
     outdated,

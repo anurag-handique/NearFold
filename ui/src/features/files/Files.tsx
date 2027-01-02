@@ -18,7 +18,8 @@ import type { Core } from "../../bridge/core";
 import type { FileRow, SearchQuery, Sort } from "../../bridge/types";
 import { Button, Message, Panel } from "../../shared/controls";
 import { formatCount } from "../../shared/format";
-import { Menu } from "../../shared/Menu";
+import { shownOf } from "../../shared/arrange";
+import { Menu, type MenuItem } from "../../shared/Menu";
 import { Place } from "../ask/Ask";
 import { Recent } from "../recent/Recent";
 import { useAnswer } from "../use-answer";
@@ -26,12 +27,14 @@ import { useAddFolder } from "../use-add-folder";
 import { Archive } from "./Archive";
 import { Details } from "./Details";
 import { FileTable } from "./FileTable";
-import { Filters, SortMenu, WhereToSearch } from "./Filters";
+import { Filters, SortMenu, ViewMenu, WhereToSearch } from "./Filters";
 import { Inside } from "./Inside";
 import { NO_FILTERS, hasFilters, toQuery, type FileSearch } from "./query";
 import { Saved, SavedMenu } from "./Saved";
 import { useFileActions } from "./use-file-actions";
+import { useFolderOrder, useSearchChoices } from "./use-list";
 import { useResults } from "./use-results";
+import { FILE_MENU } from "./view";
 
 type FilesProps = {
   search: FileSearch;
@@ -42,6 +45,10 @@ type FilesProps = {
   overlay: boolean;
   onOverlay(open: boolean): void;
   tableRef: Ref<HTMLDivElement>;
+  /** Another list is beside this one, so the details open over it. */
+  split?: boolean;
+  /** Where the person is, when there are two lists. */
+  active?: boolean;
 };
 
 export function Files(props: FilesProps) {
@@ -84,16 +91,20 @@ const CLOSE = 8;
 
 export type ListProps = FilesProps & { onLookInside(file: FileRow): void; onManageSaved(): void; onRecent(): void };
 
-function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: ListProps) {
+function Names({ search: wanted, onChange: change, split = false, active = true, overlay, onOverlay, tableRef, onLookInside, onManageSaved, onRecent }: ListProps) {
   const { store, showDialog } = useApp();
   const sort = useSetting("search.sort").value as Sort;
   const doubleClick = useSetting("general.doubleClick").value;
   const pane = useSetting("appearance.detailsPane");
-  const narrow = useNarrow();
+  const narrow = useNarrow() || split;
   const actions = useFileActions();
   const { show } = useKeys();
-  const query = useMemo(() => toQuery(search, sort), [search, sort]);
-  const { rows, text, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchFiles);
+  const { search, onChange } = useFolderOrder(wanted, change);
+  const choices = useSearchChoices();
+  const textByItself = useSetting("preview.text").value === "auto";
+  const menuItems = shownOf(useSetting("files.menu").value, FILE_MENU);
+  const query = useMemo(() => toQuery(search, sort, choices), [search, sort, choices]);
+  const { rows, text, group, more, error, outdated, slow, loadMore, retry } = useResults(query, store.core.searchFiles);
   // A long list is only partly loaded, so the whole number is asked for on its own.
   const askTotal = useCallback(
     (core: Core) => (more && text.trim() ? core.countFiles({ ...query, text }) : Promise.resolve(null)),
@@ -102,9 +113,11 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
   const { answer: total } = useAnswer(askTotal, true);
   const count = more ? total : (rows?.length ?? null);
   useSayFound(
-    rows && text.trim() && count !== null ? `${formatCount(count, "result")} found for “${text.trim()}”` : "",
+    active && rows && text.trim() && count !== null ? `${formatCount(count, "result")} found for “${text.trim()}”` : "",
   );
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  /** The file whose text was asked for with Space. */
+  const [peeked, setPeeked] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ file: FileRow; at: { left: number; top: number } } | null>(null);
 
   const found = rows?.findIndex((row) => row.id === selectedId) ?? -1;
@@ -114,8 +127,26 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
     if (!narrow) onOverlay(false);
   }, [narrow, onOverlay]);
 
-  const showPane = selected !== undefined && (narrow ? overlay : pane.value === "on");
+  const showPane = selected !== undefined && (narrow ? overlay && active : pane.value === "on");
   const showDetails = () => (narrow ? onOverlay(true) : pane.set("on"));
+  /** Space shows the text of the file, or the whole pane, and hides it again. */
+  const peek = () => {
+    if (!selected) return;
+    if (!showPane) {
+      showDetails();
+      setPeeked(selected.id);
+    } else if (textByItself) {
+      if (narrow) onOverlay(false);
+      else pane.set("off");
+    } else setPeeked(peeked === selected.id ? null : selected.id);
+  };
+  const fileMenu = (file: FileRow): Record<(typeof FILE_MENU)[number], MenuItem> => ({
+    open: { label: "Open", icon: ExternalLink, keys: "Enter", onSelect: () => void actions.open(file) },
+    reveal: { label: "Show in folder", icon: FolderOpen, keys: show("reveal"), onSelect: () => void actions.reveal(file) },
+    copy: { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(file) },
+    groups: { label: "Tags, collections and note…", icon: Tag, onSelect: () => showDialog({ name: "grouping", file }) },
+    details: { label: "Details", icon: Info, onSelect: showDetails },
+  });
   return (
     <div className="files" data-pane={showPane || undefined} data-overlay={(showPane && narrow) || undefined}>
       <h1 className="hidden">Files</h1>
@@ -136,6 +167,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
               Recent
             </Button>
             <SavedMenu search={search} onRun={onChange} onManage={onManageSaved} />
+            <ViewMenu />
             <SortMenu search={search} onChange={onChange} />
           </span>
         </div>
@@ -152,6 +184,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
             ref={tableRef}
             rows={rows}
             text={text}
+            group={group}
             more={more}
             selected={selected}
             order={{ sort: query.sort, descending: query.descending }}
@@ -160,7 +193,8 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
             onOpen={(file) => void actions.open(file)}
             onReveal={(file) => void actions.reveal(file)}
             onDoubleClick={(file) => void (doubleClick === "reveal" ? actions.reveal(file) : actions.open(file))}
-            onMenu={(file, at) => setMenu({ file, at })}
+            onMenu={(file, at) => menuItems.length > 0 && setMenu({ file, at })}
+            onPeek={peek}
             onEnd={loadMore}
           />
         )}
@@ -171,6 +205,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
           key={selected.id}
           file={selected}
           onLookInside={onLookInside}
+          peek={{ on: peeked === selected.id, set: (on) => setPeeked(on ? selected.id : null) }}
           onClose={narrow ? () => onOverlay(false) : undefined}
         />
       )}
@@ -179,24 +214,7 @@ function Names({ search, onChange, overlay, onOverlay, tableRef, onLookInside, o
           label={menu.file.name}
           at={menu.at}
           onClose={() => setMenu(null)}
-          groups={[
-            [
-              { label: "Open", icon: ExternalLink, keys: "Enter", onSelect: () => void actions.open(menu.file) },
-              {
-                label: "Show in folder",
-                icon: FolderOpen,
-                keys: show("reveal"),
-                onSelect: () => void actions.reveal(menu.file),
-              },
-              { label: "Copy path", icon: Copy, onSelect: () => void actions.copyPath(menu.file) },
-              {
-                label: "Tags, collections and note…",
-                icon: Tag,
-                onSelect: () => showDialog({ name: "grouping", file: menu.file }),
-              },
-              { label: "Details", icon: Info, onSelect: showDetails },
-            ],
-          ]}
+          groups={[menuItems.map((item) => fileMenu(menu.file)[item])]}
         />
       )}
     </div>

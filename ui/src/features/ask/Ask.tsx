@@ -16,6 +16,7 @@ import { READY } from "./ready";
 import { FolderSummary, Requests } from "./Requests";
 import { Thinking } from "./Thinking";
 import { Greeting } from "./Greeting";
+import { SavedQuestions } from "./SavedQuestions";
 import { Recents } from "./Recents";
 import { useAssistant } from "./use-work";
 import { Mark } from "../../shared/Mark";
@@ -399,6 +400,7 @@ function Questions({ modes, folder, first, plain, aloud: said, onSummary, onChan
             <span>Summarise a folder</span>
           </button>
         </div>
+        <SavedQuestions onAsk={(question) => void ask(question)} />
         <p className="chat-caution">{CAUTION}</p>
         </div>
         {side}

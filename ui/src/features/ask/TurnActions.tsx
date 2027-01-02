@@ -2,6 +2,7 @@ import { Check, Copy, Pencil, RotateCcw, Share2, Volume2, type LucideIcon } from
 import { useEffect, useState } from "react";
 import { useApp, useSetting } from "../../app/context";
 import { spokenText } from "../../shared/lists";
+import { SaveQuestion } from "./SavedQuestions";
 
 const COPIED_MS = 2000;
 
@@ -48,6 +49,7 @@ export function TurnActions({ of, text, spoken, onEdit, onAgain }: TurnActionsPr
     <div className="turn-actions" data-of={of} aria-label={of === "request" ? "Your message" : "This answer"}>
       <Action icon={copied ? Check : Copy} name={copied ? "Copied" : "Copy"} onClick={() => void copy()} />
       {shares && <Action icon={Share2} name="Share" onClick={() => void store.attempt(() => store.core.shareText(text))} />}
+      {of === "request" && <SaveQuestion question={text} />}
       {onEdit && <Action icon={Pencil} name="Edit" onClick={onEdit} />}
       {of === "answer" && reads && <Action icon={Volume2} name="Read aloud" onClick={() => void store.attempt(() => store.core.readAloud(spoken ?? spokenText(text)))} />}
       {onAgain && <Action icon={RotateCcw} name="Ask again" onClick={onAgain} />}

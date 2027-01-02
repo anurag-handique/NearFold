@@ -4,7 +4,7 @@ import type { Profile } from "../bridge/profile";
 import type { VaultView } from "../bridge/vault";
 import type { Transcribing, VoiceStatus } from "../bridge/voice";
 import { chooseFormats, formatCount, type Clock, type SizeUnits } from "../shared/format";
-import { isSupported, settingValue, type SettingKey } from "../shared/settings";
+import { KEPT, SETTINGS, isSupported, settingValue, type SettingKey } from "../shared/settings";
 
 export type Notice = { id: number; kind: "error" | "info"; text: string };
 
@@ -555,6 +555,9 @@ export class Store {
     this.#set({ settings: { ...settings, [key]: value } });
     try {
       await this.core.setSetting(key, value);
+      // Switched off means that nothing is kept, here too.
+      const kept = KEPT.find(([name, keeps]) => name === key && keeps !== value)?.[2];
+      if (kept) this.#set({ settings: { ...this.#state.settings, [kept]: SETTINGS[kept].fallback } });
       if (key === "scan.schedule") this.#watch();
       // The core has forgotten the old places.
       if (key === "privacy.rememberMoved" && value === "off") this.#set({ looking: null });

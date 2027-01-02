@@ -37,9 +37,9 @@ export function Layout() {
   );
 }
 
-type OrderProps = { setting: SettingKey; detail?: string; render(props: { label: string; value: string; onChange(value: string): void }): React.ReactNode };
+export type OrderProps = { setting: SettingKey; detail?: string; render(props: { label: string; value: string; onChange(value: string): void }): React.ReactNode };
 
-function Order({ setting, detail, render }: OrderProps) {
+export function Order({ setting, detail, render }: OrderProps) {
   const { value, supported, set } = useSetting(setting);
   const { title } = SETTINGS[setting];
   if (!supported) return null;

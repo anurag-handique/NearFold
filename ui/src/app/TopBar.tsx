@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Button } from "../shared/controls";
 import { Menu, type MenuGroups } from "../shared/Menu";
 import { PRODUCT_NAME } from "../shared/product";
-import { findAlerts } from "../features/activity/find-alerts";
+import { useAlerts } from "../features/activity/use-alerts";
 import { JOB_NAMES } from "../features/scan-text";
 import { useAddFolder } from "../features/use-add-folder";
 import { useSwitchTheme } from "./appearance";
@@ -88,9 +88,8 @@ function ScanButton() {
 
 function BarEnd({ details }: { details: DetailsPane }) {
   const { go, openActivity, showDialog } = useApp();
-  const { roots, jobs } = useAppState();
   const { dark, label: other, change } = useSwitchTheme();
-  const alerts = findAlerts(roots, jobs).length;
+  const alerts = useAlerts().length;
   const { show } = useKeys();
   const pane = details?.shown ? "Hide the details pane" : "Show the details pane";
   const bell = alerts > 0 ? `Alerts (${alerts})` : "Alerts";

@@ -1,13 +1,13 @@
-import { CircleCheck, TriangleAlert, Unplug } from "lucide-react";
+import { CircleCheck, HardDrive, TriangleAlert, Unplug } from "lucide-react";
 import { useApp, useFormats } from "../../app/context";
 import type { ScanJob } from "../../bridge/types";
 import { Button, Line, Message, Panel } from "../../shared/controls";
-import { capitalise, formatWhen } from "../../shared/format";
+import { capitalise, formatSize, formatWhen } from "../../shared/format";
 import type { Alert } from "./find-alerts";
 
 /** What needs the person, each with the one thing that helps. */
 export function Alerts({ alerts }: { alerts: readonly Alert[] }) {
-  const { store, showDialog } = useApp();
+  const { store, openSettings, showDialog } = useApp();
   const formats = useFormats();
   if (alerts.length === 0) {
     return (
@@ -21,6 +21,20 @@ export function Alerts({ alerts }: { alerts: readonly Alert[] }) {
   return (
     <Panel>
       {alerts.map((alert) => {
+        if (alert.kind === "index") {
+          return (
+            <Line
+              key="index"
+              icon={HardDrive}
+              title={`The index takes ${formatSize(alert.size.bytes)}`}
+              detail="More than the size you chose in Settings. Remove a folder, or switch off search inside documents, to make it smaller."
+            >
+              <Button small onClick={() => openSettings("performance", "performance.indexLimit")}>
+                Open setting
+              </Button>
+            </Line>
+          );
+        }
         if (alert.kind === "away") {
           const { id, displayPath } = alert.root;
           return (

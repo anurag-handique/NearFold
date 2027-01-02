@@ -9,7 +9,7 @@ import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "knowledge" | "ask" | "settings";
-export type SettingsSection = "profile" | "general" | "appearance" | "layout" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
+export type SettingsSection = "profile" | "general" | "appearance" | "layout" | "files" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "versions" | "old" | "map" | "suggestions" | "history";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
@@ -19,10 +19,10 @@ export type DialogName =
   | { name: "remove"; rootId: number }
   | { name: "skipRules" }
   | { name: "grouping"; file: FileRow }
-  | { name: "exportSettings" }
+  | { name: "exportSettings" | "settingsText" | "settingsBackups" }
   | { name: "exportData"; activityOnly?: boolean }
   | { name: "exportReport"; group: FileGroup }
-  | { name: "importSettings"; preview: ImportPreview }
+  | { name: "importSettings"; preview: ImportPreview; /** Where it comes from, when it is not a file. */ from?: "copy" | "text" }
   | { name: "addModel"; chosen: ChosenModel }
   | { name: "removeModel"; model: AiModel }
   | { name: "downloadModel"; model: AiModel }

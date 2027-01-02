@@ -5,12 +5,13 @@ import { SETTINGS, isSupported, settingValue, type SettingKey } from "../../shar
 /** Remembered by the app, or shown elsewhere than as a line in Settings. */
 const NOT_LISTED = new Set<SettingKey>([
   "general.welcomeDone", "general.askHintDone", "general.fileDetails", "general.lastScreen", "appearance.railWidth", "appearance.detailsWidth", "assistant.on", "assistant.model",
+  "files.columnWidths", "files.folderSorts", "files.openTabs", "search.lastFilters", "search.recentList", "assistant.savedQuestions",
 ]);
 const IN_LAYOUT = new Set<SettingKey>([
   "appearance.sidebar", "appearance.railSide", "appearance.detailsPane", "appearance.detailsPlace", "appearance.statusBar", "appearance.railItems", "appearance.toolbar", "appearance.overviewParts",
 ]);
 const SECTIONS: Record<string, SettingsSection> = {
-  general: "general", appearance: "appearance", code: "appearance", search: "search", assistant: "ai", voice: "voice", scan: "folders", performance: "performance", notify: "notifications", privacy: "privacy", shortcuts: "shortcuts",
+  general: "general", appearance: "appearance", code: "appearance", files: "files", preview: "files", search: "search", assistant: "ai", voice: "voice", scan: "folders", performance: "performance", notify: "notifications", privacy: "privacy", shortcuts: "shortcuts",
 };
 /** Other words that people look for. */
 const ALSO: Partial<Record<SettingKey, string>> = {
@@ -29,6 +30,18 @@ const ALSO: Partial<Record<SettingKey, string>> = {
   "appearance.focus": "accessibility",
   "appearance.bigTargets": "accessibility touch",
   "appearance.underlineLinks": "accessibility",
+  "files.view": "grid thumbnails icons compact",
+  "files.pictureSize": "grid thumbnails",
+  "files.columns": "table",
+  "files.menu": "context menu",
+  "files.split": "split view two panes",
+  "search.matchCase": "case sensitive",
+  "search.history": "recent searches",
+  "search.pageSize": "number of results",
+  "preview.pictures": "thumbnails images",
+  "general.backup": "backup restore",
+  "privacy.blurAway": "hide",
+  "performance.cores": "cpu threads",
   "performance.mode": "battery speed eco cpu",
   "performance.quietHours": "pause night",
   "privacy.updateCheck": "update version",
@@ -38,6 +51,8 @@ const ALSO: Partial<Record<SettingKey, string>> = {
 export function sectionOf(key: SettingKey): SettingsSection {
   if (key === "privacy.updateCheck") return "about";
   if (key === "search.meaning") return "ai";
+  if (key === "general.backup") return "privacy";
+  if (key === "privacy.lockWithWindows") return "profile";
   if (key === "scan.ocr" || key === "scan.photos") return "search";
   if (IN_LAYOUT.has(key)) return "layout";
   return SECTIONS[key.split(".")[0] ?? ""] ?? "general";
@@ -67,4 +82,4 @@ export function changedIn(section: SettingsSection, settings: Settings): Setting
 }
 
 /** How the app looks and behaves: a click in Quick actions may change it. Everything else is only led to. */
-export const isHarmless = (key: SettingKey): boolean => /^(?:appearance|code|general)\./.test(key) && !NOT_LISTED.has(key) && SETTINGS[key].choices.length > 1;
+export const isHarmless = (key: SettingKey): boolean => /^(?:appearance|code|files|preview|general)\./.test(key) && !NOT_LISTED.has(key) && SETTINGS[key].choices.length > 1;

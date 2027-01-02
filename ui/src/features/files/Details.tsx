@@ -9,22 +9,29 @@ import { pathParts } from "../../shared/paths";
 import { skipReason } from "../scan-text";
 import { useAssistant } from "../ask/use-work";
 import { Preview } from "./Preview";
+import { MB } from "./query";
+import { SmallPicture } from "./SmallPicture";
+import { hasPicture } from "./view";
 import { TranscribeButton } from "./Transcribe";
 import { useFileActions } from "./use-file-actions";
 
 /** Holding an arrow key passes many files. Only the one it stops on is worth asking about. */
 const SETTLE_MS = 80;
+/** Pixels on the longest side, enough for the usual width of the pane. */
+const PICTURE = 512;
 
 type DetailsProps = {
   file: FileRow;
   /** What was searched for inside files, and the place that was chosen. */
   found?: { text: string; passageId: number };
+  /** Whether the text was asked for, when it does not show by itself. */
+  peek?: { on: boolean; set(on: boolean): void };
   /** Shows what is inside an archive. */
   onLookInside(file: FileRow): void;
   onClose: (() => void) | undefined;
 };
 
-export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
+export function Details({ file, found, peek, onLookInside, onClose }: DetailsProps) {
   const { store, openStorage, showDialog } = useApp();
   const { texts, library, vault, transcribing } = useAppState();
   const transcripts = transcribing?.ended.findLast((one) => one.fileId === file.id)?.number ?? 0;
@@ -62,6 +69,11 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another tag shows at once
   }, [store, file.id, readable, library]);
 
+  const pictures = useSetting("preview.pictures").value === "on";
+  const byItself = useSetting("preview.text").value === "auto" || found !== undefined || !peek;
+  const most = useSetting("preview.most").value;
+  const [anyway, setAnyway] = useState(false);
+  const tooLarge = most !== "any" && file.size > Number(most) * MB && !found && !anyway;
   const openable = details?.openable ?? true;
   const read = texts ? details?.text : null;
   const { helps, suggests } = useAssistant();
@@ -87,6 +99,11 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
         )}
         {onClose && <Button look="icon" icon={X} aria-label="Close details" onClick={onClose} />}
       </header>
+      {pictures && readable && !tooLarge && (
+        <div className="details-picture">
+          <SmallPicture file={file} side={PICTURE} />
+        </div>
+      )}
       <div className="details-actions">
         <div className="buttons">
           {openable && (
@@ -194,7 +211,20 @@ export function Details({ file, found, onLookInside, onClose }: DetailsProps) {
       {read?.problem && (
         <p className="small muted">{`Its text can’t be searched: ${skipReason(read.problem)[0].toLowerCase()}.`}</p>
       )}
-      {read && !read.problem && (
+      {tooLarge && ((read && !read.problem) || (pictures && hasPicture(file))) && (
+        <p className="small muted">
+          {`Larger than ${most} MB, so there is no preview. `}
+          <Button look="link" onClick={() => setAnyway(true)}>
+            Show it
+          </Button>
+        </p>
+      )}
+      {read && !read.problem && !tooLarge && !byItself && !peek?.on && (
+        <div className="buttons">
+          <Button onClick={() => peek?.set(true)}>Show the text</Button>
+        </div>
+      )}
+      {read && !read.problem && !tooLarge && (byItself || peek?.on) && (
         <Preview
           // A new transcript is shown at once.
           key={transcripts}

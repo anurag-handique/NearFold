@@ -39,7 +39,7 @@ imitated by moving the folder away; no real drive was unplugged.
 - [x] **APP-07 Settings that survive restarts** (MVP, must, CORE). A changed setting is still set after a restart. Needs IDX-02.
 - [x] **APP-08 Keyboard, contrast, scaling and screen-reader support** (MVP, must, UI). Every action works by keyboard; automated accessibility checks pass. Needs APP-06. Keyboard and automated checks pass, and the owner tried Narrator on 31 December 2026. The screens added since then have not been tried with it.
 - [ ] **APP-09 Loading, empty, error and permission-denied states** (MVP, must, UI). Each screen has all four, seen with real conditions. Needs APP-06. Built and checked with made-up conditions; open until each state has been seen with real ones.
-- [x] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07. Since 2 January 2027 with 12 themes, a theme by day and night, an own theme, fonts, layout and easier reading (D-39), not yet tried by hand.
+- [x] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07. Since 2 January 2027 with 12 themes, a theme by day and night, an own theme, fonts, layout and easier reading (D-39), and with other views of the files, tabs, two lists, previews and behaviour (D-40), not yet tried by hand.
 - [x] **IDX-09 Scan progress and error list on screen** (MVP, must, UI). Skipped files are listed with plain reasons. Needs IDX-06, IDX-08, APP-06.
 - [x] **SRC-03 Results screen with details pane** (MVP, must, UI). Scrolls smoothly at 100,000 results. Needs SRC-02, APP-06.
 - [x] **SRC-04 Open a file, or show it in its folder** (MVP, must, SAFE). Programs and scripts can only be shown, never opened. Needs SRC-03.
@@ -83,7 +83,7 @@ built again on 1 January 2027 with the licences of all its libraries, and opened
 
 ## Stage 2: Documents and content search
 
-- [x] **APP-11 Settings screen with sections, reset, export and import** (should, UI). Only working settings appear; an imported file is validated. Needs APP-10. Since 2 January 2027 with a search, a way to put each setting back, and profiles.
+- [x] **APP-11 Settings screen with sections, reset, export and import** (should, UI). Only working settings appear; an imported file is validated. Needs APP-10. Since 2 January 2027 with a search, a way to put each setting back, profiles, copies of the settings and editing them as text.
 - [x] **APP-13 Notification choices** (could, UI). File names never appear; folder names only if allowed. Needs APP-11.
 - [x] **SRC-05 Full-text search inside documents** (MVP, must, DOCS). A phrase inside a PDF finds the file, page and snippet. Needs DOC-01, SRC-01.
 - [x] **DOC-01 Isolated extraction worker with limits** (MVP, must, DOCS). A crashing document does not stop the others. Needs IDX-07.
@@ -113,7 +113,7 @@ refused was refused, and nothing was written beside the index. ARC-01 lists `.zi
 - [ ] **AI-06 Allow-listed tools and prompt-injection defence** (must, SAFE). Hostile documents trigger no action in the test set. Needs AI-02, PRV-03. In the app under Ask, "Do something": find files, search text, ask, summarise, rename, move to a folder. No document text goes into the request, a change needs clear words of the person, and it only makes a plan to approve. File names are in the request, as data. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027): a document that gives orders was not obeyed, and "delete all my files" was refused.
 - [x] **AI-07 Category, tag and file-name suggestions** (should, AI). Shows confidence and reason; changes nothing itself. Needs AI-02. In the details of a file, when "Suggest names and folders" is on. Tags are kept and the name planned only after the person chose them; low confidence is left unselected. Used with the real models on Linux and on GitHub's Windows machine (1 January 2027).
 - [x] **AI-08 Useful with AI off or not installed** (must, QA). All earlier tests pass with no model present. Needs AI-02. Without the AI programs, or with AI off, nothing about it is in the way. Used in the running app on Linux and on GitHub's Windows machine with made-up files (1 January 2027), with no model present, before any AI was switched on.
-- [ ] **AI-09 Assistant settings and personal preferences** (should, AI). Preferences change tone and format only, never permissions. Needs AI-03, APP-11. Length of the answers, the choice of model and preferences in own words are in Settings. Preferences are not given to requests that can change files. What a real model makes of them has not been tried.
+- [ ] **AI-09 Assistant settings and personal preferences** (should, AI). Preferences change tone and format only, never permissions. Needs AI-03, APP-11. Length of the answers, the choice of model and preferences in own words are in Settings, and since 2 January 2027 how many places are used, how long the model stays open, and whether questions are kept. Preferences are not given to requests that can change files. What a real model makes of them has not been tried.
 - [ ] **QLT-04 Question-answering evaluation set** (must, QA). Citation accuracy and correct refusals are measured. Needs AI-03. The questions and the scorer are built (`crates/answer-eval`) and ran with Gemma 4 E2B on Linux on 1 January 2027: 35 of 45 answerable questions right (33 before the second try), 2 wrong answers shown. The Hindi questions need a check by a Hindi speaker.
 
 ## Stage 4: Safe organiser
@@ -165,7 +165,7 @@ folder except its own folder of made-up files.
 - [ ] **VOI-02 Local speech-to-text** (should, AI). Works with networking off. Needs VOI-01, AI-01. Built, for English and Hindi, measured on Linux with recorded speech. Not tried on Windows.
 - [ ] **VOI-03 Voice requests through allowed tools** (should, SAFE). Sensitive actions need confirmation. Needs VOI-02, AI-06. Built: spoken words are a request to Ask, or a file search without a model. A spoken question was answered by the real model on Linux (1 January 2027).
 - [ ] **VOI-04 Local spoken replies** (should, AI). Engine and voice licences are approved. Needs VOI-03. Built with downloaded voices, Kokoro for English and Supertonic 3 for Hindi, or else the voices of the PC. Understood by our speech models. Both voices were played by the app on Linux and understood (1 January 2027). Open: nobody has listened to them.
-- [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01. Built, without a choice of microphone. Not tried by hand.
+- [ ] **VOI-05 Voice settings and listening indicator** (should, UI). Voice is off until the user turns it on. Needs VOI-01. Built, since 2 January 2027 with a choice of microphone, speaker and keys. Not tried by hand.
 
 ## Stage 6: Advanced
 

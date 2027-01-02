@@ -682,7 +682,7 @@ fn are_shortcuts(value: &str) -> bool {
                     .unwrap_or(key)
             });
             (1..=24).contains(&action.len())
-                && action.bytes().all(|letter| letter.is_ascii_lowercase())
+                && action.bytes().all(|letter| letter.is_ascii_alphabetic())
                 && key.is_some_and(|key| {
                     key == "enter" || key.chars().count() == 1 && !key.contains(char::is_control)
                 })
@@ -756,7 +756,7 @@ pub fn no_notices_now(connection: &Connection) -> Result<bool> {
 pub fn clear_if_wanted(connection: &Connection) -> Result<()> {
     if is_on(connection, CLEAR_ON_CLOSE)? {
         crate::recent::forget_opened(connection)?;
-        for key in [RECENT_SEARCHES, LAST_FILTERS] {
+        for key in [RECENT_SEARCHES, LAST_FILTERS, OPEN_TABS] {
             connection.execute("DELETE FROM app_settings WHERE key = ?1", [key])?;
         }
     }
@@ -997,6 +997,7 @@ mod tests {
         for good in [
             "none",
             "search:ctrl+j",
+            "usualSize:ctrl+9 newTab:ctrl+t",
             "search:ctrl+: pause:ctrl++ reveal:ctrl+shift+enter",
         ] {
             assert!(is_valid(SHORTCUTS, good), "{good}");

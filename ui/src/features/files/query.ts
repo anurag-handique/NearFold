@@ -114,7 +114,7 @@ export function usualOrder(sort: Sort): { sort: Sort; descending: boolean } {
   return { sort, descending: sort === "size" || sort === "modified" };
 }
 
-export function toQuery(search: FileSearch, defaultSort: Sort): SearchQuery {
+export function toQuery(search: FileSearch, defaultSort: Sort, choices: Partial<SearchQuery> = {}): SearchQuery {
   const { text, type, size, date, rootId, order } = search;
   const extensions = FILE_TYPES.find((each) => each.id === type)?.extensions;
   return {
@@ -126,5 +126,6 @@ export function toQuery(search: FileSearch, defaultSort: Sort): SearchQuery {
     ...(date?.min !== undefined && { modifiedAfterMs: date.min }),
     ...(date?.max !== undefined && { modifiedBeforeMs: date.max }),
     ...(rootId !== null && { rootId }),
+    ...choices,
   };
 }

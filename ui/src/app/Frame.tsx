@@ -17,7 +17,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, type ReactNode, type Ref } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button } from "../shared/controls";
 import { formatCount, formatWhen } from "../shared/format";
 import { lastPart } from "../shared/paths";
@@ -25,7 +25,7 @@ import { PRODUCT_NAME } from "../shared/product";
 import { JOB_NAMES, heldText } from "../features/scan-text";
 import { Avatar } from "../features/profile/Avatar";
 import { Downloads } from "../features/downloads/Downloads";
-import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
+import { useApp, useAppState, useFormats, useSetting, type Screen } from "./context";
 import { RAIL_ITEMS, shownOf } from "../shared/arrange";
 import { useUsualSizes } from "./panel-sizes";
 import { openJobs } from "./store";
@@ -78,44 +78,6 @@ export function Rail({ screen }: { screen: Screen }) {
         </button>
       ))}
     </nav>
-  );
-}
-
-type SearchBoxProps = {
-  ref: Ref<HTMLInputElement>;
-  text: string;
-  onText(text: string): void;
-  /** Down moves from the box into the results. */
-  onDown(): void;
-};
-
-export function SearchBox({ ref, text, onText, onDown }: SearchBoxProps) {
-  const { show } = useKeys();
-  return (
-    <search className="search-box">
-      <Search className="icon" aria-hidden />
-      <input
-        ref={ref}
-        type="text"
-        aria-label="Search files by name or folder"
-        placeholder="Search files by name or folder"
-        spellCheck={false}
-        autoComplete="off"
-        maxLength={256}
-        value={text}
-        onChange={(event) => onText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowDown" && event.key !== "Enter") return;
-          event.preventDefault();
-          onDown();
-        }}
-      />
-      {text ? (
-        <Button look="icon" icon={X} aria-label="Clear the search" onClick={() => onText("")} />
-      ) : (
-        <kbd aria-hidden>{show("search")}</kbd>
-      )}
-    </search>
   );
 }
 

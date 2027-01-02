@@ -1,0 +1,239 @@
+/* The Files screen as the person arranged it: pictures, groups, columns, tabs and two lists. The usual list is in app.css. */
+
+.table-head [role="columnheader"] {
+  position: relative;
+}
+
+.splitter-column {
+  inset: 0 auto 0 -0.25rem;
+}
+
+.table-space .table-group {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--size-caption);
+  font-weight: 600;
+}
+
+[data-view="compact"] .table-space .cell-name .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* Pictures */
+
+.tiles {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: 100%;
+}
+
+.tile {
+  display: grid;
+  grid-template-rows: var(--picture) auto auto;
+  justify-items: center;
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.tile:hover {
+  background: var(--surface-hover);
+}
+
+.tile[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.tile > .cut,
+.tile > .small {
+  max-width: 100%;
+}
+
+.tile-picture {
+  display: grid;
+  width: 100%;
+  height: var(--picture);
+  padding-bottom: var(--space-1);
+  place-items: center;
+}
+
+.small-picture {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+.details-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.details-picture:empty {
+  display: none;
+}
+
+.details-picture .small-picture {
+  max-height: 14rem;
+}
+
+/* Tabs, and two lists */
+
+.lists {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  display: flex;
+  flex: 0 1 13rem;
+  align-items: center;
+  min-width: 3rem;
+  height: 2rem;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--text-muted);
+}
+
+.tab > .cut {
+  flex: 1;
+  height: 100%;
+  padding: 0 0 0 var(--space-3);
+  text-align: start;
+}
+
+.tab:hover {
+  background: var(--surface-hover);
+}
+
+.tab[data-shown] {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.tab:has([aria-current]) {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.lists-sides {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.lists-sides[data-split] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.lists-side {
+  min-width: 0;
+  min-height: 0;
+}
+
+.lists-sides[data-split] .lists-side {
+  border-top: 2px solid transparent;
+  padding-top: var(--space-1);
+}
+
+.lists-sides[data-split] .lists-side[data-active] {
+  border-top-color: var(--accent);
+}
+
+/* Earlier searches under the empty box */
+
+.recent-searches {
+  max-width: none;
+}
+
+.recent-searches [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.875rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+}
+
+.recent-searches [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--surface-hover);
+}
+
+.recent-searches > button {
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  text-align: start;
+}
+
+.saved-questions {
+  width: 100%;
+}
+
+.saved-questions h2 {
+  font-weight: 400;
+}
+
+.saved-questions ul {
+  display: grid;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.saved-questions li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.saved-questions li > .cut {
+  flex: 1;
+  min-height: 1.875rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  text-align: start;
+}
+
+.saved-questions li > .cut:hover {
+  background: var(--surface-hover);
+}
+
+.settings-text {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--size-caption) / 1.5 var(--mono);
+  resize: vertical;
+}
+
+/* While another window is in front, if the person wants that. */
+[data-away] body > * {
+  filter: blur(14px);
+}

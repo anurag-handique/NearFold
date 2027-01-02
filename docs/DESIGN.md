@@ -278,3 +278,10 @@ Focus is always visible: a 2-pixel accent outline with a 2-pixel gap.
 
 Do not add: a second accent colour, purple or glowing "AI" styling, large empty cards, decorative
 pictures, or navigation items for features that do not exist yet.
+
+## Views of the files
+
+The list with names is how Files opens. A dense list has rows of 24 pixels. Pictures stand in a grid without borders,
+each with its name and size below; a file without a picture shows its icon. Group names are small and bold, in the muted
+text colour, above their files. Tabs are a plain row above the filters, with a line in the accent colour under the one in
+use. With two lists, the same line stands above the list that the search box is about.

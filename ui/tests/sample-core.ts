@@ -122,6 +122,10 @@ function archiveRow(name: string, row: Partial<ArchiveRow>): ArchiveRow {
   return { name, extension, folder: false, size: 0, files: 1, modified: "2026-05-20T16:30:00", note: null, ...row };
 }
 
+function keepOnly<T>(list: T[], keep: (one: T) => boolean): void {
+  list.splice(0, list.length, ...list.filter(keep));
+}
+
 export class SampleCore extends SampleVoice implements Core {
   roots: Root[] = [];
   jobs: ScanJob[] = [];
@@ -632,6 +636,7 @@ export class SampleCore extends SampleVoice implements Core {
         within(file.modifiedMs ?? 0, query.modifiedAfterMs, query.modifiedBeforeMs) &&
         file.displayFolder.startsWith(folder),
     );
+    if (query.matchCase) keepOnly(found, (file) => query.text.split(/\s+/).every((word) => file.name.includes(word)));
     const order = {
       relevance: () => 0,
       name: (a: FileDetails, b: FileDetails) => (a.name < b.name ? -1 : 1),
@@ -640,6 +645,8 @@ export class SampleCore extends SampleVoice implements Core {
     }[query.sort];
     found.sort(order);
     if (query.descending) found.reverse();
+    const group = { none: () => "", type: (file: FileDetails) => file.extension, folder: (file: FileDetails) => file.displayFolder, date: (file: FileDetails) => String(99999 - Math.floor((file.modifiedMs ?? 0) / 86_400_000)).padStart(6, "0") }[query.group ?? "none"];
+    found.sort((a, b) => (group(a) < group(b) ? -1 : group(a) > group(b) ? 1 : 0));
     const start = Number(query.cursor ?? 0);
     const end = start + (query.limit ?? PAGE);
     return { items: found.slice(start, end), nextCursor: found.length > end ? String(end) : null };
@@ -1058,6 +1065,34 @@ export class SampleCore extends SampleVoice implements Core {
     const preview = await this.chooseImport();
     for (const { key, to, weaker } of preview?.changes ?? []) if (allowWeaker || !weaker) this.settings[key] = to;
     return { ...this.settings };
+  };
+  backups: { atMs: number; settings: Record<string, string> }[] = [];
+  listSettingsBackups = async () => this.backups.map(({ atMs }) => ({ atMs }));
+  backUpSettings = async () => {
+    const [last] = this.backups;
+    if (last && JSON.stringify(last.settings) === JSON.stringify(this.settings)) return false;
+    this.backups.unshift({ atMs: Date.now() + this.backups.length, settings: { ...this.settings } });
+    return true;
+  };
+  readSettingsBackup = async (atMs: number) => this.#offer(this.backups.find((each) => each.atMs === atMs)?.settings ?? {});
+  getSettingsText = async () => JSON.stringify({ settings: this.settings }, null, 2);
+  readSettingsText = async (text: string) => {
+    try {
+      return await this.#offer((JSON.parse(text) as { settings: Record<string, string> }).settings);
+    } catch {
+      throw fail("INVALID_INPUT", "This text does not hold settings.");
+    }
+  };
+  async #offer(settings: Record<string, string>): Promise<ImportPreview> {
+    this.importFile = { settings };
+    return (await this.chooseImport())!;
+  }
+  /** The bytes of a picture, by file. */
+  pictures = new Map<number, Uint8Array<ArrayBuffer>>();
+  picturesAsked: [fileId: number, side: number][] = [];
+  getSmallPicture = async (fileId: number, side: number) => {
+    this.picturesAsked.push([fileId, side]);
+    return this.pictures.get(fileId)?.buffer ?? new ArrayBuffer(0);
   };
   resetSettings = async () => {
     this.settings = allSettings({ "general.welcomeDone": this.settings["general.welcomeDone"] ?? "off" });

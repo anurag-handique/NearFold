@@ -1,4 +1,4 @@
-import { Bell, Bot, ChevronRight, Folder, FolderSync, Gauge, Info, Keyboard, LayoutPanelLeft, Mic, Search, Settings as Cog, Shield, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { Bell, Bot, Files as FilesIcon, ChevronRight, Folder, FolderSync, Gauge, Info, Keyboard, LayoutPanelLeft, Mic, Search, Settings as Cog, Shield, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
 import { Button, Line, Panel, Select, Switch, Status } from "../../shared/controls";
@@ -11,6 +11,8 @@ import { ProfileSection } from "../profile/ProfileSection";
 import { About } from "./About";
 import { Appearance } from "./Appearance";
 import { Group, SettingLine } from "./Group";
+import { FilesSection } from "./FilesSection";
+import { Hours } from "./Hours";
 import { Layout } from "./Layout";
 import { Profiles } from "./Profiles";
 import { changedIn, findSettings, sectionOf } from "./find";
@@ -60,6 +62,7 @@ const SECTIONS: readonly Section[] = [
     body: Appearance,
   },
   { id: "layout", label: "Layout", icon: LayoutPanelLeft, keys: ["appearance.sidebar", "appearance.detailsPane"], body: Layout },
+  { id: "files", label: "Files and previews", icon: FilesIcon, keys: ["files.view"], body: FilesSection },
   {
     id: "search",
     label: "Search",
@@ -92,7 +95,7 @@ type SettingsProps = {
 };
 
 /** Sections where every setting only changes how the app looks and behaves, so that all of it can go back at once. */
-const CAN_RESET: readonly SettingsSection[] = ["general", "appearance", "layout", "performance", "notifications"];
+const CAN_RESET: readonly SettingsSection[] = ["general", "appearance", "layout", "files", "performance", "notifications"];
 
 export function Settings({ section, wanted, onSection, onFound }: SettingsProps) {
   const state = useAppState();
@@ -265,8 +268,24 @@ function SearchSection() {
       <Group
         title="Results"
         lines={[
+          { setting: "search.instant", control: "segments" },
           { setting: "search.sort", control: "select" },
+          { setting: "search.pageSize", detail: "More follow as you scroll", control: "segments" },
           { setting: "search.includeOffline", control: "switch" },
+        ]}
+      />
+      <Group
+        title="Names"
+        lines={[
+          { setting: "search.matchCase", detail: "Only for names of files and folders", control: "switch" },
+          { setting: "search.wholeWords", detail: "Only for names. “car” then does not find “card”.", control: "switch" },
+        ]}
+      />
+      <Group
+        title="Remember"
+        lines={[
+          { setting: "search.history", detail: "The last 20, under the empty search box. Switching this off forgets them.", control: "switch" },
+          { setting: "search.keepFilters", detail: "Type, size, date, folder and order, without the words", control: "switch" },
         ]}
       />
       {texts && (
@@ -441,10 +460,18 @@ function Performance() {
             detail="Games, films and presentations"
             control="switch"
           />
-          <QuietHours />
+          <SettingLine setting="performance.pauseBattery" detail="While it is not charging" control="select" />
+          <Hours setting="performance.quietHours" name="Quiet" usual="09:00-18:00" detail="No background work between these times" />
         </Panel>
         <p className="small muted">When work waits, Resume lets it go on until the quiet hours are over or the full-screen app is closed.</p>
       </section>
+      <Group
+        title="Processor and storage"
+        lines={[
+          { setting: "performance.cores", detail: "For scanning and finding copies, from the next job on", control: "segments" },
+          { setting: "performance.indexLimit", detail: "It shows as an alert. Nothing is removed.", control: "select" },
+        ]}
+      />
       <Group
         title="Memory"
         lines={[
@@ -461,41 +488,6 @@ function Performance() {
   );
 }
 
-const USUAL_HOURS = "09:00-18:00";
-
-function QuietHours() {
-  const { value, supported, set } = useSetting("performance.quietHours");
-  // Kept while it is switched off, for as long as this page is open.
-  const [hours, setHours] = useState(value === "off" ? USUAL_HOURS : value);
-  if (!supported) return null;
-  const [start = "", end = ""] = hours.split("-");
-  const on = value !== "off";
-  const change = (next: string) => {
-    setHours(next);
-    // While a time is being typed it can be incomplete, and no time is quiet if both are the same.
-    const [from, to] = next.split("-");
-    if (on && from && to && from !== to) set(next);
-  };
-  return (
-    <Line setting="performance.quietHours" title="Quiet hours" detail={start === end ? "Choose two different times" : "No background work between these times"}>
-      <span className="hours">
-        <input type="time" aria-label="Quiet from" value={start} onChange={(event) => change(`${event.target.value}-${end}`)} />
-        to
-        <input type="time" aria-label="Quiet until" value={end} onChange={(event) => change(`${start}-${event.target.value}`)} />
-      </span>
-      <Switch
-        label="Quiet hours"
-        value={on ? "on" : "off"}
-        onChange={(next) => {
-          const usable = start !== "" && end !== "" && start !== end;
-          if (next === "on" && !usable) setHours(USUAL_HOURS);
-          set(next === "off" ? "off" : usable ? hours : USUAL_HOURS);
-        }}
-      />
-    </Line>
-  );
-}
-
 function Notifications() {
   return (
     <>
@@ -508,6 +500,8 @@ function Notifications() {
             detail="Items that could not be read, unfinished jobs, a damaged index"
             control="switch"
           />
+          <SettingLine setting="notify.sound" control="switch" />
+          <Hours setting="notify.quiet" name="No notifications" usual="22:00-07:00" detail="They are not shown later either. Alerts stay in Activity." />
         </Panel>
         <p className="small muted">Only while Neofile is open and you are using another window.</p>
       </section>
@@ -534,6 +528,8 @@ function PrivacyAndData() {
     <section className="group">
       <h2>Stored on this PC</h2>
       <Panel>
+        <SettingLine setting="privacy.clearOnClose" detail="Files opened from Neofile, searches, last filters and open tabs" control="switch" />
+        <SettingLine setting="privacy.blurAway" detail="For when others can see your screen" control="switch" />
         <SettingLine setting="privacy.redactLogs" control="switch" />
         <Line title="Where the index is, and what can use the network">
           <Button look="link" onClick={() => go("privacy")}>
@@ -546,6 +542,17 @@ function PrivacyAndData() {
           </Button>
           <Button small aria-label="Import settings" onClick={importSettings}>
             Import…
+          </Button>
+        </Line>
+        <SettingLine setting="general.backup" detail="On this PC, only when something changed. The last 10 are kept." control="select" />
+        <Line title="Copies of the settings" detail="Make one now, or go back to an earlier one">
+          <Button small aria-label="Show copies of the settings" onClick={() => showDialog({ name: "settingsBackups" })}>
+            Show…
+          </Button>
+        </Line>
+        <Line title="Edit settings as text" detail="You see every change before it is made">
+          <Button small aria-label="Edit settings as text" onClick={() => showDialog({ name: "settingsText" })}>
+            Edit…
           </Button>
         </Line>
         <Line title="Reset all settings" detail="Folders, skip rules and the index stay">

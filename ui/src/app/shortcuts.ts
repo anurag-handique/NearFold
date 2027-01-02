@@ -23,6 +23,9 @@ export const SHORTCUTS = [
   { id: "ask", label: "Go to Ask", keys: "ctrl+8" },
   { id: "settings", label: "Open Settings", keys: "ctrl+," },
   { id: "recent", label: "Show recent files", keys: "ctrl+shift+e" },
+  { id: "newTab", label: "New tab in Files", keys: "ctrl+t" },
+  { id: "closeTab", label: "Close the tab", keys: "ctrl+w" },
+  { id: "nextTab", label: "Next tab", keys: "ctrl+tab", fixed: true },
   { id: "scan", label: "Scan all folders now", keys: "ctrl+r" },
   { id: "theme", label: "Switch between light and dark", keys: "ctrl+shift+l" },
   { id: "larger", label: "Larger text", keys: "ctrl+=" },
@@ -98,7 +101,7 @@ export const KEY_SETS = [
 
 /** "ctrl+shift+p" as it is printed on the keys: Ctrl, Shift, P. */
 export function keyNames(keys: string): string[] {
-  const names: Record<string, string> = { ctrl: "Ctrl", shift: "Shift", enter: "Enter", space: "Space", escape: "Esc" };
+  const names: Record<string, string> = { ctrl: "Ctrl", shift: "Shift", enter: "Enter", space: "Space", escape: "Esc", tab: "Tab" };
   const parts = /^(ctrl\+)?(shift\+)?(.+)$/u.exec(keys)?.slice(1) ?? [];
   return parts.flatMap((part) => {
     if (!part) return [];

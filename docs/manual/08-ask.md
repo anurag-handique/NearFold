@@ -23,8 +23,8 @@ You can pause and resume a download. Nearfold refuses any model file that is not
 
 The **Ask** screen has three choices:
 
-- **Answer a question.** Answers from your documents come with their sources. Questions and answers are not
-  kept. Basic general knowledge is answered too, marked **Not from your files**. Things that change, such as
+- **Answer a question.** Answers from your documents come with their sources. Questions and answers are
+  kept until you close the app, or for some days if you choose that in Settings. The star beside a question saves it to ask again. Basic general knowledge is answered too, marked **Not from your files**. Things that change, such as
   news, weather or prices, are not answered. If the check cannot support an answer from your documents, the
   answer is not shown.
 - **Do something.** For example "find the lease" or "move the lease to Home". Changes are shown first and
@@ -36,5 +36,5 @@ A question in one language about a document in another is often missed.
 
 ## Settings for answers
 
-**Length of answers**, **How answers should sound**, and **Suggest names and folders** (**Never** by
+**Length of answers**, **Places to answer from**, **Free the model’s memory after**, **Keep questions and answers**, **How answers should sound**, and **Suggest names and folders** (**Never** by
 default).

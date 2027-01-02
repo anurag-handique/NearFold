@@ -234,6 +234,19 @@ for (const [option, answer] of [
   const name = options.get(option);
   if (name && typeof Reflect.get(core, name) === "function") Reflect.set(core, name, answer);
 }
+// ?pictures draws a made-up page for every photo and PDF, because there are no files here.
+if (options.has("pictures")) {
+  core.getSmallPicture = async (fileId, side) => {
+    const wide = fileId % 3 === 0;
+    const canvas = new OffscreenCanvas(wide ? side : side * 0.7, wide ? side * 0.66 : side);
+    const draw = canvas.getContext("2d")!;
+    draw.fillStyle = wide ? `hsl(${(fileId * 47) % 360} 35% 55%)` : "#fff";
+    draw.fillRect(0, 0, canvas.width, canvas.height);
+    draw.fillStyle = "#8885";
+    for (let line = 1; line < 12; line += 1) draw.fillRect(canvas.width * 0.12, (canvas.height * line) / 13, canvas.width * (0.5 + ((fileId + line) % 4) / 12), side / 50);
+    return (await canvas.convertToBlob({ type: "image/jpeg" })).arrayBuffer();
+  };
+}
 // ?titlebar shows the title bar of the Windows app.
 if (options.has("titlebar")) Object.assign(globalThis, { isTauri: true });
 start(core);

@@ -27,5 +27,32 @@ window on Windows.**
 - [ ] Typing the name of a theme in Quick actions changes it.
 - [ ] A set of shortcuts works, and "Usual" brings the old ones back.
 
-## What happened
+## Behaviour
 
+- [ ] "Start with Windows" opens Neofile after a restart of the PC, and not any more once it is off.
+- [ ] "Keep running by the clock": closing the window leaves the icon, a scheduled scan still runs, and Quit ends it.
+- [ ] The keys for any program open the search while another program is in front. Keys that are taken give a message.
+- [ ] Starting Neofile twice shows the window that is open already.
+- [ ] Dates, clock and sizes look as chosen everywhere. One click opens a file when that is chosen.
+- [ ] Another microphone and speaker are used after choosing them, and the other keys to talk work.
+- [ ] Questions are there after a restart when you keep them, and gone after switching it off.
+
+## Files, search and previews
+
+- [ ] Pictures of your real photos and PDFs appear quickly while scrolling, also in a folder with thousands.
+- [ ] A damaged or protected PDF shows its icon and nothing else breaks.
+- [ ] Columns: tick, order, drag an edge, double-click an edge for the usual width.
+- [ ] Groups by type, date and folder are right for your files.
+- [ ] Tabs with Ctrl+T, Ctrl+W and Ctrl+Tab, also after a restart. Two lists side by side.
+- [ ] Space shows and hides the text. Large files wait for a click when there is a limit.
+- [ ] Search on Enter, earlier searches under the empty box, whole words, capital letters.
+
+## Security, power and copies
+
+- [ ] Neofile locks when Windows locks (Windows key and L), and blurs when another window is in front.
+- [ ] "Clear when Neofile closes" leaves no opened files and searches after a restart.
+- [ ] Work pauses below the battery level you chose, and goes on when charging.
+- [ ] No notification comes in the quiet hours, and none makes a sound when that is off.
+- [ ] Make a copy of the settings, change some, go back. Change one in the text.
+
+## What happened

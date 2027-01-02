@@ -13,6 +13,8 @@ export function Privacy() {
   const { roots, revision, texts, meaning, ai } = useAppState();
   const skipSystem = useSetting("scan.skipSystem").value === "on";
   const remembers = useSetting("privacy.rememberOpened").value === "on";
+  const searches = useSetting("search.history").value === "on";
+  const questions = useSetting("assistant.history").value;
   const asks = useSetting("privacy.updateCheck").value === "on";
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -108,6 +110,14 @@ export function Privacy() {
                   Edit
                 </Button>
               </Line>
+              {searches && <Line title="What you searched for" detail="The last 20 searches. They stay in the index and you can forget them under the search box." />}
+              {ai && questions !== "off" && (
+                <Line title="Questions and answers" detail={`For ${questions} days, in questions.json beside the index`}>
+                  <Button look="link" aria-label="Edit how long questions are kept" onClick={() => openSettings("ai", "assistant.history")}>
+                    Edit
+                  </Button>
+                </Line>
+              )}
               <Line title="Your profile" detail="Your name, your date of birth if you gave it, and your picture, in profile.json beside the index">
                 <Button look="link" aria-label="Edit your profile" onClick={() => openSettings("profile")}>
                   Edit

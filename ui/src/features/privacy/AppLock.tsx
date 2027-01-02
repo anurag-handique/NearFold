@@ -6,6 +6,7 @@ import type { Hello } from "../../bridge/vault";
 import { Button, Line, Panel, Select, Switch } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { PRODUCT_NAME } from "../../shared/product";
+import { SettingLine } from "../settings/Group";
 import { KeyGroups, useNewPassword } from "./NewPassword";
 import { SecretForm } from "./SecretForm";
 import { IDLE } from "./Vault";
@@ -120,6 +121,7 @@ export function AppLock() {
           }
         />
       </Line>
+      <SettingLine setting="privacy.lockWithWindows" detail="Locks the vault too" control="switch" />
     </Panel>
   );
 }

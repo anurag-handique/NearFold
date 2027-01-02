@@ -19,6 +19,7 @@ export const JOB_NAMES: Record<ScanJob["kind"], { doing: string; paused: string;
 /** Why a paused job waits, when the person did not pause it. */
 const HELD = {
   quietHours: "Waiting until the quiet hours are over",
+  lowBattery: "Waiting until the battery is fuller or charging",
   fullScreen: "Waiting while a full-screen app is open",
 };
 export const heldText = (job: ScanJob) => job.held && HELD[job.held];

@@ -5,6 +5,7 @@ import "../shared/tokens.css";
 import "../shared/themes.css";
 import "../shared/controls.css";
 import "./app.css";
+import "./files.css";
 import "./looks.css";
 import "../features/documents/documents.css";
 import { App } from "./App";

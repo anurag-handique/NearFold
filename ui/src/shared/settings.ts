@@ -83,6 +83,15 @@ export const SETTINGS = {
       ["alt+shift+f", "Alt+Shift+F"],
     ],
   },
+  "general.backup": {
+    title: "Copy the settings by itself",
+    fallback: "off",
+    choices: [
+      ["off", "Never"],
+      ["day", "Every day"],
+      ["week", "Every week"],
+    ],
+  },
   "general.profiles": { title: "Profiles", fallback: "none", choices: [["none", "None"]] },
   "appearance.theme": {
     title: "Theme",
@@ -268,6 +277,99 @@ export const SETTINGS = {
       ["modified", "Date"],
     ],
   },
+  "search.instant": {
+    title: "Search",
+    fallback: "typing",
+    choices: [
+      ["typing", "While I type"],
+      ["enter", "When I press Enter"],
+    ],
+  },
+  "search.matchCase": { title: "Tell capital and small letters apart", fallback: "off", choices: ON_OFF },
+  "search.wholeWords": { title: "Find whole words only", fallback: "off", choices: ON_OFF },
+  "search.pageSize": {
+    title: "Results to load first",
+    fallback: "100",
+    choices: [
+      ["50", "50"],
+      ["100", "100"],
+      ["200", "200"],
+      ["500", "500"],
+    ],
+  },
+  "search.keepFilters": { title: "Keep the filters for the next start", fallback: "off", choices: ON_OFF },
+  "search.history": { title: "Remember what I search for", fallback: "off", choices: ON_OFF },
+  "files.view": {
+    title: "Show files as",
+    fallback: "list",
+    choices: [
+      ["list", "List"],
+      ["compact", "Dense list"],
+      ["grid", "Pictures"],
+    ],
+  },
+  "files.pictureSize": {
+    title: "Size of the pictures",
+    fallback: "medium",
+    choices: [
+      ["small", "Small"],
+      ["medium", "Medium"],
+      ["large", "Large"],
+    ],
+  },
+  "files.group": {
+    title: "Group files by",
+    fallback: "none",
+    choices: [
+      ["none", "Nothing"],
+      ["type", "Type"],
+      ["date", "Date"],
+      ["folder", "Folder"],
+    ],
+  },
+  "files.sortByFolder": { title: "Remember the order for each folder", fallback: "off", choices: ON_OFF },
+  "files.tabs": {
+    title: "Several searches in tabs",
+    fallback: "off",
+    choices: [
+      ["off", "Off"],
+      ["on", "On"],
+      ["keep", "On, and open them again next time"],
+    ],
+  },
+  "files.split": { title: "Two lists side by side", fallback: "off", choices: ON_OFF },
+  "files.columns": { title: "Columns of the list", fallback: "usual", choices: [["usual", "Usual"]] },
+  "files.menu": { title: "Right-click menu of a file", fallback: "usual", choices: [["usual", "Usual"]] },
+  "preview.pictures": { title: "Show a small picture of photos and PDFs", fallback: "on", choices: ON_OFF },
+  "preview.text": {
+    title: "Show the text of a document",
+    fallback: "auto",
+    choices: [
+      ["auto", "By itself"],
+      ["ask", "When I press Space"],
+    ],
+  },
+  "preview.textSize": {
+    title: "Size of the text",
+    fallback: "100",
+    choices: [
+      ["90", "90%"],
+      ["100", "100%"],
+      ["115", "115%"],
+      ["130", "130%"],
+      ["150", "150%"],
+    ],
+  },
+  "preview.most": {
+    title: "No preview for files larger than",
+    fallback: "any",
+    choices: [
+      ["any", "No limit"],
+      ["1", "1 MB"],
+      ["10", "10 MB"],
+      ["50", "50 MB"],
+    ],
+  },
   "search.contents": { title: "Search inside documents", fallback: "on", choices: ON_OFF },
   "search.includeOffline": { title: "Include files from offline drives", fallback: "on", choices: ON_OFF },
   "search.meaning": { title: "Search by meaning", fallback: "off", choices: ON_OFF },
@@ -287,6 +389,15 @@ export const SETTINGS = {
       ["short", "Short, fastest"],
       ["normal", "Normal"],
       ["detailed", "Detailed"],
+    ],
+  },
+  "assistant.sources": {
+    title: "Places to answer from",
+    fallback: "5",
+    choices: [
+      ["2", "2, fastest"],
+      ["3", "3"],
+      ["5", "5, most complete"],
     ],
   },
   "assistant.unload": {
@@ -379,6 +490,39 @@ export const SETTINGS = {
   "performance.ecoOnBattery": { title: "Use Eco on battery", fallback: "on", choices: ON_OFF },
   "performance.pauseFullScreen": { title: "Pause when a full-screen app is open", fallback: "on", choices: ON_OFF },
   "performance.quietHours": { title: "Quiet hours", fallback: "off", choices: [["off", "Off"]] },
+  "performance.pauseBattery": {
+    title: "Pause when the battery is below",
+    fallback: "off",
+    choices: [
+      ["off", "Never"],
+      ["10", "10%"],
+      ["20", "20%"],
+      ["30", "30%"],
+      ["50", "50%"],
+    ],
+  },
+  "performance.cores": {
+    title: "Processor cores to use at most",
+    fallback: "auto",
+    choices: [
+      ["auto", "Automatic"],
+      ["1", "1"],
+      ["2", "2"],
+      ["4", "4"],
+      ["6", "6"],
+    ],
+  },
+  "performance.indexLimit": {
+    title: "Tell me when the index is larger than",
+    fallback: "off",
+    choices: [
+      ["off", "Never"],
+      ["500", "500 MB"],
+      ["1000", "1 GB"],
+      ["2000", "2 GB"],
+      ["5000", "5 GB"],
+    ],
+  },
   "performance.memoryLimit": {
     title: "Memory for reading documents",
     fallback: "auto",
@@ -392,6 +536,11 @@ export const SETTINGS = {
   "notify.scanDone": { title: "A long scan has finished", fallback: "off", choices: ON_OFF },
   "notify.problems": { title: "Something needs attention", fallback: "on", choices: ON_OFF },
   "notify.showNames": { title: "Show folder names in notifications", fallback: "off", choices: ON_OFF },
+  "notify.sound": { title: "Play a sound", fallback: "on", choices: ON_OFF },
+  "notify.quiet": { title: "No notifications at these hours", fallback: "off", choices: [["off", "Off"]] },
+  "privacy.clearOnClose": { title: "Clear recent files and searches when Neofile closes", fallback: "off", choices: ON_OFF },
+  "privacy.blurAway": { title: "Blur the window while I use another one", fallback: "off", choices: ON_OFF },
+  "privacy.lockWithWindows": { title: "Lock Neofile when Windows locks", fallback: "off", choices: ON_OFF },
   "privacy.redactLogs": { title: "Hide folder names in logs", fallback: "on", choices: ON_OFF },
   "privacy.rememberOpened": { title: "Remember files I open", fallback: "on", choices: ON_OFF },
   "privacy.updateCheck": { title: "Look for a newer version at each start", fallback: "off", choices: ON_OFF },
@@ -402,12 +551,26 @@ export const SETTINGS = {
   "general.askHintDone": { title: "The note about AI on the Overview is closed", fallback: "off", choices: ON_OFF },
   "appearance.railWidth": { title: "Width of the navigation", fallback: "auto", choices: [["auto", "Usual"]] },
   "appearance.detailsWidth": { title: "Width of the details pane", fallback: "auto", choices: [["auto", "Usual"]] },
+  "files.columnWidths": { title: "Widths of the columns", fallback: "auto", choices: [["auto", "Usual"]] },
+  "files.folderSorts": { title: "Orders of folders", fallback: "none", choices: [["none", "None"]] },
+  "files.openTabs": { title: "Open tabs", fallback: "none", choices: [["none", "None"]] },
+  "search.lastFilters": { title: "Last filters", fallback: "none", choices: [["none", "None"]] },
+  "search.recentList": { title: "Recent searches", fallback: "none", choices: [["none", "None"]] },
+  "assistant.savedQuestions": { title: "Saved questions", fallback: "none", choices: [["none", "None"]] },
   "appearance.folderLooks": { title: "Colours and icons of folders", fallback: "none", choices: [["none", "None"]] },
   "general.fileDetails": { title: "The details of a file are unfolded", fallback: "on", choices: ON_OFF },
   "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
 } as const satisfies Record<string, { title: string; fallback: string; choices: Choices }>;
 
 export type SettingKey = keyof typeof SETTINGS;
+
+/** Switches, the value with which each keeps something, and what that is. The core forgets it with any other value. */
+export const KEPT: readonly (readonly [SettingKey, string, SettingKey])[] = [
+  ["search.history", "on", "search.recentList"],
+  ["search.keepFilters", "on", "search.lastFilters"],
+  ["files.sortByFolder", "on", "files.folderSorts"],
+  ["files.tabs", "keep", "files.openTabs"],
+];
 
 export function settingValue(settings: Settings, key: SettingKey): string {
   return settings[key] ?? SETTINGS[key].fallback;
@@ -439,10 +602,11 @@ export function settingText(key: string, value: string): [title: string, value: 
   const label = (setting?.choices as Choices | undefined)?.find(([choice]) => choice === value)?.[1];
   if (key === "shortcuts.keys" && !label) return ["Shortcuts", value.replaceAll(" ", ", ").replaceAll(":", " ")];
   if (key === "performance.quietHours" && !label) return ["Quiet hours", value.replace("-", " to ")];
+  if (key === "notify.quiet" && !label) return ["No notifications at these hours", value.replace("-", " to ")];
   if (key === "appearance.dayHours" && !label) return ["Hours of the day", value.replace("-", " to ")];
   if (key === "appearance.customTheme" && !label) return ["My own theme", "My colours"];
   if (key === "general.profiles" && !label) return ["Profiles", profileNames(value)];
-  if (["appearance.railItems", "appearance.toolbar", "appearance.overviewParts"].includes(key) && !label) return [setting?.title ?? key, "My own order"];
+  if (["appearance.railItems", "appearance.toolbar", "appearance.overviewParts", "files.columns", "files.menu"].includes(key) && !label) return [setting?.title ?? key, "My own order"];
   if (key === "scan.schedule" && !label) return ["Scan by itself", scheduleText(value)];
   return [setting?.title ?? key, label ?? value];
 }

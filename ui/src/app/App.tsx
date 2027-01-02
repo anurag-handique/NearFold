@@ -5,9 +5,9 @@ import { keepForDays } from "../features/ask/history";
 import { Ask, type Spoken } from "../features/ask/Ask";
 import { Collections } from "../features/collections/Collections";
 import { Dialogs } from "../features/dialogs/Dialogs";
-import { Files } from "../features/files/Files";
+import { Lists } from "../features/files/Lists";
 import { Knowledge } from "../features/knowledge/Knowledge";
-import { NEW_SEARCH, type FileSearch } from "../features/files/query";
+import { NEW_SEARCH } from "../features/files/query";
 import { FormerPlaces } from "../features/recent/FormerPlaces";
 import { firstRun, Onboarding, type Step } from "../features/onboarding/Onboarding";
 import { Organise } from "../features/organise/Organise";
@@ -39,7 +39,10 @@ import {
   type ActivityView,
   type StorageView,
 } from "./context";
-import { NoticeBar, Rail, SearchBox, StatusBar } from "./Frame";
+import { NoticeBar, Rail, StatusBar } from "./Frame";
+import { SearchBox } from "./SearchBox";
+import { useSearches, type Searches } from "./use-searches";
+import { useAway } from "./use-away";
 import { SHORTCUTS, screenFor } from "./shortcuts";
 import { RailSplitter } from "./panel-sizes";
 import { TopBar } from "./TopBar";
@@ -154,7 +157,8 @@ function Ready({ store }: { store: Store }) {
   const [storageView, setStorageView] = useState<StorageView>("types");
   const [activityView, setActivityView] = useState<ActivityView>("history");
   const [dialog, showDialog] = useState<DialogName | null>(null);
-  const [search, setSearch] = useState(NEW_SEARCH);
+  const searches = useSearches(store);
+  const setSearch = searches.replace;
   const [middle, setMiddle] = useState<GraphPoint | null>(null);
   const [overlay, setOverlay] = useState(false);
   const [recent, setRecent] = useState(false);
@@ -234,7 +238,7 @@ function Ready({ store }: { store: Store }) {
         },
       }),
     };
-  }, [store]);
+  }, [store, setSearch]);
 
   // Escape leaves a page that was opened from Developer mode.
   useEffect(() => {
@@ -249,6 +253,7 @@ function Ready({ store }: { store: Store }) {
   }, [devPage]);
 
   useLockWatch(store);
+  useAway(store);
   const keeps = settingValue(useStoreState(store).settings, "assistant.history") !== "off";
   useEffect(() => (keeps ? keepForDays(store, store.core) : undefined), [store, keeps]);
   useEffect(() => {
@@ -282,14 +287,10 @@ function Ready({ store }: { store: Store }) {
         <Frame
           screen={screen}
           empty={devPage === "empty"}
-          search={search}
+          searches={searches}
           recent={recent}
           former={former}
           onFormerClose={() => setFormer(false)}
-          onSearch={(change) => {
-            setFormer(false);
-            setSearch((before) => ({ ...before, ...change }));
-          }}
           overlay={overlay}
           onOverlay={setOverlay}
           dialogOpen={dialog !== null}
@@ -336,13 +337,12 @@ type FrameProps = {
   screen: Screen;
   /** The Overview as it is without folders, for development. */
   empty: boolean;
-  search: FileSearch;
+  searches: Searches;
   /** Files starts with the recent ones. */
   recent: boolean;
   /** Files shows where files went. */
   former: boolean;
   onFormerClose(): void;
-  onSearch(change: Partial<FileSearch>): void;
   overlay: boolean;
   onOverlay(open: boolean): void;
   dialogOpen: boolean;
@@ -350,16 +350,21 @@ type FrameProps = {
   children: ReactNode;
 };
 
-function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
+function Frame({ screen, empty, searches, recent, former, onFormerClose, overlay, onOverlay, dialogOpen, children }: FrameProps) {
   const { store, go, showDialog, openRecent } = useApp();
   const { roots, ai } = useAppState();
+  const { search, tabsOn } = searches;
+  const setText = (text: string) => {
+    onFormerClose();
+    searches.edit(null, (before) => ({ ...before, text }));
+  };
   const switchTheme = useSwitchTheme();
   const size = useSetting("appearance.textSize");
   const searchBox = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const pane = useSetting("appearance.detailsPane");
   const names = useSetting("appearance.sidebar");
-  const narrow = useNarrow();
+  const narrow = useNarrow() || searches.places.right !== null;
   const { keys } = useKeys();
   const details =
     screen === "files" && !former && roots.length > 0
@@ -391,7 +396,7 @@ function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch,
     if (dialogOpen) return undefined;
     if (pressedKeys === "escape") {
       if (overlay) return () => onOverlay(false);
-      if (screen === "files" && search.text) return () => onSearch({ text: "" });
+      if (screen === "files" && search.text) return () => setText("");
       return undefined;
     }
     const id = SHORTCUTS.find((each) => keys[each.id] === pressedKeys)?.id;
@@ -406,6 +411,19 @@ function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch,
         return () => names.set(names.value === "names" ? "icons" : "names");
       case "recent":
         return openRecent;
+      case "newTab":
+        return tabsOn && roots.length > 0
+          ? () => {
+              if (screen !== "files") go("files");
+              onFormerClose();
+              searches.add();
+              goToSearch();
+            }
+          : undefined;
+      case "closeTab":
+        return tabsOn && screen === "files" ? () => searches.close(searches.activeId) : undefined;
+      case "nextTab":
+        return tabsOn && screen === "files" ? searches.next : undefined;
       case "scan":
         return roots.length > 0 ? () => void store.scan(roots.map((root) => root.id)) : undefined;
       case "theme":
@@ -439,7 +457,7 @@ function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch,
               ref={searchBox}
               text={search.text}
               onText={(text) => {
-                onSearch({ text });
+                setText(text);
                 if (screen !== "files") go("files");
               }}
               onDown={() => table.current?.focus()}
@@ -450,7 +468,7 @@ function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch,
           {screen === "overview" && <Overview empty={empty} />}
           {screen === "files" && former && roots.length > 0 && <FormerPlaces onClose={onFormerClose} />}
           {screen === "files" && !(former && roots.length > 0) && (
-            <Files search={search} recent={recent} onChange={onSearch} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
+            <Lists searches={searches} recent={recent} overlay={overlay} onOverlay={onOverlay} tableRef={table} />
           )}
           {screen === "organise" && <Organise />}
           {screen === "privacy" && <Privacy />}

@@ -19,7 +19,7 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `pause_scan`, `resume_scan`, `cancel_scan` | `jobId` | `ScanJob` | Safe to call twice. A job that waits can be cancelled, not paused |
 | `list_scan_jobs` | `cursor?` | `Page<ScanJob>` | Newest first. A running job carries live numbers |
 | `list_scan_errors` | `jobId`, `cursor?` | `Page<ScanError>` | |
-| `search_files` | `SearchQuery` | `Page<FileRow>` | 100 rows a page by default, 500 at most |
+| `search_files` | `SearchQuery` | `Page<FileRow>` | 100 rows a page by default, 500 at most. `group` puts files of one type, date or folder together; `matchCase` and `wholeWords` are about names |
 | `get_file` | `fileId` | `FileDetails` | From the index; the disk is not touched. `copies` counts the other files known to have the same contents |
 | `get_unexpected_type` | `fileId` | text or `null` | Reads the first 8 KiB of the file, after the same checks as `open_file`. Returns the usual extension of what the contents are when the name says something else. `null` when they agree, when it is not known, and for a cloud-only file, which is not read |
 | `open_file` | `fileId` | nothing | Checks the disk again first. `NOT_OPENABLE` for programs, scripts and unclear types; `NOT_ALLOWED` for a cloud-only file or when something else is in its place |
@@ -35,6 +35,13 @@ contract. The database stores nanoseconds, which are too large to be exact in Ja
 | `choose_import` | none | `ImportPreview` or `null` | Rust opens the system's dialog and reads at most 256 KiB. Every part is checked, and one wrong part refuses the whole file. Changes nothing |
 | `apply_import` | `importId`, `allowWeaker` | `Settings` | All in one transaction. Works once for each preview. Never adds a folder and never removes a skip rule. Changes marked `weaker` are left out unless `allowWeaker` is true |
 | `reset_settings` | `confirm: true` | `Settings` | Every choice goes back to its default. Folders, skip rules and the index stay |
+| `list_settings_backups` | none | `SettingsBackup[]` | Copies of the settings on this PC, newest first |
+| `back_up_settings` | none | boolean | `false` when nothing changed since the last copy. The last 10 are kept |
+| `read_settings_backup` | `atMs` | `ImportPreview` | What going back to that copy would change. `apply_import` does it |
+| `get_settings_text` | none | text | What `export_settings` would write, without skip rules |
+| `read_settings_text` | `text` | `ImportPreview` | The same checks as for a chosen file. Changes nothing |
+| `get_small_picture` | `fileId`, `side` | bytes | A JPEG of a photo or of the first page of a PDF, drawn in a process of its own. Empty when there is none. Not stored. A cloud-only file is not read |
+| `get_talks`, `save_talks` | none; `KeptTalk[]` | `KeptTalk[]`; nothing | Questions and answers of earlier days. Empty, and nothing is stored, unless the person keeps them |
 | `get_privacy_status` | none | `PrivacyStatus` | Storage paths, index size, network features, encryption |
 | `get_hardware` | none | `ThisPc` | Memory, processor, graphics and the disk with the index, asked anew each time. `null` for what the system did not say. Not stored or logged |
 | `reset_index` | `confirm: true` | nothing | Deletes the index, never user files. Stops a running scan first |
@@ -236,7 +243,7 @@ type ScanJob = {
   filesTotal: number | null;   // files to compare or read; null for a scan and until it is known
   startedMs: number; finishedMs: number | null;
   currentFolder: string | null;  // inside the chosen folder, only during a scan; "" is the folder itself
-  held: "quietHours" | "fullScreen" | null;  // why it is paused by itself; resuming lets it go on until that is over
+  held: "quietHours" | "fullScreen" | "lowBattery" | null;  // why it is paused by itself; resuming lets it go on until that is over
 };
 
 type ImportPreview = {

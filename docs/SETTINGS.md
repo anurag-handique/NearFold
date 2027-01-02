@@ -31,12 +31,17 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
-| Open when Windows starts | On, off | Off | 2 | `general.autostart` |
+| Start with Windows | On, off | Off | Built | `general.autostart` |
+| Keep running by the clock when the window closes | On, off. Scheduled scans and watched folders go on. The icon by the clock has Open and Quit | Off | Built | `general.keepRunning` |
+| Open the search from any program | Off, or one of four key combinations. Refused with a message when another program has it. Windows only | Off | Built | `general.openKeys` |
 | Open to | Overview, Files, last screen | Overview | 1b | `general.startScreen` |
 | Remember window size and position | On, off | On | 1b | `general.rememberWindow` |
 | Double-click a result | Open, show in folder | Open | 1b | `general.doubleClick` |
 | Show file extensions | On, off | On | 1b | `general.showExtensions` |
-| Dates and sizes | Same as the system, fixed formats | Same as the system | 1b | `general.formats` |
+| Open a file with | Double-click, one click on its name | Double-click | Built | `general.clicks` |
+| Dates | Same as the system, four fixed forms | Same as the system | 1b | `general.formats` |
+| Clock | Same as the system, 24 hours, 12 hours | Same as the system | Built | `general.clock` |
+| Sizes of files | As in Windows, steps of 1,000, KiB and MiB | As in Windows | Built | `general.sizeUnits` |
 | Profiles | Up to 12 sets of settings with a name. They hold Appearance, Layout, Performance, the sort order and notifications, never anything about privacy, folders or AI | None | Built | `general.profiles` |
 | App language | English, others when translated | English | When a second language exists | `general.language` |
 
@@ -66,8 +71,8 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Larger buttons, underline links | On, off | Off | Built | `appearance.bigTargets`, `appearance.underlineLinks` |
 | Reduce motion | Same as the system, on | Same as the system | 1b | `appearance.reduceMotion` |
 
-Every changed setting has a dot and a button that puts it back. General, Appearance, Layout, Performance and
-Notifications can each be put back as a whole. The box at the top of Settings finds a setting by its name, its choices
+Every changed setting has a dot and a button that puts it back. General, Appearance, Layout, Files,
+Performance and Notifications can each be put back as a whole. The box at the top of Settings finds a setting by its name, its choices
 and other common words. Quick actions change looks and behaviour directly; settings that protect something, or that need
 a model, are only led to.
 
@@ -86,16 +91,41 @@ a model, are only led to.
 
 An order is stored as names, with "-" before what is hidden. What a newer version adds appears by itself.
 
+## Files and previews
+
+| Setting | Choices | Default | Key |
+|---|---|---|---|
+| Show files as | List, dense list, pictures | List | `files.view` |
+| Size of the pictures | Small, medium, large | Medium | `files.pictureSize` |
+| Group files by | Nothing, type, date, folder | Nothing | `files.group` |
+| Remember the order for each folder | On, off. Off forgets them | Off | `files.sortByFolder` |
+| Columns of the list | Folder, type, size, modified: which, and in what order. The name is always first | Folder, size, modified | `files.columns` |
+| Several searches in tabs | Off, on, on and open them again next time. 12 at most | Off | `files.tabs` |
+| Two lists side by side | On, off | Off | `files.split` |
+| Show a small picture of photos and PDFs | On, off | On | `preview.pictures` |
+| Show the text of a document | By itself, when Space is pressed | By itself | `preview.text` |
+| Size of the text | 90 to 150% | 100% | `preview.textSize` |
+| No preview for files larger than | No limit, 1, 10, 50 MB | No limit | `preview.most` |
+| Right-click menu of a file | Which actions, and in what order | All | `files.menu` |
+
+Pictures are drawn when they are on the screen, in the separate program that reads PDFs, at most three at once. They
+are kept in memory only. Files that are only in the cloud, or on a drive that is away, have none. Widths of columns are
+set by dragging the edges of their headings (`files.columnWidths`).
+
 ## Search
 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
 | Sort results by | Best match, name, size, date | Best match | 1b | `search.sort` |
+| Search | While typing, on Enter | While typing | Built | `search.instant` |
+| Results to load first | 50, 100, 200, 500 | 100 | Built | `search.pageSize` |
+| Tell capital and small letters apart, find whole words only | On, off. Only for names of files and folders | Off | Built | `search.matchCase`, `search.wholeWords` |
+| Keep the filters for the next start | On, off. Without the words. Off forgets them | Off | Built | `search.keepFilters` |
 | Include files from offline drives | On, off | On | 1b | `search.includeOffline` |
 | Search inside documents | On, off | On; off for an index made before this existed, until the person agrees | 2 | `search.contents` |
 | Read scanned pages | Off, English, English and Hindi | Off | 2 | `scan.ocr` |
 | Read text in photos | On or off; shown when scanned pages are read, and uses the same languages | Off | 2 | `scan.photos` |
-| Remember recent searches | On, off; with a clear button | Off | 2 | `search.history` |
+| Remember what I search for | On, off. The last 20, under the empty search box. Off forgets them | Off | Built | `search.history` |
 | Search by meaning | On, off; needs a search model and "Search inside documents" | Off | 3 | `search.meaning` |
 
 ## Folders and scans
@@ -121,6 +151,9 @@ An order is stored as names, with "-" before what is hidden. What a newer versio
 | Use Eco on battery | On, off | On | 4 | `performance.ecoOnBattery` |
 | Pause when a full-screen app is open (Windows only) | On, off | On | 4 | `performance.pauseFullScreen` |
 | Quiet hours | Off, or a start and end time such as `22:00-07:00` | Off | 4 | `performance.quietHours` |
+| Pause when the battery is below | Never, 10, 20, 30, 50%. Not while charging | Never | Built | `performance.pauseBattery` |
+| Processor cores to use at most | Automatic, 1, 2, 4, 6. For scanning and finding copies | Automatic | Built | `performance.cores` |
+| Tell me when the index is larger than | Never, 500 MB, 1, 2, 5 GB. An alert only; nothing is removed | Never | Built | `performance.indexLimit` |
 | Memory for reading documents | Automatic, 1 GB, 512 MB, 256 MB | Automatic | 4 | `performance.memoryLimit` |
 | Read one drive at a time | On, off | On | 2 | `performance.oneDrive` |
 
@@ -138,6 +171,8 @@ for copies can still read files on two drives together.
 | A long scan has finished | On, off | Off | 2 | `notify.scanDone` |
 | Something needs attention | On, off | On | 2 | `notify.problems` |
 | Show folder names in notifications | On, off | Off | 2 | `notify.showNames` |
+| Play a sound | On, off | On | Built | `notify.sound` |
+| No notifications at these hours | Off, or a start and an end | Off | Built | `notify.quiet` |
 | Reminders from documents | On, off | Off | 6 | `notify.reminders` |
 
 Notifications name a folder only when the person allows it, because they can appear on a locked screen.
@@ -150,6 +185,11 @@ could not be read and are more than at the last scan of that folder, a job that 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
 | Hide folder names in logs | On, off | On | 1b | `privacy.redactLogs` |
+| Clear recent files and searches when Neofile closes | On, off. Also the last filters and the open tabs. After a crash it is done at the next start | Off | Built | `privacy.clearOnClose` |
+| Blur the window while I use another one | On, off | Off | Built | `privacy.blurAway` |
+| Lock Neofile when Windows locks | On, off. In Profile and lock, once there is a password. Windows only | Off | Built | `privacy.lockWithWindows` |
+| Copy the settings by itself | Never, every day, every week. Only when something changed; the last 10 are kept | Never | Built | `general.backup` |
+| Edit settings as text | Button. Every change is shown first | | Built | action |
 | Remember files I open | On, off, with a clear button. Off also clears the list | On, decided in D-16 | 4 | `privacy.rememberOpened` |
 | Remember where files were | On, off. Off also clears what is remembered | On, like D-16 | 6 | `privacy.rememberMoved` |
 | Private folders | Add, remove. Recent files leaves them out; search does not | None | 4 | stored in `private_folders` |
@@ -185,9 +225,10 @@ or text editing uses are refused with the reason. The value names only what was 
 | Talk to Neofile | On, off; needs a speech model | Off | `voice.on` |
 | Language you speak | English, Hindi; one at a time | English | `voice.language` |
 | Read answers aloud | On, off; uses a downloaded voice, or else one of this PC | Off | `voice.read` |
+| Microphone, speaker | Same as the system, or one of this PC. One that is missing falls back to the system's | Same as the system | `voice.microphone`, `voice.speaker` |
+| Hold to talk | Ctrl+Space, Ctrl+Shift+Space, F8, F9 | Ctrl+Space | `voice.talkKeys` |
 
-The microphone and speaker are the ones the system uses by default. Talking starts with the Talk button or Ctrl+Space,
-only while Neofile is in front, and that shortcut cannot be changed. Downloading a speech model is not a setting: each
+Talking starts with the Talk button or the keys to hold, only while Neofile is in front. Downloading a speech model is not a setting: each
 download is asked for, like other models.
 
 ## Assistant (stage 3)
@@ -197,15 +238,15 @@ download is asked for, like other models.
 | Answer questions about your files | On, off; needs a model | Off | `assistant.on` |
 | Model | Fast (Gemma 4 E2B), Careful (Qwen3.5 4B) | Fast | `assistant.model` |
 | Answer style | Short, Normal, Detailed | Short | `assistant.style` |
+| Places to answer from | 2, 3, 5 | 5 | `assistant.sources` |
+| Free the model's memory after | 5, 15, 30 minutes, 1 hour, when Neofile closes | 15 minutes | `assistant.unload` |
+| Keep questions and answers | Until Neofile closes, 7, 30, 90 days. In `questions.json` beside the index, not encrypted | Until Neofile closes | `assistant.history` |
 | How answers should sound | Text, up to 2,000 characters | Empty | `assistant.preferences` |
 | Suggest names and folders | Never, ask first | Never | `assistant.suggestChanges` |
 
-Not built yet:
-
-| Setting | Choices | Default | Key |
-|---|---|---|---|
-| Unload when idle for (now always 5 minutes) | 5, 10, 30 minutes, never | 5 minutes | `assistant.unload` |
-| Keep question history (now never kept) | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
+Questions can be saved with the star beside them, 50 at most, and asked again from an empty chat. There is no setting
+for the language of answers: each answer is checked against the words of the documents, and one in another language
+would be held back.
 
 "How answers should sound" shapes tone and format only. It cannot grant permissions or switch off approval.
 

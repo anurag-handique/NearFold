@@ -19,6 +19,10 @@ Use **Filter by**:
 
 **Sort by** offers best match, name, size and modified date.
 
+**View** shows the files as a list, a dense list or pictures, and puts them in groups by type, date or folder. Drag the
+edge of a heading to change the width of its column. **Settings > Files and previews** has the columns, tabs, two lists
+side by side, and what the details show.
+
 ## Open a file
 
 - **Enter** or a double-click opens it with its usual app.

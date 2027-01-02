@@ -20,6 +20,7 @@ import { VaultDialog } from "../privacy/VaultDialogs";
 import { Confirm } from "./Confirm";
 import { ExportData, ExportReport } from "./Export";
 import { QuickActions } from "./QuickActions";
+import { SettingsBackups, SettingsText } from "./SettingsCopies";
 import { SkipRules } from "./SkipRules";
 
 export function Dialogs({ dialog }: { dialog: DialogName | null }) {
@@ -56,7 +57,11 @@ export function Dialogs({ dialog }: { dialog: DialogName | null }) {
     case "exportReport":
       return <ExportReport group={dialog.group} onClose={close} />;
     case "importSettings":
-      return <ImportSettings preview={dialog.preview} onClose={close} />;
+      return <ImportSettings preview={dialog.preview} from={dialog.from} onClose={close} />;
+    case "settingsText":
+      return <SettingsText onClose={close} />;
+    case "settingsBackups":
+      return <SettingsBackups onClose={close} />;
     case "addModel":
       return <AddModel chosen={dialog.chosen} onClose={close} />;
     case "downloadModel":
@@ -219,7 +224,14 @@ function changeLine({ key, from, to }: ImportPreview["changes"][number]) {
   return <Line key={key} title={title} detail={`${settingText(key, from)[1]} now, then ${after}`} />;
 }
 
-function ImportSettings({ preview, onClose }: { preview: ImportPreview; onClose(): void }) {
+const SOURCES = {
+  file: { none: "Nothing to import", same: "Your settings are already the same as in that file.", title: "Import these settings?", action: "Import" },
+  copy: { none: "Nothing to change", same: "Your settings are already the same as in that copy.", title: "Go back to these settings?", action: "Go back" },
+  text: { none: "Nothing to change", same: "The text holds the settings as they are now.", title: "Use these settings?", action: "Use them" },
+};
+
+function ImportSettings({ preview, from = "file", onClose }: { preview: ImportPreview; from?: keyof typeof SOURCES | undefined; onClose(): void }) {
+  const words = SOURCES[from];
   const { store } = useApp();
   const [weaker, setWeaker] = useState("off");
   const { id, changes, rules } = preview;
@@ -227,8 +239,8 @@ function ImportSettings({ preview, onClose }: { preview: ImportPreview; onClose(
   const asked = changes.filter((change) => change.weaker);
   if (changes.length === 0 && rules.length === 0) {
     return (
-      <Dialog title="Nothing to import" onClose={onClose}>
-        <p className="muted">Your settings are already the same as in that file.</p>
+      <Dialog title={words.none} onClose={onClose}>
+        <p className="muted">{words.same}</p>
         <DoneFooter onClose={onClose} />
       </Dialog>
     );
@@ -236,9 +248,9 @@ function ImportSettings({ preview, onClose }: { preview: ImportPreview; onClose(
   return (
     <Confirm
       wide
-      title="Import these settings?"
+      title={words.title}
       text="Nothing has changed yet. No folder is added and no skip rule is removed."
-      action="Import"
+      action={words.action}
       look="main"
       run={() => store.applyImport(id, weaker === "on")}
       onClose={onClose}

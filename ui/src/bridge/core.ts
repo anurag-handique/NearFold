@@ -51,6 +51,7 @@ import type {
   SavedSearch,
   ScanError,
   ScanJob,
+  SettingsBackup,
   SearchQuery,
   Settings,
   SimilarGroup,
@@ -133,6 +134,17 @@ export type Core = AboutCore & DocumentsCore & ProfileCore & VaultCore & VoiceCo
   chooseImport(): Promise<ImportPreview | null>;
   applyImport(importId: number, allowWeaker: boolean): Promise<Settings>;
   resetSettings(): Promise<Settings>;
+  /** Copies of the settings on this PC, the newest first. */
+  listSettingsBackups(): Promise<readonly SettingsBackup[]>;
+  /** False when nothing has changed since the last copy. */
+  backUpSettings(): Promise<boolean>;
+  /** What going back to a copy would change. `applyImport` does it. */
+  readSettingsBackup(atMs: number): Promise<ImportPreview>;
+  getSettingsText(): Promise<string>;
+  /** What the text would change. `applyImport` does it. */
+  readSettingsText(text: string): Promise<ImportPreview>;
+  /** A JPEG of a photo or of the first page of a PDF. Empty when there is none. */
+  getSmallPicture(fileId: number, side: number): Promise<ArrayBuffer>;
   getPrivacyStatus(): Promise<PrivacyStatus>;
   resetIndex(): Promise<void>;
   /** Works only while the index is damaged. */
@@ -281,6 +293,12 @@ export const tauriCore: Core = {
   chooseImport: () => invoke("choose_import"),
   applyImport: (importId, allowWeaker) => invoke("apply_import", { importId, allowWeaker }),
   resetSettings: () => invoke("reset_settings", { confirm: true }),
+  listSettingsBackups: () => invoke("list_settings_backups"),
+  backUpSettings: () => invoke("back_up_settings"),
+  readSettingsBackup: (atMs) => invoke("read_settings_backup", { atMs }),
+  getSettingsText: () => invoke("get_settings_text"),
+  readSettingsText: (text) => invoke("read_settings_text", { text }),
+  getSmallPicture: (fileId, side) => invoke("get_small_picture", { fileId, side }),
   getPrivacyStatus: () => invoke("get_privacy_status"),
   resetIndex: () => invoke("reset_index", { confirm: true }),
   rebuildIndex: () => invoke("rebuild_index", { confirm: true }),

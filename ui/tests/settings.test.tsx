@@ -267,3 +267,50 @@ test("keys that another program has are refused, and the setting stays as it was
   await screen.findByText(/Another program uses these keys already/);
   expect(box).toHaveProperty("value", "off");
 });
+
+test("hours without notifications are switched on and changed", async () => {
+  const { core, user } = await open("Notifications");
+  await user.click(screen.getByRole("switch", { name: "No notifications at these hours" }));
+  await waitFor(() => expect(core.settings["notify.quiet"]).toBe("22:00-07:00"));
+  fireEvent.change(screen.getByLabelText("No notifications until"), { target: { value: "06:30" } });
+  await waitFor(() => expect(core.settings["notify.quiet"]).toBe("22:00-06:30"));
+  await expectAccessible();
+});
+
+test("the columns of the list are ticked in Settings", async () => {
+  const { core, user } = await open("Files and previews");
+  await expectAccessible();
+  await user.click(screen.getByRole("checkbox", { name: "Type" }));
+  await waitFor(() => expect(core.settings["files.columns"]).toBe("folder type size modified"));
+  await user.click(screen.getByRole("checkbox", { name: "Type" }));
+  await waitFor(() => expect(core.settings["files.columns"]).toBe("usual"));
+});
+
+test("a copy of the settings brings them back, after showing what changes", async () => {
+  const { core, user } = await open("Privacy and data");
+  await user.click(button("Show copies of the settings"));
+  await user.click(button("Make a copy now"));
+  await waitFor(() => expect(core.backups).toHaveLength(1));
+  core.settings["appearance.density"] = "roomy";
+  await user.click(await screen.findByRole("button", { name: /^Go back to / }));
+  await screen.findByText("Go back to these settings?");
+  await expectAccessible();
+  await user.click(button("Go back"));
+  await waitFor(() => expect(core.settings["appearance.density"]).toBe("comfortable"));
+});
+
+test("settings are changed as text, and a mistake in it is told", async () => {
+  const { core, user } = await open("Privacy and data");
+  await user.click(button("Edit settings as text"));
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Settings as text");
+  await waitFor(() => expect(box.value).toContain("appearance.density"));
+  await expectAccessible();
+  const good = box.value.replace('"appearance.density": "comfortable"', '"appearance.density": "compact"');
+  fireEvent.change(box, { target: { value: "{" } });
+  await user.click(button("Show changes…"));
+  await screen.findByText("This text does not hold settings.");
+  fireEvent.change(box, { target: { value: good } });
+  await user.click(button("Show changes…"));
+  await user.click(await screen.findByRole("button", { name: "Use them" }));
+  await waitFor(() => expect(core.settings["appearance.density"]).toBe("compact"));
+});

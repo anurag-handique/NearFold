@@ -28,6 +28,10 @@ File contents, file names and paths, the index, later extracted text and prompts
 | The lock of the window, while it is on | The person | `app-lock.json` beside the index: what checks the password and the recovery key (Argon2id), never the two themselves. A lock made before 2027 is the header of the vault until its password is changed | Not needed |
 | Profile: name, date of birth if given, and a picture | What the person types and picks | `profile.json` beside the index. A photo is cut to 256 dots a side, and its place and camera details are left out. Not in exported settings or data. Kept when the index is deleted. Name and picture show on the lock screen | No |
 | Settings and scan errors | App | Same database | No |
+| Questions and answers, only if the person keeps them (off at first) | What the person asked, and answers with pieces of documents | `questions.json` beside the index, for 7, 30 or 90 days. Deleted by switching it off and with the index | No |
+| Searches, last filters, open tabs and saved questions, each only if the person wants it (off at first) | What the person typed and chose | Same database. Never exported. Deleted by switching it off, and questions one by one; the first three also at every close, if the person wants that | No |
+| Copies of the settings, if the person makes them | The settings, without folders, searches or questions | `settings-backups` beside the index, the last 10. Deleted with the index | No |
+| Small pictures of photos and PDF pages | Files of the approved folders, read in a process of its own | Memory only | Not stored |
 | Saved searches, tags and collections: their names, and for each file in one or with a bookmark or note its place, size and dates. Notes as they were written | What the person types and chooses | Same database. For a file that is gone, for 90 days, so that its tags and note are there again if it comes back. At once when its folder leaves Neofile | No |
 | Logs | App | Per-user log folder; error codes, no contents, paths redacted by default | No |
 

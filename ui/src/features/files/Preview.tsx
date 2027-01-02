@@ -66,6 +66,7 @@ export function Preview({ fileId, fileName, text, passageId, partial }: PreviewP
     return () => size.disconnect();
   }, [page, measure]);
 
+  const size = Number(useSetting("preview.textSize").value) / 100;
   const tab = useSetting("code.tabWidth").value;
   const code = useMemo(() => {
     const items = page?.items ?? [];
@@ -136,7 +137,7 @@ export function Preview({ fileId, fileName, text, passageId, partial }: PreviewP
         ref={box}
         className={`reading preview-text${code ? " code" : ""}`}
         data-wrap={(code && wrap) || undefined}
-        style={code ? { "--code-longest": `${code.longest}ch`, "--code-digits": `${String(code.parts.at(-1)?.lines.at(-1)?.number ?? 1).length}ch` } as CSSProperties : undefined}
+        style={{ ...(size !== 1 && { "--preview-size": size }), ...(code && { "--code-longest": `${code.longest}ch`, "--code-digits": `${String(code.parts.at(-1)?.lines.at(-1)?.number ?? 1).length}ch` }) } as CSSProperties}
         role="group"
         aria-label={code ? "Code of the file" : "Text of the document"}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
