@@ -8,6 +8,7 @@ for now. What is built and proven is in [FEATURES.md](FEATURES.md).
 | You are | Read first | Then |
 |---|---|---|
 | Anyone new | [PLAN.md](PLAN.md) | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Using the app | [manual/](manual/README.md) | |
 | Going on with the work | [HANDOVER.md](HANDOVER.md) | [PLAN.md](PLAN.md) |
 | Choosing what to work on | [Neofile-Tracker.xlsx](Neofile-Tracker.xlsx) | [FEATURES.md](FEATURES.md) |
 | On a team | [TEAMS.md](TEAMS.md) | [CONTRACTS.md](CONTRACTS.md) |
