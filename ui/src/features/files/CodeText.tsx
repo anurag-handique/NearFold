@@ -13,7 +13,7 @@ type Part = { id: number; start: number; end: number; lines: { start: number; en
 export type Code = { text: string; hits: Hit[]; parts: Part[]; longest: number };
 
 /** Puts the parts of a page together again, each line with its number in the file. */
-export function codeOf(items: TextPage["items"]): Code {
+export function codeOf(items: TextPage["items"], tab = TAB): Code {
   let text = "";
   let longest = 0;
   const hits: Hit[] = [];
@@ -38,7 +38,7 @@ export function codeOf(items: TextPage["items"]): Code {
     for (const line of text.slice(start).split("\n")) {
       // A very long line comes in several parts, and only the first of them has its number.
       lines.push({ start: at, end: at + line.length, number: next !== null && number < next ? null : number });
-      longest = Math.max(longest, line.length + (line.split("\t").length - 1) * (TAB - 1));
+      longest = Math.max(longest, line.length + (line.split("\t").length - 1) * (tab - 1));
       at += line.length + 1;
       number += 1;
     }

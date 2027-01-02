@@ -121,8 +121,8 @@ strong {
 
 .icon {
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  width: var(--icon, 1rem);
+  height: var(--icon, 1rem);
   stroke-width: 1.75;
 }
 

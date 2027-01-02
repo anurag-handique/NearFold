@@ -1,14 +1,17 @@
 import { Pencil, Search, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useKeys, useSetting } from "../../app/context";
-import { SHORTCUTS, USUAL, keyNames, pressed, refusal, writeKeys, type ShortcutId } from "../../app/shortcuts";
-import { Button, Line, Panel } from "../../shared/controls";
+import { KEY_SETS, SHORTCUTS, USUAL, keyNames, pressed, refusal, writeKeys, type ShortcutId } from "../../app/shortcuts";
+import { Button, Line, Panel, Select } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
+
+const OWN = "own";
 
 /** Every shortcut, with a way to change those that can be changed. */
 export function Shortcuts() {
   const setting = useSetting("shortcuts.keys");
   const { keys } = useKeys();
+  const isOwn = setting.value !== USUAL && !KEY_SETS.some(({ value }) => value === setting.value);
   const [text, setText] = useState("");
   const [changing, setChanging] = useState<ShortcutId | null>(null);
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -17,7 +20,7 @@ export function Shortcuts() {
     return words.every((word) => all.includes(word));
   });
   return (
-    <section className="group">
+    <section className="group" data-setting="shortcuts.keys">
       <h2>Shortcuts</h2>
       <div className="spread">
         <div className="search-box">
@@ -25,9 +28,12 @@ export function Shortcuts() {
           <input aria-label="Find a shortcut" placeholder="Find a shortcut" value={text} onChange={(event) => setText(event.target.value)} />
         </div>
         {setting.supported && (
-          <Button disabled={setting.value === USUAL} onClick={() => setting.set(USUAL)}>
-            Reset all
-          </Button>
+          <Select
+            label="Set of shortcuts"
+            value={isOwn ? OWN : setting.value}
+            choices={[[USUAL, "Usual"], ...KEY_SETS.map(({ label, value }) => [value, label] as const), ...(isOwn ? [[OWN, "My own"] as const] : [])]}
+            onChange={(next) => next !== OWN && setting.set(next)}
+          />
         )}
       </div>
       <Panel>
@@ -41,7 +47,7 @@ export function Shortcuts() {
         ))}
         {shown.length === 0 && <Line title="No shortcut matches." />}
       </Panel>
-      <p className="small muted">Shortcuts work only while Neofile is in front. Enter, Esc and Ctrl+Space can’t be changed. Talking needs Voice to be on.</p>
+      <p className="small muted">{isOwn && "Another set replaces the keys you chose. "}Shortcuts work only while Neofile is in front. Enter, Esc and Ctrl+Space can’t be changed. Talking needs Voice to be on.</p>
       {changing && (
         <ChangeShortcut
           id={changing}

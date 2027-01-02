@@ -11,7 +11,7 @@ export function Preferences() {
   const [text, setText] = useState(value);
   if (!supported) return null;
   return (
-    <div className="preferences">
+    <div className="preferences" data-setting="assistant.preferences">
       <label htmlFor="assistant-preferences">{SETTINGS["assistant.preferences"].title}</label>
       <textarea
         id="assistant-preferences"

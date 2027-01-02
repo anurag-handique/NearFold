@@ -26,6 +26,7 @@ import { JOB_NAMES, heldText } from "../features/scan-text";
 import { Avatar } from "../features/profile/Avatar";
 import { Downloads } from "../features/downloads/Downloads";
 import { useApp, useAppState, useFormats, useKeys, useSetting, type Screen } from "./context";
+import { RAIL_ITEMS, shownOf } from "../shared/arrange";
 import { useUsualSizes } from "./panel-sizes";
 import { openJobs } from "./store";
 import { useLock } from "./use-lock";
@@ -45,6 +46,13 @@ const SCREENS: readonly (readonly [Screen, string, LucideIcon])[] = [
   ["settings", "Settings", Settings],
 ];
 
+/** The screens the navigation shows, in the person's order. Settings is always there, at its end. */
+function useRailScreens() {
+  const order = shownOf(useSetting("appearance.railItems").value, RAIL_ITEMS);
+  const screens = useScreens();
+  return [...order, "settings"].flatMap((id) => screens.filter((each) => each[0] === id));
+}
+
 /** The screens this version of the app has, in their order. */
 export function useScreens() {
   const { organise, ai } = useAppState();
@@ -53,7 +61,7 @@ export function useScreens() {
 
 export function Rail({ screen }: { screen: Screen }) {
   const { go } = useApp();
-  const screens = useScreens();
+  const screens = useRailScreens();
   const iconsOnly = useSetting("appearance.sidebar").value === "icons";
   return (
     <nav className="rail" aria-label="Screens">

@@ -41,6 +41,7 @@ export const SETTINGS = {
       ["fixed", "Fixed formats"],
     ],
   },
+  "general.profiles": { title: "Profiles", fallback: "none", choices: [["none", "None"]] },
   "appearance.theme": {
     title: "Theme",
     fallback: "system",
@@ -76,16 +77,126 @@ export const SETTINGS = {
     choices: [
       ["comfortable", "Comfortable"],
       ["compact", "Compact"],
+      ["roomy", "Roomy"],
     ],
   },
   "appearance.textSize": {
     title: "Text size",
     fallback: "100",
     choices: [
+      ["80", "80%"],
+      ["90", "90%"],
       ["100", "100%"],
+      ["110", "110%"],
       ["115", "115%"],
+      ["120", "120%"],
       ["130", "130%"],
+      ["140", "140%"],
       ["150", "150%"],
+      ["160", "160%"],
+    ],
+  },
+  "appearance.font": { title: "Font", fallback: "system", choices: [["system", "The font of the system"]] },
+  "appearance.codeFont": { title: "Font for code", fallback: "system", choices: [["system", "Usual"]] },
+  "appearance.lineSpacing": {
+    title: "Line spacing in documents",
+    fallback: "normal",
+    choices: [
+      ["tight", "Tight"],
+      ["normal", "Normal"],
+      ["wide", "Wide"],
+    ],
+  },
+  "appearance.corners": {
+    title: "Corners",
+    fallback: "round",
+    choices: [
+      ["round", "Rounded"],
+      ["square", "Square"],
+    ],
+  },
+  "appearance.iconSize": {
+    title: "Icons",
+    fallback: "normal",
+    choices: [
+      ["normal", "Normal"],
+      ["large", "Large"],
+    ],
+  },
+  "appearance.scrollBars": {
+    title: "Scroll bars",
+    fallback: "thin",
+    choices: [
+      ["thin", "Thin"],
+      ["wide", "Wide"],
+    ],
+  },
+  "appearance.chartColours": {
+    title: "Chart colours",
+    fallback: "usual",
+    choices: [
+      ["usual", "Usual"],
+      ["soft", "Soft"],
+      ["clear", "Easier to tell apart"],
+    ],
+  },
+  "appearance.codeColours": {
+    title: "Code colours",
+    fallback: "theme",
+    choices: [
+      ["theme", "From the theme"],
+      ["vivid", "Vivid"],
+      ["calm", "Calm"],
+      ["plain", "No colours"],
+    ],
+  },
+  "appearance.railSide": {
+    title: "Navigation on the",
+    fallback: "left",
+    choices: [
+      ["left", "Left"],
+      ["right", "Right"],
+    ],
+  },
+  "appearance.detailsPlace": {
+    title: "Details pane is",
+    fallback: "side",
+    choices: [
+      ["side", "Beside the list"],
+      ["bottom", "Below the list"],
+    ],
+  },
+  "appearance.statusBar": { title: "Status bar", fallback: "on", choices: ON_OFF },
+  "appearance.railItems": { title: "Screens in the navigation", fallback: "usual", choices: [["usual", "Usual"]] },
+  "appearance.toolbar": { title: "Buttons in the title bar", fallback: "usual", choices: [["usual", "Usual"]] },
+  "appearance.overviewParts": { title: "Parts of the Overview", fallback: "usual", choices: [["usual", "Usual"]] },
+  "appearance.focus": {
+    title: "Outline of the selected control",
+    fallback: "normal",
+    choices: [
+      ["normal", "Normal"],
+      ["thick", "Thick"],
+    ],
+  },
+  "appearance.bigTargets": { title: "Larger buttons", fallback: "off", choices: ON_OFF },
+  "appearance.underlineLinks": { title: "Underline links", fallback: "off", choices: ON_OFF },
+  "code.lineNumbers": { title: "Line numbers", fallback: "on", choices: ON_OFF },
+  "code.wrap": {
+    title: "Wrap long lines",
+    fallback: "auto",
+    choices: [
+      ["auto", "Only very long ones"],
+      ["on", "Always"],
+      ["off", "Never"],
+    ],
+  },
+  "code.tabWidth": {
+    title: "Width of a tab",
+    fallback: "4",
+    choices: [
+      ["2", "2"],
+      ["4", "4"],
+      ["8", "8"],
     ],
   },
   "appearance.detailsPane": { title: "Details pane", fallback: "on", choices: ON_OFF },
@@ -216,6 +327,7 @@ export const SETTINGS = {
   "general.askHintDone": { title: "The note about AI on the Overview is closed", fallback: "off", choices: ON_OFF },
   "appearance.railWidth": { title: "Width of the navigation", fallback: "auto", choices: [["auto", "Usual"]] },
   "appearance.detailsWidth": { title: "Width of the details pane", fallback: "auto", choices: [["auto", "Usual"]] },
+  "appearance.folderLooks": { title: "Colours and icons of folders", fallback: "none", choices: [["none", "None"]] },
   "general.fileDetails": { title: "The details of a file are unfolded", fallback: "on", choices: ON_OFF },
   "general.lastScreen": { title: "Last screen", fallback: "overview", choices: [] },
 } as const satisfies Record<string, { title: string; fallback: string; choices: Choices }>;
@@ -238,6 +350,14 @@ function scheduleText(value: string): string {
   return `Every ${WEEKDAYS[Number(first)] ?? "week"} at ${rest.join(":")}`;
 }
 
+function profileNames(value: string): string {
+  try {
+    return Object.keys(JSON.parse(value) as object).join(", ");
+  } catch {
+    return "None";
+  }
+}
+
 /** The name and the chosen value of a setting, as the Settings screen shows them. */
 export function settingText(key: string, value: string): [title: string, value: string] {
   const setting = Object.entries(SETTINGS).find(([known]) => known === key)?.[1];
@@ -246,6 +366,8 @@ export function settingText(key: string, value: string): [title: string, value: 
   if (key === "performance.quietHours" && !label) return ["Quiet hours", value.replace("-", " to ")];
   if (key === "appearance.dayHours" && !label) return ["Hours of the day", value.replace("-", " to ")];
   if (key === "appearance.customTheme" && !label) return ["My own theme", "My colours"];
+  if (key === "general.profiles" && !label) return ["Profiles", profileNames(value)];
+  if (["appearance.railItems", "appearance.toolbar", "appearance.overviewParts"].includes(key) && !label) return [setting?.title ?? key, "My own order"];
   if (key === "scan.schedule" && !label) return ["Scan by itself", scheduleText(value)];
   return [setting?.title ?? key, label ?? value];
 }

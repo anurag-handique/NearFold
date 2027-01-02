@@ -18,11 +18,11 @@ the app only when it works, so early versions show fewer sections than the desig
 
 | Mode | Choices | Default |
 |---|---|---|
-| Theme | Match the system, Light, Dark | Match the system |
+| Theme | Match the system, by time of day, 12 ready themes, my own | Match the system |
 | Performance | Eco, Balanced, Performance | Balanced |
-| Row spacing | Comfortable, Compact | Comfortable |
+| Row spacing | Comfortable, Compact, Roomy | Comfortable |
 | Navigation | Icons and names, icons only | Icons and names |
-| Answer style (stage 3) | Short, Normal, Detailed | Normal |
+| Answer style (stage 3) | Short, Normal, Detailed | Short |
 | Suggest file changes (stage 4) | Never, Ask first | Never |
 
 When Windows high contrast is on, it replaces the theme and accent colour.
@@ -37,19 +37,54 @@ When Windows high contrast is on, it replaces the theme and accent colour.
 | Double-click a result | Open, show in folder | Open | 1b | `general.doubleClick` |
 | Show file extensions | On, off | On | 1b | `general.showExtensions` |
 | Dates and sizes | Same as the system, fixed formats | Same as the system | 1b | `general.formats` |
+| Profiles | Up to 12 sets of settings with a name. They hold Appearance, Layout, Performance, the sort order and notifications, never anything about privacy, folders or AI | None | Built | `general.profiles` |
 | App language | English, others when translated | English | When a second language exists | `general.language` |
 
 ## Appearance
 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
-| Theme | Match the system, Light, Dark | Match the system | 1b | `appearance.theme` |
-| Accent colour | Fold blue, Pine, Clay, Graphite | Fold blue | 1b | `appearance.accent` |
-| Row spacing | Comfortable, Compact | Comfortable | 1b | `appearance.density` |
-| Text size | 100, 115, 130, 150% | 100% | 1b | `appearance.textSize` |
-| Details pane | On, off | On | 1b | `appearance.detailsPane` |
-| Navigation | Icons and names, icons only | Icons and names | 1b | `appearance.sidebar` |
+| Theme | Match the system, by time of day, Neofile Light, Paper, Sand, Snow, Neofile Dark, Midnight, Slate, Forest, Plum, Ember, High contrast light and dark, My own | Match the system | 1b | `appearance.theme` |
+| Theme by day, theme by night | Any of the themes, for "Match the system" and "By time of day" | Neofile Light, Neofile Dark | Built | `appearance.dayTheme`, `appearance.nightTheme` |
+| Hours of the day | Two times | 07:00 to 19:00 | Built | `appearance.dayHours` |
+| My own theme | Light or dark, and five colours. Colours that could not be read are moved until they can | Not made | Built | `appearance.customTheme` |
+| Accent colour | Ten colours, or any other | Fold blue | 1b | `appearance.accent` |
+| Chart colours | Usual, soft, easier to tell apart | Usual | Built | `appearance.chartColours` |
+| Code colours | From the theme, vivid, calm, none | From the theme | Built | `appearance.codeColours` |
+| Colours and icons of folders | For each approved folder. Only inside Neofile | None | Built | `appearance.folderLooks` |
+| Text size | 80 to 160%, also with Ctrl and +, - or 0 | 100% | 1b | `appearance.textSize` |
+| Font, font for code | The name of any font on this PC | The font of the system | Built | `appearance.font`, `appearance.codeFont` |
+| Line spacing in documents | Tight, normal, wide | Normal | Built | `appearance.lineSpacing` |
+| Row spacing | Comfortable, Compact, Roomy | Comfortable | 1b | `appearance.density` |
+| Corners | Rounded, square | Rounded | Built | `appearance.corners` |
+| Icons | Normal, large | Normal | Built | `appearance.iconSize` |
+| Scroll bars | Thin, wide | Thin | Built | `appearance.scrollBars` |
+| Line numbers | On, off | On | Built | `code.lineNumbers` |
+| Wrap long lines | Only very long ones, always, never | Only very long ones | Built | `code.wrap` |
+| Width of a tab | 2, 4, 8 | 4 | Built | `code.tabWidth` |
+| Outline of the selected control | Normal, thick | Normal | Built | `appearance.focus` |
+| Larger buttons, underline links | On, off | Off | Built | `appearance.bigTargets`, `appearance.underlineLinks` |
 | Reduce motion | Same as the system, on | Same as the system | 1b | `appearance.reduceMotion` |
+
+Every changed setting has a dot and a button that puts it back. General, Appearance, Layout, Performance and
+Notifications can each be put back as a whole. The box at the top of Settings finds a setting by its name, its choices
+and other common words. Quick actions change looks and behaviour directly; settings that protect something, or that need
+a model, are only led to.
+
+## Layout
+
+| Setting | Choices | Default | Stage | Key |
+|---|---|---|---|---|
+| Navigation | Icons and names, icons only | Icons and names | 1b | `appearance.sidebar` |
+| Navigation on the | Left, right | Left | Built | `appearance.railSide` |
+| Details pane | On, off | On | 1b | `appearance.detailsPane` |
+| Details pane is | Beside the list, below the list | Beside the list | Built | `appearance.detailsPlace` |
+| Status bar | On, off | On | Built | `appearance.statusBar` |
+| Screens in the navigation | Which, and in what order. Settings always stays | All | Built | `appearance.railItems` |
+| Parts of the Overview | Which, and in what order | All | Built | `appearance.overviewParts` |
+| Buttons in the title bar | Which, and in what order. Settings and the profile always stay | All | Built | `appearance.toolbar` |
+
+An order is stored as names, with "-" before what is hidden. What a newer version adds appears by itself.
 
 ## Search
 
@@ -137,7 +172,7 @@ The Privacy screen shows the facts. This section holds the controls, and each li
 
 | Setting | Choices | Default | Stage | Key |
 |---|---|---|---|---|
-| Shortcuts | Other keys for each action, with "Reset all" | The usual keys | 4 | `shortcuts.keys` |
+| Shortcuts | Other keys for each action, or a set: Usual, like VS Code, like IntelliJ, like File Explorer | The usual keys | 4 | `shortcuts.keys` |
 
 Every shortcut is listed. Enter and Esc cannot be changed. New keys need Ctrl, and keys that another action
 or text editing uses are refused with the reason. The value names only what was changed, such as
@@ -161,7 +196,7 @@ download is asked for, like other models.
 |---|---|---|---|
 | Answer questions about your files | On, off; needs a model | Off | `assistant.on` |
 | Model | Fast (Gemma 4 E2B), Careful (Qwen3.5 4B) | Fast | `assistant.model` |
-| Answer style | Short, Normal, Detailed | Normal | `assistant.style` |
+| Answer style | Short, Normal, Detailed | Short | `assistant.style` |
 | How answers should sound | Text, up to 2,000 characters | Empty | `assistant.preferences` |
 | Suggest names and folders | Never, ask first | Never | `assistant.suggestChanges` |
 
@@ -173,15 +208,6 @@ Not built yet:
 | Keep question history (now never kept) | Off, 7, 30, 90 days, with a clear button | Off | `assistant.history` |
 
 "How answers should sound" shapes tone and format only. It cannot grant permissions or switch off approval.
-
-## Voice (stage 5)
-
-| Setting | Choices | Default | Key |
-|---|---|---|---|
-| Use voice | On, off | Off | `voice.enabled` |
-| Microphone and speaker | Installed devices | Windows default | `voice.devices` |
-| Hold to talk | A key combination | None | `voice.pushToTalk` |
-| Read answers aloud | On, off | Off | `voice.speak` |
 
 ## About
 

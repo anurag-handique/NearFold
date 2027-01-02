@@ -1,15 +1,19 @@
-import { Bell, Bot, Folder, FolderSync, Gauge, Info, Keyboard, Mic, Search, Settings as Cog, Shield, SunMoon, UserRound, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Bell, Bot, ChevronRight, Folder, FolderSync, Gauge, Info, Keyboard, LayoutPanelLeft, Mic, Search, Settings as Cog, Shield, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useApp, useAppState, useFormats, useSetting, type SettingsSection } from "../../app/context";
-import { Button, Line, Panel, Segments, Select, Switch, Status } from "../../shared/controls";
+import { Button, Line, Panel, Select, Switch, Status } from "../../shared/controls";
 import { formatCount, formatNumber } from "../../shared/format";
-import { SETTINGS, isSupported, type SettingKey } from "../../shared/settings";
+import { SETTINGS, isSupported, settingText, type SettingKey } from "../../shared/settings";
 import { folderDetail, folderStatus } from "../scan-text";
 import { useAddFolder } from "../use-add-folder";
 import { RecentPrivacy } from "../recent/RecentPrivacy";
 import { ProfileSection } from "../profile/ProfileSection";
 import { About } from "./About";
 import { Appearance } from "./Appearance";
+import { Group, SettingLine } from "./Group";
+import { Layout } from "./Layout";
+import { Profiles } from "./Profiles";
+import { changedIn, findSettings, sectionOf } from "./find";
 import { AiSection } from "./AiSection";
 import { Schedule, useWatching } from "./Schedule";
 import { Shortcuts } from "./Shortcuts";
@@ -51,12 +55,11 @@ const SECTIONS: readonly Section[] = [
       "appearance.accent",
       "appearance.density",
       "appearance.textSize",
-      "appearance.detailsPane",
-      "appearance.sidebar",
       "appearance.reduceMotion",
     ],
     body: Appearance,
   },
+  { id: "layout", label: "Layout", icon: LayoutPanelLeft, keys: ["appearance.sidebar", "appearance.detailsPane"], body: Layout },
   {
     id: "search",
     label: "Search",
@@ -80,71 +83,139 @@ const SECTIONS: readonly Section[] = [
   { id: "about", label: "About", icon: Info, body: About },
 ];
 
-type SettingsProps = { section: SettingsSection; onSection(section: SettingsSection): void };
+type SettingsProps = {
+  section: SettingsSection;
+  /** The setting to bring into view. */
+  wanted: SettingKey | null;
+  onSection(section: SettingsSection, setting?: SettingKey): void;
+  onFound(): void;
+};
 
-export function Settings({ section, onSection }: SettingsProps) {
+/** Sections where every setting only changes how the app looks and behaves, so that all of it can go back at once. */
+const CAN_RESET: readonly SettingsSection[] = ["general", "appearance", "layout", "performance", "notifications"];
+
+export function Settings({ section, wanted, onSection, onFound }: SettingsProps) {
   const state = useAppState();
   const { settings } = state;
   const listed = SECTIONS.filter(({ part }) => !part || state[part]).filter(({ keys }) => !keys || keys.some((key) => isSupported(settings, key)));
   const open = listed.find(({ id }) => id === section) ?? listed[0];
+  const [text, setText] = useState("");
+  const body = useRef<HTMLDivElement>(null);
+  const found = text.trim() ? findSettings(text, (key) => isSupported(settings, key)).filter((key) => listed.some(({ id }) => id === sectionOf(key))) : null;
+  // Once the section is there, its line is brought into view and marked for a moment.
+  const shown = useEffectEvent(onFound);
+  useEffect(() => {
+    if (!wanted) return undefined;
+    const line = body.current?.querySelector(`[data-setting="${wanted}"]`);
+    line?.scrollIntoView({ block: "center" });
+    line?.setAttribute("data-found", "");
+    line?.querySelector<HTMLElement>("input, select, button:not(.put-back)")?.focus({ preventScroll: true });
+    const timer = setTimeout(() => {
+      line?.removeAttribute("data-found");
+      shown();
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [wanted]);
   if (!open) return null;
   return (
     <div className="page settings">
-      <h1>Settings</h1>
+      <div className="spread settings-head">
+        <h1>Settings</h1>
+        <div className="search-box">
+          <Search className="icon" aria-hidden />
+          <input aria-label="Find a setting" placeholder="Find a setting" value={text} onChange={(event) => setText(event.target.value)} />
+          {text && <Button look="icon" icon={X} aria-label="Clear" onClick={() => setText("")} />}
+        </div>
+      </div>
       <nav aria-label="Settings sections">
         {listed.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
-            aria-current={id === open.id ? "page" : undefined}
-            onClick={() => onSection(id)}
+            aria-current={id === open.id && !found ? "page" : undefined}
+            onClick={() => {
+              setText("");
+              onSection(id);
+            }}
           >
             <Icon className="icon" aria-hidden />
             {label}
           </button>
         ))}
       </nav>
-      <div className="settings-body">
-        <open.body />
+      <div className="settings-body" ref={body}>
+        {found ? (
+          <Found
+            keys={found}
+            labels={new Map(listed.map(({ id, label }) => [id, label]))}
+            onOpen={(key) => {
+              setText("");
+              onSection(sectionOf(key), key);
+            }}
+          />
+        ) : (
+          <>
+            <open.body />
+            {CAN_RESET.includes(open.id) && <ResetSection key={open.id} section={open.id} label={open.label} />}
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-type SettingLineProps = {
-  setting: SettingKey;
-  detail?: string;
-  control: "switch" | "segments" | "select";
-};
-
-/** Shows nothing while the core does not support the setting. */
-export function SettingLine({ setting, detail, control }: SettingLineProps) {
-  const { title } = SETTINGS[setting];
-  const { value, supported, choices, set } = useSetting(setting);
-  if (!supported) return null;
-  const props = { label: title, value, choices, onChange: set };
+/** Puts back everything on one page, after one more click. */
+function ResetSection({ section, label }: { section: SettingsSection; label: string }) {
+  const { store } = useApp();
+  const { settings } = useAppState();
+  const [sure, setSure] = useState(false);
+  const changed = changedIn(section, settings);
+  if (changed.length === 0) return null;
+  const count = formatCount(changed.length, "setting");
   return (
-    <Line title={title} detail={detail}>
-      {control === "switch" && <Switch {...props} />}
-      {control === "segments" && <Segments {...props} />}
-      {control === "select" && <Select {...props} />}
-    </Line>
+    <section className="group">
+      <Panel>
+        <Line title={sure ? `Put back ${count}?` : `Reset ${label}`} detail={sure ? "This cannot be undone" : `${count} changed on this page`}>
+          {sure && <Button onClick={() => setSure(false)}>Keep them</Button>}
+          <Button
+            onClick={() => {
+              if (sure) void store.setSettings(changed.map((key) => [key, SETTINGS[key].fallback] as const));
+              setSure(!sure);
+            }}
+          >
+            {sure ? "Put back" : "Reset this page"}
+          </Button>
+        </Line>
+      </Panel>
+    </section>
   );
 }
 
-/** A titled panel that disappears when none of its settings are supported. */
-export function Group({ title, lines }: { title: string; lines: readonly SettingLineProps[] }) {
+type FoundProps = { keys: readonly SettingKey[]; labels: ReadonlyMap<SettingsSection, string>; onOpen(key: SettingKey): void };
+
+function Found({ keys, labels, onOpen }: FoundProps) {
   const { settings } = useAppState();
-  const shown = lines.filter(({ setting }) => isSupported(settings, setting));
-  if (shown.length === 0) return null;
   return (
     <section className="group">
-      <h2>{title}</h2>
-      <Panel>
-        {shown.map((line) => (
-          <SettingLine key={line.setting} {...line} />
-        ))}
-      </Panel>
+      <h2>{keys.length === 0 ? "No setting matches" : formatCount(keys.length, "setting")}</h2>
+      {keys.length === 0 && <p className="muted">Try another word, such as “colour”, “zoom” or “battery”.</p>}
+      {keys.length > 0 && (
+        <Panel>
+          {keys.map((key) => {
+            const [title, value] = settingText(key, settings[key] ?? "");
+            return (
+              <button key={key} type="button" className="line found-setting" onClick={() => onOpen(key)}>
+                <span className="line-text">
+                  <span>{title}</span>
+                  <span className="small muted">{labels.get(sectionOf(key))}</span>
+                </span>
+                <span className="muted cut">{value}</span>
+                <ChevronRight className="icon" aria-hidden />
+              </button>
+            );
+          })}
+        </Panel>
+      )}
     </section>
   );
 }
@@ -171,6 +242,7 @@ function General() {
           { setting: "general.formats", control: "select" },
         ]}
       />
+      <Profiles />
     </>
   );
 }
@@ -195,7 +267,7 @@ function SearchSection() {
         <section className="group">
           <h2>Documents</h2>
           <Panel>
-            <Line title={title} detail="Includes details of music and videos. The text is kept in the index, which is not encrypted.">
+            <Line setting="search.contents" title={title} detail="Includes details of music and videos. The text is kept in the index, which is not encrypted.">
               <Switch
                 label={title}
                 value={value}
@@ -204,6 +276,7 @@ function SearchSection() {
             </Line>
             {value === "on" && texts.scans && (
               <Line
+                setting="scan.ocr"
                 title={SETTINGS["scan.ocr"].title}
                 detail="Finds words in scanned PDFs. Slower, and some words may be wrong."
               >
@@ -217,6 +290,7 @@ function SearchSection() {
             )}
             {value === "on" && texts.scans && scans.value !== "off" && photos.supported && (
               <Line
+                setting="scan.photos"
                 title={SETTINGS["scan.photos"].title}
                 detail="JPG and PNG, in the same languages. A few seconds each, so thousands take hours."
               >
@@ -329,7 +403,7 @@ function Performance() {
   const { value, choices, set } = useSetting("performance.mode");
   return (
     <>
-      <fieldset className="group modes">
+      <fieldset className="group modes" data-setting="performance.mode">
         <legend>How hard Neofile works in the background</legend>
         {choices.map(([choice, label]) => (
           <label key={choice}>
@@ -397,7 +471,7 @@ function QuietHours() {
     if (on && from && to && from !== to) set(next);
   };
   return (
-    <Line title="Quiet hours" detail={start === end ? "Choose two different times" : "No background work between these times"}>
+    <Line setting="performance.quietHours" title="Quiet hours" detail={start === end ? "Choose two different times" : "No background work between these times"}>
       <span className="hours">
         <input type="time" aria-label="Quiet from" value={start} onChange={(event) => change(`${event.target.value}-${end}`)} />
         to

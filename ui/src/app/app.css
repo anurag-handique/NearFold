@@ -1,15 +1,3 @@
-:root[data-text-size="115"] {
-  font-size: 115%;
-}
-
-:root[data-text-size="130"] {
-  font-size: 130%;
-}
-
-:root[data-text-size="150"] {
-  font-size: 150%;
-}
-
 :root[data-reduce-motion="on"] {
   --quick: 0ms;
 }
@@ -781,7 +769,7 @@ mark {
   border-radius: var(--radius);
   background: var(--surface);
   padding: var(--space-2) var(--space-3) var(--space-3);
-  line-height: 1.6;
+  line-height: var(--reading-line, 1.6);
   user-select: text;
 }
 
@@ -822,8 +810,8 @@ mark {
 /* A code file, as in an editor: every line has its number, and keeps its spaces. */
 .preview-text.code {
   padding: var(--space-2) 0;
-  font: var(--size-caption) / 1.25rem "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
-  tab-size: 4;
+  font: var(--size-caption) / 1.25rem var(--mono);
+  tab-size: var(--tab, 4);
 }
 
 /* Parts out of sight are not laid out. The longest line gives the width, so that it does not change while scrolling. */
@@ -875,21 +863,21 @@ mark {
 }
 
 .code-comment {
-  color: var(--text-muted);
+  color: var(--code-comment, var(--text-muted));
   font-style: italic;
 }
 
 .code-string {
-  color: var(--success);
+  color: var(--code-string, var(--success));
 }
 
 .code-number-word,
 .code-name {
-  color: var(--warning);
+  color: var(--code-value, var(--warning));
 }
 
 .code-keyword {
-  color: var(--accent);
+  color: var(--code-keyword, var(--accent));
 }
 
 .code mark {
@@ -2715,7 +2703,7 @@ td .note {
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
-  font: var(--size-caption) / 1.45 ui-monospace, Consolas, monospace;
+  font: var(--size-caption) / 1.45 var(--mono);
   resize: none;
 }
 

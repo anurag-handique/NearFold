@@ -1418,7 +1418,7 @@ test("shortcuts can be changed, and keys that clash are refused with a clear mes
   await user.keyboard("{Control>},{/Control}");
   const sections = within(screen.getByRole("navigation", { name: "Settings sections" }));
   await user.click(sections.getByRole("button", { name: "Shortcuts" }));
-  expect(button("Reset all")).toHaveProperty("disabled", true);
+  expect(screen.getByRole("combobox", { name: "Set of shortcuts" })).toHaveProperty("value", "none");
   await user.type(screen.getByRole("textbox", { name: "Find a shortcut" }), "folder");
   await user.click(button("Change shortcut: Show in folder"));
   const box = screen.getByRole("textbox", { name: "New keys" });
@@ -1444,14 +1444,16 @@ test("shortcuts can be changed, and keys that clash are refused with a clear mes
   expect(core.asked).toEqual(["reveal setup-tool.exe"]);
 
   await user.keyboard("{Control>},{/Control}");
-  await user.click(button("Reset all"));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Set of shortcuts" }), "Usual");
   await waitFor(() => expect(core.settings["shortcuts.keys"]).toBe("none"));
 });
 
 test("shortcuts that were swapped are read, and broken ones fall back to the usual keys", () => {
   expect(readKeys("search:ctrl+i details:ctrl+k")).toMatchObject({ search: "ctrl+i", details: "ctrl+k" });
   const usual = readKeys("none");
-  for (const bad of ["search:ctrl+i", "search:ctrl+c", "open:ctrl+j", "unknown:ctrl+j", ":", "search:"]) {
+  // Keys that another action has as its usual ones leave that one without.
+  expect(readKeys("search:ctrl+i")).toEqual({ ...usual, search: "ctrl+i", details: "" });
+  for (const bad of ["search:ctrl+i details:ctrl+i", "search:ctrl+c", "open:ctrl+j", "unknown:ctrl+j", ":", "search:"]) {
     expect(readKeys(bad)).toEqual(usual);
   }
   expect(writeKeys({ ...usual, names: "ctrl++" })).toBe("names:ctrl++");

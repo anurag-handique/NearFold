@@ -82,6 +82,16 @@ const CUSTOM_THEME: &str = "appearance.customTheme";
 /// A ready colour, or any colour such as "#3366cc".
 const ACCENT: &str = "appearance.accent";
 
+/// "system", or the name of a font. Only the interface knows whether this PC has it.
+const FONT: &str = "appearance.font";
+const CODE_FONT: &str = "appearance.codeFont";
+/// "usual", or an order such as "files overview -storage", where "-" hides something.
+const RAIL_ITEMS: &str = "appearance.railItems";
+const TOOLBAR: &str = "appearance.toolbar";
+const OVERVIEW_PARTS: &str = "appearance.overviewParts";
+/// Colours and icons of approved folders by their number, such as "3:plum:star". They mean nothing on another PC.
+const FOLDER_LOOKS: &str = "appearance.folderLooks";
+
 /// The default by day comes first here, and the default by night first below.
 const THEMES: [&str; 13] = [
     "light",
@@ -131,6 +141,11 @@ const THEMES_AND_WAYS: &[&str] = &[
     "custom",
 ];
 
+/// "none", or JSON with a name for each set of settings, such as {"Night":{"appearance.theme":"dark"}}.
+const PROFILES: &str = "general.profiles";
+const MOST_PROFILES: usize = 12;
+const LONGEST_PROFILE_NAME: usize = 40;
+
 const ON: &[&str] = &["on", "off"];
 const OFF: &[&str] = &["off", "on"];
 const SETTINGS: &[(&str, &[&str])] = &[
@@ -139,6 +154,7 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("general.doubleClick", &["open", "reveal"]),
     ("general.showExtensions", ON),
     ("general.formats", &["system", "fixed"]),
+    (PROFILES, &["none"]),
     (WELCOME_DONE, OFF),
     (ASK_HINT_DONE, OFF),
     (FILE_DETAILS, ON),
@@ -156,8 +172,37 @@ const SETTINGS: &[(&str, &[&str])] = &[
             "blue", "pine", "clay", "graphite", "plum", "berry", "teal", "indigo", "olive", "amber",
         ],
     ),
-    ("appearance.density", &["comfortable", "compact"]),
-    ("appearance.textSize", &["100", "115", "130", "150"]),
+    ("appearance.density", &["comfortable", "compact", "roomy"]),
+    (
+        "appearance.textSize",
+        &[
+            "100", "80", "90", "110", "115", "120", "130", "140", "150", "160",
+        ],
+    ),
+    (FONT, &["system"]),
+    (CODE_FONT, &["system"]),
+    ("appearance.lineSpacing", &["normal", "tight", "wide"]),
+    ("appearance.corners", &["round", "square"]),
+    ("appearance.iconSize", &["normal", "large"]),
+    ("appearance.scrollBars", &["thin", "wide"]),
+    ("appearance.chartColours", &["usual", "soft", "clear"]),
+    (
+        "appearance.codeColours",
+        &["theme", "vivid", "calm", "plain"],
+    ),
+    ("appearance.railSide", &["left", "right"]),
+    ("appearance.detailsPlace", &["side", "bottom"]),
+    ("appearance.statusBar", ON),
+    (RAIL_ITEMS, &["usual"]),
+    (TOOLBAR, &["usual"]),
+    (OVERVIEW_PARTS, &["usual"]),
+    ("appearance.focus", &["normal", "thick"]),
+    ("appearance.bigTargets", OFF),
+    ("appearance.underlineLinks", OFF),
+    (FOLDER_LOOKS, &["none"]),
+    ("code.lineNumbers", ON),
+    ("code.wrap", &["auto", "on", "off"]),
+    ("code.tabWidth", &["4", "2", "8"]),
     ("appearance.detailsPane", ON),
     ("appearance.sidebar", &["names", "icons"]),
     ("appearance.reduceMotion", &["system", "on"]),
@@ -207,6 +252,7 @@ pub fn is_choice(key: &str) -> bool {
         FILE_DETAILS,
         RAIL_WIDTH,
         DETAILS_WIDTH,
+        FOLDER_LOOKS,
     ]
     .contains(&key)
         && SETTINGS.iter().any(|(known, _)| *known == key)
@@ -260,6 +306,10 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
         || key == DAY_HOURS && quiet_hours(value).is_some()
         || key == ACCENT && is_colour(value)
         || key == CUSTOM_THEME && is_theme(value)
+        || [FONT, CODE_FONT].contains(&key) && is_font(value)
+        || [RAIL_ITEMS, TOOLBAR, OVERVIEW_PARTS].contains(&key) && is_order(value)
+        || key == PROFILES && are_profiles(value)
+        || key == FOLDER_LOOKS && are_looks(value)
         || [RAIL_WIDTH, DETAILS_WIDTH].contains(&key) && is_width(value)
 }
 
@@ -278,6 +328,77 @@ fn is_theme(value: &str) -> bool {
     matches!(parts.next(), Some("light" | "dark"))
         && parts.clone().count() == 5
         && parts.all(is_colour)
+}
+
+/// Letters, digits and a few signs. Nothing that could end the name inside a style.
+fn is_font(value: &str) -> bool {
+    value.chars().count() <= 64
+        && value.starts_with(char::is_alphanumeric)
+        && !value.ends_with(' ')
+        && value
+            .chars()
+            .all(|letter| letter.is_alphanumeric() || " ._-".contains(letter))
+}
+
+/// Short names, none of them twice. The interface leaves out names it does not know.
+fn is_order(value: &str) -> bool {
+    let mut names = BTreeSet::new();
+    value.split(' ').all(|part| {
+        let name = part.strip_prefix('-').unwrap_or(part);
+        (1..=24).contains(&name.len())
+            && name.bytes().all(|letter| letter.is_ascii_lowercase())
+            && names.insert(name)
+    }) && names.len() <= 24
+}
+
+fn are_looks(value: &str) -> bool {
+    let mut folders = BTreeSet::new();
+    value.len() <= 20_000
+        && value.split(' ').all(|part| {
+            let word = |text: &str| {
+                (1..=12).contains(&text.len())
+                    && text.bytes().all(|letter| letter.is_ascii_lowercase())
+            };
+            match part.split(':').collect::<Vec<_>>()[..] {
+                [folder, colour, icon] => {
+                    folder
+                        .parse::<u32>()
+                        .is_ok_and(|number| number.to_string() == folder)
+                        && word(colour)
+                        && word(icon)
+                        && folders.insert(folder)
+                }
+                _ => false,
+            }
+        })
+}
+
+/// A profile holds only how the app looks and behaves, so that switching one never loosens anything that protects.
+fn in_profile(key: &str) -> bool {
+    let named = ["appearance.", "code.", "performance."]
+        .iter()
+        .any(|part| key.starts_with(part));
+    is_choice(key) && (named || ["search.sort", NOTIFY_DONE, NOTIFY_PROBLEMS].contains(&key))
+}
+
+fn are_profiles(value: &str) -> bool {
+    type Profiles = BTreeMap<String, BTreeMap<String, String>>;
+    if value.len() > 60_000 {
+        return false;
+    }
+    let Ok(profiles) = serde_json::from_str::<Profiles>(value) else {
+        return false;
+    };
+    (1..=MOST_PROFILES).contains(&profiles.len())
+        && profiles.iter().all(|(name, chosen)| {
+            (1..=LONGEST_PROFILE_NAME).contains(&name.chars().count())
+                && !name.contains(char::is_control)
+                // A setting of another version or system is left out by the interface.
+                && chosen.iter().all(|(key, value)| {
+                    !SETTINGS.iter().any(|(known, _)| known == key)
+                        || in_profile(key) && is_valid(key, value)
+                })
+        })
 }
 
 fn is_width(value: &str) -> bool {
@@ -547,18 +668,39 @@ mod tests {
             (NIGHT_THEME, "paper"),
             (DAY_HOURS, "22:00-06:00"),
             (ACCENT, "olive"),
+            (
+                PROFILES,
+                r##"{"Night":{"appearance.theme":"dark"},"काम":{"notify.scanDone":"on"}}"##,
+            ),
             (ACCENT, "#3366cc"),
             (CUSTOM_THEME, "none"),
             (CUSTOM_THEME, own),
+            (FONT, "Segoe UI Variable Text"),
+            (RAIL_ITEMS, "files overview -storage"),
+            (FOLDER_LOOKS, "3:plum:star 12:clay:folder"),
         ] {
             assert!(is_valid(key, good), "{key} {good}");
         }
         for (key, bad) in [
             (THEME, "purple"),
+            (FONT, "Arial\"; x"),
+            (FONT, ""),
+            (FONT, "Arial "),
+            (RAIL_ITEMS, "files files"),
+            (RAIL_ITEMS, "files  storage"),
+            (RAIL_ITEMS, "--files"),
+            (FOLDER_LOOKS, "3:plum"),
+            (FOLDER_LOOKS, "03:plum:star"),
+            (FOLDER_LOOKS, "3:plum:star 3:clay:star"),
             (DAY_THEME, "system"),
             (DAY_HOURS, "7:00-19:00"),
             (ACCENT, "#3366CC"),
             (ACCENT, "#36c"),
+            (PROFILES, "{}"),
+            (PROFILES, r#"{"":{}}"#),
+            (PROFILES, r#"{"A":{"appearance.theme":"purple"}}"#),
+            (PROFILES, r#"{"A":{"privacy.redactLogs":"on"}}"#),
+            (PROFILES, r#"{"A":{"general.profiles":"none"}}"#),
             (ACCENT, "red;"),
             (CUSTOM_THEME, "dark #101214"),
             (CUSTOM_THEME, "blue #101214 #1b1e22 #e8eaed #30353b #24405c"),

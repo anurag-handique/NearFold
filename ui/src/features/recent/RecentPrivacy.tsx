@@ -25,7 +25,7 @@ export function RecentPrivacy() {
         </Button>
       </div>
       <Panel>
-        <Line title={title} detail="Only files opened from Neofile. Switching this off also clears the list.">
+        <Line setting="privacy.rememberOpened" title={title} detail="Only files opened from Neofile. Switching this off also clears the list.">
           <Button
             small
             aria-label="Clear the list of opened files"
@@ -62,6 +62,7 @@ export function RecentPrivacy() {
       {moved.supported && (
         <Panel>
           <Line
+            setting="privacy.rememberMoved"
             title={SETTINGS["privacy.rememberMoved"].title}
             detail="Old places and names, also of files that are gone, for “Where did my file go?”. Kept for up to 180 days. Switching this off clears them."
           >

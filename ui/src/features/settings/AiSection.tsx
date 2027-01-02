@@ -6,7 +6,7 @@ import { formatCount, formatNumber, formatSize } from "../../shared/format";
 import { SETTINGS } from "../../shared/settings";
 import { Preferences } from "./Preferences";
 import { STAGES } from "../downloads/running";
-import { SettingLine } from "./Settings";
+import { SettingLine } from "./Group";
 
 /** Everything here is off until the person switches it on and gets a model file. */
 export function AiSection() {
@@ -25,6 +25,7 @@ export function AiSection() {
           <h2>Search</h2>
           <Panel>
             <Line
+              setting="search.meaning"
               title={title}
               detail={
                 contents

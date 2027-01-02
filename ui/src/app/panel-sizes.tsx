@@ -37,6 +37,7 @@ function useSize(key: "appearance.railWidth" | "appearance.detailsWidth", style:
 export function RailSplitter() {
   const { size, show, set } = useSize("appearance.railWidth", "--rail-width");
   const names = useSetting("appearance.sidebar");
+  const right = useSetting("appearance.railSide").value === "right";
   const iconsOnly = names.value === "icons";
   const edge = (RAIL.icons + RAIL.min) / 2;
   const fold = (now: number) => {
@@ -47,7 +48,7 @@ export function RailSplitter() {
     <Splitter
       label="Width of the navigation"
       className="splitter-rail"
-      grows="right"
+      grows={right ? "left" : "right"}
       size={iconsOnly ? RAIL.icons : (size ?? RAIL.usual)}
       min={RAIL.icons}
       max={() => RAIL.max}

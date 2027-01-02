@@ -3,7 +3,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent, type Ref } from "react";
-import { useTextScale } from "../../app/appearance";
+import { FolderMark, readLooks, rootOf } from "../../shared/folder-looks";
+import { useTextScale, useTheme } from "../../app/appearance";
 import { useAppState, useFormats, useKeys, useSetting } from "../../app/context";
 import { pressed } from "../../app/shortcuts";
 import type { FileRow, Sort } from "../../bridge/types";
@@ -37,6 +38,8 @@ const COLUMNS: readonly { label: string; sort?: Sort; end?: boolean }[] = [
   { label: "Size", sort: "size", end: true },
   { label: "Modified", sort: "modified", end: true },
 ];
+/** As --row in tokens.css. */
+const ROW_HEIGHTS: Readonly<Record<string, number>> = { compact: 28, comfortable: 32, roomy: 40 };
 const ROWS_BEFORE_END = 50;
 const rowId = (file: FileRow) => `file-${file.id}`;
 
@@ -44,10 +47,10 @@ const rowId = (file: FileRow) => `file-${file.id}`;
 export function FileTable(props: FileTableProps) {
   const { ref, rows, text, more, selected, order, onOrder, onSelect, onEnd } = props;
   const scroller = useRef<HTMLDivElement>(null);
-  const compact = useSetting("appearance.density").value === "compact";
+  const density = useSetting("appearance.density").value;
   const scale = useTextScale();
   const { keys } = useKeys();
-  const height = Math.round((compact ? 28 : 32) * scale);
+  const height = Math.round((ROW_HEIGHTS[density] ?? 32) * scale);
   // The headings stay in view above the rows, inside the same scrolling box.
   const head = Math.round(28 * scale);
   // oxlint-disable-next-line react/incompatible-library -- nothing it returns is memoised here
@@ -183,6 +186,9 @@ type RowProps = Pick<FileTableProps, "text" | "onSelect" | "onDoubleClick" | "on
 function Row({ file, index, selected, top, height, text, onSelect, onDoubleClick, onMenu }: RowProps) {
   const { roots } = useAppState();
   const formats = useFormats();
+  const theme = useTheme();
+  const looks = useSetting("appearance.folderLooks").value;
+  const look = looks === "none" ? undefined : readLooks(looks).get(rootOf(file.displayFolder, roots)?.id ?? 0);
   const [start, end] = splitEnd(withinRoot(file.displayFolder, roots.map((root) => root.displayPath)));
   return (
     // The keyboard is handled once for the whole list, above.
@@ -209,6 +215,7 @@ function Row({ file, index, selected, top, height, text, onSelect, onDoubleClick
         </span>
       </div>
       <div role="gridcell" className="cell-folder muted" title={file.displayFolder}>
+        {look && <FolderMark look={look} theme={theme} />}
         <span className="cut">{start}</span>
         <span className="cut">{end}</span>
       </div>

@@ -52,11 +52,18 @@ A type without a colour of its own takes one that is free in that chart. Every c
 words beside the chart, because some of these colours are below 3:1 on a white panel and colour alone
 would not be enough.
 
-People can pick one of four accents: Fold blue, Pine, Clay or Graphite. Only one is used at a time, and
-status colours stay the same.
+People can pick one of ten accents or any other colour. Only one is used at a time, and status colours stay the same.
+A colour that could not be read is made lighter or darker until it can.
+
+### Themes
+
+Neofile Light and Neofile Dark are the tables above and stay the default. Ten more themes change only the
+surfaces, borders and text (`ui/src/shared/themes.css`): Paper, Sand, Snow, Midnight, Slate, Forest, Plum, Ember and two
+with high contrast. A person's own theme is five colours, and the rest is worked out from them. No theme has gradients,
+pictures or movement. `ui/tests/themes.test.ts` checks the contrast of every ready theme with every accent.
 
 The text and status pairs used in these designs were calculated and reach at least 4.5:1, and control
-edges reach at least 3:1, in both themes and with all four accents. Those are the WCAG AA levels. Check again when a token
+edges reach at least 3:1, in every ready theme and with every accent. Those are the WCAG AA levels. Check again when a token
 changes. High-contrast mode in Windows still needs testing on a real PC.
 
 ## Type, space and shape
@@ -239,7 +246,10 @@ Knowledge and Ask, each only once it works. Menu items, tabs and settings for la
 | Enter | Open the file. For programs and scripts, show it in its folder |
 | Ctrl+Enter | Show in folder |
 | Escape | Clear the search, or close the open panel |
-| Ctrl+1 to Ctrl+5 | Overview, Files, Storage, Activity, Privacy |
+| Ctrl+1 to Ctrl+8 | Overview, Files, Storage, Activity, Privacy, Collections, Knowledge, Ask |
+| Ctrl+Shift+E, Ctrl+R | Recent files, scan all folders |
+| Ctrl+Shift+L | Light or dark |
+| Ctrl and +, -, 0 | Text size |
 | Ctrl+I | Show or hide the details pane |
 | Ctrl+B | Show or hide the navigation names |
 | Ctrl+Shift+K | Quick actions |

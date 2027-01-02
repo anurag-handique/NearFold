@@ -35,8 +35,8 @@ Accuracy above assumptions: never present an uncertain result or an unmeasured c
 
 ## Interface
 
-Compact, calm, keyboard-first, in the style of the best Windows apps. System fonts, one accent
-colour (plus the chart colours in `docs/DESIGN.md`, for charts and their bars only), light and dark. No gradients, decorative animation, oversized components or
+Compact, calm, keyboard-first, in the style of the best Windows apps. System fonts unless the
+person picks another installed one. One accent colour at a time (plus the chart colours in `docs/DESIGN.md`, for charts and their bars only), light and dark themes. No gradients, decorative animation, oversized components or
 generic "AI" styling. The first-run pages may move and use the chart colours, as `docs/DESIGN.md` describes.
 
 ## Documents

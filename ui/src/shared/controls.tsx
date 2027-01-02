@@ -47,12 +47,12 @@ export function Panel({ title, action, children }: { title?: string; action?: Re
   );
 }
 
-type LineProps = { icon?: LucideIcon; /** In place of an icon. */ mark?: ReactNode; title: ReactNode; detail?: ReactNode; children?: ReactNode };
+type LineProps = { icon?: LucideIcon; /** In place of an icon. */ mark?: ReactNode; title: ReactNode; detail?: ReactNode; /** The setting it changes, so that a search can lead to it. */ setting?: string; children?: ReactNode };
 
 /** One line in a panel: an icon, a title with a smaller line under it, then a status or control. */
-export function Line({ icon: Icon, mark, title, detail, children }: LineProps) {
+export function Line({ icon: Icon, mark, title, detail, setting, children }: LineProps) {
   return (
-    <div className="line">
+    <div className="line" data-setting={setting}>
       {Icon ? <Icon className="icon icon-large" aria-hidden /> : mark}
       <div className="line-text">
         <div>{title}</div>

@@ -3,7 +3,7 @@ import { useApp } from "../../app/context";
 import { Button, Line, Panel } from "../../shared/controls";
 import { Dialog } from "../../shared/Dialog";
 import { PRODUCT_NAME } from "../../shared/product";
-import { SettingLine } from "./Settings";
+import { SettingLine } from "./Group";
 
 export function About() {
   const { store, showDialog } = useApp();

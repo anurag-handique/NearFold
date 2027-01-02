@@ -39,7 +39,7 @@ imitated by moving the folder away; no real drive was unplugged.
 - [x] **APP-07 Settings that survive restarts** (MVP, must, CORE). A changed setting is still set after a restart. Needs IDX-02.
 - [x] **APP-08 Keyboard, contrast, scaling and screen-reader support** (MVP, must, UI). Every action works by keyboard; automated accessibility checks pass. Needs APP-06. Keyboard and automated checks pass, and the owner tried Narrator on 31 December 2026. The screens added since then have not been tried with it.
 - [ ] **APP-09 Loading, empty, error and permission-denied states** (MVP, must, UI). Each screen has all four, seen with real conditions. Needs APP-06. Built and checked with made-up conditions; open until each state has been seen with real ones.
-- [x] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07.
+- [x] **APP-10 Appearance settings: theme, accent, spacing, text size, layout** (MVP, must, UI). Every choice in SETTINGS.md applies at once, in both themes, with contrast checked. Needs APP-06, APP-07. Since 2 January 2027 with 12 themes, a theme by day and night, an own theme, fonts, layout and easier reading (D-39), not yet tried by hand.
 - [x] **IDX-09 Scan progress and error list on screen** (MVP, must, UI). Skipped files are listed with plain reasons. Needs IDX-06, IDX-08, APP-06.
 - [x] **SRC-03 Results screen with details pane** (MVP, must, UI). Scrolls smoothly at 100,000 results. Needs SRC-02, APP-06.
 - [x] **SRC-04 Open a file, or show it in its folder** (MVP, must, SAFE). Programs and scripts can only be shown, never opened. Needs SRC-03.
@@ -83,7 +83,7 @@ built again on 1 January 2027 with the licences of all its libraries, and opened
 
 ## Stage 2: Documents and content search
 
-- [x] **APP-11 Settings screen with sections, reset, export and import** (should, UI). Only working settings appear; an imported file is validated. Needs APP-10.
+- [x] **APP-11 Settings screen with sections, reset, export and import** (should, UI). Only working settings appear; an imported file is validated. Needs APP-10. Since 2 January 2027 with a search, a way to put each setting back, and profiles.
 - [x] **APP-13 Notification choices** (could, UI). File names never appear; folder names only if allowed. Needs APP-11.
 - [x] **SRC-05 Full-text search inside documents** (MVP, must, DOCS). A phrase inside a PDF finds the file, page and snippet. Needs DOC-01, SRC-01.
 - [x] **DOC-01 Isolated extraction worker with limits** (MVP, must, DOCS). A crashing document does not stop the others. Needs IDX-07.

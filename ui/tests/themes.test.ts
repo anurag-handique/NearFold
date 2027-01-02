@@ -110,3 +110,15 @@ test("any accent colour is readable on every theme", () => {
     }
   }
 });
+
+test.each([...cases.filter(([, , accent]) => accent === "blue").map(([name = "", base = ""]) => [name, base]), ["", "light"], ["", "dark"]])("vivid code can be read on %s %s", (name = "", base = "") => {
+  const looks = readFileSync("src/app/looks.css", "utf8");
+  const dark = base === "dark";
+  const code = block(looks, `[data-code-colours="vivid"]${dark ? '[data-theme="dark"]' : ""}`);
+  const selector = name.startsWith("contrast") ? `[data-palette="${name}"][data-theme="${base}"]` : `[data-palette="${name}"]`;
+  const colours: Colours = { ...block(tokens, ":root"), ...(dark ? block(tokens, '[data-theme="dark"]') : {}), ...(name ? block(themes, selector) : {}) };
+  expect(Object.keys(code)).toHaveLength(4);
+  for (const [part, colour] of Object.entries(code)) {
+    for (const behind of ["surface", "panel", "surface-hover"]) expect(contrast(colour, colours[behind] ?? ""), `${part} on ${behind}`).toBeGreaterThanOrEqual(4.5);
+  }
+});

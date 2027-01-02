@@ -561,6 +561,14 @@ export class Store {
     }
   }
 
+  /** One after the other. The first that is not saved stops the rest, and is told once. */
+  async setSettings(changes: readonly (readonly [SettingKey, string])[]): Promise<void> {
+    for (const [key, value] of changes) {
+      await this.setSetting(key, value);
+      if (this.settingValue(key) !== value) return;
+    }
+  }
+
   /** Takes over what a file with settings holds. */
   async applyImport(importId: number, allowWeaker: boolean): Promise<void> {
     this.#set({ settings: await this.core.applyImport(importId, allowWeaker), session: {} });

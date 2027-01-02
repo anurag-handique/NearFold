@@ -1,5 +1,5 @@
 import { Bell, Copy, DoorOpen, FileDown, FileText, FolderPlus, FolderTree, Lock, Moon, PanelRight, PanelRightDashed, Pause, Play, RefreshCw, Settings, Sun, Zap } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../shared/controls";
 import { Menu, type MenuGroups } from "../shared/Menu";
@@ -8,10 +8,11 @@ import { findAlerts } from "../features/activity/find-alerts";
 import { JOB_NAMES } from "../features/scan-text";
 import { useAddFolder } from "../features/use-add-folder";
 import { useSwitchTheme } from "./appearance";
-import { useApp, useAppState, useKeys, type DevPage, type Screen } from "./context";
+import { useApp, useAppState, useKeys, useSetting, type DevPage, type Screen } from "./context";
 import { ProfileButton, useScreens } from "./Frame";
 import { useRailMode, useUsualSizes } from "./panel-sizes";
 import { RailFull, RailIcons, RailSmall } from "./rail-icons";
+import { shownOf, TOOLBAR_ITEMS } from "../shared/arrange";
 import { screenFor, SHORTCUTS } from "./shortcuts";
 import { isActive, openJobs } from "./store";
 import { useLock } from "./use-lock";
@@ -93,11 +94,11 @@ function BarEnd({ details }: { details: DetailsPane }) {
   const { show } = useKeys();
   const pane = details?.shown ? "Hide the details pane" : "Show the details pane";
   const bell = alerts > 0 ? `Alerts (${alerts})` : "Alerts";
-  return (
-    <div className="bar-end" data-tauri-drag-region>
-      <ScanButton />
-      <RailButton />
-      {details && (
+  const shown = shownOf(useSetting("appearance.toolbar").value, TOOLBAR_ITEMS);
+  const parts = {
+    scan: <ScanButton />,
+    rail: <RailButton />,
+    pane: details && (
         <Button
           look="icon"
           className="bar-pane"
@@ -107,12 +108,18 @@ function BarEnd({ details }: { details: DetailsPane }) {
           title={`${pane} (${show("details")})`}
           onClick={details.toggle}
         />
-      )}
+      ),
+    // In a narrow window these two are only in the menus.
+    actions: <Button look="icon" className="bar-wide" icon={Zap} aria-label="Quick actions" title={`Quick actions (${show("actions")})`} onClick={() => showDialog({ name: "actions" })} />,
+    theme: <Button look="icon" className="bar-wide" icon={dark ? Sun : Moon} aria-label={other} title={other} onClick={change} />,
+    alerts: <Button look="icon" className="bar-bell" data-news={alerts > 0 || undefined} icon={Bell} aria-label={bell} title={bell} onClick={() => openActivity("alerts")} />,
+  };
+  return (
+    <div className="bar-end" data-tauri-drag-region>
+      {shown.map((id) => (
+        <Fragment key={id}>{parts[id]}</Fragment>
+      ))}
       <span className="bar-line" aria-hidden />
-      {/* In a narrow window these two are only in the menus. */}
-      <Button look="icon" className="bar-wide" icon={Zap} aria-label="Quick actions" title={`Quick actions (${show("actions")})`} onClick={() => showDialog({ name: "actions" })} />
-      <Button look="icon" className="bar-wide" icon={dark ? Sun : Moon} aria-label={other} title={other} onClick={change} />
-      <Button look="icon" className="bar-bell" data-news={alerts > 0 || undefined} icon={Bell} aria-label={bell} title={bell} onClick={() => openActivity("alerts")} />
       <Button look="icon" icon={Settings} aria-label="Open Settings" title={`Settings (${show("settings")})`} onClick={() => go("settings")} />
       <span className="bar-line" aria-hidden />
       <ProfileButton />

@@ -476,3 +476,15 @@ Chosen while building, 1 January 2027. Nothing was bought.
 - **Filters apply inside the search,** not to what it gives. Before, a folder or type with few files could come back empty because closer texts elsewhere had used up the places.
 - **No reranker.** None was measured. It would be one more model to download and to wait for, and the rule above already removes most wrong results.
 - **Limits:** a word with two meanings still misleads ("gym", "library"), mostly without the search model. Questions in other words than the document, above all across languages, are the weakest. The questions are made up and few, so a difference of one or two says nothing.
+
+## D-39 Themes, layout and many more settings (APP-10, APP-11)
+
+- **Decided by the owner on 2 January 2027:** many themes instead of only light and dark, still with one accent at a time; any installed font, with the system font as the default.
+- **What was there stays the default.** Every new choice starts as the app was before.
+- **Nothing that cannot be read.** Ready themes are tested for WCAG AA with every accent. In a person's own theme, text and accent are moved towards black or white until they pass.
+- **A font is used only if this PC has it.** The interface finds out by measuring text, so no list of installed fonts is read or kept. An imported setting with a font that is missing shows the usual font.
+- **Folder colours are kept by folder number** and are left out of exports, because numbers mean nothing on another PC.
+- **Profiles hold no protection.** The core refuses a profile with a setting about privacy, scans, AI or voice, so that switching one never loosens anything.
+- **Quick actions change only looks and behaviour.** Everything else opens its place in Settings.
+- **New usual shortcuts** came for Knowledge, Ask, recent files, scanning, the theme and text size. Where a person had already used those keys for something else, the person's choice stays and the new action has no keys.
+- **Left out:** background pictures, animated backdrops, add-ons by others, and syncing between PCs.

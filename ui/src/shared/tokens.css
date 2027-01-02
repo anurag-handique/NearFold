@@ -43,8 +43,12 @@
   --chart-rest: #b9c0c8;
 
   /* Type */
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-system: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-system-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font: var(--font-system);
+  --font-display: var(--font-system-display);
+  --mono-system: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --mono: var(--mono-system);
   --size-caption: 0.75rem;   /* 12 */
   --size-body: 0.875rem;     /* 14 */
   --size-heading: 1rem;      /* 16 */
@@ -104,6 +108,19 @@
 }
 
 [data-density="compact"] { --row: 1.75rem; }
+[data-density="roomy"] { --row: 2.5rem; }
+[data-corners="square"] { --radius: 0px; --radius-panel: 0px; }
+
+/* Other chart colours. Parts are named in words beside every chart, whichever set is used. */
+[data-chart-colours="soft"] {
+  --chart-1: #6f9fd4; --chart-2: #6dbb9a; --chart-3: #d9b25c; --chart-4: #8f83cc;
+  --chart-5: #dd9bb9; --chart-6: #78ab78; --chart-7: #d98782;
+}
+/* After Okabe and Ito, who chose them to stay apart with every common kind of colour blindness. */
+[data-chart-colours="clear"] {
+  --chart-1: #0072b2; --chart-2: #009e73; --chart-3: #e69f00; --chart-4: #cc79a7;
+  --chart-5: #56b4e9; --chart-6: #8c7300; --chart-7: #d55e00;
+}
 
 /* Accent choices. One is active at a time; fold blue is the default. */
 [data-accent="pine"] {

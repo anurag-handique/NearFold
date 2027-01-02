@@ -1,7 +1,7 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role */
 import { ChevronDown, ChevronUp, WrapText } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useApp } from "../../app/context";
+import { useApp, useSetting } from "../../app/context";
 import type { TextPage } from "../../bridge/types";
 import { Button } from "../../shared/controls";
 import { CodeText, codeOf } from "./CodeText";
@@ -66,14 +66,16 @@ export function Preview({ fileId, fileName, text, passageId, partial }: PreviewP
     return () => size.disconnect();
   }, [page, measure]);
 
+  const tab = useSetting("code.tabWidth").value;
   const code = useMemo(() => {
     const items = page?.items ?? [];
     // Only text that is counted in lines, and not a document inside a ZIP file.
     if (items.length === 0 || items.some(({ place }) => place.kind !== "lines" || place.inside !== null)) return null;
     const language = languageOf(fileName, items[0]?.text.map((part) => part.text).join("") ?? "");
-    return language ? { language, ...codeOf(items) } : null;
-  }, [page, fileName]);
-  const wrap = wrapped ?? (code !== null && code.longest > LONG_LINE);
+    return language ? { language, ...codeOf(items, Number(tab)) } : null;
+  }, [page, fileName, tab]);
+  const wrapping = useSetting("code.wrap").value;
+  const wrap = wrapped ?? (code !== null && (wrapping === "on" || (wrapping === "auto" && code.longest > LONG_LINE)));
 
   /** False when this part has no more that way. Asks the box itself: what was measured last can be a moment old. */
   const scroll = (direction: 1 | -1): boolean => {

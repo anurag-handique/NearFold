@@ -1,36 +1,143 @@
 import { Palette } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useChosenTheme } from "../../app/appearance";
-import { useAppState, useSetting } from "../../app/context";
+import { useAppState, useKeys, useSetting } from "../../app/context";
 import { Button, Line, Panel, Segments, Select } from "../../shared/controls";
+import { installedFonts, isInstalled } from "../../shared/fonts";
+import { FOLDER_ICONS, FolderMark, readLooks, writeLooks, type Look } from "../../shared/folder-looks";
 import { isSupported, SETTINGS } from "../../shared/settings";
 import { ACCENTS, isHex, mix, readCustom, THEMES, USUAL_CUSTOM, writeCustom, type Base, type Custom } from "../../shared/theme";
-import { Group, SettingLine } from "./Settings";
+import { Group, PutBack, SettingLine } from "./Group";
 
 export function Appearance() {
   const { settings } = useAppState();
+  const { show } = useKeys();
   const own = useChosenTheme().palette === "custom";
   return (
     <>
       {isSupported(settings, "appearance.theme") && <ThemeChoice />}
       {own && isSupported(settings, "appearance.customTheme") && <OwnTheme />}
       <section className="group">
-        <h2>Colour and size</h2>
+        <h2>Colour</h2>
         <Panel>
           {isSupported(settings, "appearance.accent") && <AccentChoice />}
-          <SettingLine setting="appearance.density" detail="Compact fits more files on screen" control="segments" />
-          <SettingLine setting="appearance.textSize" control="segments" />
+          <SettingLine setting="appearance.chartColours" control="select" />
+          <SettingLine setting="appearance.codeColours" control="select" />
+        </Panel>
+      </section>
+      <section className="group">
+        <h2>Text</h2>
+        <Panel>
+          <SettingLine setting="appearance.textSize" detail={`${show("larger")} and ${show("smaller")} change it anywhere, and ${show("usualSize")} puts it back`} control="select" />
+          <FontLine setting="appearance.font" />
+          <FontLine setting="appearance.codeFont" code />
+          <SettingLine setting="appearance.lineSpacing" control="segments" />
         </Panel>
       </section>
       <Group
-        title="Layout"
+        title="Shape"
         lines={[
-          { setting: "appearance.detailsPane", control: "switch" },
-          { setting: "appearance.sidebar", control: "segments" },
+          { setting: "appearance.density", detail: "Compact fits more files on screen", control: "segments" },
+          { setting: "appearance.corners", control: "segments" },
+          { setting: "appearance.iconSize", control: "segments" },
+          { setting: "appearance.scrollBars", control: "segments" },
+        ]}
+      />
+      <Group
+        title="Code files"
+        lines={[
+          { setting: "code.lineNumbers", control: "switch" },
+          { setting: "code.wrap", control: "select" },
+          { setting: "code.tabWidth", control: "segments" },
+        ]}
+      />
+      <FolderLooks />
+      <Group
+        title="Easier to see and press"
+        lines={[
           { setting: "appearance.reduceMotion", control: "select" },
+          { setting: "appearance.focus", control: "segments" },
+          { setting: "appearance.bigTargets", control: "switch" },
+          { setting: "appearance.underlineLinks", control: "switch" },
         ]}
       />
     </>
+  );
+}
+
+/** A name from the list or any other that this PC has. It is only saved when it is there, because nothing would change otherwise. */
+function FontLine({ setting, code = false }: { setting: "appearance.font" | "appearance.codeFont"; code?: boolean }) {
+  const { value, supported, set } = useSetting(setting);
+  const [text, setText] = useFollowing(value === "system" ? "" : value);
+  const [fonts] = useState(() => installedFonts(code));
+  const list = useId();
+  const { title } = SETTINGS[setting];
+  if (!supported) return null;
+  const name = text.trim();
+  const missing = name !== "" && name !== value && !isInstalled(name);
+  const change = (next: string) => {
+    setText(next);
+    if (next.trim() === "") set("system");
+    else if (isInstalled(next.trim())) set(next.trim());
+  };
+  return (
+      <Line setting={setting} title={title} detail={missing ? `This PC has no font called “${name}”` : "Choose one, or type the name of any font on this PC"}>
+        <PutBack setting={setting} />
+        <input className="font-box" list={list} aria-label={title} placeholder="Usual font" maxLength={64} value={text} onChange={(event) => change(event.target.value)} />
+        <datalist id={list}>
+          {fonts.map((font) => (
+            <option key={font} value={font}>
+              {font}
+            </option>
+          ))}
+        </datalist>
+      </Line>
+  );
+}
+
+const NO_LOOK = "none";
+
+function FolderLooks() {
+  const { roots } = useAppState();
+  const { value, supported, set } = useSetting("appearance.folderLooks");
+  const { choices } = useSetting("appearance.accent");
+  const { base } = useChosenTheme();
+  if (!supported || roots.length === 0) return null;
+  const looks = readLooks(value);
+  const change = (id: number, look: Look | null) => {
+    const next = new Map(looks);
+    if (look) next.set(id, look);
+    else next.delete(id);
+    set(writeLooks(next, roots));
+  };
+  return (
+    <section className="group" data-setting="appearance.folderLooks">
+      <h2>{SETTINGS["appearance.folderLooks"].title}</h2>
+      <Panel>
+        {roots.map(({ id, displayPath }) => {
+          const look = looks.get(id);
+          return (
+            <Line key={id} mark={look ? <FolderMark look={look} theme={base} /> : undefined} title={<span className="path">{displayPath}</span>}>
+              <Select
+                label={`Colour of ${displayPath}`}
+                value={look?.colour ?? NO_LOOK}
+                choices={[[NO_LOOK, "No colour"], ...choices]}
+                onChange={(colour) => change(id, colour === NO_LOOK ? null : { colour, icon: look?.icon ?? "folder" })}
+              />
+              {look && (
+                <Select
+                  label={`Icon of ${displayPath}`}
+                  value={look.icon}
+                  choices={Object.entries(FOLDER_ICONS).map(([icon, [name]]) => [icon, name] as const)}
+                  onChange={(icon) => change(id, { ...look, icon })}
+                />
+              )}
+            </Line>
+          );
+        })}
+      </Panel>
+      <p className="small muted">Shown in the list of files. Your folders on disk stay as they are.</p>
+    </section>
   );
 }
 
@@ -80,7 +187,7 @@ function ThemeChoice() {
   const both = value === "system" || value === "times";
   return (
     <>
-      <fieldset className="group themes">
+      <fieldset className="group themes" data-setting="appearance.theme">
         <legend>Theme</legend>
         {choices.map(([choice, label]) => (
           <label key={choice}>
@@ -99,7 +206,8 @@ function ThemeChoice() {
             {[day, night].map((each, at) => {
               const title = value === "times" ? SETTINGS[at === 0 ? "appearance.dayTheme" : "appearance.nightTheme"].title : at === 0 ? "Theme when light" : "Theme when dark";
               return (
-                <Line key={title} title={title}>
+                <Line key={title} setting={at === 0 ? "appearance.dayTheme" : "appearance.nightTheme"} title={title}>
+                  <PutBack setting={at === 0 ? "appearance.dayTheme" : "appearance.nightTheme"} />
                   <Select label={title} value={each.value} choices={each.choices} onChange={each.set} />
                 </Line>
               );
@@ -135,7 +243,7 @@ function DayHours() {
   };
   if (!supported) return null;
   return (
-    <Line title={SETTINGS["appearance.dayHours"].title} detail={start === end ? "Choose two different times" : "The theme by night is used outside these times"}>
+    <Line setting="appearance.dayHours" title={SETTINGS["appearance.dayHours"].title} detail={start === end ? "Choose two different times" : "The theme by night is used outside these times"}>
       <span className="hours">
         <input type="time" aria-label="Day starts" value={start} onChange={(event) => change(`${event.target.value}-${end}`)} />
         to
@@ -237,7 +345,7 @@ function AccentChoice() {
   };
   return (
     <>
-      <Line title="Accent colour" detail={fixed ? "High contrast themes use their own" : undefined}>
+      <Line setting="appearance.accent" title="Accent colour" detail={fixed ? "High contrast themes use their own" : undefined}>
         <span className="muted" aria-hidden>
           {choices.find(([choice]) => choice === value)?.[1] ?? "My colour"}
         </span>
@@ -260,7 +368,7 @@ function AccentChoice() {
         <ColourInput label="Any accent colour" value={isHex(value) ? value : (ACCENTS[value] ?? "#2b5f8f")} onChange={set} />
       </Line>
       {own.supported && palette !== "custom" && (
-        <Line title="Your own theme" detail="Starts with the colours you see now">
+        <Line setting="appearance.customTheme" title="Your own theme" detail={own.value === "none" ? "Starts with the colours you see now" : "Starts again with the colours you see now. The theme you made is replaced."}>
           <Button small icon={Palette} onClick={makeOwn}>
             Make my own
           </Button>

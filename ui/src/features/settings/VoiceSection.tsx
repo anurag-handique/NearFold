@@ -3,7 +3,7 @@ import { useApp, useAppState, useSetting } from "../../app/context";
 import type { VoiceModel } from "../../bridge/voice";
 import { Button, Line, Panel, Progress, Status } from "../../shared/controls";
 import { formatSize } from "../../shared/format";
-import { SettingLine } from "./Settings";
+import { SettingLine } from "./Group";
 
 /** Everything here is off until the person switches it on and downloads a model. */
 export function VoiceSection() {

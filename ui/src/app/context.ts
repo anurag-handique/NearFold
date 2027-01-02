@@ -9,7 +9,7 @@ import { keyNames, readKeys, type ShortcutId } from "./shortcuts";
 import type { State, Store } from "./store";
 
 export type Screen = "overview" | "files" | "storage" | "organise" | "activity" | "privacy" | "collections" | "knowledge" | "ask" | "settings";
-export type SettingsSection = "profile" | "general" | "appearance" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
+export type SettingsSection = "profile" | "general" | "appearance" | "layout" | "search" | "ai" | "voice" | "folders" | "performance" | "notifications" | "privacy" | "shortcuts" | "about";
 export type StorageView = "types" | "largest" | "duplicates" | "similar" | "versions" | "old" | "map" | "suggestions" | "history";
 export type ActivityView = "history" | "changes" | "alerts";
 export type DialogName =
@@ -50,7 +50,8 @@ export type DevPage = "welcome" | "start" | "profile" | "lock" | "empty" | "fold
 export type AppContext = {
   store: Store;
   go(screen: Screen): void;
-  openSettings(section: SettingsSection): void;
+  /** With a setting, its line is brought into view. */
+  openSettings(section: SettingsSection, setting?: SettingKey): void;
   openStorage(view: StorageView): void;
   openActivity(view: ActivityView): void;
   openRecent(): void;

@@ -4,7 +4,7 @@ import type { AutomaticStatus, WatchState } from "../../bridge/types";
 import { Button, Line, Select } from "../../shared/controls";
 import { formatDateTime, type Formats } from "../../shared/format";
 import { WEEKDAYS } from "../../shared/settings";
-import { SettingLine } from "./Settings";
+import { SettingLine } from "./Group";
 
 const KINDS = [
   ["off", "Off"],
@@ -92,7 +92,7 @@ export function Schedule() {
   const change = (action: () => Promise<unknown>) => void store.attempt(action).then(read);
   return (
     <>
-      <Line title="Scan by itself" detail="Every folder, while Neofile is open.">
+      <Line setting="scan.schedule" title="Scan by itself" detail="Every folder, while Neofile is open.">
         <Select label="How often to scan" value={kind} choices={KINDS} onChange={(next) => set(USUAL[next] ?? "off")} />
         {kind === "hours" && (
           <Select

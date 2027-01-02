@@ -20,9 +20,9 @@ import { Settings } from "../features/settings/Settings";
 import { Storage } from "../features/storage/Storage";
 import { CanTalk, TalkBar, TalkButton } from "../features/voice/Talk";
 import { Button, Message } from "../shared/controls";
-import { settingValue } from "../shared/settings";
+import { settingValue, type SettingKey } from "../shared/settings";
 import type { GraphPoint } from "../bridge/documents";
-import { useAppearance, useNarrow } from "./appearance";
+import { nextSize, useAppearance, useNarrow, useSwitchTheme } from "./appearance";
 import {
   AppContextValue,
   useApp,
@@ -149,6 +149,7 @@ function Ready({ store }: { store: Store }) {
   const [setup, setSetup] = useState(() => !store.getState().profile?.finished);
   const [screen, setScreen] = useState(() => firstScreen(store.getState()));
   const [section, setSection] = useState<SettingsSection>("general");
+  const [wanted, setWanted] = useState<SettingKey | null>(null);
   const [storageView, setStorageView] = useState<StorageView>("types");
   const [activityView, setActivityView] = useState<ActivityView>("history");
   const [dialog, showDialog] = useState<DialogName | null>(null);
@@ -173,8 +174,9 @@ function Ready({ store }: { store: Store }) {
     return {
       store,
       go,
-      openSettings: (next) => {
+      openSettings: (next, setting) => {
         setSection(next);
+        setWanted(setting ?? null);
         go("settings");
       },
       openStorage: (next) => {
@@ -291,7 +293,7 @@ function Ready({ store }: { store: Store }) {
         >
           {screen === "ask" && <Ask spoken={spoken} />}
           {screen === "knowledge" && <Knowledge reminders={reminders} middle={middle} onMiddle={setMiddle} />}
-          {screen === "settings" && <Settings section={section} onSection={setSection} />}
+          {screen === "settings" && <Settings section={section} wanted={wanted} onSection={app.openSettings} onFound={() => setWanted(null)} />}
           {screen === "storage" && <Storage view={storageView} onView={setStorageView} />}
           {screen === "activity" && <Activity view={activityView} onView={setActivityView} />}
         </Frame>
@@ -346,8 +348,10 @@ type FrameProps = {
 };
 
 function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch, overlay, onOverlay, dialogOpen, children }: FrameProps) {
-  const { store, go, showDialog } = useApp();
-  const { roots } = useAppState();
+  const { store, go, showDialog, openRecent } = useApp();
+  const { roots, ai } = useAppState();
+  const switchTheme = useSwitchTheme();
+  const size = useSetting("appearance.textSize");
   const searchBox = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const pane = useSetting("appearance.detailsPane");
@@ -385,6 +389,20 @@ function Frame({ screen, empty, search, recent, former, onFormerClose, onSearch,
         return details?.toggle;
       case "names":
         return () => names.set(names.value === "names" ? "icons" : "names");
+      case "recent":
+        return openRecent;
+      case "scan":
+        return roots.length > 0 ? () => void store.scan(roots.map((root) => root.id)) : undefined;
+      case "theme":
+        return switchTheme.change;
+      case "larger":
+        return () => size.set(nextSize(size.value, 1));
+      case "smaller":
+        return () => size.set(nextSize(size.value, -1));
+      case "usualSize":
+        return () => size.set("100");
+      case "ask":
+        return ai ? () => go("ask") : undefined;
       case "pause":
         return () => void store.pauseOrResume();
       default: {

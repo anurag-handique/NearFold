@@ -244,13 +244,15 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
             "scan.scheduleIdle",
             "scan.scheduleBattery",
             "privacy.updateCheck",
+            "appearance.bigTargets",
+            "appearance.underlineLinks",
         ];
         assert_eq!(value == "off", off.contains(key), "{key}");
     }
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 55 } else { 53 });
+    assert_eq!(settings.len(), if cfg!(windows) { 77 } else { 75 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))
@@ -263,7 +265,7 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
         ("scan.skipHidden", "maybe"),
         ("scan.skipHidden", "ON"),
         ("scan.skipHidden", ""),
-        ("appearance.textSize", "110"),
+        ("appearance.textSize", "105"),
         ("appearance.railWidth", "39"),
         ("appearance.detailsWidth", "0300"),
         ("appearance.detailsWidth", "30rem"),
@@ -293,6 +295,10 @@ fn settings_and_the_window_place_survive_a_restart() {
     let changes = [
         ("appearance.theme", "dark"),
         ("appearance.textSize", "150"),
+        ("appearance.accent", "#3366cc"),
+        ("appearance.font", "Georgia"),
+        ("appearance.railItems", "files overview -storage"),
+        ("general.profiles", r#"{"Work":{"code.wrap":"on"}}"#),
         ("search.sort", "modified"),
         ("general.welcomeDone", "on"),
         ("general.lastScreen", "activity"),

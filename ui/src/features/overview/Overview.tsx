@@ -1,6 +1,7 @@
 import { ChevronRight, CircleCheck, FileText, Folder, Pause, Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { useApp, useAppState, useFormats } from "../../app/context";
+import { OVERVIEW_PARTS, shownOf } from "../../shared/arrange";
+import { useApp, useAppState, useFormats, useSetting } from "../../app/context";
 import { isOpen, openJobs } from "../../app/store";
 import { hasTitleBar } from "../../app/TitleBar";
 import type { Core } from "../../bridge/core";
@@ -49,18 +50,37 @@ export function Overview({ empty = false }: { empty?: boolean }) {
     <div className="page overview">
       <Head job={openJobs(jobs)[0]} onAdd={addFolder} />
       {/* Each part asks for its own numbers, so that one that fails or is slow does not hold up the others. */}
-      <Space />
-      <div className="overview-ask">
-        <AskLine />
-        <Pies />
-      </div>
-      <div className="overview-lists">
-        <ComingUp />
-        <Suggested />
-        <Recent />
-      </div>
+      <Parts />
     </div>
   );
+}
+
+const PARTS = { space: Space, ask: AskLine, pies: Pies, dates: ComingUp, suggested: Suggested, recent: Recent };
+/** Parts of the same row stand side by side when they follow each other. */
+const ROWS: Record<keyof typeof PARTS, string> = { space: "space", ask: "ask", pies: "ask", dates: "lists", suggested: "lists", recent: "lists" };
+
+/** What the person wants to see, in their order. */
+function Parts() {
+  const shown = shownOf(useSetting("appearance.overviewParts").value, OVERVIEW_PARTS);
+  const rows: { row: string; ids: (keyof typeof PARTS)[] }[] = [];
+  for (const id of shown) {
+    const last = rows.at(-1);
+    if (last && last.row === ROWS[id]) last.ids.push(id);
+    else rows.push({ row: ROWS[id], ids: [id] });
+  }
+  return rows.map(({ row, ids }) => {
+    const parts = ids.map((id) => {
+      const Part = PARTS[id];
+      return <Part key={id} />;
+    });
+    return row === "space" ? (
+      parts
+    ) : (
+      <div key={ids.join(" ")} className={`overview-${row}`}>
+        {parts}
+      </div>
+    );
+  });
 }
 
 /** Whether all is well or what is being done. Both take the same room, so that nothing below moves when a scan starts or ends. */
