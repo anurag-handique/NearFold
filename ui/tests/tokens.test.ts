@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 
-const css = readFileSync("src/shared/tokens.css", "utf8");
+const css = readFileSync(join(import.meta.dirname, "../src/shared/tokens.css"), "utf8");
 type Colours = Record<string, string>;
 const block = (selector: string): Colours =>
   Object.fromEntries([...(css.split(`\n${selector} {`)[1]?.split("}")[0] ?? "").matchAll(/--([\w-]+): ([^;]+);/g)].map(([, name = "", value = ""]) => [name, value]));

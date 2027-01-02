@@ -401,7 +401,11 @@ fn a_path_finds_its_file_and_no_other() {
         );
     }
     // Pasted whole, with a space in it, as the file manager gives it.
-    let whole = setup.files.join("my app").join("src").join("main.rs");
+    // The folder for tests can have a short name in Windows (RUNNER~1), which the file manager never shows.
+    let files = fs::canonicalize(&setup.files).unwrap();
+    let files = files.display().to_string();
+    let files = std::path::Path::new(files.trim_start_matches(r"\\?\"));
+    let whole = files.join("my app").join("src").join("main.rs");
     assert_eq!(
         folders(&whole.display().to_string()),
         [own("src", "main.rs")]

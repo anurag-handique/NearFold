@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { ACCENTS, accentTokens, chooseTheme, customTokens, isDay, readCustom, THEMES, USUAL_CUSTOM, writeCustom } from "../src/shared/theme";
 
-const tokens = readFileSync("src/shared/tokens.css", "utf8");
-const themes = readFileSync("src/shared/themes.css", "utf8");
+const tokens = readFileSync(join(import.meta.dirname, "../src/shared/tokens.css"), "utf8");
+const themes = readFileSync(join(import.meta.dirname, "../src/shared/themes.css"), "utf8");
 type Colours = Record<string, string>;
 const values = (body: string): Colours =>
   Object.fromEntries([...body.matchAll(/--([\w-]+): ([^;]+);/g)].map(([, name = "", value = ""]) => [name, value]));
@@ -112,7 +113,7 @@ test("any accent colour is readable on every theme", () => {
 });
 
 test.each([...cases.filter(([, , accent]) => accent === "blue").map(([name = "", base = ""]) => [name, base]), ["", "light"], ["", "dark"]])("vivid code can be read on %s %s", (name = "", base = "") => {
-  const looks = readFileSync("src/app/looks.css", "utf8");
+  const looks = readFileSync(join(import.meta.dirname, "../src/app/looks.css"), "utf8");
   const dark = base === "dark";
   const code = block(looks, `[data-code-colours="vivid"]${dark ? '[data-theme="dark"]' : ""}`);
   const selector = name.startsWith("contrast") ? `[data-palette="${name}"][data-theme="${base}"]` : `[data-palette="${name}"]`;

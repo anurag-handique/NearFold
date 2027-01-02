@@ -1,5 +1,5 @@
 import { useSetting } from "../../app/context";
-import { Arrange } from "../../shared/Arrange";
+import { Arrange } from "../../shared/ArrangeList";
 import { Button, Line, Panel } from "../../shared/controls";
 import { COLUMNS, FILE_MENU, WIDTHS, columnsSetting, columnsText } from "../files/view";
 import { Group } from "./Group";

@@ -1,7 +1,7 @@
 import { useAppState, useSetting } from "../../app/context";
 import { hasTitleBar } from "../../app/TitleBar";
 import { useScreens } from "../../app/Frame";
-import { Arrange } from "../../shared/Arrange";
+import { Arrange } from "../../shared/ArrangeList";
 import { OVERVIEW_PARTS, RAIL_ITEMS, TOOLBAR_ITEMS } from "../../shared/arrange";
 import { Panel } from "../../shared/controls";
 import { SETTINGS, type SettingKey } from "../../shared/settings";

@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { toAppError } from "../src/bridge/core";
 import { expect, test } from "vitest";
 import { readDates, readSizes } from "../src/features/files/Filters";
@@ -74,4 +76,11 @@ test("dates, the clock and sizes follow what was chosen", () => {
   expect(formatTime(evening, "dmy")).toBe("19:05");
   expect(formatSize(1536 * 1024)).toBe("1.5 MiB");
   chooseFormats("system", "windows");
+});
+
+test("no two modules differ only in small and large letters, which Windows takes for one file", () => {
+  const modules = readdirSync(join(import.meta.dirname, "../src"), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name));
+  const names = modules.map((name) => name.replace(/\.tsx?$/, "").toLowerCase());
+  expect(modules.length).toBeGreaterThan(50);
+  expect(names.filter((name, at) => names.indexOf(name) !== at)).toEqual([]);
 });
