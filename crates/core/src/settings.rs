@@ -683,6 +683,7 @@ fn are_shortcuts(value: &str) -> bool {
             });
             (1..=24).contains(&action.len())
                 && action.bytes().all(|letter| letter.is_ascii_alphabetic())
+                && action.starts_with(|letter: char| letter.is_ascii_lowercase())
                 && key.is_some_and(|key| {
                     key == "enter" || key.chars().count() == 1 && !key.contains(char::is_control)
                 })
