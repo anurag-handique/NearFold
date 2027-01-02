@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::scanner::{Limits, Mode};
-use crate::types::WindowPlace;
+use crate::types::{SavedChoices, WindowPlace};
 use neofile_schedule::{Config, Frequency};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,6 +55,37 @@ const UPDATE_CHECK: &str = "privacy.updateCheck";
 pub const NOTIFY_DONE: &str = "notify.scanDone";
 pub const NOTIFY_PROBLEMS: &str = "notify.problems";
 pub const NOTIFY_NAMES: &str = "notify.showNames";
+pub const NOTIFY_SOUND: &str = "notify.sound";
+/// "off", or a start and an end such as "22:00-07:00".
+const NOTIFY_QUIET: &str = "notify.quiet";
+/// Percent, or "off".
+const PAUSE_BATTERY: &str = "performance.pauseBattery";
+/// The most threads for scanning and looking for copies, or "auto".
+const CORES: &str = "performance.cores";
+/// Whether the lists of opened files and of searches are emptied when the app closes.
+const CLEAR_ON_CLOSE: &str = "privacy.clearOnClose";
+/// Whether what was searched for is remembered, and what that was: a JSON list of texts.
+const SEARCH_HISTORY: &str = "search.history";
+const RECENT_SEARCHES: &str = "search.recentList";
+/// Whether the filters of the last search are used again, and which those were: JSON, without the text.
+const KEEP_FILTERS: &str = "search.keepFilters";
+const LAST_FILTERS: &str = "search.lastFilters";
+/// Whether the order is remembered for each approved folder, and those, such as "3:size:down".
+const SORT_BY_FOLDER: &str = "files.sortByFolder";
+const FOLDER_SORTS: &str = "files.folderSorts";
+/// Columns and the right-click menu, in an order as above.
+const COLUMNS: &str = "files.columns";
+const FILE_MENU: &str = "files.menu";
+/// "auto", or widths such as "folder:300 size:90", in pixels at a text size of 100%.
+const COLUMN_WIDTHS: &str = "files.columnWidths";
+/// Whether several searches can be open, and which were: a JSON list.
+const TABS: &str = "files.tabs";
+const OPEN_TABS: &str = "files.openTabs";
+const MOST_TABS: usize = 12;
+/// Questions the person keeps to ask again: a JSON list of texts.
+const SAVED_QUESTIONS: &str = "assistant.savedQuestions";
+/// How often a copy of the settings is written by itself.
+pub const BACKUP: &str = "general.backup";
 pub const REMEMBER_WINDOW: &str = "general.rememberWindow";
 /// Holds the name of a screen, which only the interface knows.
 const LAST_SCREEN: &str = "general.lastScreen";
@@ -152,6 +183,14 @@ const PROFILES: &str = "general.profiles";
 const MOST_PROFILES: usize = 12;
 const LONGEST_PROFILE_NAME: usize = 40;
 
+/// Switches, the value with which each keeps something, and what that is.
+const KEPT: [(&str, &str, &str); 4] = [
+    (SEARCH_HISTORY, "on", RECENT_SEARCHES),
+    (KEEP_FILTERS, "on", LAST_FILTERS),
+    (SORT_BY_FOLDER, "on", FOLDER_SORTS),
+    (TABS, "keep", OPEN_TABS),
+];
+
 const ON: &[&str] = &["on", "off"];
 const OFF: &[&str] = &["off", "on"];
 const SETTINGS: &[(&str, &[&str])] = &[
@@ -231,7 +270,30 @@ const SETTINGS: &[(&str, &[&str])] = &[
     ("appearance.detailsPane", ON),
     ("appearance.sidebar", &["names", "icons"]),
     ("appearance.reduceMotion", &["system", "on"]),
+    ("files.view", &["list", "compact", "grid"]),
+    ("files.pictureSize", &["medium", "small", "large"]),
+    (COLUMNS, &["usual"]),
+    (COLUMN_WIDTHS, &["auto"]),
+    ("files.group", &["none", "type", "date", "folder"]),
+    (SORT_BY_FOLDER, OFF),
+    (FOLDER_SORTS, &["none"]),
+    (TABS, &["off", "on", "keep"]),
+    (OPEN_TABS, &["none"]),
+    ("files.split", OFF),
+    (FILE_MENU, &["usual"]),
+    ("preview.text", &["auto", "ask"]),
+    ("preview.pictures", ON),
+    ("preview.textSize", &["100", "90", "115", "130", "150"]),
+    ("preview.most", &["any", "1", "10", "50"]),
     ("search.sort", &["relevance", "name", "size", "modified"]),
+    ("search.instant", &["typing", "enter"]),
+    ("search.matchCase", OFF),
+    ("search.wholeWords", OFF),
+    ("search.pageSize", &["100", "50", "200", "500"]),
+    (KEEP_FILTERS, OFF),
+    (LAST_FILTERS, &["none"]),
+    (SEARCH_HISTORY, OFF),
+    (RECENT_SEARCHES, &["none"]),
     (INCLUDE_OFFLINE, ON),
     (CONTENTS, ON),
     (MEANING, OFF),
@@ -241,6 +303,8 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (PREFERENCES, &[""]),
     ("assistant.unload", &["15", "5", "30", "60", "never"]),
     (HISTORY, &["off", "7", "30", "90"]),
+    ("assistant.sources", &["5", "3", "2"]),
+    (SAVED_QUESTIONS, &["none"]),
     (SUGGEST_CHANGES, &["never", "ask"]),
     (VOICE, OFF),
     (MICROPHONE, &["system"]),
@@ -263,16 +327,29 @@ const SETTINGS: &[(&str, &[&str])] = &[
     (REDACT_LOGS, ON),
     (REMEMBER_OPENED, ON),
     (REMEMBER_MOVED, ON),
+    (CLEAR_ON_CLOSE, OFF),
+    ("privacy.blurAway", OFF),
+    #[cfg(windows)]
+    ("privacy.lockWithWindows", OFF),
     (UPDATE_CHECK, OFF),
+    (BACKUP, &["off", "day", "week"]),
     (MODE, &["balanced", "eco", "performance"]),
     (ECO_ON_BATTERY, ON),
     #[cfg(windows)]
     (PAUSE_FULL_SCREEN, ON),
     (QUIET_HOURS, &["off"]),
+    (PAUSE_BATTERY, &["off", "10", "20", "30", "50"]),
+    (CORES, &["auto", "1", "2", "4", "6"]),
+    (
+        "performance.indexLimit",
+        &["off", "500", "1000", "2000", "5000"],
+    ),
     (MEMORY, &["auto", "1024", "512", "256"]),
     (NOTIFY_DONE, OFF),
     (NOTIFY_PROBLEMS, ON),
     (NOTIFY_NAMES, OFF),
+    (NOTIFY_SOUND, ON),
+    (NOTIFY_QUIET, &["off"]),
     (SHORTCUTS, &["none"]),
 ];
 
@@ -286,6 +363,12 @@ pub fn is_choice(key: &str) -> bool {
         RAIL_WIDTH,
         DETAILS_WIDTH,
         FOLDER_LOOKS,
+        COLUMN_WIDTHS,
+        FOLDER_SORTS,
+        LAST_FILTERS,
+        OPEN_TABS,
+        RECENT_SEARCHES,
+        SAVED_QUESTIONS,
     ]
     .contains(&key)
         && SETTINGS.iter().any(|(known, _)| *known == key)
@@ -311,16 +394,23 @@ pub fn is_weaker(key: &str, value: &str) -> bool {
             REMEMBER_OPENED,
             REMEMBER_MOVED,
             UPDATE_CHECK,
+            SEARCH_HISTORY,
+            KEEP_FILTERS,
         ]
         .contains(&key)
             && value == "on"
         || [SCANS, HISTORY].contains(&key) && value != "off"
         || key == SUGGEST_CHANGES && value == "ask"
+        || key == TABS && value == "keep"
 }
 
 /// Puts every choice back to its default. What the app remembers for itself stays.
 pub fn reset(connection: &Connection) -> Result<()> {
-    for (key, _) in SETTINGS.iter().filter(|(key, _)| is_choice(key)) {
+    let choices = SETTINGS
+        .iter()
+        .map(|(key, _)| *key)
+        .filter(|key| is_choice(key));
+    for key in choices.chain(KEPT.map(|(_, _, kept)| kept)) {
         connection.execute("DELETE FROM app_settings WHERE key = ?1", [key])?;
     }
     Ok(())
@@ -334,16 +424,26 @@ fn allows(key: &str, choices: &[&str], value: &str) -> bool {
     choices.contains(&value)
         || key == SHORTCUTS && are_shortcuts(value)
         || key == PREFERENCES && value.chars().count() <= MOST_PREFERENCES
-        || key == QUIET_HOURS && quiet_hours(value).is_some()
+        || [QUIET_HOURS, NOTIFY_QUIET].contains(&key) && quiet_hours(value).is_some()
         || key == SCHEDULE && frequency(value).is_some()
         || [MICROPHONE, SPEAKER].contains(&key) && is_device(value)
         || key == DAY_HOURS && quiet_hours(value).is_some()
         || key == ACCENT && is_colour(value)
         || key == CUSTOM_THEME && is_theme(value)
         || [FONT, CODE_FONT].contains(&key) && is_font(value)
-        || [RAIL_ITEMS, TOOLBAR, OVERVIEW_PARTS].contains(&key) && is_order(value)
+        || [RAIL_ITEMS, TOOLBAR, OVERVIEW_PARTS, COLUMNS, FILE_MENU].contains(&key)
+            && is_order(value)
         || key == PROFILES && are_profiles(value)
         || key == FOLDER_LOOKS && are_looks(value)
+        || key == COLUMN_WIDTHS && are_widths(value)
+        || key == FOLDER_SORTS && are_sorts(value)
+        || key == LAST_FILTERS && serde_json::from_str(value).is_ok_and(|one| is_search(&one))
+        || key == OPEN_TABS
+            && serde_json::from_str::<Vec<SavedChoices>>(value).is_ok_and(|tabs| {
+                (1..=MOST_TABS).contains(&tabs.len()) && tabs.iter().all(is_search)
+            })
+        || key == RECENT_SEARCHES && are_texts(value, 20, 256)
+        || key == SAVED_QUESTIONS && are_texts(value, 50, 1000)
         || [RAIL_WIDTH, DETAILS_WIDTH].contains(&key) && is_width(value)
 }
 
@@ -413,10 +513,21 @@ fn are_looks(value: &str) -> bool {
 
 /// A profile holds only how the app looks and behaves, so that switching one never loosens anything that protects.
 fn in_profile(key: &str) -> bool {
-    let named = ["appearance.", "code.", "performance."]
+    let named = ["appearance.", "code.", "performance.", "preview."]
         .iter()
         .any(|part| key.starts_with(part));
-    is_choice(key) && (named || ["search.sort", NOTIFY_DONE, NOTIFY_PROBLEMS].contains(&key))
+    is_choice(key)
+        && (named
+            || [
+                "files.view",
+                "files.pictureSize",
+                COLUMNS,
+                "files.group",
+                "search.sort",
+                NOTIFY_DONE,
+                NOTIFY_PROBLEMS,
+            ]
+            .contains(&key))
 }
 
 fn are_profiles(value: &str) -> bool {
@@ -437,6 +548,54 @@ fn are_profiles(value: &str) -> bool {
                         || in_profile(key) && is_valid(key, value)
                 })
         })
+}
+
+fn is_search(search: &SavedChoices) -> bool {
+    crate::saved::check(search).is_ok()
+}
+
+/// A JSON list of different texts, none of them empty.
+fn are_texts(value: &str, most: usize, longest: usize) -> bool {
+    let Ok(texts) = serde_json::from_str::<Vec<String>>(value) else {
+        return false;
+    };
+    let mut known = BTreeSet::new();
+    (1..=most).contains(&texts.len())
+        && texts.iter().all(|text| {
+            text.trim() == text
+                && (1..=longest).contains(&text.chars().count())
+                && !text.contains(char::is_control)
+                && known.insert(text)
+        })
+}
+
+fn are_widths(value: &str) -> bool {
+    let mut columns = BTreeSet::new();
+    value.split(' ').all(|part| {
+        part.split_once(':').is_some_and(|(column, width)| {
+            ["folder", "type", "size", "modified"].contains(&column)
+                && is_width(width)
+                && columns.insert(column)
+        })
+    })
+}
+
+fn are_sorts(value: &str) -> bool {
+    let mut folders = BTreeSet::new();
+    value.len() <= 10_000
+        && value
+            .split(' ')
+            .all(|part| match part.split(':').collect::<Vec<_>>()[..] {
+                [folder, sort, way] => {
+                    folder
+                        .parse::<u32>()
+                        .is_ok_and(|number| number.to_string() == folder)
+                        && ["relevance", "name", "size", "modified"].contains(&sort)
+                        && ["up", "down"].contains(&way)
+                        && folders.insert(folder)
+                }
+                _ => false,
+            })
 }
 
 fn is_width(value: &str) -> bool {
@@ -569,7 +728,39 @@ pub fn limits(connection: &Connection) -> Result<Limits> {
         #[cfg(not(windows))]
         pause_full_screen: false,
         quiet: read(connection, QUIET_HOURS)?.and_then(|value| quiet_hours(&value)),
+        low_battery: read(connection, PAUSE_BATTERY)?
+            .filter(|value| is_valid(PAUSE_BATTERY, value))
+            .and_then(|value| value.parse().ok()),
+        cores: read(connection, CORES)?
+            .filter(|value| is_valid(CORES, value))
+            .and_then(|value| value.parse().ok()),
     })
+}
+
+/// Whether the person wants no notifications at this time of the day.
+pub fn no_notices_now(connection: &Connection) -> Result<bool> {
+    let Some((start, end)) = read(connection, NOTIFY_QUIET)?.and_then(|value| quiet_hours(&value))
+    else {
+        return Ok(false);
+    };
+    let [.., hour, minute] = crate::search::local_now(connection)?;
+    let now = u16::try_from(hour * 60 + minute).unwrap_or(0);
+    Ok(if start < end {
+        (start..end).contains(&now)
+    } else {
+        now >= start || now < end
+    })
+}
+
+/// Empties the lists of opened files and of searches, if the person wants that whenever the app closes.
+pub fn clear_if_wanted(connection: &Connection) -> Result<()> {
+    if is_on(connection, CLEAR_ON_CLOSE)? {
+        crate::recent::forget_opened(connection)?;
+        for key in [RECENT_SEARCHES, LAST_FILTERS] {
+            connection.execute("DELETE FROM app_settings WHERE key = ?1", [key])?;
+        }
+    }
+    Ok(())
 }
 
 /// The most memory in bytes for each program that reads documents, if the person chose a limit.
@@ -619,6 +810,12 @@ pub fn set(connection: &Connection, key: &str, value: &str) -> Result<()> {
     }
     if *key == REMEMBER_WINDOW && value == "off" {
         connection.execute("DELETE FROM app_settings WHERE key = ?1", [WINDOW_PLACE])?;
+    }
+    // Switched off means that nothing is kept.
+    for (switch, keeps, kept) in KEPT {
+        if *key == switch && value != keeps {
+            connection.execute("DELETE FROM app_settings WHERE key = ?1", [kept])?;
+        }
     }
     write(connection, key, value)
 }
@@ -747,6 +944,52 @@ mod tests {
         ] {
             assert!(!is_valid(key, bad), "{key} {bad}");
         }
+    }
+
+    #[test]
+    fn what_is_remembered_is_only_kept_when_it_is_whole() {
+        let search = |text: &str, kind: &str| {
+            format!(
+                r#"{{"text":"{text}","inside":false,"meaning":false,"type":{kind},"minSize":null,"maxSize":null,"period":null,"modifiedAfterMs":null,"modifiedBeforeMs":null,"rootId":3,"sort":"size","descending":true}}"#
+            )
+        };
+        let good = search("lease", "\"pdf\"");
+        for (key, value) in [
+            (MICROPHONE, "Headset (USB) काम"),
+            (HISTORY, "30"),
+            (COLUMNS, "folder type -size modified"),
+            (COLUMN_WIDTHS, "folder:300 size:90"),
+            (FOLDER_SORTS, "3:size:down 12:name:up"),
+            (LAST_FILTERS, good.as_str()),
+            (OPEN_TABS, &format!("[{good},{good}]")),
+            (RECENT_SEARCHES, r#"["lease","काम"]"#),
+            (SAVED_QUESTIONS, r#"["When does the lease end?"]"#),
+            (NOTIFY_QUIET, "22:00-07:00"),
+        ] {
+            assert!(is_valid(key, value), "{key} {value}");
+        }
+        for (key, value) in [
+            (MICROPHONE, ""),
+            (SPEAKER, "a\nb"),
+            (HISTORY, "8"),
+            (COLUMN_WIDTHS, "name:300"),
+            (COLUMN_WIDTHS, "size:90 size:80"),
+            (FOLDER_SORTS, "3:size"),
+            (FOLDER_SORTS, "3:size:down 3:name:up"),
+            (LAST_FILTERS, "{}x"),
+            (LAST_FILTERS, &search("lease", "\"../\"")),
+            (OPEN_TABS, "[]"),
+            (RECENT_SEARCHES, r#"["lease","lease"]"#),
+            (RECENT_SEARCHES, r#"[""]"#),
+            (NOTIFY_QUIET, "22:00-22:00"),
+        ] {
+            assert!(!is_valid(key, value), "{key} {value}");
+        }
+        for key in [LAST_FILTERS, OPEN_TABS, RECENT_SEARCHES, SAVED_QUESTIONS] {
+            assert!(!is_choice(key), "{key} would be exported");
+        }
+        assert!(is_weaker(SEARCH_HISTORY, "on") && is_weaker(TABS, "keep"));
+        assert!(!is_weaker(TABS, "on"));
     }
 
     #[test]

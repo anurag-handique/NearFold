@@ -5,6 +5,7 @@ use neofile_core::{
     ArchiveItem, CANCELLED, DocumentReader, NOT_AVAILABLE, Passage, Place, PlaceKind, TablePart,
     Unpacked,
 };
+use neofile_extract_pdf as pdf;
 use neofile_extract_worker::protocol::{
     self as worker, Failure, Item, Kind, Limits, NoteKind, Ocr, PdfLimits, Task,
 };
@@ -264,6 +265,37 @@ impl DocumentReader for Worker {
             })
             .map(|_| ())
             .map_err(code)
+    }
+
+    fn has_picture(&self, name: &str) -> bool {
+        matches!(kind_of(name), Some(Kind::Picture | Kind::Pdf))
+    }
+
+    /// In a process of its own, which ends afterwards. What it gives back is a picture that it drew itself.
+    fn picture(&self, file: &File, name: &str, side: u32) -> Result<Option<Vec<u8>>, &'static str> {
+        let options = pdf::Options {
+            picture: kind_of(name) == Some(Kind::Picture),
+            small_picture: Some(side),
+            limits: pdf::Limits {
+                file_bytes: 128 << 20,
+                memory_bytes: 768 << 20,
+                page_time: Duration::from_secs(10),
+                ocr_time: Duration::from_secs(5),
+                total_time: Duration::from_secs(10),
+                ..pdf::Limits::default()
+            },
+            ..pdf::Options::default()
+        };
+        let program = self
+            .program
+            .with_file_name(format!("neofile-extract-pdf{EXE_SUFFIX}"));
+        let mut small = None;
+        pdf::extract(&program, file, &options, &AtomicBool::new(false), |page| {
+            small = page.small;
+        })
+        .map_err(|_| Failure::Unsupported.code())?;
+        // JPEG, whatever the worker said.
+        Ok(small.filter(|bytes| bytes.starts_with(&[0xff, 0xd8, 0xff])))
     }
 
     fn is_recording(&self, name: &str) -> bool {
@@ -814,6 +846,33 @@ mod tests {
     fn id_of(engine: &Engine, name: &str) -> i64 {
         let rows = indexed(engine);
         rows.iter().find(|row| row.name == name).unwrap().id
+    }
+
+    #[test]
+    #[ignore = "needs the worker programs, see scripts/check.mjs"]
+    fn small_pictures_of_real_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("files");
+        fs::create_dir(&folder).unwrap();
+        let fixtures = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/extract-pdf/tests/fixtures/"
+        );
+        for name in ["tables.pdf", "screen.png", "password.pdf"] {
+            fs::copy(Path::new(fixtures).join(name), folder.join(name)).unwrap();
+        }
+        fs::write(folder.join("broken.jpg"), "no picture").unwrap();
+        fs::write(folder.join("notes.txt"), "text").unwrap();
+        let engine = open(temp.path());
+        scan(&engine, &folder, JobKind::Scan);
+        let picture = |name: &str| engine.small_picture(id_of(&engine, name), 256).unwrap();
+        for name in ["tables.pdf", "screen.png"] {
+            let bytes = picture(name).unwrap();
+            assert!(bytes.starts_with(&[0xff, 0xd8]) && bytes.len() < 100_000);
+        }
+        for name in ["password.pdf", "broken.jpg", "notes.txt"] {
+            assert_eq!(picture(name), None, "{name}");
+        }
     }
 
     /// A RAR is listed when somebody asks. Its text is never read, and nothing can be taken out of it.

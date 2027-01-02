@@ -924,6 +924,7 @@ fn a_pause_does_not_wait_for_a_long_document_and_loses_nothing() {
 fn quiet_hours_stop_a_long_scanned_document_which_is_read_later() {
     let around = Arc::new(Mutex::new(Surroundings {
         on_battery: false,
+        battery: None,
         full_screen: false,
         minute: 600,
     }));

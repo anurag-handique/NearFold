@@ -246,13 +246,31 @@ fn settings_start_safe_and_unknown_ones_are_refused() {
             "privacy.updateCheck",
             "appearance.bigTargets",
             "appearance.underlineLinks",
+            "general.autostart",
+            "general.keepRunning",
+            "files.sortByFolder",
+            "files.tabs",
+            "files.split",
+            "search.matchCase",
+            "search.wholeWords",
+            "search.keepFilters",
+            "search.history",
+            "assistant.history",
+            "general.openKeys",
+            "general.backup",
+            "privacy.clearOnClose",
+            "privacy.blurAway",
+            "privacy.lockWithWindows",
+            "performance.pauseBattery",
+            "performance.indexLimit",
+            "notify.quiet",
         ];
         assert_eq!(value == "off", off.contains(key), "{key}");
     }
     for key in ["scan.skipSystem", "scan.skipHidden", "privacy.redactLogs"] {
         assert_eq!(settings[key], "on");
     }
-    assert_eq!(settings.len(), if cfg!(windows) { 77 } else { 75 });
+    assert_eq!(settings.len(), if cfg!(windows) { 122 } else { 116 });
     let after = setup
         .engine
         .with(|index| index.set_setting("scan.skipHidden", "off"))
@@ -367,4 +385,44 @@ fn skip_rules_are_checked_and_not_added_twice() {
     let remove = |id| setup.engine.with(|index| index.remove_exclusion(id));
     remove(rule.id).unwrap();
     assert_eq!(remove(rule.id).unwrap_err().code, ErrorCode::NotFound);
+}
+
+#[test]
+fn what_was_searched_and_opened_is_cleared_when_the_app_closes_if_wanted() {
+    let setup = Setup::new();
+    let set = |key: &str, value: &str| {
+        setup
+            .engine
+            .with(|index| index.set_setting(key, value))
+            .unwrap()
+    };
+    set("search.history", "on");
+    assert_eq!(
+        set("search.recentList", r#"["lease"]"#)["search.recentList"],
+        r#"["lease"]"#
+    );
+    // Switched off, nothing is kept.
+    assert_eq!(set("search.history", "off")["search.recentList"], "none");
+    set("search.history", "on");
+    set("search.recentList", r#"["lease"]"#);
+    let Setup {
+        engine,
+        temp,
+        files,
+    } = setup;
+    engine.close();
+    drop(engine);
+    let engine = open(temp.path());
+    let read = |engine: &neofile_core::Engine| {
+        engine.with(|index| index.get_settings()).unwrap()["search.recentList"].clone()
+    };
+    assert_eq!(read(&engine), r#"["lease"]"#);
+    engine
+        .with(|index| index.set_setting("privacy.clearOnClose", "on"))
+        .unwrap();
+    engine.close();
+    drop(engine);
+    let engine = open(temp.path());
+    assert_eq!(read(&engine), "none");
+    drop((engine, files));
 }

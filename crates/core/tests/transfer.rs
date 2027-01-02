@@ -45,7 +45,8 @@ fn settings_move_to_another_index_without_names_unless_asked() {
     let plain = from.temp.path().join("plain.json");
     from.engine.export_settings(&plain, false).unwrap();
     let text = fs::read_to_string(&plain).unwrap();
-    for hidden in ["Private", "Only here", "files", "welcome", "lastScreen"] {
+    let place = from.temp.path().file_name().unwrap().to_string_lossy();
+    for hidden in ["Private", "Only here", &place, "welcome", "lastScreen"] {
         assert!(!text.contains(hidden), "{hidden}");
     }
     let full = from.temp.path().join("full.json");
@@ -156,4 +157,51 @@ fn a_reset_keeps_folders_rules_and_the_index() {
     setup.engine.with(|index| index.reset_settings()).unwrap();
     assert_eq!(all(&setup), fresh);
     assert_eq!(indexed(&setup.engine), on_disk(&setup.files));
+}
+
+#[test]
+fn copies_of_the_settings_are_written_when_due_and_lead_back() {
+    let setup = Setup::new();
+    let engine = &setup.engine;
+    let set = |key: &str, value: &str| {
+        engine.with(|index| index.set_setting(key, value)).unwrap();
+    };
+    assert!(!engine.back_up_settings_if_due().unwrap());
+    set("general.backup", "day");
+    set("appearance.theme", "forest");
+    assert!(engine.back_up_settings_if_due().unwrap());
+    assert!(!engine.back_up_settings_if_due().unwrap());
+    // Nothing has changed, so another copy would be the same.
+    assert!(!engine.back_up_settings().unwrap());
+    let first = engine.list_settings_backups()[0].at_ms;
+    set("appearance.theme", "plum");
+    let preview = engine.read_settings_backup(first).unwrap();
+    assert_eq!(preview.changes.len(), 1);
+    assert_eq!(preview.changes[0].to, "forest");
+    let settings = engine.apply_import(preview.id, false).unwrap();
+    assert_eq!(settings["appearance.theme"], "forest");
+    assert!(engine.read_settings_backup(first + 1).is_err());
+    engine.forget_settings_backups().unwrap();
+    assert!(engine.list_settings_backups().is_empty());
+}
+
+#[test]
+fn settings_can_be_changed_as_text() {
+    let setup = Setup::new();
+    let text = setup.engine.settings_text().unwrap();
+    assert!(!text.contains("recentList"));
+    let changed = text.replace(
+        r#""appearance.theme": "system""#,
+        r#""appearance.theme": "paper""#,
+    );
+    let preview = setup.engine.read_settings_text(&changed).unwrap();
+    assert_eq!(preview.changes.len(), 1);
+    let refused = text.replace("\"system\"", "\"purple\"");
+    assert!(setup.engine.read_settings_text(&refused).is_err());
+    assert!(
+        setup
+            .engine
+            .read_settings_text(&" ".repeat(300_000))
+            .is_err()
+    );
 }

@@ -375,7 +375,10 @@ struct Wishes {
 pub fn preferences(settings: &BTreeMap<&'static str, String>) -> Preferences {
     let setting = |key: &str| settings.get(key).map_or("", String::as_str);
     let style = Style::from_setting(setting("assistant.style")).unwrap_or_default();
-    Preferences::new(style, setting("assistant.preferences")).unwrap_or_default()
+    let mut preferences =
+        Preferences::new(style, setting("assistant.preferences")).unwrap_or_default();
+    preferences.passages = setting("assistant.sources").parse().ok();
+    preferences
 }
 
 fn check(task: &Task, may_suggest: bool) -> Result<()> {

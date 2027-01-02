@@ -298,6 +298,7 @@ pub fn surroundings() -> Surroundings {
     }
     Surroundings {
         on_battery: on_battery(Path::new("/sys/class/power_supply")),
+        battery: battery(Path::new("/sys/class/power_supply")),
         full_screen: false,
         minute: u16::try_from(now.hour * 60 + now.minute).unwrap_or(0),
     }
@@ -320,6 +321,22 @@ fn on_battery(supplies: &Path) -> bool {
     used
 }
 
+/// How full the PC's battery is. With several, the emptiest.
+fn battery(supplies: &Path) -> Option<u8> {
+    fs::read_dir(supplies)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|supply| {
+            let read =
+                |name: &str| fs::read_to_string(supply.path().join(name)).unwrap_or_default();
+            (read("type").trim() == "Battery" && read("scope").trim() != "Device")
+                .then(|| read("capacity").trim().parse::<u8>().ok())
+                .flatten()
+        })
+        .min()
+}
+
 /// Lowers the priority of this thread; on Linux each thread has its own. An app may not raise it again,
 /// so a change from Eco to a faster mode reaches full speed with the next job.
 #[allow(unsafe_code)]
@@ -338,9 +355,14 @@ pub fn set_priority(mode: Mode) {
     unsafe { setpriority(PRIO_PROCESS, 0, nice) };
 }
 
+/// Linux has no one way to ask.
+pub fn is_pc_locked() -> bool {
+    false
+}
+
 /// Asks the desktop to show a notice, with the small program that most desktops include. Without it no
 /// notice appears. The desktop does not say when it is chosen.
-pub fn show_notice(title: String, text: String, _on_click: Box<dyn FnOnce() + Send>) {
+pub fn show_notice(title: String, text: String, silent: bool, _on_click: Box<dyn FnOnce() + Send>) {
     // The text may hold simple markup, so names are written in a way that cannot be taken for it.
     let text = text
         .replace('&', "&amp;")
@@ -348,6 +370,7 @@ pub fn show_notice(title: String, text: String, _on_click: Box<dyn FnOnce() + Se
         .replace('>', "&gt;");
     let started = Command::new("notify-send")
         .arg(format!("--app-name={}", crate::PRODUCT_NAME))
+        .args(silent.then_some("--hint=boolean:suppress-sound:true"))
         .args(["--", &title, &text])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -16,6 +16,7 @@ const LONG: Duration = Duration::from_secs(60);
 pub struct Notice {
     pub title: String,
     pub text: String,
+    pub silent: bool,
 }
 
 /// Gets each notice. It must return at once.
@@ -23,7 +24,7 @@ pub type Notify = Arc<dyn Fn(Notice) + Send + Sync>;
 
 /// Shows a notice with the system. `on_click` runs if the person chooses it; Linux never calls it.
 pub fn show_notice(notice: Notice, on_click: impl FnOnce() + Send + 'static) {
-    platform::show_notice(notice.title, notice.text, Box::new(on_click));
+    platform::show_notice(notice.title, notice.text, notice.silent, Box::new(on_click));
 }
 
 /// How one job ended.
@@ -107,11 +108,23 @@ pub fn make(connection: &Connection, ended: &[Ended], damaged: bool) -> Option<N
         problems: on(settings::NOTIFY_PROBLEMS, true),
         names: on(settings::NOTIFY_NAMES, false),
     };
-    compose(ended, damaged, &choices)
+    if settings::no_notices_now(connection).unwrap_or(false) {
+        return None;
+    }
+    compose(ended, damaged, &choices).map(|notice| Notice {
+        silent: !on(settings::NOTIFY_SOUND, true),
+        ..notice
+    })
 }
 
 fn compose(ended: &[Ended], damaged: bool, choices: &Choices) -> Option<Notice> {
-    let notice = |title: String, text: String| Some(Notice { title, text });
+    let notice = |title: String, text: String| {
+        Some(Notice {
+            title,
+            text,
+            silent: false,
+        })
+    };
     let named = |one: &Ended| choices.names && !one.name.is_empty();
     if choices.problems {
         if damaged {

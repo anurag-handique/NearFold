@@ -121,6 +121,7 @@ fn read(
             bytes: input.size(),
             picture: options.picture,
             tables: options.tables,
+            small_picture: options.small_picture,
             first_page: next,
             ocr: options.ocr.clone(),
             scratch: scratch.as_ref().map(|scratch| scratch.path().to_owned()),
@@ -173,6 +174,7 @@ fn read(
             source: Source::Text,
             problem: Some(problem),
             tables: Vec::new(),
+            small: None,
         });
         next += 1;
         if next > count {

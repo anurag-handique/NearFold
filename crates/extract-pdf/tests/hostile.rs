@@ -304,6 +304,7 @@ mod tesseract {
         Options {
             picture: false,
             tables: false,
+            small_picture: None,
             ocr: Some(Ocr {
                 program,
                 data: folder.to_owned(),
@@ -407,6 +408,7 @@ fn a_file_that_is_no_picture_is_refused_and_a_broken_one_harms_nothing() {
     let options = Options {
         picture: true,
         tables: false,
+        small_picture: None,
         ..Options::default()
     };
     // The other formats are not promised, so a wrong name does not bring them in.

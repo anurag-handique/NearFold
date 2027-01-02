@@ -114,7 +114,7 @@ pub fn clean_name(name: &str) -> Result<String> {
     Ok(name)
 }
 
-fn check(choices: &SavedChoices) -> Result<()> {
+pub fn check(choices: &SavedChoices) -> Result<()> {
     search::check(&SearchQuery {
         text: choices.text.clone(),
         min_size: choices.min_size,

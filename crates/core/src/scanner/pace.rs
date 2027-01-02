@@ -44,6 +44,8 @@ impl Mode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Surroundings {
     pub on_battery: bool,
+    /// How full the battery is, in percent, if there is one and it says so.
+    pub battery: Option<u8>,
     /// A game, a film or a presentation fills the screen.
     pub full_screen: bool,
     /// Local time in minutes since midnight.
@@ -61,6 +63,10 @@ pub struct Limits {
     pub pause_full_screen: bool,
     /// First and last minute of the day. The end can be on the next day.
     pub quiet: Option<(u16, u16)>,
+    /// Work waits while the PC runs on a battery that is no fuller than this, in percent.
+    pub low_battery: Option<u8>,
+    /// The most threads that one job uses. The mode can ask for fewer.
+    pub cores: Option<usize>,
 }
 
 impl Limits {
@@ -76,6 +82,11 @@ impl Limits {
             Some(Hold::QuietHours)
         } else if self.pause_full_screen && around.full_screen {
             Some(Hold::FullScreen)
+        } else if around.on_battery
+            && let (Some(least), Some(left)) = (self.low_battery, around.battery)
+            && left <= least
+        {
+            Some(Hold::LowBattery)
         } else {
             None
         }
@@ -156,6 +167,13 @@ impl Pace {
         self.now().mode
     }
 
+    /// How many threads a job that starts now may use.
+    pub fn threads(&self) -> usize {
+        let now = self.now();
+        let most = now.limits.cores.unwrap_or(usize::MAX).max(1);
+        now.mode.threads().min(most)
+    }
+
     /// Why work has to wait now.
     pub fn hold(&self) -> Option<Hold> {
         let now = self.now();
@@ -203,9 +221,12 @@ mod tests {
                 eco_on_battery: true,
                 pause_full_screen: true,
                 quiet,
+                low_battery: None,
+                cores: None,
             };
             let around = Surroundings {
                 on_battery: false,
+                battery: None,
                 full_screen: false,
                 minute,
             };
@@ -241,15 +262,43 @@ mod tests {
                 eco_on_battery,
                 pause_full_screen: true,
                 quiet: None,
+                low_battery: None,
+                cores: Some(2),
             };
             let around = Surroundings {
                 on_battery,
+                battery: Some(5),
                 full_screen: false,
                 minute: 0,
             };
             let pace = Pace::new(limits, Some(Arc::new(move || around)));
             assert_eq!(pace.mode(), expected);
             assert_eq!(pace.hold(), None);
+            assert_eq!(pace.threads(), if expected == Mode::Eco { 1 } else { 2 });
         }
+    }
+
+    #[test]
+    fn a_low_battery_holds_work_only_while_it_is_used_up() {
+        let hold = |on_battery, battery| {
+            let limits = Limits {
+                mode: Mode::Balanced,
+                eco_on_battery: true,
+                pause_full_screen: true,
+                quiet: None,
+                low_battery: Some(20),
+                cores: None,
+            };
+            limits.hold(Surroundings {
+                on_battery,
+                battery,
+                full_screen: false,
+                minute: 0,
+            })
+        };
+        assert_eq!(hold(true, Some(20)), Some(Hold::LowBattery));
+        assert_eq!(hold(true, Some(21)), None);
+        assert_eq!(hold(false, Some(5)), None);
+        assert_eq!(hold(true, None), None);
     }
 }

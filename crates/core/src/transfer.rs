@@ -130,7 +130,10 @@ fn not_settings() -> Error {
 }
 
 /// Everything is checked here, so that a file is taken as a whole or not at all.
-fn parse(bytes: &[u8]) -> Result<Import> {
+pub fn parse(bytes: &[u8]) -> Result<Import> {
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(not_settings());
+    }
     // Some editors put this mark in front of the text.
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let version = serde_json::from_slice::<serde_json::Value>(bytes)

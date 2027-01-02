@@ -17,6 +17,7 @@ mod image;
 mod photo;
 mod platform;
 mod scratch;
+mod small;
 mod tables;
 mod tesseract;
 mod wire;
@@ -46,6 +47,9 @@ pub struct Page {
     /// Only with [`Options::tables`], and then `text` is empty.
     #[serde(default)]
     pub tables: Vec<FoundTable>,
+    /// Only with [`Options::small_picture`], and then `text` is empty: a JPEG picture, made by the worker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub small: Option<Vec<u8>>,
 }
 
 /// A table as it looks on the page. Its cells are text from an untrusted file.
@@ -79,6 +83,7 @@ impl fmt::Debug for Page {
             .field("source", &self.source)
             .field("problem", &self.problem)
             .field("tables", &self.tables.len())
+            .field("small", &self.small.is_some())
             .finish()
     }
 }
@@ -143,6 +148,9 @@ pub struct Options {
     pub picture: bool,
     /// Hand over the tables of each page instead of its text. Pages that are pictures have none.
     pub tables: bool,
+    /// Hand over a small picture of the first page, or of the picture, and nothing else. The number is its
+    /// longest side in pixels.
+    pub small_picture: Option<u32>,
     pub limits: Limits,
 }
 

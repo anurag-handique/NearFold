@@ -38,9 +38,10 @@ use windows_sys::Win32::UI::Shell::{
     SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
 };
 use windows_sys::Win32::UI::Shell::{
-    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_NONE, NIIF_RESPECT_QUIET_TIME,
-    NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT,
-    NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_NONE, NIIF_NOSOUND,
+    NIIF_RESPECT_QUIET_TIME, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONHIDE,
+    NIN_BALLOONTIMEOUT, NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW,
+    Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_MESSAGE,
@@ -727,8 +728,43 @@ pub fn surroundings() -> Surroundings {
     Surroundings {
         // 0 is battery, 1 is mains power, 255 is not known.
         on_battery: power_known && power.ACLineStatus == 0,
+        // 255 is not known.
+        battery: (power_known && power.BatteryLifePercent <= 100)
+            .then_some(power.BatteryLifePercent),
         full_screen: screen_known && busy.contains(&screen),
         minute: time.wHour * 60 + time.wMinute,
+    }
+}
+
+/// Whether the person has locked Windows, such as with Win+L. What cannot be asked counts as not locked.
+#[allow(unsafe_code)]
+pub fn is_pc_locked() -> bool {
+    use windows_sys::Win32::System::RemoteDesktop::{
+        WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTSFreeMemory,
+        WTSINFOEXW, WTSQuerySessionInformationW, WTSSessionInfoEx,
+    };
+    let (mut info, mut bytes) = (std::ptr::null_mut(), 0);
+    // SAFETY: the call only writes to the two values. What it gives is read only when it is large enough and of
+    // the one level that the structure describes, and is freed once.
+    unsafe {
+        let known = WTSQuerySessionInformationW(
+            WTS_CURRENT_SERVER_HANDLE,
+            WTS_CURRENT_SESSION,
+            WTSSessionInfoEx,
+            &mut info,
+            &mut bytes,
+        ) != 0;
+        if !known || info.is_null() {
+            return false;
+        }
+        let mut locked = false;
+        if bytes as usize >= size_of::<WTSINFOEXW>() {
+            let facts = std::ptr::read_unaligned(info.cast::<WTSINFOEXW>());
+            locked = facts.Level == 1
+                && facts.Data.WTSInfoExLevel1.SessionFlags as u32 == WTS_SESSIONSTATE_LOCK;
+        }
+        WTSFreeMemory(info.cast());
+        locked
     }
 }
 
@@ -770,12 +806,12 @@ thread_local! {
 
 /// Shows a notice from an icon near the clock, which goes away with it. This works without an installer;
 /// Windows shows the program's own name and icon with the notice.
-pub fn show_notice(title: String, text: String, on_click: Box<dyn FnOnce() + Send>) {
+pub fn show_notice(title: String, text: String, silent: bool, on_click: Box<dyn FnOnce() + Send>) {
     let _ = std::thread::Builder::new()
         .name("notice".into())
         .spawn(move || {
             // SAFETY: everything the call needs lives in this thread until it returns.
-            if unsafe { notice_until_gone(&title, &text) } {
+            if unsafe { notice_until_gone(&title, &text, silent) } {
                 on_click();
             }
         });
@@ -812,7 +848,7 @@ unsafe extern "system" fn notice_window(
 ///
 /// # Safety
 /// Must run on a thread without other windows.
-unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
+unsafe fn notice_until_gone(title: &str, text: &str, silent: bool) -> bool {
     /// If Windows never says that the notice is gone, such as while the PC is locked.
     const LONGEST_MS: u32 = 60_000;
     // The icon that the build puts in the program.
@@ -874,7 +910,8 @@ unsafe fn notice_until_gone(title: &str, text: &str) -> bool {
             icon.Anonymous.uVersion = NOTIFYICON_VERSION_4;
             Shell_NotifyIconW(NIM_SETVERSION, &icon);
             icon.uFlags = NIF_INFO;
-            icon.dwInfoFlags = NIIF_NONE | NIIF_RESPECT_QUIET_TIME;
+            let sound = if silent { NIIF_NOSOUND } else { NIIF_NONE };
+            icon.dwInfoFlags = sound | NIIF_RESPECT_QUIET_TIME;
             put(&mut icon.szInfoTitle, title);
             put(&mut icon.szInfo, text);
             CHOSEN.set(false);

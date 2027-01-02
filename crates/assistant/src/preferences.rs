@@ -45,9 +45,11 @@ impl Style {
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Preferences {
     pub style: Style,
+    /// How many passages the model reads at most, or none for as many as it can.
+    pub passages: Option<usize>,
     wishes: String,
 }
-crate::quiet!(Preferences { style; wishes });
+crate::quiet!(Preferences { style, passages; wishes });
 
 impl Preferences {
     /// `None` if the text is longer than [`MAX_PREFERENCE_CHARS`].
@@ -55,6 +57,7 @@ impl Preferences {
     pub fn new(style: Style, wishes: &str) -> Option<Self> {
         (wishes.chars().count() <= MAX_PREFERENCE_CHARS).then(|| Self {
             style,
+            passages: None,
             wishes: text::clean(wishes),
         })
     }
@@ -67,6 +70,7 @@ impl Preferences {
     pub(crate) fn plain(&self) -> Self {
         Self {
             style: self.style,
+            passages: self.passages,
             wishes: String::new(),
         }
     }

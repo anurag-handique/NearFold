@@ -196,6 +196,7 @@ pub struct AutomaticStatus {
 pub enum Hold {
     QuietHours,
     FullScreen,
+    LowBattery,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -227,6 +228,18 @@ pub enum Sort {
     Modified,
 }
 
+/// What belongs together in a list of files. The order of the query holds inside each group.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GroupBy {
+    #[default]
+    None,
+    Type,
+    /// Today, yesterday, the past 7 days, the past 30 days, this year, older, and no date.
+    Date,
+    Folder,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct SearchQuery {
@@ -242,6 +255,11 @@ pub struct SearchQuery {
     pub modified_before_ms: Option<i64>,
     pub sort: Sort,
     pub descending: bool,
+    pub group: GroupBy,
+    /// Only in a search by name: small and large letters have to be the same.
+    pub match_case: bool,
+    /// Only in a search by name: "art" does not find "party".
+    pub whole_words: bool,
     pub cursor: Option<String>,
     pub limit: Option<u32>,
 }

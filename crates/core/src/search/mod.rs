@@ -7,7 +7,7 @@ use crate::opening;
 use crate::platform;
 use crate::settings;
 use crate::texts;
-use crate::types::{Days, FileDetails, FileRow, Page, SearchQuery, Sort};
+use crate::types::{Days, FileDetails, FileRow, GroupBy, Page, SearchQuery, Sort};
 use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
@@ -41,6 +41,12 @@ pub fn prepare(connection: &Connection) -> Result<()> {
         let end = context.get_raw(1).as_str().unwrap_or_default();
         Ok(text.to_lowercase().ends_with(end))
     })?;
+    // has_word(text, word as typed, match case, whole words)
+    connection.create_scalar_function("has_word", 4, flags, |context: &mut Context<'_>| {
+        let text = context.get_raw(0).as_str().unwrap_or_default();
+        let word = context.get_raw(1).as_str().unwrap_or_default();
+        Ok(has_word(text, word, context.get(2)?, context.get(3)?))
+    })?;
     Ok(())
 }
 
@@ -63,6 +69,30 @@ fn contains(text: &str, word: &str) -> bool {
                 .any(|part| part.eq_ignore_ascii_case(word));
     }
     text.to_lowercase().contains(word)
+}
+
+/// The stricter look for a word, by the two choices in Settings. A word ends where letters and digits end, so
+/// "art" is a word of "art_2.png".
+fn has_word(text: &str, word: &str, match_case: bool, whole: bool) -> bool {
+    let (lower_text, lower_word);
+    let (text, word) = if match_case {
+        (text, word)
+    } else {
+        (lower_text, lower_word) = (text.to_lowercase(), word.to_lowercase());
+        (lower_text.as_str(), lower_word.as_str())
+    };
+    let alone = |at: usize| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + word.len()..].chars().next();
+        // The marks of Hindi vowels are no letters by themselves, but they belong to one.
+        let goes_on = |letter: Option<char>| {
+            letter.is_some_and(|letter| {
+                letter.is_alphanumeric() || ('\u{900}'..='\u{963}').contains(&letter)
+            })
+        };
+        !goes_on(before) && !goes_on(after)
+    };
+    !word.is_empty() && text.match_indices(word).any(|(at, _)| !whole || alone(at))
 }
 
 /// How well a name fits what was typed, which is in small letters. 0 is best:
@@ -319,6 +349,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
         Sort::Modified if query.descending => "f.modified_ns DESC".to_owned(),
         Sort::Modified => "f.modified_ns ASC NULLS LAST".to_owned(),
     };
+    let group = group_order(connection, query.group, &mut binds)?;
     let (take, skip) = (
         binds.number(i64::from(limit) + 1),
         binds.number(i64::from(start)),
@@ -326,7 +357,7 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
     // Finds the IDs first, so that sorting many matches does not carry every column along.
     let sql = format!(
         "SELECT f.id FROM files f WHERE {}
-         ORDER BY {order}, f.id {direction} LIMIT {take} OFFSET {skip}",
+         ORDER BY {group}{order}, f.id {direction} LIMIT {take} OFFSET {skip}",
         conditions.join(" AND ")
     );
     // Both steps see the same moment, even while a scan is writing.
@@ -345,6 +376,34 @@ pub fn search(connection: &Connection, query: &SearchQuery) -> Result<Page<FileR
     Ok(Page {
         items,
         next_cursor: more.then(|| (start + limit).to_string()),
+    })
+}
+
+/// Puts the files of one group next to each other. Ends with a comma when there is anything.
+fn group_order(connection: &Connection, group: GroupBy, binds: &mut Binds) -> Result<String> {
+    Ok(match group {
+        GroupBy::None => String::new(),
+        GroupBy::Type => "f.ext, ".into(),
+        GroupBy::Folder => "(SELECT r.path FROM directories d JOIN scan_roots r ON r.id = d.root_id
+                 WHERE d.id = f.dir_id) COLLATE NOCASE,
+             (SELECT d.rel_path FROM directories d WHERE d.id = f.dir_id) COLLATE NOCASE, f.dir_id, "
+            .into(),
+        GroupBy::Date => {
+            let mut steps = String::from("CASE WHEN f.modified_ns IS NULL THEN 9");
+            let starts = [
+                Days::Past(1),
+                Days::Yesterday,
+                Days::Past(7),
+                Days::Past(30),
+                Days::ThisYear,
+            ];
+            for (at, days) in starts.into_iter().enumerate() {
+                let (start, _) = between(connection, days)?;
+                let start = binds.number(start.unwrap_or(0).saturating_mul(1_000_000));
+                steps.push_str(&format!(" WHEN f.modified_ns >= {start} THEN {at}"));
+            }
+            steps + " ELSE 8 END, "
+        }
     })
 }
 
@@ -402,6 +461,18 @@ fn conditions(
         ));
     }
 
+    if (query.match_case || query.whole_words) && !whole_path {
+        let (case, whole) = (i64::from(query.match_case), i64::from(query.whole_words));
+        for word in query.text.split_whitespace() {
+            let typed = binds.text(word.replace('\\', "/"));
+            conditions.push(format!(
+                "(has_word(f.name, {typed}, {case}, {whole}) OR f.dir_id IN
+                    (SELECT id FROM directories WHERE has_word(rel_path, {typed}, {case}, {whole}))
+                  OR f.id IN (SELECT file_id FROM marked_files
+                              WHERE file_id IS NOT NULL AND has_word(note, {typed}, {case}, {whole})))"
+            ));
+        }
+    }
     conditions.extend(filters(connection, query, binds)?);
     Ok((words, conditions))
 }

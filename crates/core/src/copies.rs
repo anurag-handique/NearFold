@@ -140,7 +140,7 @@ fn all(compare: &Background) -> Result<bool> {
         Ok(go_on)
     };
     let results: Vec<Result<bool>> = std::thread::scope(|scope| {
-        let threads: Vec<_> = (0..control.pace.mode().threads())
+        let threads: Vec<_> = (0..control.pace.threads())
             .map(|_| {
                 scope.spawn(|| {
                     let result = work();

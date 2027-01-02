@@ -331,6 +331,7 @@ fn job(setup: &Setup, id: i64) -> ScanJob {
 
 const NOON: Surroundings = Surroundings {
     on_battery: false,
+    battery: None,
     full_screen: false,
     minute: 12 * 60,
 };

@@ -14,6 +14,7 @@
 mod archive;
 mod assist;
 mod automatic;
+mod backup;
 mod code;
 mod compare;
 mod content;
@@ -56,6 +57,7 @@ mod versions;
 
 pub use assist::{Place as NewPlace, ReadFile, TextOf};
 pub use automatic::{Clock, IdleTime};
+pub use backup::SettingsBackup;
 pub use code::{CodeHit, CodeMap, CodeProject, CodeSearch, ConfigFile};
 pub use engine::{Engine, Parts};
 pub use error::{Error, ErrorCode, Result};
@@ -79,7 +81,7 @@ pub use neofile_storage_insights::{
 pub use neofile_watch::Timing as WatchTiming;
 pub use notices::{Notice, Notify, show_notice};
 pub use opening::{Launcher, SystemLauncher};
-pub use platform::{idle_seconds, surroundings};
+pub use platform::{idle_seconds, is_pc_locked, surroundings};
 
 /// Opens a page of Neofile's own site in the person's browser. Never for an address from a document.
 pub fn open_web_page(address: &'static str) -> Result<()> {

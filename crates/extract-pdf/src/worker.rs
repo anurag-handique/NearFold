@@ -4,6 +4,7 @@ use crate::image::{self, Drawn};
 use crate::photo;
 use crate::platform;
 use crate::scratch;
+use crate::small;
 use crate::tables;
 use crate::tesseract::{self, Outcome, Place};
 use crate::wire::{Reply, Request};
@@ -117,6 +118,9 @@ fn read(request: &Request, mut bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
     if let Some(bytes) = Arc::get_mut(&mut bytes).filter(|_| request.tables) {
         tables::without_marks(bytes);
     }
+    if let Some(side) = request.small_picture {
+        return small_picture(request, bytes, side);
+    }
     if request.picture {
         return read_picture(request, &bytes);
     }
@@ -176,6 +180,25 @@ fn read(request: &Request, mut bytes: Arc<Vec<u8>>) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Only the first page is looked at, and it is the only one that is announced.
+fn small_picture(request: &Request, bytes: Arc<Vec<u8>>, side: u32) -> Result<(), Failure> {
+    let small = if request.picture {
+        guarded(|| small::of_photo(&bytes, side, request.limits.memory_bytes))
+    } else {
+        guarded(|| small::of_page(&Pdf::new(bytes).ok()?, side))
+    };
+    say(&Reply::Opened(1));
+    say(&Reply::Part(Page {
+        number: 1,
+        text: String::new(),
+        source: Source::Text,
+        problem: small.is_none().then_some(Problem::Unreadable),
+        tables: Vec::new(),
+        small,
+    }));
+    Ok(())
+}
+
 /// A picture is a document with one page.
 fn read_picture(request: &Request, bytes: &[u8]) -> Result<(), Failure> {
     if request.first_page != 1 || !photo::is_known(bytes) {
@@ -187,6 +210,7 @@ fn read_picture(request: &Request, bytes: &[u8]) -> Result<(), Failure> {
         source: Source::Text,
         problem: Some(Problem::NeedsOcr),
         tables: Vec::new(),
+        small: None,
     };
     if let (Some(ocr), Some(scratch)) = (&request.ocr, &request.scratch) {
         page.problem = None;
@@ -261,6 +285,7 @@ fn stored_text(document: &PdfDocument, index: usize, number: u32) -> Page {
         source: Source::Text,
         problem,
         tables: Vec::new(),
+        small: None,
     }
 }
 
@@ -283,6 +308,7 @@ fn page_tables(request: &Request, document: &PdfDocument, index: usize, number: 
         source: Source::Text,
         problem,
         tables: found.map(|(tables, _)| tables).unwrap_or_default(),
+        small: None,
     }
 }
 

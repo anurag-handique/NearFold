@@ -335,7 +335,7 @@ fn scan_root(scan: &Scan) -> Result<Outcome> {
     let written = std::thread::scope(|scope| {
         let (sender, receiver) = crossbeam_channel::bounded(QUEUE);
         let walk = Arc::new(walk::Walk::new(root));
-        for _ in 0..scan.control.pace.mode().threads() {
+        for _ in 0..scan.control.pace.threads() {
             let (walk, sender) = (Arc::clone(&walk), sender.clone());
             scope.spawn(move || walk.work(&scan.policy, &scan.control, &sender));
         }

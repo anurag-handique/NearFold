@@ -108,6 +108,20 @@ pub trait DocumentReader: Send + Sync {
     ) -> std::result::Result<(), &'static str> {
         Err(NOT_AVAILABLE)
     }
+    /// Whether a small picture can be made of files with this name.
+    fn has_picture(&self, _name: &str) -> bool {
+        false
+    }
+    /// A small JPEG picture of a photo or of the first page of a document, with this many pixels on its longest
+    /// side. None when nothing could be drawn. Can be asked while a document is read.
+    fn picture(
+        &self,
+        _file: &File,
+        _name: &str,
+        _side: u32,
+    ) -> std::result::Result<Option<Vec<u8>>, &'static str> {
+        Err(NOT_AVAILABLE)
+    }
     /// Whether files with this name are music, recordings or videos.
     fn is_recording(&self, _name: &str) -> bool {
         false

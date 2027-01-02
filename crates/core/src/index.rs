@@ -357,6 +357,16 @@ impl Index {
         recent::list(&self.own_reader()?, &self.queue.shared.system)
     }
 
+    /// When the app closes, and once more when it opens.
+    pub(crate) fn clear_if_wanted(&self) -> Result<()> {
+        self.change(settings::clear_if_wanted)
+    }
+
+    /// One setting as it is stored, or none while it is at its default.
+    pub(crate) fn setting(&self, key: &str) -> Result<Option<String>> {
+        settings::read(&lock(&self.reader), key)
+    }
+
     pub fn forget_opened_files(&self) -> Result<()> {
         self.change(recent::forget_opened)
     }

@@ -114,6 +114,7 @@ fn run_tests() {
     let mut options = Options {
         picture: false,
         tables: false,
+        small_picture: None,
         ocr: Some(Ocr {
             program,
             data: folder.path().to_owned(),

@@ -2828,6 +2828,7 @@ dependencies = [
  "cpal",
  "neofile-assistant",
  "neofile-core",
+ "neofile-extract-pdf",
  "neofile-extract-worker",
  "neofile-hardware",
  "neofile-hostile-corpus",

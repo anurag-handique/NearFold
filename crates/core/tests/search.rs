@@ -412,3 +412,78 @@ fn a_path_finds_its_file_and_no_other() {
     );
     assert!(folders("other/main.rs").is_empty());
 }
+
+#[test]
+fn small_and_large_letters_and_whole_words_count_when_asked() {
+    let setup = scanned(&[
+        "Art.png",
+        "art_2.png",
+        "party.txt",
+        "start/plan.txt",
+        "Art/plan b.txt",
+    ]);
+    let names = |text: &str, match_case, whole_words| {
+        let query = SearchQuery {
+            text: text.into(),
+            match_case,
+            whole_words,
+            ..Default::default()
+        };
+        let mut names: Vec<_> = find(&setup.engine, &query)
+            .into_iter()
+            .map(|row| row.name)
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(names("art", false, false).len(), 5);
+    assert_eq!(
+        names("art", false, true),
+        ["Art.png", "art_2.png", "plan b.txt"]
+    );
+    assert_eq!(names("Art", true, false), ["Art.png", "plan b.txt"]);
+    assert_eq!(names("art", true, true), ["art_2.png"]);
+    // One and two letters take another way.
+    assert_eq!(names("b", false, true), ["plan b.txt"]);
+    assert_eq!(names("A", true, false), ["Art.png", "plan b.txt"]);
+}
+
+#[test]
+fn groups_stay_together_over_all_pages() {
+    use neofile_core::GroupBy;
+    let setup = scanned(&["b/1.txt", "a/2.pdf", "b/3.pdf", "a/4.txt", "a/5.pdf"]);
+    let old = setup.write("b/0.txt", "old");
+    std::fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(900 * 86_400))
+        .unwrap();
+    let root = setup.engine.with(|index| index.list_roots()).unwrap()[0].clone();
+    setup.scan(&root);
+    let order = |group, limit| {
+        let mut query = SearchQuery {
+            group,
+            limit: Some(limit),
+            ..Default::default()
+        };
+        let mut names = Vec::new();
+        loop {
+            let page = setup
+                .engine
+                .with(|index| index.search_files(&query))
+                .unwrap();
+            names.extend(page.items.into_iter().map(|row| row.name));
+            query.cursor = page.next_cursor;
+            if query.cursor.is_none() {
+                return names.concat().replace(".pdf", "p").replace(".txt", "t");
+            }
+        }
+    };
+    for limit in [2, 100] {
+        assert_eq!(order(GroupBy::None, limit), "0t1t2p3p4t5p");
+        assert_eq!(order(GroupBy::Type, limit), "2p3p5p0t1t4t");
+        assert_eq!(order(GroupBy::Folder, limit), "2p4t5p0t1t3p");
+        assert_eq!(order(GroupBy::Date, limit), "1t2p3p4t5p0t");
+    }
+}

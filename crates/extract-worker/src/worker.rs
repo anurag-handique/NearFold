@@ -509,6 +509,7 @@ fn read_pdf(setup: &Setup, job: &Job, picture: bool, out: &mut Out) -> Result<Su
         ocr: setup.ocr.clone().map(convert::ocr),
         picture,
         tables: false,
+        small_picture: None,
         limits: convert::pdf_limits(&setup.limits.pdf),
     };
     let mut left = setup.limits.output_bytes;

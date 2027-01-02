@@ -98,6 +98,7 @@ pub fn ask(
 ) -> Result<Reply, Error> {
     let question = read_question(question)?;
     let mut passages = pick(&question, found);
+    passages.truncate(preferences.passages.unwrap_or(usize::MAX).max(1));
     let mut preferences = preferences.clone();
     let mut again = false;
     let held = loop {

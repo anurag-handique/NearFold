@@ -83,7 +83,7 @@ fn files(engine: &Engine, filters: &Filters, root: Option<i64>, count: bool) -> 
         sort,
         descending,
         limit: Some(NAMED as u32),
-        cursor: None,
+        ..SearchQuery::default()
     };
     let (number, bytes) = engine.with(|index| index.measure_files(&query))?;
     let what = described(filters, number);

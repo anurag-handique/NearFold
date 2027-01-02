@@ -12,14 +12,15 @@ use crate::ai::{Ai, AiStatus, ChosenModel, QuestionView, Scope, Task, WorkView};
 use crate::hardware::ThisPc;
 use crate::system;
 use crate::talks::{Talk, Talks};
+use crate::vault::Vaults;
 use crate::voice::Voice;
 use neofile_core::{
     AddedRoots, ArchivePage, Change, ChangeItem, CompareOptions, Comparison, ContentHit, CopyRow,
     DuplicateGroup, DuplicateSummary, EmptyFolder, Engine, Error, Exclusion, ExclusionKind,
     ExportChoices, FileDates, FileDetails, FileGroup, FileRow, GroupFile, GroupKind, ImportPreview,
     LooseFolder, MeaningSummary, Page, Plan, PrivacyStatus, RebuildResult, ReportFormat, Result,
-    Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SimilarGroup, SortBy,
-    SpaceLevel, SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry,
+    Root, SavedChoices, SavedSearch, ScanError, ScanJob, SearchQuery, SettingsBackup, SimilarGroup,
+    SortBy, SpaceLevel, SpaceMap, StorageHistory, StorageSummary, Suggestion, SuggestionEntry,
     SuggestionKind, SystemLauncher, TextPage, TextSummary,
 };
 use std::collections::BTreeMap;
@@ -341,7 +342,23 @@ pub fn follow(app: &AppHandle, settings: &Settings) {
     app.state::<Arc<Ai>>().follow(settings);
     app.state::<Arc<Voice>>().follow(settings);
     app.state::<Talks>().follow(settings);
+    app.state::<Arc<Vaults>>().obey(settings);
     system::follow(app, settings);
+}
+
+/// Looks now and then whether a copy of the settings is due, also when the app stays open for days.
+pub fn back_up_by_itself(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            // Not while the app is starting.
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            if let Ok(engine) = app.state::<App>().engine() {
+                let _ = engine.back_up_settings_if_due();
+            }
+            std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+        }
+    });
 }
 
 /// Questions and answers of earlier days, if the person keeps them.
@@ -376,6 +393,45 @@ pub fn set_setting(
     let settings = engine.with(|index| index.set_setting(&key, &value))?;
     follow(&handle, &settings);
     Ok(settings)
+}
+
+/// A small picture of a photo or of the first page of a PDF, as JPEG. Empty when there is none.
+#[command(async)]
+pub fn get_small_picture(
+    app: State<'_, App>,
+    file_id: i64,
+    side: u32,
+) -> Result<tauri::ipc::Response> {
+    let picture = app.engine()?.small_picture(file_id, side)?;
+    Ok(tauri::ipc::Response::new(picture.unwrap_or_default()))
+}
+
+#[command(async)]
+pub fn list_settings_backups(app: State<'_, App>) -> Result<Vec<SettingsBackup>> {
+    Ok(app.engine()?.list_settings_backups())
+}
+
+/// Returns false when nothing has changed since the last copy.
+#[command(async)]
+pub fn back_up_settings(app: State<'_, App>) -> Result<bool> {
+    app.engine()?.back_up_settings()
+}
+
+/// Says what going back to this copy would change. `apply_import` does it.
+#[command(async)]
+pub fn read_settings_backup(app: State<'_, App>, at_ms: i64) -> Result<ImportPreview> {
+    app.engine()?.read_settings_backup(at_ms)
+}
+
+#[command(async)]
+pub fn get_settings_text(app: State<'_, App>) -> Result<String> {
+    app.engine()?.settings_text()
+}
+
+/// Says what the text would change. `apply_import` does it.
+#[command(async)]
+pub fn read_settings_text(app: State<'_, App>, text: String) -> Result<ImportPreview> {
+    app.engine()?.read_settings_text(&text)
 }
 
 /// The system's dialog asks before a file is replaced. Returns false when the person cancelled.
@@ -457,6 +513,7 @@ pub fn reset_index(
 ) -> Result<()> {
     app.engine()?.reset_index(confirm)?;
     talks.forget()?;
+    app.engine()?.forget_settings_backups()?;
     // An answer names files and holds text of them.
     ai.drop_question();
     ai.drop_work();

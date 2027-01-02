@@ -163,6 +163,9 @@ pub struct Vaults {
     locked: AtomicBool,
     cancel: AtomicBool,
     used: Mutex<SystemTime>,
+    /// Lock when the PC is locked, and whether it was at the last look.
+    with_pc: AtomicBool,
+    pc_was_locked: AtomicBool,
 }
 
 fn hold<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -286,6 +289,8 @@ impl Vaults {
             lock: Mutex::new(lock),
             cancel: AtomicBool::new(false),
             used: Mutex::new(SystemTime::now()),
+            with_pc: AtomicBool::new(false),
+            pc_was_locked: AtomicBool::new(false),
         })
     }
 
@@ -295,10 +300,40 @@ impl Vaults {
         std::thread::spawn(move || {
             while let Some(vaults) = vaults.upgrade() {
                 vaults.lock_if_idle(SystemTime::now());
+                let with_pc = vaults.with_pc.load(Ordering::Relaxed);
+                if with_pc {
+                    let locked = neofile_core::is_pc_locked();
+                    vaults.pc_locked(locked);
+                }
                 drop(vaults);
-                std::thread::sleep(Duration::from_secs(10));
+                std::thread::sleep(Duration::from_secs(if with_pc { 2 } else { 10 }));
             }
         });
+    }
+
+    /// Whether to lock together with the PC.
+    pub fn obey(&self, settings: &std::collections::BTreeMap<&'static str, String>) {
+        let on = settings
+            .get("privacy.lockWithWindows")
+            .is_some_and(|value| value == "on");
+        self.with_pc.store(on, Ordering::Relaxed);
+    }
+
+    /// Locks at the moment the PC is locked, not again and again while it is.
+    fn pc_locked(&self, locked: bool) {
+        if locked && !self.pc_was_locked.swap(locked, Ordering::Relaxed) {
+            self.lock_all();
+        } else {
+            self.pc_was_locked.store(locked, Ordering::Relaxed);
+        }
+    }
+
+    fn lock_all(&self) {
+        self.lock_app();
+        // Long work is finished first.
+        if let Ok(mut vault) = self.vault.try_lock() {
+            self.close(&mut vault);
+        }
     }
 
     /// The clock on the wall, so that the time a laptop slept counts too.
@@ -308,11 +343,7 @@ impl Vaults {
         if minutes == 0 || idle < Duration::from_secs(u64::from(minutes) * 60) {
             return;
         }
-        self.lock_app();
-        // Long work is finished first.
-        if let Ok(mut vault) = self.vault.try_lock() {
-            self.close(&mut vault);
-        }
+        self.lock_all();
     }
 
     /// Someone moved the mouse or typed in the window.
@@ -1090,6 +1121,8 @@ mod tests {
         setup.made();
         vaults.set_app_password(None, "eight 88").unwrap();
         let later = |minutes: u64| SystemTime::now() + Duration::from_secs(minutes * 60);
+        // With the PC, once each time it is locked.
+        vaults.pc_locked(false);
         vaults.lock_if_idle(later(9));
         assert_eq!(vaults.view().state, VaultState::Open);
         vaults.set_idle(0).unwrap();

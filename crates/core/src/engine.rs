@@ -35,7 +35,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 
 /// What the app adds to the core.
 #[derive(Clone, Default)]
@@ -79,10 +79,46 @@ pub struct Engine {
     export: Mutex<Option<Arc<Stop>>>,
     /// Held while the tables of a file are read, so that asking twice does not read it twice at once.
     pub(crate) tables: Mutex<()>,
+    /// Held while a copy of the settings is written.
+    pub(crate) backup: Mutex<()>,
+    /// How many small pictures are being made.
+    pub(crate) pictures: Turns,
     /// Names and dates found in documents.
     knowledge: Knowledge,
     /// Extracting from a ZIP file.
     extraction: Extraction,
+}
+
+/// Lets a few threads through at a time. The others wait.
+#[derive(Default)]
+pub(crate) struct Turns {
+    taken: Mutex<usize>,
+    free: Condvar,
+}
+
+pub(crate) struct Turn<'a>(&'a Turns);
+
+const AT_ONCE: usize = 3;
+
+impl Turns {
+    fn take(&self) -> Turn<'_> {
+        let mut taken = lock(&self.taken);
+        while *taken >= AT_ONCE {
+            taken = self
+                .free
+                .wait(taken)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        *taken += 1;
+        Turn(self)
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *lock(&self.0.taken) -= 1;
+        self.0.free.notify_one();
+    }
 }
 
 impl Engine {
@@ -106,6 +142,10 @@ impl Engine {
         })?;
         let log = Arc::new(Log::new(data.join("logs").join("neofile.log")));
         let index = open_index(&data, &system, &parts, &log);
+        // The last time may have ended without closing, such as when the PC was switched off.
+        if let Ok(index) = &index {
+            let _ = index.clear_if_wanted();
+        }
         Ok(Self {
             data,
             system,
@@ -120,6 +160,8 @@ impl Engine {
             stop_preview: Mutex::new(None),
             export: Mutex::new(None),
             tables: Mutex::new(()),
+            backup: Mutex::new(()),
+            pictures: Turns::default(),
             extraction: Extraction::default(),
             knowledge: Knowledge::default(),
         })
@@ -133,6 +175,7 @@ impl Engine {
         self.cancel_extract();
         self.knowledge.close();
         self.cancel_rule_preview();
+        let _ = self.with(Index::clear_if_wanted);
         *self
             .index
             .write()
@@ -163,6 +206,27 @@ impl Engine {
 
     fn open_index(&self) -> Result<Index> {
         open_index(&self.data, &self.system, &self.parts, &self.log)
+    }
+
+    /// A small JPEG picture of a photo or of the first page of a PDF. None when the file has none.
+    pub fn small_picture(&self, id: i64, side: u32) -> Result<Option<Vec<u8>>> {
+        let (peek, reader, name) = self.with(|index| {
+            let name = index.get_file(id)?.file.name;
+            let reader = index
+                .documents()
+                .filter(|reader| reader.has_picture(&name))
+                .map(Arc::clone);
+            Ok((index.peek(id)?, reader, name))
+        })?;
+        let Some(reader) = reader else {
+            return Ok(None);
+        };
+        // The index is free while the file is read, and only a few are read at once.
+        let _turn = self.pictures.take();
+        let Ok(file) = peek.open() else {
+            return Ok(None);
+        };
+        Ok(reader.picture(&file, &name, side).unwrap_or(None))
     }
 
     /// Runs `action` with the index, or explains why there is none.
@@ -358,7 +422,10 @@ impl Engine {
 
     /// Reads a file with settings and says what it would change. Changes nothing.
     pub fn read_import(&self, path: &Path) -> Result<ImportPreview> {
-        let import = transfer::read(path)?;
+        self.keep_import(transfer::read(path)?)
+    }
+
+    pub(crate) fn keep_import(&self, import: Import) -> Result<ImportPreview> {
         let mut last = lock(&self.import);
         let id = last.0 + 1;
         let preview = self.with(|index| index.preview_import(&import, id))?;

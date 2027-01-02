@@ -61,6 +61,12 @@ fn main() {
             commands::set_setting,
             commands::get_talks,
             commands::save_talks,
+            commands::get_small_picture,
+            commands::list_settings_backups,
+            commands::back_up_settings,
+            commands::read_settings_backup,
+            commands::get_settings_text,
+            commands::read_settings_text,
             commands::get_privacy_status,
             commands::reset_index,
             commands::get_storage_summary,
@@ -294,6 +300,7 @@ fn main() {
                 window::restore(&window, place);
             }
             window::remember(&window, app.handle(), place);
+            commands::back_up_by_itself(app.handle());
             let settings = app
                 .state::<commands::App>()
                 .engine()
@@ -444,7 +451,7 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(own.len(), 180);
+        assert_eq!(own.len(), 186);
         assert!(capability.get("remote").is_none());
     }
 
